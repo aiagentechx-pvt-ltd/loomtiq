@@ -1,7 +1,8 @@
+import type { Quantity } from '@loomtiq/quantity';
 import type { AuditedRow } from '@loomtiq/write';
 import type { DeviationRow, DispensingRow } from '../infra/dispensing-repository';
 import type { OrderContent, OrderLineRow, OrderOutputRow } from '../infra/order-repository';
-import { auditedInsertOrDelete, type AuditedValues } from './audited-row';
+import { auditedInsertOrDelete, auditedUpdate, type AuditedValues } from './audited-row';
 import { plainFigure } from './plain-figure';
 
 export const orderValues = (order: OrderContent): AuditedValues => ({
@@ -89,5 +90,20 @@ export const auditedDeviation = ({ id, branchId, ...deviation }: DeviationRow): 
       limit_value: plainFigure(deviation.limitValue),
       limit_unit: deviation.limitUnit,
       reason: deviation.reason,
+    },
+  );
+
+/** A return changes no row of this module, so the audit says under the line what went back. */
+export const auditedReturn = (
+  { id, branchId }: Pick<OrderLineRow, 'id' | 'branchId'>,
+  { movementId, quantity }: { readonly movementId: string; readonly quantity: Quantity },
+): AuditedRow =>
+  auditedUpdate(
+    { entity: 'production_order_line', entityId: id, branchId },
+    {},
+    {
+      returned_value: plainFigure(quantity.value),
+      returned_unit: quantity.unit,
+      return_movement_id: movementId,
     },
   );

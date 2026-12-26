@@ -12,6 +12,7 @@ export {
   type JudgedLine,
 } from './judge-dispensing';
 export { comparePackingUse, yieldOf } from './yield-and-loss';
+export { isSameLot, leftoverOf, type LotOfItem, type PostedMovement } from './leftover';
 export { exactBaseQuantity } from './exact-base-quantity';
 export { mayPublish } from './publisher-rule';
 export { requestedStock, type RequestedStock } from './requested-stock';

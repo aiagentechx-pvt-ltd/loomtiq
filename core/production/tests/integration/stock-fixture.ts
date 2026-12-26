@@ -2,6 +2,8 @@ import {
   allocateCommand,
   closeMaterialRequestCommand,
   issueAgainstRequestCommand,
+  issueHandlingUnitsToProductionCommand,
+  issueToProductionCommand,
   openingBalanceCommand,
   readStock,
   receiveStockCommand,
@@ -111,6 +113,29 @@ export async function putDown(
     throw new Error('the opening balance made no new stock key');
   }
   return added.stockKeyId;
+}
+
+/** The store brings stock to a production place, for an order or for nothing it names: loose kilograms, or a whole handling unit. */
+export async function bring(
+  order: { readonly id: string; readonly number: string | null } | null,
+  moved: { stockKeyId: string; value: string } | { handlingUnitId: string },
+  toLocationId: string,
+) {
+  const factory = { branchId: branchOf(home()), ports: inventoryPorts };
+  const sourceDocument = order && {
+    type: 'production_order',
+    id: order.id,
+    code: order.number,
+  };
+  const envelope = { businessDate: TODAY, sourceDocument };
+  if ('handlingUnitId' in moved) {
+    const { handlingUnitId } = moved;
+    const lines = [{ handlingUnitId, toLocationId }];
+    return runInInventory(issueHandlingUnitsToProductionCommand(factory), { ...envelope, lines });
+  }
+  const { stockKeyId, value } = moved;
+  const lines = [{ stockKeyId, quantity: kilograms(value), toLocationId }];
+  return runInInventory(issueToProductionCommand(factory), { ...envelope, lines });
 }
 
 /** What lies at a place now. */

@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials, accepts a new limit for a line, finishes one, and adds a line beyond the recipe; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials, accepts a new limit for a line, finishes one, adds a line beyond the recipe, and returns what was not used; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -21,6 +21,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Extra line    | An order line beyond the recipe, with a reason from the pack.                                                                                           |
 | Linked line   | A line whose unit only a lot attribute links to the item's base unit, so the order has no base quantity for it.                                         |
 | Residue       | What rounding left over when a recipe by percentage was scaled. One line takes it: the balance line, or else the largest.                               |
+| Leftover      | What was brought of a lot for an order, less what was used and what went back. Not the residue of rounding.                                             |
 | Packed output | Pieces of another item, filled from the order's main output by that item's own recipe.                                                                  |
 | Order         | This much of one item, made from one recipe version, with a status of its own.                                                                          |
 | Dispensing    | Taking a weighed or counted quantity from a lot at the production place and consuming it against an order line.                                         |
@@ -158,21 +159,32 @@ Both need an order that is released or in progress, and a line that is not finis
 - The order must be released or in progress, and the item and variant active.
 - The caller needs `production.dispensing.save`.
 
+## Returning what was not used
+
+`POST /v1/production/orders/return-leftover` takes stock from the production place back to the store, with the order as its source document. The order keeps its status and the line its dispensed total.
+
+- **How much:** what was brought of the item, variant and lot, less what was used and what went back already (`domain/leftover.ts`). It is added up from the movements of the order and of its material request, less their reversals. More is refused with `order_leftover_too_much`. A movement does not say for which line of the order it was made, so two lines of one item share the figure.
+- Stock that somebody brought without naming the order does not count. It goes back by the ordinary return of inventory.
+- **A handling unit** goes back whole, and the quantity must be all it still holds. It is moved first and checked by the lines of that movement, because its content is locked only by the move. A refusal rolls the move back.
+- The order must be in progress or completed.
+- The caller needs `production.dispensing.save`, and inventory's `inventory.return-production.save`.
+- Inventory refuses to read a document with more than 500 movement lines, so an order beyond that returns nothing here.
+
 ## Permissions
 
-| Key                             | Allows                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------ |
-| `production.recipe.view`        | Reading recipes and their versions                                       |
-| `production.recipe.save`        | Writing a draft version                                                  |
-| `production.recipe.approve`     | Publishing a version somebody else wrote, and retiring one               |
-| `production.order.view`         | Reading orders                                                           |
-| `production.order.save`         | Drafting an order                                                        |
-| `production.order.edit`         | Completing an order, and reversing one of its postings                   |
-| `production.order.approve`      | Releasing and closing an order                                           |
-| `production.order.cancel`       | Cancelling an order nothing was posted against                           |
-| `production.dispensing.save`    | Dispensing materials, finishing a line, and adding one beyond the recipe |
-| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it      |
-| `production.output.save`        | Reporting output                                                         |
+| Key                             | Allows                                                                                                |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `production.recipe.view`        | Reading recipes and their versions                                                                    |
+| `production.recipe.save`        | Writing a draft version                                                                               |
+| `production.recipe.approve`     | Publishing a version somebody else wrote, and retiring one                                            |
+| `production.order.view`         | Reading orders                                                                                        |
+| `production.order.save`         | Drafting an order                                                                                     |
+| `production.order.edit`         | Completing an order, and reversing one of its postings                                                |
+| `production.order.approve`      | Releasing and closing an order                                                                        |
+| `production.order.cancel`       | Cancelling an order nothing was posted against                                                        |
+| `production.dispensing.save`    | Dispensing materials, finishing a line, adding one beyond the recipe, and returning what was not used |
+| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it                                   |
+| `production.output.save`        | Reporting output                                                                                      |
 
 The stock postings inside these commands also need inventory's own keys.
 

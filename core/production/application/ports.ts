@@ -1,14 +1,19 @@
 import type {
   CancelMaterialRequestCommand,
   CancelMaterialRequestResult,
+  MoveHandlingUnitsCommand,
+  MoveHandlingUnitsResult,
+  PlaceResult,
   RaiseMaterialRequestCommand,
   RaiseMaterialRequestResult,
   ProductionReportCommand,
   ProductionResult,
+  ReturnFromProductionCommand,
   stockStatuses,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandSession } from '@loomtiq/write';
+import type { PostedMovement } from '../domain';
 import type { ExtraLineReason } from '../pack/extra-line-reasons-topic';
 
 /** An item of master data, active or not. Production never imports master data; the host looks it up. */
@@ -67,6 +72,17 @@ export interface StockRecord {
   readonly expiresOn: string | null;
 }
 
+/** A handling unit of inventory, wherever it is. */
+export interface HandlingUnitRecord {
+  readonly id: string;
+  readonly code: string;
+  readonly branchId: string;
+  /** Null when it holds nothing. */
+  readonly placeId: string | null;
+  /** The stock in it, and in the units inside it. */
+  readonly stockKeyIds: readonly string[];
+}
+
 /** Records by id, in one call and in the caller's transaction. An unknown id is left out. */
 type LookupByIds<Found> = (
   tx: AppDatabase,
@@ -87,6 +103,12 @@ export interface ProductionPorts {
   readonly lookupPlaces?: LookupByIds<PlaceRecord>;
   /** By stock key id. A key that holds nothing may be left out, like an unknown one. */
   readonly lookupStock?: LookupByIds<StockRecord>;
+  readonly lookupHandlingUnits?: LookupByIds<HandlingUnitRecord>;
+  /** Every movement that names the document, reversals too. Refuses a document with too many lines to read at once. */
+  readonly readDocumentMovements?: (
+    tx: AppDatabase,
+    document: { readonly type: string; readonly id: string },
+  ) => Promise<readonly PostedMovement[]>;
   /** The company a branch belongs to; its number series numbers the orders of the branch. */
   readonly companyOfBranch?: (tx: AppDatabase, branchId: string) => Promise<string>;
   /** Today at the branch, as `YYYY-MM-DD`. Read before the transaction starts. */
@@ -112,4 +134,12 @@ export interface ProductionPorts {
   readonly reportProduction?: (
     call: CrossModuleCall<ProductionReportCommand>,
   ) => Promise<ProductionResult>;
+  /** From a production place back to the store. */
+  readonly returnFromProduction?: (
+    call: CrossModuleCall<ReturnFromProductionCommand>,
+  ) => Promise<PlaceResult>;
+  /** The same, for whole handling units. */
+  readonly returnHandlingUnitsFromProduction?: (
+    call: CrossModuleCall<MoveHandlingUnitsCommand>,
+  ) => Promise<MoveHandlingUnitsResult>;
 }
