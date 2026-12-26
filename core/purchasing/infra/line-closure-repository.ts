@@ -25,7 +25,7 @@ export interface NewClosures {
 
 export type ClosureRecord = typeof expectedReceiptLineClosure.$inferSelect;
 
-/** Adds the closing rows of one command in one statement, and answers them as stored. */
+/** Adds the line closures of one command in one statement, and answers them as stored. */
 export function insertClosures(tx: AppDatabase, closures: NewClosures): Promise<ClosureRecord[]> {
   const { expectedReceipt, lines, neededApproval, closedOn } = closures;
   const stamp = stampInsert({ ...closures.stamp, version: 1 });
@@ -45,7 +45,7 @@ export function insertClosures(tx: AppDatabase, closures: NewClosures): Promise<
     .returning();
 }
 
-/** The closing rows of an expected receipt, oldest first. */
+/** The line closures of an expected receipt, oldest first. */
 export function findClosuresOf(
   tx: AppDatabase,
   expectedReceiptId: string,
@@ -57,7 +57,10 @@ export function findClosuresOf(
     .orderBy(asc(expectedReceiptLineClosure.createdAt), asc(expectedReceiptLineClosure.id));
 }
 
-/** What was closed on each line of an expected receipt that has a closing row. */
+/**
+ * What the line closures closed on each line that has one. A shortage closed at confirm is not in it:
+ * the closed quantity of the line's progress has both.
+ */
 export async function sumClosedByLine(
   tx: AppDatabase,
   expectedReceiptId: string,
