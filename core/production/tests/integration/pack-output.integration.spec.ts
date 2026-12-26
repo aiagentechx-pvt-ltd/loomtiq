@@ -29,6 +29,7 @@ import { branchOf } from './order-fixture';
 import { pieces, releasePackedOrder } from './packed-order-fixture';
 import { decide, inspectionRequests, REQUEST_KEY, wiredToQuality } from './quality-fixture';
 import {
+  byPercentage,
   catalogue,
   colleague,
   items,
@@ -37,7 +38,7 @@ import {
   requestBy,
 } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
-import { expectLotDate, putDown, stockAt, trackByLot } from './stock-fixture';
+import { expectLotDate, moveStock, putDown, stockAt, trackByLot } from './stock-fixture';
 
 const PACKER_KEYS = [
   'production.output.save',
@@ -73,6 +74,12 @@ async function makeBulk(change: object = {}): Promise<string> {
   }
   return found.stockKeyId;
 }
+
+const dispense = (body: object) =>
+  floor(wired.ports).dispense(
+    requestBy(colleague(), ['production.dispensing.save', 'inventory.production.save']),
+    { commandId: uuidv7(), businessDate: TODAY, ...body },
+  );
 
 /** Labels at the production place. */
 const bringLabels = (value: string) =>
@@ -468,16 +475,7 @@ describe('packing the output of an order', () => {
     const stockKeyId = await makeBulk();
     const labels = await bringLabels('800');
     const orderLineId = await labelLineId();
-    await floor(wired.ports).dispense(
-      requestBy(colleague(), ['production.dispensing.save', 'inventory.production.save']),
-      {
-        commandId: uuidv7(),
-        businessDate: TODAY,
-        orderLineId,
-        stockKeyId: labels,
-        quantity: pieces('795'),
-      },
-    );
+    await dispense({ orderLineId, stockKeyId: labels, quantity: pieces('795') });
     await floor(wired.ports).finishLine(requestBy(colleague(), ['production.dispensing.save']), {
       commandId: uuidv7(),
       orderLineId,
@@ -487,6 +485,53 @@ describe('packing the output of an order', () => {
       code: 'order_line_finished',
       fields: [{ field: 'lines.0.materials.0.orderLineId' }],
     });
+  });
+});
+
+describe('dispensing on an order that is packed', () => {
+  beforeEach(() => setUp());
+
+  /** The lines of the item that the order makes, and 400 kg of it at the production place. */
+  async function bulkAtTheLine() {
+    const stockKeyId = await putDown(items.made.id, wired.placeId, {
+      value: '400',
+      lot: { code: 'LOT_OLD' },
+    });
+    const lines = (await storedLines()).filter(({ itemId }) => itemId === items.made.id);
+    const ofRecipe = lines.find(({ packedOutputNumber }) => packedOutputNumber === null);
+    const ofPacked = lines.find(({ packedOutputNumber }) => packedOutputNumber !== null);
+    return { stockKeyId, ofRecipe, ofPacked };
+  }
+
+  it('#1876 TC1 refuses bulk against the line of the packed item, with nothing posted', async () => {
+    await releasePackedOrder(wired);
+    const { stockKeyId, ofPacked } = await bulkAtTheLine();
+    const body = { orderLineId: ofPacked?.id, stockKeyId, quantity: kilograms('400') };
+    expect(await refusalOf(dispense(body))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [
+        { field: 'orderLineId', message: expect.stringContaining('Report the packed pieces') },
+      ],
+    });
+    expect(await contentOf(wired.placeId)).toEqual(['MADE LOT_OLD 400']);
+    expect(await storedDispensings()).toEqual([]);
+  });
+
+  it("#1876 TC2 takes the same item against a line of the order's own recipe", async () => {
+    const [binder, filler] = byPercentage.lines;
+    await releasePackedOrder(wired, {
+      lines: [binder, { ...filler, itemId: items.made.id }],
+    });
+    const { stockKeyId, ofRecipe } = await bulkAtTheLine();
+    const body = { orderLineId: ofRecipe?.id, stockKeyId, quantity: kilograms('400') };
+    expect((await dispense(body)).data).toMatchObject({ dispensed: kilograms('400') });
+  });
+
+  it('#1876 TC3 takes another material of the packed item', async () => {
+    await releasePackedOrder(wired);
+    const stockKeyId = await bringLabels('800');
+    const body = { orderLineId: await labelLineId(), stockKeyId, quantity: pieces('800') };
+    expect((await dispense(body)).data).toMatchObject({ dispensed: pieces('800') });
   });
 });
 
@@ -633,9 +678,11 @@ describe('packing bulk that links its units by a value of the lot', () => {
   it('#1512 TC4 compares by the value of the lot, and gives no figure for a lot without one', async () => {
     await setUp();
     orderId = await releasePackedOrder(wired, {
-      quantity: { value: '0.4', unit: 'LTR' },
-      linkAttributeKey: 'density',
-      linkRule: 'multiply',
+      bulkLine: {
+        quantity: { value: '0.4', unit: 'LTR' },
+        linkAttributeKey: 'density',
+        linkRule: 'multiply',
+      },
     });
     const stockKeyId = await makeBulk({ toLocationId: wired.placeId });
     const { data: before } = await report(
@@ -732,5 +779,22 @@ describe('packing bulk that must be inspected', () => {
         lotValue: '800',
       },
     ]);
+  });
+
+  it('#1965 TC2 takes pieces of two packed lines at a place that held pieces have left again', async () => {
+    await setUp([items.packed.id]);
+    orderId = await releasePackedOrder(wired);
+    const stockKeyId = await makeBulk();
+    const filledAt = (toLocationId: string, count: string) =>
+      packed(stockKeyId, {
+        bulk: { stockKeyId, quantity: kilograms('50') },
+        pieces: [{ toLocationId, quantity: pieces(count) }],
+      });
+    await report(reportOf([filledAt(wired.qualityId, '100')]));
+    await moveStock(wired.qualityId, wired.otherQualityId);
+    await moveStock(wired.otherQualityId, wired.thirdQualityId);
+    const { otherQualityId } = wired;
+    await report(reportOf([filledAt(otherQualityId, '100'), filledAt(otherQualityId, '60')]));
+    expect(await inspectionRequests()).toMatchObject([{ lotValue: '100' }, { lotValue: '160' }]);
   });
 });

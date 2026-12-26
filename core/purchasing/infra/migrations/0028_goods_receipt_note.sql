@@ -1,0 +1,1 @@
+ALTER TABLE "purchasing"."goods_receipt" ADD COLUMN "note" text;
