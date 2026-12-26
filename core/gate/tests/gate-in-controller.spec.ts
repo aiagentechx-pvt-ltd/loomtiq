@@ -73,7 +73,9 @@ describe('the gate-in route lets a held vehicle in', () => {
   beforeEach(() => {
     vi.mocked(executeCommand).mockImplementation(runWithoutDatabase);
     vi.mocked(insertGateVisit).mockResolvedValue(visitId);
-    vi.mocked(decideStop).mockReset().mockResolvedValue({ stoppedAt: gateInAt });
+    vi.mocked(decideStop)
+      .mockReset()
+      .mockResolvedValue({ stoppedAt: gateInAt, decidedAt: gateInAt });
   });
 
   it('#2002 TC5 refuses a person who may only record a gate-in', async () => {
