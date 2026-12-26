@@ -31,7 +31,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
-| Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot use it to dispense, or to finish the line.                           |
+| Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.                                                 |
 
 ## Tables
 
