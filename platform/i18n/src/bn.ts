@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { bnProduction } from './bn-production';
 
 /** Bengali (Bangladesh), machine-drafted. Needs native review before go-live. */
 export const bn: Catalogue = {
@@ -331,7 +332,36 @@ export const bn: Catalogue = {
   'floor.receive.closeYes': 'বন্ধ করুন',
   'floor.receive.keepOpen': 'খোলা রাখুন',
   'floor.receive.palletClosed': 'প্যালেট {pallet} {count}টি ইউনিট সহ বন্ধ হয়েছে',
-  'floor.receive.off.flag': 'ইউনিট চিহ্নিত করা এখনও তৈরি হয়নি',
+  'floor.receive.flag.about': '{code} এর চিহ্ন',
+  'floor.receive.flag.why': '{code} এর সমস্যা কী?',
+  'floor.receive.flag.keep': 'চিহ্নিত করবেন না',
+  'floor.receive.flag.sendAgain': 'চিহ্ন আবার পাঠান',
+  'floor.receive.flag.forbidden': 'আপনি প্যাকেজ চিহ্নিত করতে পারবেন না',
+  'floor.receive.flag.off.noReasons':
+    'চিহ্নিত করার কোনো কারণ ঠিক করা নেই, তাই কিছু চিহ্নিত করা যায় না',
+  'floor.receive.flag.off.noPackage': 'আগে প্যাকেজ স্ক্যান করুন',
+  'floor.receive.flag.off.reasonsLoading': 'চিহ্নিত করার কারণ পড়া হচ্ছে',
+  'floor.receive.flag.off.reasonsFailed': 'চিহ্নিত করার কারণ পড়া যায়নি',
+  'floor.receive.flag.off.unanswered': 'একটি চিহ্নের উত্তর এখনও আসেনি। আগে সেটি আবার পাঠান।',
+  'floor.receive.flag.send': 'চিহ্ন পাঠান',
+  'floor.receive.flag.sending': 'পাঠানো হচ্ছে। শেষ না হওয়া পর্যন্ত এই স্ক্রিনে থাকুন।',
+  'floor.receive.flag.photo': 'ছবি {number}',
+  'floor.receive.flag.photoCount': 'ছবি: {count}',
+  'floor.receive.flag.photoAdd': 'ছবি যোগ করুন',
+  'floor.receive.flag.photoTake': 'ছবি তুলুন',
+  'floor.receive.flag.photoClose': 'ক্যামেরা বন্ধ করুন',
+  'floor.receive.flag.photoRemove': 'সরাতে চাপুন',
+  'floor.receive.flag.photoRefused':
+    'অ্যাপ ক্যামেরা ব্যবহার করতে পারবে না। ছবি ছাড়াই চিহ্ন পাঠাতে পারেন।',
+  'floor.receive.flag.photoNotTaken': 'ছবি তোলা যায়নি। আবার চেষ্টা করুন।',
+  'floor.receive.flag.photoFailed':
+    'ছবি {number} পাঠানো যায়নি, তাই এখনও কিছু চিহ্নিত হয়নি। চিহ্ন আবার পাঠান, অথবা আগে ছবিটি সরান।',
+  'floor.receive.flag.photoTooLarge':
+    'ছবি {number} খুব বড়, তাই এখনও কিছু চিহ্নিত হয়নি। এটি সরিয়ে আরেকটি তুলুন।',
+  'floor.receive.flag.off.started': 'আগে খোলা চিহ্নটি পাঠান বা বাদ দিন',
+  'floor.receive.flag.off.photosFull': 'এই চিহ্নে আর ছবি দেওয়া যায় না',
+  'floor.receive.flag.off.cameraStarting': 'ক্যামেরা চালু হচ্ছে',
+  'floor.receive.flag.off.taking': 'ছবি তোলা হচ্ছে',
   'floor.receive.off.noPalletInHand': 'হাতে কোনো প্যালেট নেই',
   'floor.receive.off.palletEmpty': 'খালি প্যালেট বন্ধ করা যায় না',
   'floor.receive.off.hostSilent':
@@ -350,4 +380,5 @@ export const bn: Catalogue = {
   'floor.step.done': 'সম্পন্ন',
   'floor.step.current': 'এখন',
   'floor.step.waiting': 'অপেক্ষায়',
+  ...bnProduction,
 };

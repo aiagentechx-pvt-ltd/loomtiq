@@ -4,18 +4,47 @@ import {
   createLocationCommand,
   savePlaceRuleCommand,
   setInspectionRequiredCommand,
+  type physicalLocationTypes,
 } from '@loomtiq/inventory';
 import { listUnits, loadStandardUnits } from '@loomtiq/reference';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
-import { demoItems, demoLocations, demoPlaceRules, demoSuppliers } from './seed-data';
 import { masterDeps, referenceDeps, type SeedActor } from './seed-context';
+
+export interface SeedLocation {
+  readonly code: string;
+  readonly name: string;
+  readonly locationType: (typeof physicalLocationTypes)[number];
+}
+
+export interface SeedItem {
+  readonly code: string;
+  readonly name: string;
+  readonly unitCode: string;
+  readonly baseDecimals: number;
+  readonly inspectionRequired: boolean;
+}
+
+interface SeedSupplier {
+  readonly code: string;
+  readonly name: string;
+  readonly role: 'supplier';
+}
+
+export interface SeedPlaceRule {
+  readonly locationCode: string;
+  readonly zoneKey: string;
+  readonly capacityUnits: number;
+}
 
 export async function seedUnitsAndItems(input: {
   readonly actor: SeedActor;
   readonly ports: ModulePorts;
   readonly caller: WriteCaller;
   readonly branchId: string;
+  readonly locations: readonly SeedLocation[];
+  readonly items: readonly SeedItem[];
+  readonly suppliers: readonly SeedSupplier[];
 }): Promise<{
   itemIds: Record<string, string>;
   locationIds: Record<string, string>;
@@ -30,7 +59,7 @@ export async function seedUnitsAndItems(input: {
   const unitIdByCode = new Map(unitsPage.rows.map((unit) => [unit.code, unit.id]));
 
   const locationIds: Record<string, string> = {};
-  for (const location of demoLocations) {
+  for (const location of input.locations) {
     const saved = await executeCommand(
       input.caller,
       createLocationCommand({ branchId: input.branchId }),
@@ -47,7 +76,7 @@ export async function seedUnitsAndItems(input: {
 
   const master = masterDeps(input.actor, input.ports);
   const itemIds: Record<string, string> = {};
-  for (const item of demoItems) {
+  for (const item of input.items) {
     const unitId = unitIdByCode.get(item.unitCode);
     if (!unitId) {
       throw new Error(`Standard unit ${item.unitCode} was not loaded.`);
@@ -68,12 +97,15 @@ export async function seedUnitsAndItems(input: {
     }
   }
 
-  return { itemIds, locationIds, supplierIds: await seedSuppliers(master) };
+  return { itemIds, locationIds, supplierIds: await seedSuppliers(master, input.suppliers) };
 }
 
-async function seedSuppliers(master: MasterDataWriteDeps): Promise<Record<string, string>> {
+async function seedSuppliers(
+  master: MasterDataWriteDeps,
+  suppliers: readonly SeedSupplier[],
+): Promise<Record<string, string>> {
   const supplierIds: Record<string, string> = {};
-  for (const supplier of demoSuppliers) {
+  for (const supplier of suppliers) {
     const party = await createParty(master, { ...supplier });
     supplierIds[supplier.code] = party.data.id;
   }
@@ -86,8 +118,9 @@ export async function seedPlaceRules(input: {
   readonly caller: WriteCaller;
   readonly branchId: string;
   readonly locationIds: Readonly<Record<string, string>>;
+  readonly rules: readonly SeedPlaceRule[];
 }): Promise<void> {
-  for (const rule of demoPlaceRules) {
+  for (const rule of input.rules) {
     const locationId = input.locationIds[rule.locationCode];
     if (!locationId) {
       throw new Error(`Demo place ${rule.locationCode} was not created.`);

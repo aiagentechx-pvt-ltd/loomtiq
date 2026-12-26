@@ -1,4 +1,6 @@
 import type { Catalogue } from './catalogue';
+import { taPackageFlag } from './ta-package-flag';
+import { taProduction } from './ta-production';
 
 /** Tamil, machine-drafted. Needs native review before go-live. */
 export const ta: Catalogue = {
@@ -358,7 +360,7 @@ export const ta: Catalogue = {
   'floor.receive.closeYes': 'மூடு',
   'floor.receive.keepOpen': 'திறந்தே வை',
   'floor.receive.palletClosed': 'பேலட் {pallet} {count} அலகுகளுடன் மூடப்பட்டது',
-  'floor.receive.off.flag': 'அலகைக் குறிப்பது இன்னும் உருவாக்கப்படவில்லை',
+  ...taPackageFlag,
   'floor.receive.off.noPalletInHand': 'கையில் பேலட் இல்லை',
   'floor.receive.off.palletEmpty': 'காலி பேலட்டை மூட முடியாது',
   'floor.receive.off.hostSilent':
@@ -378,4 +380,5 @@ export const ta: Catalogue = {
   'floor.step.done': 'முடிந்தது',
   'floor.step.current': 'இப்போது',
   'floor.step.waiting': 'காத்திருக்கிறது',
+  ...taProduction,
 };
