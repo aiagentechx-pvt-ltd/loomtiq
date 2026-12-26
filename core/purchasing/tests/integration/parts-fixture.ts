@@ -11,7 +11,7 @@ import {
   type Writer,
 } from './purchasing-fixtures';
 
-export interface DeliveryLine {
+interface DeliveryLine {
   orderLineId: string;
   expectedLineId: string;
 }
@@ -49,7 +49,7 @@ export async function insertDelivery(
   return { id, branchId: writer.branchId, supplierId, lines };
 }
 
-export interface PartLine {
+interface PartLine {
   line: DeliveryLine | undefined;
   counted: string;
   /** A short of this quantity that is kept open. */

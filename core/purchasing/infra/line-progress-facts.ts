@@ -8,7 +8,7 @@ import {
   goodsReceiptLine,
 } from './schema';
 
-export interface DeclaredLine {
+interface DeclaredLine {
   id: string;
   purchaseOrderLineId: string;
   quantityValue: string;
@@ -16,7 +16,7 @@ export interface DeclaredLine {
 }
 
 /** What one part counted and kept open for an order line, over all its goods receipt lines. */
-export interface PartQuantity {
+interface PartQuantity {
   countedValue: string;
   keptOpenValue: string;
 }
