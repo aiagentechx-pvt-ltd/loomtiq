@@ -129,9 +129,24 @@ The redirect scheme is `com.loomtiq.field`, the same custom scheme as `com.loomt
 2. **Scan the lot**, a handling unit or an item label. The screen takes stock of an item that an open line still needs. When it lies in several places, or fits several lines, the operator picks one.
 3. **Enter the quantity** in the item's base unit. A GS1 label with a net weight in kilograms (identifiers 3100 to 3105) fills it in for an item kept in kilograms.
 
-The send is one `POST /v1/production/orders/dispense`. The server judges the limits, the expiry and the hold, and the screen shows its sentence. After a send with no answer only the same command, with the same `commandId`, can be sent again. It is kept for the person outside the screen (`src/dispense/unanswered-dispensing.ts`), so Back or an idle sign-out does not lose it; closing the app does.
+The send is one `POST /v1/production/orders/dispense`. The server judges the limits, the expiry and the hold, and the screen shows its sentence. After a send with no answer only the same command, with the same `commandId`, can be sent again. It is kept for the person outside the screen (`src/production/use-kept-send.ts`), so Back or an idle sign-out does not lose it; closing the app does.
 
 The home follows its mockup and has no button for it. The home's menu offers it to a person whom the server lets see production orders (`src/home/granted-screens.tsx`, asked when the menu is opened). Dispensing itself needs `production.dispensing.save` and `inventory.stock.view` as well.
+
+`src/production/` holds what this screen shares with Pack: the reads of an order and its stock, the scans, the kept send and the frame.
+
+## Pack
+
+`src/pack-output/pack-output-screen.tsx` reports the pieces packed from a lot that a production order made. It has no mockup yet and follows Dispense. The steps are pure state in `src/pack-output/pack-steps.ts`:
+
+1. **Scan the order.** An order whose recipe packs nothing is refused.
+2. **Scan the lot** of what the order made, or its handling unit. Only available stock is taken: a lot on hold or blocked is refused with its reason.
+3. **Scan the place** the pieces are put down at. The lot and the place may be scanned in either order.
+4. **Enter, for each packed item, the pieces and how much of the lot they used**, in the unit the lot is kept in. An item left empty is not reported.
+
+The send is one `POST /v1/production/orders/report-output` with a line for each packed item. Its answer says what packing should have used of the lot and what was lost, for all reports of the order so far. A send with no answer is kept and sent again as in Dispense.
+
+Containers and labels are dispensed in Dispense, so the lines carry no materials. Pieces of an item kept in handling units cannot be reported here: the server refuses them, and the web screen reports them. Packing needs `production.output.save` and `inventory.stock.view`.
 
 ## Receive
 
@@ -235,6 +250,8 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Turned-off slot     | A mockup element drawn muted and not pressable, with the reason it is off.                                                                                                     |
 | Lookup card         | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                                                |
 | Open line           | A line of a production order that still takes a dispensing: not finished, and not the bulk that packing uses up.                                                               |
+| Packed output       | An item a production order packs from the lot it made, such as a can or a box of it.                                                                                           |
+| Loss                | What packing used of a lot above what the packed pieces should have taken.                                                                                                     |
 | Put-away step       | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                                           |
 | Delivery picker     | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                                              |
 | Pallet in hand      | The pallet a scanned package is recorded on: its code and type, kept by the screen until it is closed, put down or found closed by the server.                                 |
@@ -250,8 +267,10 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Ninja: manifest still dirty after 100 tries                    | The CMake build directory is inside the long pnpm path. Run `expo prebuild` again so `plugins/with-short-cmake-path.ts` puts a short `buildStagingDirectory` under the user home into `android/build.gradle`. Never edit `node_modules`.                                                                                                         |
 | The log says `Default FirebaseApp is not initialized`          | No `google-services.json` was set at build time. Follow Push notifications above, then build again.                                                                                                                                                                                                                                              |
 | The strip says Offline although the network works              | `/health` did not answer 200 within 5 seconds. Open `EXPO_PUBLIC_API_BASE_URL/health` from the device (the emulator reaches the host at `10.0.2.2`), and check the API is running.                                                                                                                                                               |
-| The menu has no Dispense                                       | The server refused the read of production orders: the plan lacks production, or the person lacks `production.order.view`.                                                                                                                                                                                                                        |
+| The menu has no Dispense or Pack                               | The server refused the read of production orders: the plan lacks production, or the person lacks `production.order.view`.                                                                                                                                                                                                                        |
 | Dispense says "The answer did not arrive"                      | The dispensing may be saved or not. Press Dispense again: the same `commandId` is sent, so it is never posted twice. Nothing else can be scanned until it is answered.                                                                                                                                                                           |
+| Pack says "is blocked or damaged" or "is on hold"              | None of the lot is available stock. Quality releases a lot on hold; blocked stock is changed on the stock screens.                                                                                                                                                                                                                               |
+| Pack says the loss is not known                                | The recipe compares by a value the lot does not carry, the one the message names. Record it on the lot.                                                                                                                                                                                                                                          |
 | Putaway says "Your branch date is not set"                     | The working context has no `businessDate`: the person has no branch. Set the branch on the person in the web app; the device date is never used.                                                                                                                                                                                                 |
 | Putaway says "Nothing matches F-B07-03" for a bin              | The bin label holds only the bin code. The server finds a place by its full path, so the label must hold it (`Fabric store/F-B07-03`). Reprint the label.                                                                                                                                                                                        |
 | Putaway says "The result of the put-away is not known"         | The send got no usable answer (no network, a 500, or a reply that broke the contract). Confirm again: the same `commandId` is sent, so a put-away that did land is not done twice. The bin cannot change until it is answered.                                                                                                                   |

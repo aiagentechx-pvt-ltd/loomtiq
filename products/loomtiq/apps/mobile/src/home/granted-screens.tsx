@@ -29,6 +29,12 @@ export function GrantedScreens({ open }: { open: (route: AppRoute) => void }) {
     };
   }, [api]);
   return seesOrders ? (
-    <FieldButton labelKey="production.dispense.title" onPress={() => open({ name: 'dispense' })} />
+    <>
+      <FieldButton
+        labelKey="production.dispense.title"
+        onPress={() => open({ name: 'dispense' })}
+      />
+      <FieldButton labelKey="production.pack.title" onPress={() => open({ name: 'packOutput' })} />
+    </>
   ) : null;
 }
