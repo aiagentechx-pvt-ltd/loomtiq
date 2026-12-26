@@ -1,4 +1,4 @@
-import type { gateCommandErrors } from '@loomtiq/contracts';
+import type { gateCommandErrors, gateStopErrors } from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -11,7 +11,13 @@ type GateRefusalCode =
   | typeof gateCommandErrors.expectedReceiptNotSubmitted
   | typeof gateCommandErrors.expectedReceiptOnSite
   | typeof gateCommandErrors.gateVisitNotFound
-  | typeof gateCommandErrors.gateVisitAlreadyOut;
+  | typeof gateCommandErrors.gateVisitAlreadyOut
+  | typeof gateStopErrors.expectedReceiptHeld
+  | typeof gateStopErrors.gateStopNotFound
+  | typeof gateStopErrors.gateStopNotHeld
+  | typeof gateStopErrors.stopReasonUnknown
+  | typeof gateStopErrors.stopNoteRequired
+  | typeof gateStopErrors.gateStopEditRequired;
 
 /** The status each refusal travels with. The body carries the gate code, not this one. */
 const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
@@ -20,6 +26,12 @@ const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
   expected_receipt_on_site: WriteErrorCode.inUse,
   gate_visit_not_found: WriteErrorCode.notFound,
   gate_visit_already_out: WriteErrorCode.conflict,
+  expected_receipt_held: WriteErrorCode.inUse,
+  gate_stop_not_found: WriteErrorCode.notFound,
+  gate_stop_not_held: WriteErrorCode.conflict,
+  stop_reason_unknown: WriteErrorCode.invalid,
+  stop_note_required: WriteErrorCode.invalid,
+  gate_stop_edit_required: WriteErrorCode.invalid,
 };
 
 /**
