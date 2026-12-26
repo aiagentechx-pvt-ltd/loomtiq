@@ -87,7 +87,8 @@ export function lineLimits(line: Omit<JudgedLine, 'dispensed' | 'lineNumber'>): 
   };
 }
 
-function judgeStock(stock: StockToDispense, today: string): DispensingRefusal | null {
+/** Why this stock may not be used at all, or null. */
+export function judgeStock(stock: StockToDispense, today: string): DispensingRefusal | null {
   const { status, expiresOn } = stock;
   const lot = stock.lotCode ?? 'stock without a lot';
   if (status !== 'available') {

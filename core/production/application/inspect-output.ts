@@ -5,6 +5,7 @@ import { inspectionGroups, totalWith } from '../domain';
 import type { OrderOutputRow, OrderRow } from '../infra/order-repository';
 import { ORDER_DOCUMENT_TYPE } from './held-order';
 import type { LotOfOutput, ProductionPorts, UninspectedStock } from './ports';
+import { storedId } from './recipe-content';
 import { RefusalAtFields, refuseField, requirePort } from './refusal';
 
 /** The type of a place where stock waits for its inspection. */
@@ -50,13 +51,13 @@ export async function assertCanBeInspected(
   if (withoutLot !== undefined) {
     refuseField(
       withoutLot.lotField,
-      'This output must be inspected first, and an inspection is of a lot. Name its lot.',
+      'This output must be inspected first, and an inspection is of a lot. Name its lot, or have the item tracked by lot.',
     );
   }
-  const placeIds = [...new Set(lines.map(({ toLocationId }) => toLocationId))];
+  const placeIds = [...new Set(lines.map(({ toLocationId }) => storedId(toLocationId)))];
   const places = await requirePort(ports.lookupPlaces, 'lookupPlaces')(tx, placeIds);
   const refused = lines.find(
-    ({ toLocationId }) => places.get(toLocationId)?.locationType !== QUALITY_PLACE,
+    ({ toLocationId }) => places.get(storedId(toLocationId))?.locationType !== QUALITY_PLACE,
   );
   if (refused !== undefined) {
     refuseField(
@@ -197,6 +198,14 @@ function requestFor(
   };
 }
 
+/** Quality judges all the stock of a request together, so its refusal is shown at every line of it. */
+function refusalOnLines(refused: WriteError, group: StockGroup): RefusalAtFields {
+  const { fields: problems = [refused] } = refused;
+  const lines = [...new Set(group.map(({ line }) => line.field))];
+  const fields = lines.flatMap((field) => problems.map(({ message }) => ({ field, message })));
+  return new RefusalAtFields(refused, fields);
+}
+
 /**
  * Opens the inspections of the output that was just posted on hold, and of what is still held of the
  * same lots after an adjustment (ADR-0039 D6). Gives the ids of the requests. A request names the
@@ -220,8 +229,7 @@ export async function openInspections(
     const command = requestFor(group, order, input.commandId);
     const opened = open({ executeNested, branchId, companyId, command });
     const { requestId } = await opened.catch((error: unknown) => {
-      const fields = [...new Set(group.map(({ line }) => line.field))];
-      throw error instanceof WriteError ? new RefusalAtFields(error, fields) : error;
+      throw error instanceof WriteError ? refusalOnLines(error, group) : error;
     });
     requestIds.push(requestId);
   }
