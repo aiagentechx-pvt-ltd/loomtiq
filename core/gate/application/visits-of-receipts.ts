@@ -21,13 +21,13 @@ function byGateIn(visit: GateVisitOfReceipt, other: GateVisitOfReceipt): number 
 }
 
 /** The expected receipts each visit brings, by visit id. */
-function receiptsByVisit(links: readonly VisitLinkRow[]): Map<string, Set<string>> {
-  const receiptsOfVisit = new Map<string, Set<string>>();
+function groupReceiptIdsByVisit(links: readonly VisitLinkRow[]): Map<string, Set<string>> {
+  const receiptIdsByVisit = new Map<string, Set<string>>();
   for (const link of links) {
-    const receiptIds = receiptsOfVisit.get(link.gateVisitId) ?? new Set<string>();
-    receiptsOfVisit.set(link.gateVisitId, receiptIds.add(link.visitReceiptId));
+    const receiptIds = receiptIdsByVisit.get(link.gateVisitId) ?? new Set<string>();
+    receiptIdsByVisit.set(link.gateVisitId, receiptIds.add(link.visitReceiptId));
   }
-  return receiptsOfVisit;
+  return receiptIdsByVisit;
 }
 
 /**
@@ -42,24 +42,24 @@ export async function findGateVisitsOfReceipts(
     return new Map();
   }
   const links = await findVisitLinks(tx, expectedReceiptIds);
-  const receiptsOfVisit = receiptsByVisit(links);
-  const visitsOfReceipt = new Map<string, GateVisitOfReceipt[]>();
+  const receiptIdsByVisit = groupReceiptIdsByVisit(links);
+  const visitsByReceipt = new Map<string, GateVisitOfReceipt[]>();
   for (const link of links) {
     // A visit has one row for each receipt it brings: the asked receipt's own row stands for it.
     if (link.visitReceiptId !== link.wantedReceiptId) {
       continue;
     }
-    const visits = visitsOfReceipt.get(link.wantedReceiptId) ?? [];
+    const visits = visitsByReceipt.get(link.wantedReceiptId) ?? [];
     visits.push({
       gateVisitId: link.gateVisitId,
       gateInAt: link.gateInAt,
       gateOutAt: link.gateOutAt,
-      expectedReceiptIds: [...(receiptsOfVisit.get(link.gateVisitId) ?? [])],
+      expectedReceiptIds: [...(receiptIdsByVisit.get(link.gateVisitId) ?? [])],
     });
-    visitsOfReceipt.set(link.wantedReceiptId, visits);
+    visitsByReceipt.set(link.wantedReceiptId, visits);
   }
-  for (const visits of visitsOfReceipt.values()) {
+  for (const visits of visitsByReceipt.values()) {
     visits.sort(byGateIn);
   }
-  return visitsOfReceipt;
+  return visitsByReceipt;
 }

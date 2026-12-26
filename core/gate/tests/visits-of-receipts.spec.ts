@@ -42,6 +42,14 @@ describe('every gate visit of an expected receipt', () => {
     expect(visits?.map((visit) => visit.gateVisitId)).toEqual([firstVisit, secondVisit]);
   });
 
+  it('#2007 TC3 lists the smaller visit id first when two gate-ins share an instant', async () => {
+    vi.mocked(findVisitLinks).mockResolvedValue([link({ gateVisitId: secondVisit }), link({})]);
+
+    const visits = (await findGateVisitsOfReceipts(noDatabase, [receiptA])).get(receiptA);
+
+    expect(visits?.map((visit) => visit.gateVisitId)).toEqual([firstVisit, secondVisit]);
+  });
+
   it('#2007 TC2 lists a visit once for each asked receipt, with every receipt it brings', async () => {
     vi.mocked(findVisitLinks).mockResolvedValue([
       link({ visitReceiptId: receiptB }),
