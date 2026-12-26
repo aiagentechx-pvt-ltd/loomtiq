@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { AllocationBoardPage, AllocationBoardQuery, StockSummary } from '@loomtiq/contracts';
+import type {
+  AllocationBoardPage,
+  AllocationBoardQuery,
+  NearlyFullPlaces,
+  StockSummary,
+} from '@loomtiq/contracts';
 import { MemoryInventoryReadApi } from './memory-inventory-read-api';
 import { MemoryMaterialRequestApi } from './memory-material-request-api';
 import { MemoryStockCountApi } from './memory-stock-count-api';
@@ -24,6 +29,20 @@ class HeldStockRequestApi extends MemoryMaterialRequestApi {
       ...page,
       rows: page.rows.map((row, index) => (index === 0 ? { ...row, allocated: row.need } : row)),
     };
+  }
+}
+
+/** The sample with four places that fill up, three of them named. */
+class FillingUpApi extends MemoryInventoryReadApi {
+  override nearlyFullPlaces(): Promise<NearlyFullPlaces> {
+    const places = ['A-01', 'A-02', 'B-01', 'B-04'].map((code, index) => ({
+      id: `0199b2a0-7c31-7abc-8def-33000000000${index}`,
+      code,
+      path: `Main warehouse/${code}`,
+      used: 20 - index,
+      capacityUnits: 20,
+    }));
+    return Promise.resolve({ nearlyFullPercent: 85, placeCount: places.length, places });
   }
 }
 
@@ -87,9 +106,10 @@ export const NoAccess: Story = {
   args: { personName: 'Sam Lee', onOpenPutAway: () => {} },
 };
 
-/** The samples hold pallets on quality hold and a count in review: two alerts, each with its action. */
+/** Pallets on quality hold and a count in review, each with its action, and places that fill up. */
 export const WatchOut: Story = {
   args: {
+    api: new FillingUpApi(),
     personName: 'Sam Lee',
     counts: new MemoryStockCountApi(),
     onOpenPutAway: () => {},

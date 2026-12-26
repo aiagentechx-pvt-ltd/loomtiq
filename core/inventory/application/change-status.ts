@@ -5,7 +5,7 @@ import {
   type ChangeStatusCommand,
   type MovementResult,
 } from '@loomtiq/contracts';
-import type { CommandDefinition } from '@loomtiq/write';
+import type { AuditedRow, CommandDefinition } from '@loomtiq/write';
 import { statusChangeSave } from '../domain/permissions';
 import { refuse } from './line-support';
 import type { InventoryPorts } from './ports';
@@ -22,6 +22,25 @@ export interface ChangeStatusFactoryInput {
    * the same transaction, so its release cannot be read back yet. Never from a body.
    */
   readonly releaseAlreadyDecided?: true;
+}
+
+/** The audited row of a posted status change, of stock lines or of whole handling units. */
+export function statusChangeAudit(
+  posted: Pick<MovementResult, 'movementId' | 'lineIds'>,
+  branchId: string,
+  reasonCode: string,
+): AuditedRow {
+  return {
+    entity: 'movement',
+    entityId: posted.movementId,
+    action: 'insert',
+    branchId,
+    fields: [
+      { field: 'movement_type', after: 'status_change' },
+      { field: 'line_count', after: posted.lineIds.length },
+      { field: 'reason_code', after: reasonCode },
+    ],
+  };
 }
 
 /** Moves stock between statuses in place. Stock leaves "awaiting_qc" only with a disposition id that quality confirms releases it. */
@@ -42,19 +61,7 @@ export function changeStatusCommand(
       const result = await postStatusChange(session, factory);
       return {
         result,
-        auditedRows: [
-          {
-            entity: 'movement',
-            entityId: result.movementId,
-            action: 'insert',
-            branchId: factory.branchId,
-            fields: [
-              { field: 'movement_type', after: 'status_change' },
-              { field: 'line_count', after: result.lineIds.length },
-              { field: 'reason_code', after: session.input.reasonCode },
-            ],
-          },
-        ],
+        auditedRows: [statusChangeAudit(result, factory.branchId, session.input.reasonCode)],
       };
     },
   };

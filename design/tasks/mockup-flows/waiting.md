@@ -2,7 +2,7 @@
 
 These parts are not ready to build. Each says what it waits for. The plan is [here](../../mockup-flows-plan.md).
 
-The texts for W4, W19 and W20 are proposed in PR 1733. RBP writes their tasks after the owner's answer, and none is opened from this plan. For them and for the open decisions (W21, W22, W23), this page lists only what the text must answer. The other parts have an outline of tests, which the ready tasks refine once the decision is made.
+W4, W19, W20 and W22 are decided (PR 1733 and ADR-0031's amendment, accepted on 26 Dec 2026) and point to their tasks. For the other open decisions (W21, W23) this page lists only what the text must answer. The other parts have an outline of tests, which the ready tasks will take.
 
 ## W1: Approvals: one inbox and one rule set for documents that need a second person
 
@@ -54,17 +54,8 @@ Acceptance tests, in outline:
 
 ## W4: A vehicle held or turned away at the gate, dock doors and slots
 
-- **Tag:** Phase 1. **Covers:** GRN-Gate "Reject vehicle" and "Dock", GRN-Inbound "Dock schedule", GRN-Receiving, MOB-GatePass "Hold" and "Reject"; P03, P04, gate G1.
-- **Waits for:** The owner's answer to the amendment of ADR-0025 proposed in PR 1733. Today it says "Reject vehicle and dock assignment stay later work", and a gate visit changes once, at gate-out.
-- **Gives, once decided:** the vehicles that wait, on the gate page and on the handheld; the dock schedule of the inbound board.
-
-What it must answer:
-
-1. Is a vehicle that may not enter a gate visit, or a record of its own that never becomes one?
-2. Who may hold, let in and turn away, and is a reason always needed?
-3. What happens to the expected receipt of a vehicle that is turned away?
-4. Is a dock door master data of the branch, and is it chosen at the gate, before, or both?
-5. Can one door have two deliveries at the same time, and who may change a booked slot?
+- **Decided:** ADR-0025, amendment of 25 Dec 2026 (G1 to G6), accepted by the owner on 26 Dec 2026.
+- **Tasks:** GS1 to GS47 in [w4-gate.md](w4-gate.md). G1 to G5 and G6 with the dock schedule are Phase 1; the handheld tasks GS46 and GS47 are Mockup.
 
 ## W5: Move tasks for forklift drivers, with priority
 
@@ -274,34 +265,13 @@ Acceptance tests, in outline:
 
 ## W19: Sampling, further inspection and photos on a defect
 
-- **Tag:** Phase 1. **Covers:** INS-FourPoint, TAB-FourPoint, INS-Decision "Hold and inspect more", INS-Standards sampling, INS-Worklist "Trims AQL", MOB-Receive "sampling"; P07, P11, P11a.
-- **Waits for:** The owner's answer to the amendment of ADR-0026 proposed in PR 1733. The amendment of 21 Dec says "No sampling" for Phase 1 (D7), calls system-picked samples a later task that changes how a request is created (D2), and lets an inspection change state once (D3).
-- **Gives, once decided:** the sampling parts of the standards page (QA9), the sample in the unit picker and on the decision page, "Hold and inspect more", the photo of a defect; the defects along the roll (a drawing in the kit first, then the 4-point page), which Q13 of 21 Dec leaves out and S8 of the proposed text brings in.
-
-What it must answer:
-
-1. Where does a sampling plan live: the pack only, or also a setting of the branch?
-2. When are the units chosen, and is the choice stored with the request?
-3. Is a package that receiving flagged always in the sample? This is one customer's rule, so it is a setting and off by default.
-4. May an inspector take a chosen unit out, and with what reason?
-5. Are more units a second inspection of the same request, a new request, or a second round? An inspection that is finished does not open again today.
-6. Which result counts for the lot when there are two?
-7. Can accept and reject numbers follow the lot size (the method itself is QA1)?
-8. Does a photo belong to a defect or to a unit, who may see it, and how long is it kept?
+- **Decided:** ADR-0026, amendment of 25 Dec 2026 (S1 to S8), accepted by the owner on 26 Dec 2026.
+- **Tasks:** QS1 to QS43 in [w19-sampling.md](w19-sampling.md). They replace QA7 and QA8, which were removed from lane C.
 
 ## W20: A delivery received in parts, and the inbound figures that measure it
 
-- **Tag:** Phase 1, and Next for the supplier figures. **Covers:** GRN-Confirm "Partial GRN", GRN-MIS; P05a.
-- **Waits for:** The owner's answer to the amendment of ADR-0025 on receipts in parts, proposed in PR 1733. ADR-0025 assumes one goods receipt for an expected receipt, and `newestReceipt` in `core/purchasing/domain/inbound-stage.ts` treats any confirmed receipt as final. The button "Approve and confirm" is W1.
-- **Gives, once decided:** "Partial GRN" on the review page; the GRN-MIS page with its contract, three separate reads (time per stage; packages per day and discrepancies by reason; figures per supplier), the screen and its web page.
-
-What it must answer:
-
-1. Can an expected receipt have more than one confirmed goods receipt, or does the rest become a new expected receipt?
-2. Which stage does the delivery have between the two?
-3. Are the missing packages still expected, and until when? Who closes them?
-4. Against what is a tolerance judged: each part or the whole?
-5. For the figures: which receipt counts for "on time", "in full" and the time per stage?
+- **Decided:** ADR-0025, amendment of 25 Dec 2026 (R1 to R9), accepted by the owner on 26 Dec 2026.
+- **Tasks:** RP1 to RP37 in [w20-parts.md](w20-parts.md). The supplier figures (on time, in full) wait for the GRN-MIS reads, which define them as the amendment's R7 says.
 
 ## W21: Request material to the inspection place
 
@@ -316,13 +286,8 @@ What it must answer:
 
 ## W22: Prices on the supplier portal
 
-- **Tag:** Mockup. **Covers:** SUP-Home.
-- **Waits for:** **The owner's yes.** ADR-0031 D6 names the open orders, the upload and the gate pass, and no prices. The order page of GP8 to GP11 is built without them.
-- **Gives, once decided:** a price column on the supplier's order page.
-
-What must be answered:
-
-1. May a supplier see the price of its own order lines?
+- **Decided:** a supplier sees the price of its own order lines, read-only (ADR-0031, amendment of 26 Dec 2026).
+- **Tasks:** SP1 to SP3 in [w20-parts.md](w20-parts.md). GP8 to GP11 no longer leave prices out.
 
 ## W23: "Report issue" on the handheld lookup
 

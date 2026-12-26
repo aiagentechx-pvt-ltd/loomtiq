@@ -10,7 +10,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { ResolvedScope, VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { CommandSession } from '@loomtiq/write';
 import type { z } from 'zod';
-import type { PackageWeightRules } from '../domain';
+import type { PackageWeightRules, WordedReason } from '../domain';
 import type { ReceiptReleases } from '../domain/dock-to-stock';
 
 /** What another module's lookup returns for one id. */
@@ -138,6 +138,8 @@ export interface PurchasingPorts {
   ) => Promise<ReadonlyMap<string, boolean>>;
   /** The edition's package weight tolerance and reasons. Absent means "no tolerance: weighings are not checked". */
   readonly packageWeightRules?: () => PackageWeightRules;
+  /** The edition's reasons to flag a package while receiving. Absent means "none: a package cannot be flagged". */
+  readonly packageIssueReasons?: () => readonly WordedReason[];
   /**
    * What quality decided on the lots of these goods receipts. A receipt with no inspection request is
    * left out. Absent means "not known": no dock-to-stock time is given, because stock may be on hold.
