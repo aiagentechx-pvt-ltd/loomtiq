@@ -127,6 +127,18 @@ pnpm exec nx run mobile:run-android
 
 The redirect scheme is `com.loomtiq.field`, the same custom scheme as `com.loomtiq.field:/oauth/callback`.
 
+## Dispense
+
+`src/dispense/dispense-screen.tsx` dispenses stock against a production order. It has no mockup yet and follows the put-away screen. The steps are pure state in `src/dispense/dispense-steps.ts`:
+
+1. **Scan the order.** The number is looked up with `GET /v1/production/orders?number=`; only a released or started order is taken.
+2. **Scan the lot**, a handling unit or an item label. The screen takes stock of an item that an open line still needs. When it lies in several places, or fits several lines, the operator picks one.
+3. **Enter the quantity** in the item's base unit. A GS1 label with a net weight in kilograms (identifiers 3100 to 3105) fills it in for an item kept in kilograms.
+
+The send is one `POST /v1/production/orders/dispense`. The server judges the limits, the expiry and the hold, and the screen shows its sentence. After a send with no answer only the same command, with the same `commandId`, can be sent again. It is kept for the person outside the screen (`src/dispense/unanswered-dispensing.ts`), so Back or an idle sign-out does not lose it; closing the app does.
+
+The home follows its mockup and has no button for it. The home's menu offers it to a person whom the server lets see production orders (`src/home/granted-screens.tsx`, asked when the menu is opened). Dispensing itself needs `production.dispensing.save` and `inventory.stock.view` as well.
+
 ## Receive
 
 `src/receive/delivery-picker.tsx` draws the first step of Receive: the deliveries being unloaded. It reads `GET /v1/purchasing/inbound-board?stage=unloading` at the largest page size the contract allows and follows `nextPageToken` until it is null, so every unloading delivery is listed. The person needs the permission `purchasing.expected-receipt.view`; without it the card says "You may not see deliveries".
@@ -234,6 +246,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Scan outcome        | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                                            |
 | Turned-off slot     | A mockup element drawn muted and not pressable, with the reason it is off.                                                                                                     |
 | Lookup card         | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                                                |
+| Open line           | A line of a production order that still takes a dispensing: not finished, and not the bulk that packing uses up.                                                               |
 | Put-away step       | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                                           |
 | Delivery picker     | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                                              |
 | Pallet in hand      | The pallet a scanned package is recorded on: its code and type, kept by the screen until it is closed, put down or found closed by the server.                                 |
@@ -282,3 +295,5 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | "Too many sign-ins at once"                                      | More than three sign-ins started on this device in 10 seconds, or more from the site's network address than the policy allows (30 unless changed), or more than 200 sign-ins and refreshes behind that address in a minute, which the policy value does not change. The keys work again after the time the service names.                        |
 | Put on hold says "The result of the hold is not known"           | As for a put-away: Confirm again, and the same `commandId` goes. The reason cannot change until it is answered. When the card already says On hold, the hold was saved.                                                                                                                                                                          |
 | Put on hold cannot be confirmed because of the branch date       | As for Putaway above: the date is not set, or it could not be read.                                                                                                                                                                                                                                                                              |
+| The menu has no Dispense                                         | The server refused the read of production orders: the plan lacks production, or the person lacks `production.order.view`.                                                                                                                                                                                                                        |
+| Dispense says "The answer did not arrive"                        | The dispensing may be saved or not. Press Dispense again: the same `commandId` is sent, so it is never posted twice. Nothing else can be scanned until it is answered.                                                                                                                                                                           |

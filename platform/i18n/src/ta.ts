@@ -1,5 +1,6 @@
 import type { Catalogue } from './catalogue';
 import { taPackageFlag } from './ta-package-flag';
+import { taProduction } from './ta-production';
 
 /** Tamil, machine-drafted. Needs native review before go-live. */
 export const ta: Catalogue = {
@@ -379,4 +380,5 @@ export const ta: Catalogue = {
   'floor.step.done': 'முடிந்தது',
   'floor.step.current': 'இப்போது',
   'floor.step.waiting': 'காத்திருக்கிறது',
+  ...taProduction,
 };
