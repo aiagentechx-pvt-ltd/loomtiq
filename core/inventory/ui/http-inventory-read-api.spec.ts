@@ -6,6 +6,7 @@ import {
   type LedgerPage,
   type MovementPage,
   type MovementView,
+  type NearlyFullPlaces,
   type PickOrder,
   type PlaceRack,
   type PutAwayQueuePage,
@@ -330,6 +331,24 @@ describe('http inventory read api', () => {
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
       inventoryReadPaths.placeRack.replace('{locationId}', sampleId),
     ]);
+  });
+
+  it('#1774 TC1 reads the nearly full places, and TC3 a failed read throws', async () => {
+    const places: NearlyFullPlaces = {
+      nearlyFullPercent: 85,
+      placeCount: 1,
+      places: [{ id: sampleId, code: 'A-01', path: 'MAIN/A-01', used: 9, capacityUnits: 10 }],
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope(places)));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    const api = httpInventoryReadApi(fetchImpl);
+
+    expect(await api.nearlyFullPlaces()).toEqual(places);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/inventory/nearly-full-places');
+    await expect(api.nearlyFullPlaces()).rejects.toThrow(
+      'The nearly full places could not be loaded.',
+    );
   });
 
   it('#1767 TC1 looks a scanned code up as sent', async () => {

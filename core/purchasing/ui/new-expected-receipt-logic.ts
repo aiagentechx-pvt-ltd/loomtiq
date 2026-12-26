@@ -81,7 +81,7 @@ export function quantityProblemsOf(
   );
 }
 
-function nullIfBlank(text: string): string | null {
+export function nullIfBlank(text: string): string | null {
   return text.trim() === '' ? null : text.trim();
 }
 

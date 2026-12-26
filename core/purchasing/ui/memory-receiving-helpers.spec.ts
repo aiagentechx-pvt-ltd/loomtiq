@@ -41,6 +41,7 @@ async function saveCountOf103(discrepancies: DiscrepancyDraft[]) {
     invalidQuantity: 'Enter a valid counted quantity.',
     expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
     photoFileIds: [],
+    note: { text: '', error: null },
   });
   if ('error' in command) throw new Error(command.error);
   const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });

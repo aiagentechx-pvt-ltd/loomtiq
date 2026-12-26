@@ -10,6 +10,18 @@ A minor version: only new keys.
 - Quality: the inspection standard `decorative_batch`, one sample for each batch. It judges seven properties and writes each figure to the lot: viscosity (a rotational viscometer, not the Krebs units of ASTM D562), density (ISO 2811), colour difference (ASTM D2244), gloss (ASTM D523), fineness of grind (ASTM D1210), solids (ISO 3251) and VOC (ISO 11890). **The limits are invented demo values, not a client's.** Change them in this pack before a client uses it: a tenant cannot set them yet.
 - Production: three reasons for a line beyond the recipe: adjustment after a failed test, rework, shortfall. They are examples until a client confirms them.
 
+## 0.6.0
+
+- Inventory: a place counts as nearly full when 85 percent of its capacity is in use. The share is the example of the approved screen design, for the client to confirm.
+
+## 0.5.0
+
+- Inventory: five reasons to put stock on hold: the container is damaged, the container leaks, a question about the label, stored too warm or too cold, a question to the supplier. They are examples for the client to confirm.
+
+## 0.4.0
+
+- Receiving: four reasons to flag one package of a goods receipt: damaged, leaking, no label, dented. They are examples until the client confirms them. A minor version: only new keys.
+
 ## 0.3.0
 
 - Inventory: new topic `stock-health`. Five age bands (up to 30, 90, 180 and 365 days, and over 365), stock counts as old after 180 days, and as idle after 90, 180 or 365 days without a movement, 90 first. All are examples until the client confirms them.
