@@ -20,7 +20,7 @@ import { pieces, releasePackedOrder } from './packed-order-fixture';
 import { decide, inspectionRequests, REQUEST_KEY, wiredToQuality } from './quality-fixture';
 import { colleague, items, refusalOf, requestBy } from './recipe-command-fixture';
 import { database } from './recipe-fixture';
-import { expectLotDate, putDown, stockAt, trackByLot } from './stock-fixture';
+import { expectLotDate, moveStock, putDown, stockAt, trackByLot } from './stock-fixture';
 
 const PACKER_KEYS = [
   'production.output.save',
@@ -561,5 +561,22 @@ describe('packing bulk that must be inspected', () => {
         lotValue: '800',
       },
     ]);
+  });
+
+  it('#1965 TC2 takes pieces of two packed lines at a place that held pieces have left again', async () => {
+    await setUp([items.packed.id]);
+    orderId = await releasePackedOrder(wired);
+    const stockKeyId = await makeBulk();
+    const filledAt = (toLocationId: string, count: string) =>
+      packed(stockKeyId, {
+        bulk: { stockKeyId, quantity: kilograms('50') },
+        pieces: [{ toLocationId, quantity: pieces(count) }],
+      });
+    await report(reportOf([filledAt(wired.qualityId, '100')]));
+    await moveStock(wired.qualityId, wired.otherQualityId);
+    await moveStock(wired.otherQualityId, wired.thirdQualityId);
+    const { otherQualityId } = wired;
+    await report(reportOf([filledAt(otherQualityId, '100'), filledAt(otherQualityId, '60')]));
+    expect(await inspectionRequests()).toMatchObject([{ lotValue: '100' }, { lotValue: '160' }]);
   });
 });
