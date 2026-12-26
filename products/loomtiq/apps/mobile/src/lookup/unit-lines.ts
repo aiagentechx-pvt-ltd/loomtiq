@@ -27,6 +27,14 @@ export function allStockOf({ contents, nestedContents }: HandlingUnitView): Stoc
   return [...contents, ...nestedContents];
 }
 
+/**
+ * Whether anything in the unit waits for quality. Its inspection request names the stock line, and
+ * a move makes a new line, so the decision would not find the stock.
+ */
+export function awaitsQuality(unit: HandlingUnitView): boolean {
+  return allStockOf(unit).some((line) => lineStatus(line) === 'quality_hold');
+}
+
 /** What a line is, apart from how much of it there is: item, variant and lot. */
 function identityOf({ item, variant, lot }: StockLine): string {
   return [item.id, variant?.id ?? '', lot?.id ?? ''].join('/');

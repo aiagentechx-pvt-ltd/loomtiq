@@ -3147,9 +3147,8 @@ export const en = {
   'purchasing.review.confirm.partial': 'Partial GRN',
   'purchasing.review.confirm.partialReason':
     'Not available yet: partial receipts and backorders are not set up.',
-  'purchasing.review.confirm.note': 'Note to supplier and approver',
-  'purchasing.review.confirm.noteReason':
-    'Not available yet: a receipt has nowhere to keep a note.',
+  'purchasing.review.note': 'Note',
+  'purchasing.review.noteTooLong': 'A note is at most {max} characters.',
   'purchasing.review.approval.title': 'Approval',
   'purchasing.review.approval.needed':
     'Needed because a line is beyond tolerance. Someone with the approve permission, other than the person who saved the draft, must confirm.',
@@ -3782,6 +3781,7 @@ export const en = {
   'purchasing.history.field.confirmed_on': 'Confirmed on',
   'purchasing.history.field.status': 'Status',
   'purchasing.history.field.line_count': 'Number of lines',
+  'purchasing.history.field.note': 'Note',
   'purchasing.history.field.number': 'Number',
   'purchasing.history.field.reason': 'Reason',
   'purchasing.history.field.movement_id': 'Stock movement',
@@ -4005,6 +4005,8 @@ export const en = {
   'floor.lookup.move.leavesParent': 'It is on {parent}. Moving it takes it off.',
   'floor.lookup.move.off.sending': 'Sending the move: wait for the answer',
   'floor.lookup.move.off.noPlace': 'This unit is empty, so it has no place to move from',
+  'floor.lookup.move.off.quality':
+    'It waits for quality. It can be moved after the inspection is decided',
   'floor.lookup.move.off.noBranchDate': 'Your branch date is not set, so nothing can be moved',
   'floor.lookup.hold.reason': 'Reason',
   'floor.lookup.hold.chooseReason': 'Choose why it is put on hold',

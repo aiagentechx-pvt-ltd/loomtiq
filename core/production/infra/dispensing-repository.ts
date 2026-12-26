@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { productionOrderDeviation, productionOrderDispensing } from './floor-schema';
-import type { OrderLineRow } from './order-repository';
+import type { OrderLineRow, OrderRow } from './order-repository';
 import { productionOrderLine } from './order-schema';
 
 export type DispensingRow = typeof productionOrderDispensing.$inferSelect;
@@ -61,7 +61,11 @@ type LineOfDispensing = Pick<OrderLineRow, 'id' | 'orderId' | 'branchId'>;
 type NewDispensing = Pick<
   DispensingRow,
   'stockKeyId' | 'lotId' | 'quantityValue' | 'quantityUnit' | 'movementId' | 'createdByName'
-> & { readonly line: LineOfDispensing };
+> & {
+  readonly line: LineOfDispensing;
+  /** The dispensing that this one undoes. */
+  readonly reversesId?: string;
+};
 
 /** Stores what one movement consumed for the lines of an order. The rows never change. */
 export async function insertDispensings(
@@ -78,6 +82,25 @@ export async function insertDispensings(
     return { ...stamped, ...dispensing, id: uuidv7(), branchId, orderId, orderLineId };
   });
   return tx.insert(productionOrderDispensing).values(rows).returning();
+}
+
+/** What one movement of an order consumed for its lines. */
+export function dispensingsOfMovement(
+  tx: AppDatabase,
+  { id: orderId, branchId }: Pick<OrderRow, 'id' | 'branchId'>,
+  movementId: string,
+): Promise<DispensingRow[]> {
+  return tx
+    .select()
+    .from(productionOrderDispensing)
+    .where(
+      and(
+        eq(productionOrderDispensing.branchId, branchId),
+        eq(productionOrderDispensing.orderId, orderId),
+        eq(productionOrderDispensing.movementId, movementId),
+      ),
+    )
+    .orderBy(asc(productionOrderDispensing.id));
 }
 
 type NewDeviation = Pick<

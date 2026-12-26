@@ -130,6 +130,7 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.lookup.move.leavesParent`                     |
 | bn, hi, ta, si                           | `floor.lookup.move.off.sending`                      |
 | bn, hi, ta, si                           | `floor.lookup.move.off.noPlace`                      |
+| bn, hi, ta, si                           | `floor.lookup.move.off.quality`                      |
 | bn, hi, ta, si                           | `floor.lookup.move.off.noBranchDate`                 |
 | bn, hi, ta, si                           | `floor.lookup.hold.reason`                           |
 | bn, hi, ta, si                           | `floor.lookup.hold.chooseReason`                     |

@@ -4,6 +4,7 @@ import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { holdOffReason, stockOffReason, useHoldReasons } from './hold-reasons';
 import type { UnitActions } from './unit-card';
+import { awaitsQuality } from './unit-lines';
 import type { SentHold } from './use-hold-unit';
 import type { SentMove } from './use-move-unit';
 import { useUnitStep, type SavedChange } from './use-unit-step';
@@ -21,6 +22,7 @@ export function useUnitActions(connection: Reachability, rereadCard: () => void)
 
   const moveOffReason = (unit: HandlingUnitView): MessageKey | undefined => {
     if (unit.location === null) return 'floor.lookup.move.off.noPlace';
+    if (awaitsQuality(unit)) return 'floor.lookup.move.off.quality';
     if (move.isForbidden) return 'floor.lookup.move.forbidden';
     return connection === 'offline' ? 'floor.off.needsNetwork' : undefined;
   };

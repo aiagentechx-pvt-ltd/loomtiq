@@ -173,6 +173,8 @@ export const bn: Catalogue = {
   'floor.lookup.move.leavesParent': 'এটি {parent}-এর উপর আছে। সরালে সেখান থেকে নামানো হবে।',
   'floor.lookup.move.off.sending': 'সরানো পাঠানো হচ্ছে: উত্তরের জন্য অপেক্ষা করুন',
   'floor.lookup.move.off.noPlace': 'এই ইউনিট খালি, তাই সরানোর মতো কোনো স্থান নেই',
+  'floor.lookup.move.off.quality':
+    'এটি গুণমান বিভাগের অপেক্ষায় আছে। পরিদর্শনের সিদ্ধান্তের পরে এটি সরানো যাবে',
   'floor.lookup.move.off.noBranchDate': 'আপনার ব্রাঞ্চের তারিখ ঠিক করা নেই, তাই কিছু সরানো যাবে না',
   'floor.lookup.hold.reason': 'কারণ',
   'floor.lookup.hold.chooseReason': 'কেন হোল্ডে রাখছেন তা বেছে নিন',

@@ -7,6 +7,7 @@ import {
 import { type CommandSession } from '@loomtiq/write';
 import { z } from 'zod';
 import { locationTypeSchema } from '../domain/location-type';
+import { AWAITING_QC } from '../domain/receipt-status';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ownerKindSchema } from '../domain/stock-key';
 import { findKeysMovedByDisposition } from '../infra/ledger-queries';
@@ -23,14 +24,25 @@ import {
   refuseTooManyDecimals,
   refuseWith,
 } from './line-support';
-import { finishMoveLines, moveBalances, storeMoveLedger, type MoveLineDraft } from './move-stock';
+import {
+  finishMoveLines,
+  moveBalances,
+  storeMoveLedger,
+  type LedgerMovementFields,
+  type MoveLineDraft,
+  type MoveSession,
+  type PreparedMove,
+  type StoredMovement,
+} from './move-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 type StatusLine = ChangeStatusCommand['lines'][number];
 
+/** What a status change turns stock into. */
+export type StatusTarget = Pick<StatusLine, 'toStatus' | 'toStatusReason'>;
+
 const STATUS_CHANGE_KEY = 'status_change';
-const AWAITING_QC = 'awaiting_qc';
 
 export interface StatusChangeContext {
   readonly branchId: string;
@@ -50,7 +62,7 @@ function statusChangeType(): MovementType {
 }
 
 /** The dimensions that identify a stock key, with the new status in place of the old. */
-export function dimensionsWithStatus(key: StockKeyRecord, line: StatusLine) {
+export function dimensionsWithStatus(key: StockKeyRecord, line: StatusTarget) {
   return {
     branchId: key.branchId,
     itemId: key.itemId,
@@ -120,6 +132,30 @@ async function refuseUnconfirmedReleases(
   }
 }
 
+/** Refuses a change the movement type does not allow for this stock, at this place, or without a reason. */
+export function refuseDisallowedStatusChange(
+  { key, place }: Pick<ReturnType<PostingLookups['stockKeyWithPlace']>, 'key' | 'place'>,
+  change: {
+    readonly toStatus: StatusLine['toStatus'];
+    readonly reasonCode: string;
+    readonly field: string;
+  },
+): void {
+  const at = {
+    locationId: place.id,
+    locationType: locationTypeSchema.parse(place.locationType),
+  };
+  const [problem] = checkMovementLine(statusChangeType(), {
+    from: { ...at, status: z.enum(stockStatuses).parse(key.status) },
+    to: { ...at, status: change.toStatus },
+    reasonCode: change.reasonCode,
+    sourceDocumentType: null,
+  });
+  if (problem) {
+    refuse(change.field, problem.problem, problem.value);
+  }
+}
+
 function prepareChange(
   session: CommandSession<ChangeStatusCommand>,
   context: StatusChangeContext,
@@ -133,19 +169,10 @@ function prepareChange(
     stockKeyId: line.stockKeyId,
     field,
   });
-  const placed_at = {
-    locationId: place.id,
-    locationType: locationTypeSchema.parse(place.locationType),
-  };
-  const [problem] = checkMovementLine(statusChangeType(), {
-    from: { ...placed_at, status: z.enum(stockStatuses).parse(key.status) },
-    to: { ...placed_at, status: line.toStatus },
-    reasonCode: input.reasonCode,
-    sourceDocumentType: null,
-  });
-  if (problem) {
-    return refuse(`${field}.toStatus`, problem.problem, problem.value);
-  }
+  refuseDisallowedStatusChange(
+    { key, place },
+    { toStatus: line.toStatus, reasonCode: input.reasonCode, field: `${field}.toStatus` },
+  );
   if (key.statusReason === AWAITING_QC && input.dispositionId === null) {
     return refuseWith(
       inventoryCommandErrors.dispositionRequired,
@@ -165,6 +192,33 @@ function prepareChange(
     fromStockKeyId: key.id,
     toDimensions: dimensionsWithStatus(key, line),
   };
+}
+
+/** Moves balances and writes the ledger of a status change, of stock lines or of whole units. */
+export async function storeStatusChange(
+  session: MoveSession,
+  change: {
+    readonly branchId: string;
+    readonly prepared: readonly PreparedMove[];
+    readonly fields: Pick<
+      LedgerMovementFields,
+      'commandId' | 'businessDate' | 'reasonCode' | 'note' | 'dispositionId'
+    >;
+  },
+): Promise<StoredMovement> {
+  const { branchId, prepared, fields } = change;
+  await moveBalances(session, branchId, prepared);
+  return storeMoveLedger(session, {
+    branchId,
+    prepared,
+    fields: {
+      ...fields,
+      movementType: STATUS_CHANGE_KEY,
+      sourceDocumentType: null,
+      sourceDocumentId: null,
+      sourceDocumentCode: null,
+    },
+  });
 }
 
 /**
@@ -209,24 +263,14 @@ export async function postStatusChange(
     })),
     context.ports.trackingDefinitions().handlingUnitTypes,
   );
-  await moveBalances(session, context.branchId, prepared);
-  const stored = await storeMoveLedger(session, {
+  const { commandId, businessDate, reasonCode, note, dispositionId } = session.input;
+  const stored = await storeStatusChange(session, {
     branchId: context.branchId,
     prepared,
-    fields: {
-      movementType: STATUS_CHANGE_KEY,
-      commandId: session.input.commandId,
-      businessDate: session.input.businessDate,
-      reasonCode: session.input.reasonCode,
-      note: session.input.note ?? null,
-      dispositionId: session.input.dispositionId,
-      sourceDocumentType: null,
-      sourceDocumentId: null,
-      sourceDocumentCode: null,
-    },
+    fields: { commandId, businessDate, reasonCode, note: note ?? null, dispositionId },
   });
   return {
-    commandId: session.input.commandId,
+    commandId,
     movementId: stored.movementId,
     lineIds: stored.lineIds,
   };
