@@ -2847,6 +2847,7 @@ export const en = {
   'purchasing.stage.expected': 'Expected',
   'purchasing.stage.unloading': 'Unloading',
   'purchasing.stage.in_review': 'In review',
+  'purchasing.stage.part_received': 'Part received',
   'purchasing.stage.confirmed': 'Confirmed',
   'purchasing.column.expectedReceipt': 'Expected receipt',
   'purchasing.column.supplier': 'Supplier',
@@ -2950,6 +2951,8 @@ export const en = {
   'purchasing.error.draft_already_open':
     'This delivery is already being received. Reload to continue it.',
   'purchasing.error.gross_below_net': 'The gross weight is less than the net weight.',
+  'purchasing.error.keep_open_beyond_shortage': 'More is kept open than is missing on this line.',
+  'purchasing.error.nothing_still_expected': 'Nothing is still expected on this expected receipt.',
   'purchasing.importFile.choose': 'Choose file',
   'purchasing.importMissing.unitPrice': 'Rows without a unit price: {count}',
   'purchasing.importMissing.currency':

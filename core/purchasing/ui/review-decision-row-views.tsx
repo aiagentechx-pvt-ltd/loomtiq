@@ -26,12 +26,12 @@ const columns = [
   { word: 'purchasing.review.decisions.column.decision', numeric: false },
 ] as const satisfies readonly { word: MessageKey; numeric: boolean }[];
 
-const decisionWords = {
-  claim: 'purchasing.review.decision.claim',
-  accept: 'purchasing.review.decision.accept',
-  inspect: 'purchasing.review.decision.inspect',
-  return: 'purchasing.review.decision.return',
-} as const satisfies Record<DiscrepancyDisposition, MessageKey>;
+const decisionWords = new Map<string, MessageKey>([
+  ['claim', 'purchasing.review.decision.claim'],
+  ['accept', 'purchasing.review.decision.accept'],
+  ['inspect', 'purchasing.review.decision.inspect'],
+  ['return', 'purchasing.review.decision.return'],
+]);
 
 const kindWords = {
   short: 'purchasing.receiving.kind.short',
@@ -50,7 +50,10 @@ function varianceText(variance: Quantity): string {
 }
 
 export function decisionOptions(choices: readonly DiscrepancyDisposition[], t: Translate) {
-  return choices.map((value) => ({ value, label: t(decisionWords[value]) }));
+  return choices.map((value) => {
+    const word = decisionWords.get(value);
+    return { value, label: word === undefined ? value : t(word) };
+  });
 }
 
 /**

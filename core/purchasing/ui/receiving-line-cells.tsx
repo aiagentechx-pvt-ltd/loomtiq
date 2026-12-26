@@ -38,12 +38,18 @@ const kindWords = {
   wrong_item: 'purchasing.receiving.kind.wrong_item',
 } as const satisfies Record<ReceivingLineState['discrepancies'][number]['kind'], MessageKey>;
 
-const dispositionWords = {
-  accept: 'purchasing.receiving.disposition.accept',
-  return: 'purchasing.receiving.disposition.return',
-  claim: 'purchasing.receiving.disposition.claim',
-  inspect: 'purchasing.receiving.disposition.inspect',
-} as const satisfies Record<ReceivingLineState['discrepancies'][number]['disposition'], MessageKey>;
+const dispositionWords = new Map<string, MessageKey>([
+  ['accept', 'purchasing.receiving.disposition.accept'],
+  ['return', 'purchasing.receiving.disposition.return'],
+  ['claim', 'purchasing.receiving.disposition.claim'],
+  ['inspect', 'purchasing.receiving.disposition.inspect'],
+]);
+
+/** The word of a decision, or its key when a newer server sends one this screen has no word for. */
+export function dispositionText(disposition: string, t: Translate): string {
+  const word = dispositionWords.get(disposition);
+  return word === undefined ? disposition : t(word);
+}
 
 export function PoLineCell({ line }: { line: ReceivingLineState }) {
   return (
@@ -211,7 +217,7 @@ export function LineDetail({ line, expanded }: { line: ReceivingLineState; expan
           <ul>
             {line.discrepancies.map((discrepancy, index) => (
               <li key={`${discrepancy.kind}-${index}`}>
-                {`${t(kindWords[discrepancy.kind])} · ${quantityText(discrepancy.quantity)} · ${t(dispositionWords[discrepancy.disposition])}`}
+                {`${t(kindWords[discrepancy.kind])} · ${quantityText(discrepancy.quantity)} · ${dispositionText(discrepancy.disposition, t)}`}
                 {discrepancy.photoFileIds.length === 0
                   ? null
                   : ` · ${t('purchasing.receiving.photos.count', { count: discrepancy.photoFileIds.length })}`}
