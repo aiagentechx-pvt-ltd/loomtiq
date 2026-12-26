@@ -60,6 +60,15 @@ export const PostingFailed: Story = {
   },
 };
 
+/** Documents of the branch failed and wait: the banner counts them and opens the runs. */
+export const BranchPostings: Story = {
+  render: (args) => <GateScreen {...args} api={newApi()} />,
+  args: {
+    postings: { kind: 'ready', backlog: { failed: 2, pending: 5 } },
+    onOpenPostings: () => undefined,
+  },
+};
+
 /** The sample pass is typed and entered, so the verified card and its chips show. */
 export const ScanAPass: Story = {
   render: (args) => <GateScreen {...args} api={newApi()} />,

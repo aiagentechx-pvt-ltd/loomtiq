@@ -5,6 +5,7 @@ import { httpGateApi } from '@loomtiq/gate/ui';
 import { httpInventoryReadApi } from '@loomtiq/inventory/ui';
 import { httpPurchasingApi, InboundBoard, NO_ACCESS } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
+import { usePostingState } from '../integration/posting-state';
 import { allows, allowsScreen } from '../registry';
 import { canEnterExpectedReceipt, canReplaceExpectedReceipt } from './expected-receipt-access';
 import { receivingAddress } from './receiving-address';
@@ -30,6 +31,7 @@ export default function InboundPage() {
   const [gateApi] = useState(() => httpGateApi());
   const [inventoryApi] = useState(() => httpInventoryReadApi());
   const menu = session.menu;
+  const { postings, onOpenPostings } = usePostingState(menu);
   if (!menu || !allowsScreen(menu, 'purchasing.expected-receipt.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
@@ -65,6 +67,8 @@ export default function InboundPage() {
       }
       onOpenGate={actionWhen(canOpenGate, openGate)}
       onOpenPutAway={actionWhen(canOpenPutAway, openPutAway)}
+      postings={postings}
+      onOpenPostings={onOpenPostings}
       onGateIn={actionWhen(canOpenGate, openGate)}
       onOpenRow={(row) => {
         if (row.expectedReceiptId !== null) {

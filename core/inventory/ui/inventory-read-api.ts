@@ -10,6 +10,7 @@ import type {
   PlaceRack,
   PutAwayQueuePage,
   PutAwayQueueQuery,
+  ScanResult,
   StockLine,
   StockPage,
   StockQuery,
@@ -37,4 +38,6 @@ export interface InventoryReadApi {
   putAwayQueue(query: PutAwayQueueQuery): Promise<PutAwayQueuePage>;
   /** The rack a place sits on and every place on it; no rack gives no places. A place out of scope rejects. */
   placeRack(locationId: string): Promise<PlaceRack>;
+  /** Everything a scanned or typed code names. Resolves to null when the code is not a readable label. */
+  scan(scanned: string): Promise<ScanResult | null>;
 }
