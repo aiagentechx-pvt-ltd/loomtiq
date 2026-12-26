@@ -307,8 +307,11 @@ export class AppModule implements NestModule {
           now: () => new Date(),
         }),
         QualityModule.register({ ...operations, ports: modulePorts.quality, businessDateOf }),
-        // #1517 and #1518 wire the ports. Until then, a request that needs one answers `port_not_wired`.
-        ProductionModule.register({ ...operations, ports: {} }),
+        // #1518 wires the rest of the ports. Until then, a request that needs one answers `port_not_wired`.
+        ProductionModule.register({
+          ...operations,
+          ports: { ...modulePorts.production, businessDateOf },
+        }),
         GateModule.register({ ...operations, ports: modulePorts.gate }),
         ShippingModule.register({
           ...operations,
