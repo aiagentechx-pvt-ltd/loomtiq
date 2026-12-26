@@ -24,7 +24,7 @@ Prepares one demo tenant for the receiving → inspection flow.
 
 ### A paint plant
 
-With `EDITION=paints`, `pnpm demo:seed` makes one invented coatings company (`src/demo/seed-paints.ts`):
+With `EDITION=paints`, `pnpm demo:seed` makes one invented coatings company (`src/demo/seed-paints.ts`), on which the paint-plant specs `src/integration/pp*.integration.spec.ts` run:
 
 - **Items:** ten raw materials and the bulk paint in kilograms, five packages by the piece, and the finished paint in packs of 1, 4, 10 and 20 litres. The bulk is inspected. The bulk and the cans keep 24 months, and a can may leave with 6 months or more.
 - **Recipes, published:** the bulk by percentage, where the water takes the rounding difference, and one for each pack size, whose litres become kilograms through the density of the batch lot. An invented technologist is their author, because nobody publishes a recipe they wrote.
