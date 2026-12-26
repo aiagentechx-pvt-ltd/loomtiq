@@ -8,10 +8,11 @@ import {
   holdVehicleSchema,
   recordGateInSchema,
 } from '@loomtiq/contracts';
-import { CommandNotJudgedError } from '@loomtiq/write/envelope';
+import { CommandNotJudgedError, WriteErrorCode } from '@loomtiq/write/envelope';
 import {
   createGateSample,
   createHeldStopSample,
+  gateSampleDoors,
   gateSampleIds,
   gateSampleStopReasons,
 } from './gate-sample';
@@ -333,5 +334,71 @@ describe('http gate api', () => {
 
     await expect(api.holdVehicle(hold)).rejects.toThrow('Failed to fetch');
     await expect(api.holdVehicle(hold)).rejects.toBeInstanceOf(CommandNotJudgedError);
+  });
+
+  const doorSave = {
+    commandId,
+    businessDate,
+    dockDoorId: gateSampleIds.dockDoor,
+    expectedVersion: 1,
+    code: 'DOCK-1',
+    name: 'Dock 1',
+    status: 'active' as const,
+  };
+  const doorAssign = {
+    commandId,
+    businessDate,
+    gateVisitId: gateSampleIds.visit,
+    dockDoorId: gateSampleIds.dockDoor,
+  };
+
+  it('#2023 TC1 asks for the active dock doors and gives the parsed list', async () => {
+    const doors = {
+      rows: gateSampleDoors.map((door) => ({ ...door, vehicleOnDoor: null })),
+      total: 3,
+    };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({ ['data']: doors }));
+
+    expect(await httpGateApi(fetchImpl).dockDoors({ status: 'active' })).toEqual(doors);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/gate/dock-doors?status=active');
+  });
+
+  it('#2023 TC2 posts a door, and gives the saved version or the version conflict', async () => {
+    const saved = { commandId, dockDoorId: gateSampleIds.dockDoor, status: 'active', version: 2 };
+    const conflict = { code: WriteErrorCode.conflict, message: 'Someone changed it.' };
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: saved }))
+      .mockResolvedValueOnce(reply(conflict, 409));
+    const api = httpGateApi(fetchImpl);
+
+    expect(await api.saveDockDoor(doorSave)).toEqual({ ok: true, door: saved });
+    expect(await api.saveDockDoor(doorSave)).toEqual({ ok: false, failure: conflict });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/gate/dock-doors');
+  });
+
+  it('#2023 TC3 posts the door of a vehicle to its visit', async () => {
+    const assigned = {
+      commandId,
+      gateVisitId: gateSampleIds.visit,
+      dockDoor: {
+        id: gateSampleIds.dockDoor,
+        code: 'DOCK-1',
+        name: 'Dock 1',
+        assignedAt: '2026-12-01T07:30:00.000Z',
+      },
+    };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({ ['data']: assigned }));
+
+    expect(await httpGateApi(fetchImpl).assignDockDoor(doorAssign)).toEqual({ ok: true, assigned });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/gate/visits/${gateSampleIds.visit}/dock-door`);
+  });
+
+  it('#2023 TC4 throws when the server did not judge an assign, so it can be sent again', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({}, 503));
+
+    await expect(httpGateApi(fetchImpl).assignDockDoor(doorAssign)).rejects.toBeInstanceOf(
+      CommandNotJudgedError,
+    );
   });
 });

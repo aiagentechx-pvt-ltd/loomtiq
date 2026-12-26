@@ -1,4 +1,5 @@
 import type {
+  DockDoor,
   GatePassSheet,
   GateStop,
   GateStopReason,
@@ -18,6 +19,9 @@ export const gateSampleIds = {
   gatePass: sampleId(23, 1),
   supplier: sampleId(24, 1),
   stop: sampleId(25, 1),
+  dockDoor: sampleId(32, 1),
+  dockDoorOther: sampleId(32, 2),
+  dockDoorThird: sampleId(32, 3),
 } as const;
 
 export const gateSamplePeople = {
@@ -33,6 +37,13 @@ const bdt = (amount: string) => ({ amount, currency: 'BDT' });
 export const gateSampleStopReasons: readonly GateStopReason[] = [
   { code: 'papers_missing', label: 'Papers missing', noteRequired: false },
   { code: 'other', label: 'Other', noteRequired: true },
+];
+
+/** Three dock doors in use. No vehicle is on one, so the sample visit waits for a door. */
+export const gateSampleDoors: readonly Omit<DockDoor, 'vehicleOnDoor'>[] = [
+  { id: gateSampleIds.dockDoor, code: 'DOCK-1', name: 'Dock 1', status: 'active', version: 1 },
+  { id: gateSampleIds.dockDoorOther, code: 'DOCK-2', name: 'Dock 2', status: 'active', version: 1 },
+  { id: gateSampleIds.dockDoorThird, code: 'DOCK-3', name: 'Dock 3', status: 'active', version: 1 },
 ];
 
 /** The expected receipt of the sample held vehicle. */

@@ -1,4 +1,6 @@
 export type {
+  AssignDoorWriteResult,
+  DockDoorWriteResult,
   ExpectedReceiptChoice,
   GateApi,
   GateStopWriteResult,
@@ -10,6 +12,7 @@ export {
   createGatePassSheet,
   createGateSample,
   createHeldStopSample,
+  gateSampleDoors,
   gateSampleIds,
   gateSamplePassCode,
   gateSamplePeople,

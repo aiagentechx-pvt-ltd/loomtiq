@@ -1,0 +1,166 @@
+import {
+  assignDockDoorSchema,
+  dockDoorErrors,
+  dockDoorsQuerySchema,
+  gateCommandErrors,
+  saveDockDoorSchema,
+  type AssignDockDoorInput,
+  type AssignDockDoorResult,
+  type DockDoor,
+  type DockDoorResult,
+  type DockDoors,
+  type DockDoorsQuery,
+  type GateVisit,
+  type SaveDockDoorInput,
+  type VisitDockDoor,
+} from '@loomtiq/contracts';
+import { WriteErrorCode, writeErrorMessage, writeRefusal } from '@loomtiq/write/envelope';
+import type { AssignDoorWriteResult, DockDoorWriteResult } from './gate-api';
+import { CommandAnswers, invalidCommand, isRefusal, type Refusal } from './memory-command-answers';
+
+type StoredDoor = Omit<DockDoor, 'vehicleOnDoor'>;
+
+export interface MemoryDockDoorsOptions {
+  doors: readonly StoredDoor[];
+  /** The visits of the in-memory gate. A visit on site keeps its door taken. */
+  visits: ReadonlyMap<string, GateVisit>;
+  putOnDoor: (gateVisitId: string, dockDoor: VisitDockDoor) => void;
+  now: () => Date;
+}
+
+function doorId(seq: number): string {
+  return `0199b2a0-7c31-7abc-8def-32${String(seq).padStart(10, '0')}`;
+}
+
+/** The dock doors of the in-memory gate, under the server's rules. */
+export class MemoryDockDoors {
+  private readonly doors: Map<string, StoredDoor>;
+  private readonly saves = new CommandAnswers<DockDoorResult>();
+  private readonly assigns = new CommandAnswers<AssignDockDoorResult>();
+
+  constructor(private readonly options: MemoryDockDoorsOptions) {
+    this.doors = new Map(options.doors.map((door) => [door.id, { ...door }]));
+  }
+
+  /** In code order, each with the vehicle on it now. */
+  list(query: DockDoorsQuery = {}): DockDoors {
+    const { status } = dockDoorsQuerySchema.parse(query);
+    const rows = [...this.doors.values()]
+      .filter((door) => status === undefined || door.status === status)
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((door) => ({ ...door, vehicleOnDoor: this.vehicleOn(door.id) }));
+    return { rows, total: rows.length };
+  }
+
+  save(command: SaveDockDoorInput): DockDoorWriteResult {
+    const parsed = saveDockDoorSchema.safeParse(command);
+    if (!parsed.success) {
+      return invalidCommand(parsed.error);
+    }
+    const outcome = this.saves.once('save', parsed.data, () => this.saveDoor(parsed.data));
+    return isRefusal(outcome) ? outcome : { ok: true, door: outcome };
+  }
+
+  assign(command: AssignDockDoorInput): AssignDoorWriteResult {
+    const parsed = assignDockDoorSchema.safeParse(command);
+    if (!parsed.success) {
+      return invalidCommand(parsed.error);
+    }
+    const outcome = this.assigns.once('assign', parsed.data, () => this.assignDoor(parsed.data));
+    return isRefusal(outcome) ? outcome : { ok: true, assigned: outcome };
+  }
+
+  /** Why a vehicle may not be given this door. */
+  doorRefusal(dockDoorId: string): Refusal | undefined {
+    const door = this.doors.get(dockDoorId);
+    if (!door) {
+      return writeRefusal(dockDoorErrors.dockDoorNotFound, 'dockDoorId');
+    }
+    if (door.status === 'inactive') {
+      return writeRefusal(dockDoorErrors.dockDoorInactive, 'dockDoorId');
+    }
+    return this.vehicleOn(dockDoorId)
+      ? writeRefusal(dockDoorErrors.dockDoorOccupied, 'dockDoorId')
+      : undefined;
+  }
+
+  /** The door as a visit names it, from the instant the vehicle was given it. */
+  doorOfVisit(dockDoorId: string, assignedAt: string): VisitDockDoor {
+    const door = this.doors.get(dockDoorId);
+    if (!door) {
+      throw new Error(`The dock door ${dockDoorId} was not checked before it was given.`);
+    }
+    return { id: door.id, code: door.code, name: door.name, assignedAt };
+  }
+
+  private vehicleOn(dockDoorId: string): DockDoor['vehicleOnDoor'] {
+    for (const visit of this.options.visits.values()) {
+      if (visit.gateOutAt === null && visit.dockDoor?.id === dockDoorId) {
+        return { gateVisitId: visit.id, vehicleRef: visit.vehicleRef };
+      }
+    }
+    return null;
+  }
+
+  private saveDoor(input: SaveDockDoorInput): DockDoorResult | Refusal {
+    const { commandId, dockDoorId, expectedVersion, code, name, status } = input;
+    const current = dockDoorId === undefined ? undefined : this.doors.get(dockDoorId);
+    const refusal = this.saveRefusal(input, current);
+    if (refusal) {
+      return refusal;
+    }
+    const id = current?.id ?? doorId(this.doors.size + 1);
+    const version = (expectedVersion ?? 0) + 1;
+    this.doors.set(id, { id, code, name, status, version });
+    return { commandId, dockDoorId: id, status, version };
+  }
+
+  private saveRefusal(
+    input: SaveDockDoorInput,
+    current: StoredDoor | undefined,
+  ): Refusal | undefined {
+    const { dockDoorId, expectedVersion, code, status } = input;
+    if (dockDoorId !== undefined && !current) {
+      return writeRefusal(dockDoorErrors.dockDoorNotFound, 'dockDoorId');
+    }
+    if (current && current.version !== expectedVersion) {
+      return writeRefusal({
+        code: WriteErrorCode.conflict,
+        message: writeErrorMessage(WriteErrorCode.conflict),
+      });
+    }
+    const isCodeTaken = [...this.doors.values()].some(
+      (door) => door.id !== dockDoorId && door.code.toLowerCase() === code.toLowerCase(),
+    );
+    if (isCodeTaken) {
+      return writeRefusal(dockDoorErrors.dockDoorCodeTaken, 'code');
+    }
+    return status === 'inactive' && current && this.vehicleOn(current.id)
+      ? writeRefusal(dockDoorErrors.dockDoorInUse, 'status')
+      : undefined;
+  }
+
+  private assignDoor(input: AssignDockDoorInput): AssignDockDoorResult | Refusal {
+    const { commandId, gateVisitId, dockDoorId } = input;
+    const refusal = this.visitRefusal(input) ?? this.doorRefusal(dockDoorId);
+    if (refusal) {
+      return refusal;
+    }
+    const dockDoor = this.doorOfVisit(dockDoorId, this.options.now().toISOString());
+    this.options.putOnDoor(gateVisitId, dockDoor);
+    return { commandId, gateVisitId, dockDoor };
+  }
+
+  private visitRefusal(input: AssignDockDoorInput): Refusal | undefined {
+    const visit = this.options.visits.get(input.gateVisitId);
+    if (!visit) {
+      return writeRefusal(gateCommandErrors.gateVisitNotFound, 'gateVisitId');
+    }
+    if (visit.gateOutAt !== null) {
+      return writeRefusal(gateCommandErrors.gateVisitAlreadyOut, 'gateVisitId');
+    }
+    return visit.dockDoor?.id === input.dockDoorId
+      ? writeRefusal(dockDoorErrors.dockDoorUnchanged, 'dockDoorId')
+      : undefined;
+  }
+}
