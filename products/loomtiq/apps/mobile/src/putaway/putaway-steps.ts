@@ -7,10 +7,16 @@ export type HandlingUnitRow = Extract<PutAwayQueueRow, { kind: 'handling_unit' }
 const PUTAWAY_STEPS = ['scanUnit', 'scanBin', 'confirm'] as const;
 type PutawayStep = (typeof PUTAWAY_STEPS)[number];
 
+/** A place as a scan names it. */
+export interface ScannedPlace {
+  locationId: string;
+  path: string;
+}
+
 /** What the worker has scanned so far for the unit being put away. */
 export interface PutawayProgress {
   unitScanned: boolean;
-  bin: { locationId: string; path: string } | null;
+  bin: ScannedPlace | null;
 }
 
 export const NOTHING_SCANNED: PutawayProgress = { unitScanned: false, bin: null };
@@ -39,17 +45,25 @@ function acceptUnit(
 }
 
 /** A scan names a bin only when it matches exactly one place. */
-function acceptBin(progress: PutawayProgress, references: readonly ScanReference[]): ScanVerdict {
-  const places = references.flatMap((reference) =>
+export function onlyPlaceIn(references: readonly ScanReference[]): ScannedPlace | undefined {
+  const [place, another] = references.flatMap((reference) =>
     reference.kind === 'location'
       ? [{ locationId: reference.locationId, path: reference.path }]
       : [],
   );
-  const [place, another] = places;
-  if (place === undefined || another !== undefined) {
-    return { kind: 'refused', reason: 'notOneBin' };
-  }
-  return { kind: 'accepted', progress: { ...progress, bin: place } };
+  return another === undefined ? place : undefined;
+}
+
+/** The place's own code, as on its label: the last part of its path. */
+export function placeCode({ path }: ScannedPlace): string {
+  return path.split('/').pop() ?? path;
+}
+
+function acceptBin(progress: PutawayProgress, references: readonly ScanReference[]): ScanVerdict {
+  const bin = onlyPlaceIn(references);
+  return bin === undefined
+    ? { kind: 'refused', reason: 'notOneBin' }
+    : { kind: 'accepted', progress: { ...progress, bin } };
 }
 
 /** What a scan means now: the unit first, then the bin; a scan after both replaces the bin. */
