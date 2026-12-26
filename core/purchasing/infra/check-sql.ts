@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { inventoryReadLimits } from '@loomtiq/contracts';
+import { inventoryReadLimits, type expectedReceiptStatuses } from '@loomtiq/contracts';
 
 /** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
 export function checkInList(column: SQL, values: readonly string[]): SQL {
@@ -13,7 +13,14 @@ export function unitCodeCheck(column: SQL): SQL {
   return sql`${column} ~ ${sql.raw(`'${pattern}'`)}`;
 }
 
-/** Partial unique index: a supplier document only while the receipt is draft or submitted. */
+/** The statuses in which an expected receipt keeps its supplier document's number: only a void frees it. */
+export const liveReceiptStatuses = [
+  'draft',
+  'submitted',
+  'received',
+] as const satisfies readonly (typeof expectedReceiptStatuses)[number][];
+
+/** Partial unique index: one live expected receipt per supplier document. */
 export function liveSupplierDocumentWhere(supplierDocumentRef: SQL, status: SQL): SQL {
-  return sql`${supplierDocumentRef} is not null and ${status} in ('draft', 'submitted')`;
+  return sql`${supplierDocumentRef} is not null and ${checkInList(status, liveReceiptStatuses)}`;
 }

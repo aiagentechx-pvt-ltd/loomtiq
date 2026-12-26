@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { discrepancyDecisions } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
@@ -38,6 +39,7 @@ import {
   insertDeclaredPackage,
   insertDiscrepancy,
   insertDocumentChain,
+  insertExpectedReceipt,
   insertGoodsReceipt,
   insertGoodsReceiptLine,
   insertOrder,
@@ -335,6 +337,44 @@ describe('purchasing tables', () => {
       ),
     );
     await inTenant(tenant, (tx) => insertDiscrepancy(tx, writer, { goodsReceiptLineId: lineId }));
+  });
+
+  it('#2086 TC1 TC2 TC3 stores each of the five decisions and refuses any other', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const { receiptLineId } = await inTenant(tenant, (tx) => insertDocumentChain(tx, writer));
+    const decide = (disposition: string) =>
+      inTenant(tenant, (tx) =>
+        insertDiscrepancy(tx, writer, { goodsReceiptLineId: receiptLineId, disposition }),
+      );
+
+    for (const decision of discrepancyDecisions) {
+      await decide(decision);
+    }
+    await expectPostgres('23514', () => decide('send_back'));
+  });
+
+  it('#2086 TC4 a supplier document is taken until its expected receipt is voided', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const supplierId = uuidv7();
+    const supplierDocumentRef = 'PL-1';
+    const add = () =>
+      inTenant(tenant, (tx) =>
+        insertExpectedReceipt(tx, writer, { supplierId, supplierDocumentRef }),
+      );
+    const id = await add();
+
+    for (const status of ['draft', 'submitted', 'received']) {
+      await inTenant(tenant, (tx) =>
+        tx.update(expectedReceipt).set({ status }).where(eq(expectedReceipt.id, id)),
+      );
+      await expectPostgres('23505', add);
+    }
+    await inTenant(tenant, (tx) =>
+      tx.update(expectedReceipt).set({ status: 'voided' }).where(eq(expectedReceipt.id, id)),
+    );
+    await add();
   });
 
   it('PUR-T02 TC7 allows a draft receipt and a confirmed one without a number', async () => {

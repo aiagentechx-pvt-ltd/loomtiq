@@ -1,4 +1,5 @@
-import type { PackingListPreview } from '@loomtiq/contracts';
+import { z } from 'zod';
+import { expectedReceiptStatuses, type PackingListPreview } from '@loomtiq/contracts';
 import type { MappedRow } from '@loomtiq/migration';
 import { deriveCommandId } from '@loomtiq/write';
 import {
@@ -56,11 +57,8 @@ function commandIdOf(source: {
 
 function liveReceiptOf(live: ExpectedReceiptSummary | null): PackingListPreview['liveReceipt'] {
   if (live === null) return null;
-  return {
-    id: live.id,
-    number: live.number,
-    status: live.status as 'draft' | 'submitted' | 'voided',
-  };
+  const status = z.enum(expectedReceiptStatuses).parse(live.status);
+  return { id: live.id, number: live.number, status };
 }
 
 /**
