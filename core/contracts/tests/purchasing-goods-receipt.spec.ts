@@ -9,9 +9,13 @@ import {
 import { goodsReceiptConfirmedEventSchema, purchasingEventNames } from '../src/purchasing-events';
 import * as contracts from '../src';
 import {
+  discrepancyDecisions,
+  discrepancyDispositions,
   goodsReceiptDetailSchema,
   goodsReceiptResultSchema,
+  keepOpenDisposition,
 } from '../src/purchasing-goods-receipt-read';
+import { purchasingMessages } from '../src/purchasing-read';
 import { recordUnloadingSchema } from '../src/purchasing-unloading-commands';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -145,6 +149,68 @@ describe('goods receipt draft', () => {
   });
 });
 
+describe('a missing quantity that is kept open', () => {
+  const keptOpen = { ...discrepancy, disposition: 'keep_open' };
+  const draftWith = (change: object, header: object = { expectedReceiptId: id }) => ({
+    ...draft,
+    ...header,
+    lines: [{ ...receiptLine, discrepancies: [{ ...keptOpen, ...change }] }],
+  });
+
+  it('#2084 TC1 is accepted on a short line of an expected receipt', () => {
+    const parsed = saveGoodsReceiptDraftSchema.parse(draftWith({}));
+
+    expect(parsed.lines[0]?.discrepancies[0]?.disposition).toBe(keepOpenDisposition);
+  });
+
+  it.each(['excess', 'damaged', 'wrong_item'])('#2084 TC2 is refused for %s', (kind) => {
+    const result = saveGoodsReceiptDraftSchema.safeParse(draftWith({ kind }));
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['lines', 0, 'discrepancies', 0, 'disposition'],
+        message: purchasingMessages.keepOpenOnlyForShort,
+      }),
+    ]);
+  });
+
+  it('#2084 TC3 is refused on a goods receipt without an expected receipt', () => {
+    const result = saveGoodsReceiptDraftSchema.safeParse(
+      draftWith({}, { expectedReceiptId: null }),
+    );
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['expectedReceiptId'],
+        message: purchasingMessages.keepOpenNeedsExpectedReceipt,
+      }),
+    ]);
+  });
+
+  it('#2084 TC4 is refused for a quantity of zero', () => {
+    const result = saveGoodsReceiptDraftSchema.safeParse(
+      draftWith({ quantity: { value: '0', unit: 'MTR' } }),
+    );
+
+    expect(issuePaths(result)).toEqual(['lines.0.discrepancies.0.quantity.value']);
+  });
+
+  it('#2084 TC5 changes nothing in a draft that keeps nothing open', () => {
+    const parsed = saveGoodsReceiptDraftSchema.parse(draft);
+
+    expect(parsed).toEqual({
+      ...draft,
+      photoFileIds: [],
+      lines: [{ ...receiptLine, units: [{ ...receivedUnit, pallet: null }] }],
+    });
+  });
+
+  it('#2084 TC6 is a decision, and not one of the four that end a discrepancy', () => {
+    expect(discrepancyDispositions).toEqual(['accept', 'return', 'claim', 'inspect']);
+    expect(discrepancyDecisions).toEqual([...discrepancyDispositions, 'keep_open']);
+  });
+});
+
 describe('confirm and discard', () => {
   it('PUR-T00b TC4 needs the version to confirm', () => {
     expect(confirmGoodsReceiptSchema.safeParse(lifecycle).success).toBe(true);
@@ -242,6 +308,15 @@ describe('goods receipt detail', () => {
       toleranceCheck: { ...detailLine.toleranceCheck, result: 'near' },
     };
     expect(goodsReceiptDetailSchema.safeParse({ ...detail, lines: [line] }).success).toBe(false);
+  });
+
+  it('#2084 TC7 reads a line whose missing quantity is kept open', () => {
+    const keptOpen = { ...discrepancy, discrepancyId: id, disposition: keepOpenDisposition };
+    const result = goodsReceiptDetailSchema.safeParse({
+      ...detail,
+      lines: [{ ...detailLine, discrepancies: [keptOpen] }],
+    });
+    expect(result.success).toBe(true);
   });
 
   it('PUR-T00b TC5 needs both createdBy and lastSavedBy', () => {
