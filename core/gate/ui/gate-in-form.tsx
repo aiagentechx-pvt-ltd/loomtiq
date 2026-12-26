@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { gateLimits, type GateStop, type GateStopReason } from '@loomtiq/contracts';
 import {
   HeldCommandNotice,
@@ -53,7 +53,15 @@ export interface GateInFormProps {
   heldStops?: readonly GateStop[];
   onRecorded: () => void;
   onRefused?: () => void;
+  /** Says when a gate-in is being sent or its result is not known, so that nothing replaces the form. */
+  onLockedChange?: (isLocked: boolean) => void;
 }
+
+/** What the fields need of the card's props. */
+type GateInPorts = Pick<
+  GateInFormProps,
+  'findGatePass' | 'weightUnits' | 'weightUnitsFailed' | 'weightTolerance' | 'uploadPhoto' | 'letIn'
+>;
 
 export interface LetIn {
   stop: GateStop;
@@ -256,7 +264,7 @@ function SubmitSection(props: {
 
 /** Everything the guard types, ticks and photographs. */
 function GateInFields(
-  props: Omit<GateInFormProps, 'api' | 'choices' | 'heldStops' | 'onRecorded' | 'onRefused'> & {
+  props: GateInPorts & {
     fields: ReturnType<typeof useGateInFields>;
     defaultWeightUnit: string;
     errors: Record<string, string>;
@@ -316,20 +324,25 @@ function GateInFields(
 
 /** The New gate-in card: scan or pick receipts, type vehicle, driver and details, press Gate in. */
 export function GateInForm(props: GateInFormProps) {
-  const { api, choices, heldStops = [], onRecorded, onRefused, ...ports } = props;
+  const { api, choices, heldStops = [], onRecorded, onRefused, onLockedChange, ...ports } = props;
   const t = useMessages();
   const fields = useGateInFields(choices, ports.letIn?.stop);
-  const refusalWords = useHeldReceiptWords(fields.allChoices, heldStops);
+  const letInStopId = ports.letIn?.stop.id;
+  // The gate-in may name the receipts of the stop it lets in, so a refusal is about another stop.
+  const otherStops = heldStops.filter((stop) => stop.id !== letInStopId);
+  const refusalWords = useHeldReceiptWords(fields.allChoices, otherStops);
   const defaultWeightUnit = ports.weightUnits?.[0]?.value ?? '';
   const submitState = useGateInSubmit({
     api,
     ...fields,
     defaultWeightUnit,
-    letInStopId: ports.letIn?.stop.id,
+    letInStopId,
     onRecorded,
     onRefused,
     clearForm: fields.clear,
   });
+  const { isLocked } = submitState;
+  useEffect(() => onLockedChange?.(isLocked), [isLocked, onLockedChange]);
 
   return (
     <SectionCard title={t('gate.in.title')}>
@@ -341,7 +354,7 @@ export function GateInForm(props: GateInFormProps) {
         onSendAgain={() => void submitState.submit()}
         onDrop={submitState.drop}
       />
-      <LockedFields isLocked={submitState.isLocked}>
+      <LockedFields isLocked={isLocked}>
         <GateInFields
           {...ports}
           fields={fields}

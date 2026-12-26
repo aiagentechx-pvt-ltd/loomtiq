@@ -151,11 +151,15 @@ interface LettingIn {
   stop: GateStop | null;
   start: (stop: GateStop) => void;
   end: () => void;
+  /** A gate-in is being sent or its result is not known: no other vehicle may take the form. */
+  isFormLocked: boolean;
+  setFormLocked: (isLocked: boolean) => void;
 }
 
 /** The held vehicle whose gate-in is being typed. */
 function useLettingIn(onStart: () => void): LettingIn {
   const [stop, setStop] = useState<GateStop | null>(null);
+  const [isFormLocked, setFormLocked] = useState(false);
   return {
     stop,
     start: (next) => {
@@ -163,6 +167,8 @@ function useLettingIn(onStart: () => void): LettingIn {
       setStop(next);
     },
     end: () => setStop(null),
+    isFormLocked,
+    setFormLocked,
   };
 }
 
@@ -177,6 +183,7 @@ function GateInSlot({ heldStops, lettingIn, ...props }: GateInSlotProps) {
       letIn={stop ? { stop, reasons: props.stopReasons ?? [], onCancel: end } : undefined}
       heldStops={heldRowsOf(heldStops)}
       onRefused={heldStops.refresh}
+      onLockedChange={lettingIn.setFormLocked}
       api={props.api}
       choices={props.expectedReceiptChoices}
       findGatePass={props.findGatePass}
@@ -253,9 +260,9 @@ function ArrivalCards({ heldStops, lettingIn, onRecorded, ...props }: GateInSlot
 
 function HeldVehiclesSlot({
   heldStops,
-  onLetIn,
+  lettingIn,
   ...props
-}: StopSlotProps & { onLetIn: (stop: GateStop) => void }) {
+}: StopSlotProps & { lettingIn: LettingIn }) {
   if (!props.canViewStops) return null;
   return (
     <HeldVehicles
@@ -263,7 +270,8 @@ function HeldVehiclesSlot({
       state={heldStops.state}
       stopReasons={props.stopReasons ?? []}
       canTurnAway={props.canTurnAway ?? false}
-      onLetIn={props.canTurnAway && props.canRecordGateIn ? onLetIn : undefined}
+      onLetIn={props.canTurnAway && props.canRecordGateIn ? lettingIn.start : undefined}
+      isLetInOff={lettingIn.isFormLocked}
       onChanged={heldStops.refresh}
       onRetry={heldStops.retry}
     />
@@ -326,7 +334,7 @@ export function GateScreen(props: GateScreenProps) {
                 onRetry={() => void loadAll('full')}
                 onLoadMore={() => void loadMore()}
               />
-              <HeldVehiclesSlot {...props} heldStops={heldStops} onLetIn={lettingIn.start} />
+              <HeldVehiclesSlot {...props} heldStops={heldStops} lettingIn={lettingIn} />
             </Stack>
           }
         />

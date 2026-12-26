@@ -37,6 +37,8 @@ export interface HeldVehiclesProps {
   canTurnAway: boolean;
   /** Starts the gate-in of a held vehicle. Without it the rows have no Let in. */
   onLetIn?: (stop: GateStop) => void;
+  /** Another gate-in holds the form, so no vehicle can be let in yet. */
+  isLetInOff: boolean;
   onChanged: () => void;
   onRetry: () => void;
 }
@@ -104,6 +106,7 @@ function HeldRow(props: {
   stop: GateStop;
   reasonLabel: string;
   onLetIn: (() => void) | undefined;
+  isLetInOff: boolean;
   onTurnAway: (() => void) | undefined;
 }) {
   const { stop } = props;
@@ -128,6 +131,7 @@ function HeldRow(props: {
             <Button
               size="small"
               aria-label={t('gate.stop.letIn.vehicle', { vehicle: stop.vehicleRef })}
+              disabled={props.isLetInOff}
               onClick={props.onLetIn}
             >
               {t('gate.stop.letIn.action')}
@@ -153,6 +157,7 @@ function HeldTable(props: {
   stops: readonly GateStop[];
   reasons: readonly GateStopReason[];
   onLetIn: ((stop: GateStop) => void) | undefined;
+  isLetInOff: boolean;
   onTurnAway: ((stop: GateStop) => void) | undefined;
 }) {
   const { stops, reasons, onLetIn, onTurnAway } = props;
@@ -180,6 +185,7 @@ function HeldTable(props: {
             key={stop.id}
             stop={stop}
             reasonLabel={stopReasonLabel(reasons, stop.reasonCode)}
+            isLetInOff={props.isLetInOff}
             onLetIn={onLetIn ? () => onLetIn(stop) : undefined}
             onTurnAway={onTurnAway ? () => onTurnAway(stop) : undefined}
           />
@@ -212,9 +218,13 @@ export function HeldVehicles(props: HeldVehiclesProps) {
             stops={state.held.rows}
             reasons={stopReasons}
             onLetIn={props.onLetIn}
+            isLetInOff={props.isLetInOff}
             onTurnAway={canTurnAway && stopReasons.length > 0 ? setTurningAway : undefined}
           />
         </PlanTableCard>
+      ) : null}
+      {props.onLetIn && props.isLetInOff ? (
+        <p className="lq-section-note">{t('gate.stop.letIn.wait')}</p>
       ) : null}
       {turningAway ? (
         <TurnAwayDialog

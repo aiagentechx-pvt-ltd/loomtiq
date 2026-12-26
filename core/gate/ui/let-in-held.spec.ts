@@ -143,11 +143,51 @@ describe('let in a held vehicle', () => {
     expect((await api.onSite()).total).toBe(1);
   });
 
+  it('#2012 TC6 keeps Let in off while another gate-in has no known result', async () => {
+    const api = new MemoryGateApi({ withSampleStop: true });
+    vi.spyOn(api, 'recordGateIn').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderGateStops({ api, canRecordGateIn: true });
+    const letIn = () => screen.getByRole<HTMLButtonElement>('button', { name: letInSample });
+    await findHeldRow('TRK-5120');
+    fireEvent.click(receiptBox('ER-7701'));
+    typeIntoGateIn(/^Vehicle/, 'TRK-9001');
+    typeIntoGateIn(/^Driver name/, 'Asha');
+    fireEvent.click(gateInButton());
+    await screen.findByRole('alert');
+    expect(letIn().disabled).toBe(true);
+    fireEvent.click(gateInButton());
+
+    await screen.findByRole('button', { name: 'TRK-9001' });
+    expect(letIn().disabled).toBe(false);
+  });
+
+  it('#2012 names the receipt of the other held vehicle when it refuses a let-in', async () => {
+    const api = new MemoryGateApi({ withSampleStop: true });
+    await api.holdVehicle({
+      commandId: newCommandId(),
+      businessDate: '2026-12-01',
+      vehicleRef: 'TRK-6000',
+      driverName: 'Asha',
+      expectedReceiptIds: [choice.expectedReceiptId],
+      reasonCode: 'papers_missing',
+      photoFileIds: [],
+    });
+    await startLetIn(api);
+    fireEvent.click(receiptBox('ER-7701'));
+    fireEvent.click(gateInButton());
+
+    expect(
+      await screen.findByText(
+        'Expected receipt ER-7701 is already on TRK-6000, which is held at the gate.',
+      ),
+    ).not.toBeNull();
+  });
+
   it('#2012 TC7 names no stop in a plain gate-in, also after a let-in was dropped', async () => {
     const api = new MemoryGateApi({ withSampleStop: true });
     const recordGateIn = vi.spyOn(api, 'recordGateIn');
     await startLetIn(api);
-    fireEvent.click(screen.getByRole('button', { name: /close|dismiss/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel the let-in' }));
     fireEvent.click(receiptBox('ER-7701'));
     typeIntoGateIn(/^Vehicle/, 'TRK-9001');
     typeIntoGateIn(/^Driver name/, 'Asha');

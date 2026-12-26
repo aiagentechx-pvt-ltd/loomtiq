@@ -3428,6 +3428,8 @@ export const en = {
   'gate.stop.letIn.action': 'Let in',
   'gate.stop.letIn.vehicle': 'Let in {vehicle}',
   'gate.stop.letIn.heldFor': 'Letting in {vehicle}. Held for: {reason}',
+  'gate.stop.letIn.cancel': 'Cancel the let-in',
+  'gate.stop.letIn.wait': 'Let in is off until the gate-in on this screen is saved or dropped.',
   'gate.stop.letIn.note': 'Note for the let-in',
   'gate.stop.newest.held': 'Held {time}: {reason}',
   'gate.stop.newest.turnedAway': 'Turned away {time}: {reason}',

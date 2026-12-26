@@ -23,7 +23,7 @@ export function LetInBanner(props: {
           reason: stopReasonLabel(props.reasons, stop.reasonCode),
         })}
         description={stop.note}
-        onDismiss={props.onCancel}
+        action={{ label: t('gate.stop.letIn.cancel'), onClick: props.onCancel }}
       />
       <TextField
         labelKey="gate.stop.letIn.note"

@@ -3,7 +3,7 @@ import type { GateStopSummary } from '@loomtiq/contracts';
 import { Checkbox } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import type { ExpectedReceiptChoice } from './gate-api';
-import { isGateInToday } from './on-site-table';
+import { isBranchToday } from './is-branch-today';
 
 /** A receipt to tick. A held vehicle names its receipts by number only, without the supplier. */
 export type ReceiptChoice = Omit<ExpectedReceiptChoice, 'supplier'> &
@@ -20,7 +20,7 @@ function NewestStopLine({ id, stop }: { id: string; stop: GateStopSummary }) {
   const t = useMessages();
   const clock = useBranchClock();
   const at = stop.decidedAt ?? stop.stoppedAt;
-  const isToday = isGateInToday(at, new Date(), clock.timeZone);
+  const isToday = isBranchToday(at, new Date(), clock.timeZone);
   return (
     <p id={id} className="lq-section-note">
       {t(stop.status === 'held' ? 'gate.stop.newest.held' : 'gate.stop.newest.turnedAway', {
