@@ -76,5 +76,10 @@
   "pack.paints.packageIssueReason.damaged": "Damaged",
   "pack.paints.packageIssueReason.leaking": "Leaking",
   "pack.paints.packageIssueReason.unlabelled": "No label",
-  "pack.paints.packageIssueReason.dented": "Dented"
+  "pack.paints.packageIssueReason.dented": "Dented",
+  "pack.paints.gate.stopReason.papers_missing": "Papers missing",
+  "pack.paints.gate.stopReason.seal_broken": "Seal broken",
+  "pack.paints.gate.stopReason.not_expected": "Not expected",
+  "pack.paints.gate.stopReason.outside_hours": "Outside receiving hours",
+  "pack.paints.gate.stopReason.other": "Other"
 }

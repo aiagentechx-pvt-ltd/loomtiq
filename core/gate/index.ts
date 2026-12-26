@@ -2,7 +2,22 @@ export { GateModule, type GateModuleOptions } from './api';
 export { findGateArrivals, type GateArrival } from './application/arrivals';
 export { recordGateInCommand, type GateCommandOptions } from './application/gate-in';
 export { recordGateOutCommand } from './application/gate-out';
+export { holdVehicleCommand } from './application/hold-vehicle';
 export type { ExpectedReceiptRecord, GatePorts, VehicleArrival } from './application/ports';
+export { turnVehicleAwayCommand } from './application/turn-vehicle-away';
 export { moduleName, postgresSchema } from './domain';
-export { gateVisitEdit, gateVisitSave, gateVisitView, permissions } from './domain/permissions';
+export {
+  gateStopEdit,
+  gateStopSave,
+  gateStopView,
+  gateVisitEdit,
+  gateVisitSave,
+  gateVisitView,
+  permissions,
+} from './domain/permissions';
 export { gate } from './infra';
+export {
+  gatePackTopics,
+  gateStopReasonsPackSchema,
+  type GateStopReasonEntry,
+} from './pack/stop-reasons-topic';
