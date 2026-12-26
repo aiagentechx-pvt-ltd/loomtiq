@@ -1,5 +1,6 @@
 export { InventoryModule, type InventoryModuleOptions } from './api';
 export type { InventoryDeps, InventoryHttpPorts } from './api';
+export { httpWriteFailure } from './api/write-error.filter';
 export { applyItemChange, type ApplyItemChangeInput } from './application/apply-item-change';
 export {
   allocateStock,
