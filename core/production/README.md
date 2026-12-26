@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, and dispenses materials; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials, accepts a new limit for a line and finishes one; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -46,7 +46,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                                 |
 | `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest number of each side is in force |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft. The database does not.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft; afterwards it writes only who finished a line, and when. The database itself refuses neither.
 
 ## Recipe versions
 
@@ -129,6 +129,26 @@ A store may issue against the request of an order in inventory's own screen. `no
 - A line that is linked by a lot attribute has no limits: its dispensings are only added up.
 - The caller needs `production.dispensing.save`, and inventory's `inventory.production.save`.
 
+## Accepting a new limit
+
+`POST /v1/production/orders/accept-deviation` gives one line a new lower or upper limit, with a reason. It moves no stock. What it was accepted for is dispensed or finished afterwards.
+
+- The newest limit of each side is in force. A new upper limit leaves the lower one as it is, and the other way round. Every row is kept as it was written.
+- A new limit that would put the lower limit above the upper one is refused with `order_line_limits_reversed`.
+- An upper limit below what is dispensed already is accepted: nothing more can be dispensed then.
+- The limit must come out exactly in the base unit of the item, with no more decimals than the item has. A line that is linked by a lot attribute has no limits, so it takes none.
+- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force.
+
+## Finishing a line
+
+`POST /v1/production/orders/finish-line` stores who finished the line and when. Nothing more is dispensed against it, and it takes no new limit. The order keeps its status.
+
+- A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
+- Only the lower limit is judged. The upper one was judged with every dispensing, so an upper limit lowered afterwards does not stop the finish.
+- The caller needs `production.dispensing.save`. Whoever accepted a limit of the line may finish it.
+
+Both need an order that is released or in progress, and a line that is not finished.
+
 ## Permissions
 
 | Key                             | Allows                                                              |
@@ -141,7 +161,7 @@ A store may issue against the request of an order in inventory's own screen. `no
 | `production.order.edit`         | Completing an order, and reversing one of its postings              |
 | `production.order.approve`      | Releasing and closing an order                                      |
 | `production.order.cancel`       | Cancelling an order nothing was posted against                      |
-| `production.dispensing.save`    | Dispensing materials                                                |
+| `production.dispensing.save`    | Dispensing materials, and finishing a line                          |
 | `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it |
 | `production.output.save`        | Reporting output                                                    |
 

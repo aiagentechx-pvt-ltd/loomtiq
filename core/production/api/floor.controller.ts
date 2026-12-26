@@ -10,9 +10,11 @@ import {
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
+import { acceptDeviationCommand } from '../application/accept-deviation';
 import { dispenseCommand } from '../application/dispense';
+import { finishLineCommand } from '../application/finish-line';
 import { requirePort } from '../application/refusal';
-import { dispensingSave } from '../domain/permissions';
+import { dispensingApprove, dispensingSave } from '../domain/permissions';
 import { writeCallerOf, type ProductionDeps } from './deps';
 import { activeBranchOf, type ProductionRequest } from './request';
 import { PRODUCTION_DEPS } from './tokens';
@@ -33,6 +35,26 @@ export class FloorController {
     const branchId = activeBranchOf(request);
     const today = await requirePort(ports.businessDateOf, 'businessDateOf')(branchId);
     const command = dispenseCommand({ branchId, today, ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Accepts a new limit for a line, before the dispensing that needs it. */
+  @Post('accept-deviation')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(dispensingApprove))
+  async acceptDeviation(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = acceptDeviationCommand({ branchId: activeBranchOf(request), ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Marks a line as finished. */
+  @Post('finish-line')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(dispensingSave))
+  async finishLine(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = finishLineCommand({ branchId: activeBranchOf(request), ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 }

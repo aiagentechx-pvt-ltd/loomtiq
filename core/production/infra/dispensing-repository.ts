@@ -6,7 +6,7 @@ import type { OrderLineRow } from './order-repository';
 import { productionOrderLine } from './order-schema';
 
 export type DispensingRow = typeof productionOrderDispensing.$inferSelect;
-type DeviationRow = typeof productionOrderDeviation.$inferSelect;
+export type DeviationRow = typeof productionOrderDeviation.$inferSelect;
 
 /** The order a line is on, read without a lock. Null for a line of another branch. */
 export async function orderIdOfLine(
@@ -67,6 +67,34 @@ export async function insertDispensing(
     .returning();
   if (inserted === undefined) {
     throw new Error(`The dispensing for line ${orderLineId} was not stored.`);
+  }
+  return inserted;
+}
+
+type NewDeviation = Pick<
+  DeviationRow,
+  'side' | 'limitValue' | 'limitUnit' | 'reason' | 'createdByName'
+> & { readonly stamp: WriteStamp };
+
+/**
+ * A limit that a person accepted for a line, with the next number of its side. The row never changes:
+ * a later one takes its place. The caller holds the order, so no two limits get one number.
+ */
+export async function insertDeviation(
+  tx: AppDatabase,
+  { id: orderLineId, orderId, branchId }: Pick<OrderLineRow, 'id' | 'orderId' | 'branchId'>,
+  { stamp, ...deviation }: NewDeviation,
+): Promise<DeviationRow> {
+  const accepted = await deviationsOfLine(tx, orderLineId);
+  const newest = accepted.find(({ side }) => side === deviation.side);
+  const deviationNumber = (newest?.deviationNumber ?? 0) + 1;
+  const row = { ...deviation, deviationNumber, id: uuidv7(), branchId, orderId, orderLineId };
+  const [inserted] = await tx
+    .insert(productionOrderDeviation)
+    .values({ ...stampInsert({ ...stamp, version: 1 }), ...row })
+    .returning();
+  if (inserted === undefined) {
+    throw new Error(`The new limit for line ${orderLineId} was not stored.`);
   }
   return inserted;
 }

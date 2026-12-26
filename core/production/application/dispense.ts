@@ -9,11 +9,12 @@ import {
 } from '@loomtiq/contracts';
 import type { Quantity } from '@loomtiq/quantity';
 import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
-import { exactBaseQuantity, judgeDispensing, judgePosting, totalWith } from '../domain';
+import { judgeDispensing, totalWith } from '../domain';
 import { dispensingSave } from '../domain/permissions';
-import { insertDispensing, orderIdOfLine, readLine } from '../infra/dispensing-repository';
+import { insertDispensing } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
-import { holdOrderWithRequest, ORDER_DOCUMENT_TYPE, statusOf } from './held-order';
+import { holdOrderWithRequest, ORDER_DOCUMENT_TYPE } from './held-order';
+import { baseQuantityFor, LINE_FIELD, openLineOf, requireOrderIdOfLine } from './held-line';
 import { itemText } from './item-lookup';
 import { judgedLineOf } from './judged-line';
 import { auditedDispensing } from './order-audit';
@@ -22,7 +23,6 @@ import { storedId } from './recipe-content';
 import { ProductionRefusal, refuseField, requirePort, type ProductionError } from './refusal';
 import { startOrder } from './start-order';
 
-const LINE_FIELD = 'orderLineId';
 const STOCK_FIELD = 'stockKeyId';
 const QUANTITY_FIELD = 'quantity';
 
@@ -35,30 +35,14 @@ interface DispenseOptions {
 
 type DispenseSession = CommandSession<DispenseCommand>;
 
-/** The order and its line, both held, when they still take a dispensing. */
+/** The order and its line, both held, when they still take a dispensing. The request is held too, because stock is posted. */
 async function takeLineToDispense(
   { tx, input }: DispenseSession,
   { branchId, ports }: DispenseOptions,
 ) {
-  const { orderLineId } = input;
-  const orderId = await orderIdOfLine(tx, { orderLineId, branchId });
-  if (orderId === null) {
-    throw new ProductionRefusal(productionFloorErrors.lineNotFound, LINE_FIELD, orderLineId);
-  }
+  const orderId = await requireOrderIdOfLine(tx, { orderLineId: input.orderLineId, branchId });
   const { order } = await holdOrderWithRequest(tx, { orderId, branchId, ports }, LINE_FIELD);
-  const posting = judgePosting(statusOf(order), 'dispensing');
-  if (posting.kind === 'refused') {
-    throw new ProductionRefusal(posting.refusal, LINE_FIELD, posting.detail);
-  }
-  const line = await readLine(tx, orderLineId);
-  if (line === null) {
-    throw new Error(`Order line ${orderLineId} is gone, but lines are never deleted.`);
-  }
-  if (line.finishedAt !== null) {
-    const { lineFinished } = productionFloorErrors;
-    throw new ProductionRefusal(lineFinished, LINE_FIELD, `line ${line.lineNumber}`);
-  }
-  return { order, line, statusAfter: posting.statusAfter };
+  return { order, ...(await openLineOf(tx, order, input.orderLineId)) };
 }
 
 /** The stock named, when it is what the line asks for and lies where the order is made. */
@@ -82,17 +66,6 @@ async function stockForLine(
     refuseField(STOCK_FIELD, 'This stock is not at the production place of the order.');
   }
   return stock;
-}
-
-function baseQuantityFor(entered: Quantity, line: OrderLineRow): Quantity {
-  const quantity = exactBaseQuantity(entered, line.baseUnit);
-  if (quantity === null) {
-    refuseField(
-      QUANTITY_FIELD,
-      `${entered.value} ${entered.unit} is not an exact quantity in ${line.baseUnit}. Enter it in ${line.baseUnit}.`,
-    );
-  }
-  return quantity;
 }
 
 function fieldOf(refusal: ProductionError): string {
@@ -160,7 +133,7 @@ export function dispenseCommand(
       const { tx, input, actor, stamp } = session;
       const { order, line, statusAfter } = await takeLineToDispense(session, options);
       const stock = await stockForLine(session, options, { order, line });
-      const quantity = baseQuantityFor(input.quantity, line);
+      const quantity = baseQuantityFor(input.quantity, line, QUANTITY_FIELD);
       const dispensed = await judgeTotal(session, options, { line, stock, quantity });
       const movementId = await consume(session, options, { order, stockKeyId: stock.id });
       const row = await insertDispensing(tx, line, {

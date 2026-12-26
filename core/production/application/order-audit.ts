@@ -1,5 +1,5 @@
 import type { AuditedRow } from '@loomtiq/write';
-import type { DispensingRow } from '../infra/dispensing-repository';
+import type { DeviationRow, DispensingRow } from '../infra/dispensing-repository';
 import type { OrderContent, OrderLineRow, OrderOutputRow } from '../infra/order-repository';
 import { auditedInsertOrDelete, type AuditedValues } from './audited-row';
 import { plainFigure } from './plain-figure';
@@ -73,5 +73,19 @@ export const auditedDispensing = ({ id, branchId, ...dispensing }: DispensingRow
       quantity_unit: dispensing.quantityUnit,
       movement_id: dispensing.movementId,
       reverses_id: dispensing.reversesId,
+    },
+  );
+
+export const auditedDeviation = ({ id, branchId, ...deviation }: DeviationRow): AuditedRow =>
+  auditedInsertOrDelete(
+    { entity: 'production_order_deviation', entityId: id, branchId, action: 'insert' },
+    {
+      order_id: deviation.orderId,
+      order_line_id: deviation.orderLineId,
+      side: deviation.side,
+      deviation_number: deviation.deviationNumber,
+      limit_value: plainFigure(deviation.limitValue),
+      limit_unit: deviation.limitUnit,
+      reason: deviation.reason,
     },
   );

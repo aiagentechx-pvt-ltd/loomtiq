@@ -22,4 +22,10 @@ describe('a quantity in the base unit of its item', () => {
   ])('#1504 gives nothing for a figure that %s', (_case, entered) => {
     expect(exactBaseQuantity(entered, 'KGM')).toBeNull();
   });
+
+  it('#1507 gives nothing for a figure with more digits than a quantity may have', () => {
+    const largest = { value: '99999999999', unit: 'TNE' };
+    expect(exactBaseQuantity(largest, 'KGM')).toEqual({ value: '99999999999000', unit: 'KGM' });
+    expect(exactBaseQuantity({ value: '100000000000', unit: 'TNE' }, 'KGM')).toBeNull();
+  });
 });

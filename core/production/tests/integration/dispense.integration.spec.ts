@@ -2,10 +2,16 @@ import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { readMovements } from '@loomtiq/inventory';
 import { auditEntryProbe } from '@loomtiq/testing';
-import { FloorController } from '../../api/floor.controller';
-import { productionOrderDispensing } from '../../infra/floor-schema';
 import { productionOrder, productionOrderLine } from '../../infra/order-schema';
 import type { ProductionPorts, StockRecord } from '../../index';
+import {
+  floor,
+  kilograms,
+  operator,
+  OPERATOR_KEYS,
+  releaseWithStockAtTheLine,
+  storedDispensings,
+} from './floor-command-fixture';
 import { insertDeviation, insertDispensing } from './floor-fixture';
 import { inventoryReader, TODAY, wiredToInventory } from './inventory-fixture';
 import {
@@ -18,7 +24,6 @@ import {
 import { asPlanner } from './order-fixture';
 import {
   author,
-  catalogue,
   colleague,
   items,
   otherBranch,
@@ -28,51 +33,12 @@ import {
 import { database, home } from './recipe-fixture';
 import { putDown, stockAt, trackByLot } from './stock-fixture';
 
-/** What a person at the line may do. */
-const OPERATOR_KEYS = ['production.dispensing.save', 'inventory.production.save'];
-
 let wired: Wired;
 
-const floor = (ports: ProductionPorts = wired.ports) =>
-  new FloorController({ db: database.app, catalogue, resolver: database.resolver, ports });
+const dispense = (body: object, ports: ProductionPorts = wired.ports) =>
+  floor(ports).dispense(operator(), body);
 
-const operator = () => requestBy(colleague(), OPERATOR_KEYS);
-
-const kilograms = (value: string) => ({ value, unit: 'KGM' });
-
-const dispense = (body: object, ports?: ProductionPorts) => floor(ports).dispense(operator(), body);
-
-/** A released order whose first line asks for 600 kg of the binder, at most 606, and a lot of 700 kg at its place. */
-async function orderAtTheLine(stock: { status?: string } = {}) {
-  await trackByLot(items.binder.id);
-  const stockKeyId = await putDown(items.binder.id, wired.placeId, {
-    value: '700',
-    lot: { code: 'LOT-1' },
-    ...stock,
-  });
-  const { body, request } = await releaseNewOrder(wired);
-  const lines = await asPlanner((tx) =>
-    tx.select().from(productionOrderLine).orderBy(productionOrderLine.lineNumber),
-  );
-  const [binderLine, fillerLine] = lines;
-  if (binderLine === undefined || fillerLine === undefined) {
-    throw new Error('the recipe has two lines');
-  }
-  const take = (value: string, change: object = {}) => ({
-    commandId: uuidv7(),
-    businessDate: TODAY,
-    orderLineId: binderLine.id,
-    stockKeyId,
-    quantity: kilograms(value),
-    ...change,
-  });
-  return { orderId: body.orderId, request, binderLine, fillerLine, stockKeyId, take };
-}
-
-const storedDispensings = () =>
-  asPlanner((tx) =>
-    tx.select().from(productionOrderDispensing).orderBy(productionOrderDispensing.id),
-  );
+const orderAtTheLine = (stock: { status?: string } = {}) => releaseWithStockAtTheLine(wired, stock);
 
 const onHandAtTheLine = async () =>
   (await stockAt(wired.placeId)).map(({ onHand }) => onHand.value);
@@ -250,7 +216,7 @@ describe('dispensing against an order line', () => {
     await asPlanner((tx) =>
       insertDeviation(tx, home(), { orderId, orderLineId: binderLine.id, limitValue: '650' }),
     );
-    expect(await refusalOf(floor().dispense(planner(), take('10')))).toMatchObject({
+    expect(await refusalOf(floor(wired.ports).dispense(planner(), take('10')))).toMatchObject({
       code: 'order_deviation_accepted_by_self',
       fields: [{ field: 'orderLineId' }],
     });
@@ -299,7 +265,7 @@ describe('dispensing against an order line', () => {
     const { take } = await orderAtTheLine();
     for (const missing of OPERATOR_KEYS) {
       const granted = OPERATOR_KEYS.filter((key) => key !== missing);
-      const attempt = floor().dispense(requestBy(colleague(), granted), take('10'));
+      const attempt = floor(wired.ports).dispense(requestBy(colleague(), granted), take('10'));
       await expect(attempt).rejects.toThrow(missing);
     }
     await expectNothingPosted();
@@ -341,7 +307,7 @@ describe('dispensing against an order line', () => {
   it('#1504 does not find a line of another branch', async () => {
     const { take } = await orderAtTheLine();
     const elsewhere = requestBy(author(), OPERATOR_KEYS, otherBranch());
-    expect(await refusalOf(floor().dispense(elsewhere, take('10')))).toMatchObject({
+    expect(await refusalOf(floor(wired.ports).dispense(elsewhere, take('10')))).toMatchObject({
       code: 'order_line_not_found',
     });
     await expectNothingPosted();

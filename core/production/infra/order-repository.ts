@@ -233,8 +233,8 @@ interface Release {
 }
 
 /**
- * Gives a draft its number, lines, outputs and event. This is the only place that writes lines, so
- * those of a released order never change (ADR-0039 D3). The caller holds the order's lock.
+ * Gives a draft its number, lines, outputs and event. This is the only place that copies
+ * a recipe, so what a released order asks for never changes (ADR-0039 D3). The caller holds the order's lock.
  */
 export async function releaseDraftOrder(
   tx: AppDatabase,
@@ -302,4 +302,21 @@ export async function moveOrder(
   await tx
     .insert(productionOrderStatusEvent)
     .values({ ...partOf({ id, branchId, stamp }), fromStatus: status, ...event });
+}
+
+/** Stores who finished a line, and when. The caller holds the order and has judged the total. */
+export async function finishOrderLine(
+  tx: AppDatabase,
+  { id, version }: Pick<OrderLineRow, 'id' | 'version'>,
+  { finishedByName, stamp }: { readonly finishedByName: string; readonly stamp: WriteStamp },
+): Promise<void> {
+  const finish = { finishedAt: stamp.at, finishedById: stamp.actorId, finishedByName };
+  const changed = await tx
+    .update(productionOrderLine)
+    .set({ ...finish, ...stampUpdate({ ...stamp, version: version + 1 }) })
+    .where(and(eq(productionOrderLine.id, id), eq(productionOrderLine.version, version)))
+    .returning({ id: productionOrderLine.id });
+  if (changed.length === 0) {
+    throw new Error(`Order line ${id} is not at the version ${version} that was locked.`);
+  }
 }
