@@ -1,8 +1,11 @@
 import {
   acceptedQuantity,
+  checkReceiptTolerance,
+  checkRestClosureTolerance,
   checkTolerance,
   differenceNeedsDiscrepancy,
   type DiscrepancyLine,
+  type ReceiptToleranceInput,
 } from '../domain';
 
 function discrepancy(
@@ -37,6 +40,106 @@ describe('receipt tolerance', () => {
     expect(checkTolerance('0.3', '0.1').result).toBe('under');
     expect(checkTolerance('0.3', '0.30000001').result).toBe('within');
     expect(checkTolerance('0.2', '0.2100001').result).toBe('over');
+  });
+});
+
+/** An order line open for 100 of which the packing list still expects 86, unless the case says otherwise. */
+function judge(receipt: Partial<ReceiptToleranceInput>) {
+  return checkReceiptTolerance({
+    orderLineOpen: '100',
+    stillExpected: '86',
+    counted: '86',
+    keptOpen: '0',
+    ...receipt,
+  });
+}
+
+const within = { result: 'within', needsApproval: false };
+const under = { result: 'under', needsApproval: true };
+const over = { result: 'over', needsApproval: true };
+
+describe('tolerance of a part', () => {
+  it.each([
+    '0',
+    '1',
+    '50',
+    '90',
+    '94',
+    '94.99',
+    '94.999999',
+    '95',
+    '95.000001',
+    '95.01',
+    '99',
+    '100',
+    '101',
+    '104.99',
+    '104.999999',
+    '105',
+    '105.000001',
+    '105.01',
+    '110',
+    '200',
+  ])('#2089 TC1 TC9 judges %s against the order line when no packing list names it', (counted) => {
+    expect(judge({ stillExpected: null, counted })).toEqual(checkTolerance('100', counted));
+  });
+
+  it('#2089 TC2 accepts a full packing list for part of an order line', () => {
+    expect(judge({ stillExpected: '40', counted: '40' })).toMatchObject(within);
+  });
+
+  it('#2089 TC3 counts a quantity kept open as arrived', () => {
+    expect(judge({ counted: '82', keptOpen: '4' })).toMatchObject(within);
+  });
+
+  it('#2089 TC4 judges a shortage by what is counted and kept open together', () => {
+    expect(judge({ counted: '80', keptOpen: '2' })).toMatchObject(within);
+    expect(judge({ counted: '70' })).toMatchObject(under);
+  });
+
+  it('#2089 TC5 judges too much against the order line', () => {
+    expect(judge({ stillExpected: '40', counted: '106' })).toMatchObject(over);
+    expect(judge({ stillExpected: '40', counted: '104' })).toMatchObject(within);
+  });
+
+  it('#2089 TC6 accepts more than the packing list within the order line', () => {
+    expect(judge({ stillExpected: '40', counted: '45' })).toMatchObject(within);
+  });
+
+  it('#2089 TC7 accepts a part exactly on the lower limit', () => {
+    expect(judge({ stillExpected: '100', counted: '90', keptOpen: '5' })).toMatchObject(within);
+    expect(judge({ stillExpected: '100', counted: '89.99', keptOpen: '5' })).toMatchObject(under);
+  });
+
+  it('#2089 TC8 judges goods of a line with nothing still expected against the order line', () => {
+    const nothingExpected = { orderLineOpen: '10', stillExpected: '0' };
+
+    expect(judge({ ...nothingExpected, counted: '5' })).toMatchObject(within);
+    expect(judge({ ...nothingExpected, counted: '11' })).toMatchObject(over);
+  });
+
+  it('#2089 TC10 does not count a claimed shortage as arrived', () => {
+    expect(judge({ counted: '70', keptOpen: '10' })).toMatchObject(under);
+  });
+
+  it('does not count a quantity kept open towards the upper limit', () => {
+    expect(judge({ orderLineOpen: '86', counted: '82', keptOpen: '20' })).toMatchObject(within);
+  });
+});
+
+describe('tolerance of a closed rest', () => {
+  it('#2089 TC11 needs a second person for more than 5 percent of the declared quantity', () => {
+    const firstClosing = { declared: '86', alreadyClosed: '0' };
+
+    expect(checkRestClosureTolerance({ ...firstClosing, closing: '4.3' })).toMatchObject(within);
+    expect(checkRestClosureTolerance({ ...firstClosing, closing: '4.31' })).toMatchObject(under);
+  });
+
+  it('#2089 TC12 judges the sum of the shortages closed on the line', () => {
+    const laterClosing = { declared: '86', alreadyClosed: '3' };
+
+    expect(checkRestClosureTolerance({ ...laterClosing, closing: '2' })).toMatchObject(under);
+    expect(checkRestClosureTolerance({ ...laterClosing, closing: '1' })).toMatchObject(within);
   });
 });
 

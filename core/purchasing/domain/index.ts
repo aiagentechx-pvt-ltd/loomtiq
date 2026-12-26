@@ -3,7 +3,15 @@ export { acceptedQuantity, type DiscrepancyLine } from './accepted-quantity';
 export { differenceNeedsDiscrepancy } from './line-difference';
 export { foldLineProgress, type LineProgress, type LineProgressEvent } from './line-progress';
 export { needsInspectionHold } from './inspection-hold';
-export { checkTolerance, receiptTolerance, type ToleranceCheck } from './receipt-tolerance';
+export {
+  checkReceiptTolerance,
+  checkRestClosureTolerance,
+  checkTolerance,
+  receiptTolerance,
+  type ReceiptToleranceInput,
+  type RestClosureInput,
+  type ToleranceCheck,
+} from './receipt-tolerance';
 export {
   checkPackageWeight,
   type PackageWeightCheck,
