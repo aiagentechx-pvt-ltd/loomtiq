@@ -197,6 +197,13 @@
       "when": 1798198590458,
       "tag": "0027_goods_receipt_line_lot_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798224324220,
+      "tag": "0028_goods_receipt_note",
+      "breakpoints": true
     }
   ]
 }
