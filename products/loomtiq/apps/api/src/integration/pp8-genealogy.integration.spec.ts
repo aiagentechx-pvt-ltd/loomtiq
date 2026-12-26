@@ -19,11 +19,13 @@ import {
 
 const database = useTestDatabase();
 const LOT_CODE = 'BATCH-0005';
-/** What the test dispenses to a batch of 100 kg, in the order of the items. */
+/** What the test dispenses to a batch of 100 kg, in the order of the lot codes. */
 const DISPENSED = [
   { itemCode: 'RM-CALCIUM', kilos: '14', lotCode: 'CAL-LOT-1' },
   { itemCode: 'RM-COALESCENT', kilos: '2', lotCode: 'COA-LOT-1' },
   { itemCode: 'RM-EMULSION', kilos: '38', lotCode: 'EMU-LOT-1' },
+  { itemCode: 'RM-TITANIUM', kilos: '12', lotCode: 'TIO-LOT-1' },
+  { itemCode: 'RM-TITANIUM', kilos: '10', lotCode: 'TIO-LOT-2' },
 ];
 const materialLots = DISPENSED.map(({ itemCode, lotCode }) => ({ itemCode, lotCode }));
 
@@ -35,14 +37,14 @@ describe('PP8 what a can was made of', () => {
     const plant = await startPlant();
     const { orderId } = await releaseBatch(plant, { kilos: '100', packs: { 'WHITE-1L': '10' } });
     const dispensings: DispenseResult[] = [];
-    for (const { itemCode, kilos } of DISPENSED) {
-      dispensings.push(await dispense(plant, { orderId, itemCode, kilos }));
+    for (const material of DISPENSED) {
+      dispensings.push(await dispense(plant, { orderId, ...material }));
     }
     await makeReleasedBatch(plant, { orderId, lotCode: LOT_CODE, kilos: '100' });
     return { plant, orderId, dispensings };
   }
 
-  /** The lots that went into the new lot of an item, in the order of their items. */
+  /** The lots that went into the new lot of an item, in the order of the lot codes. */
   async function inputLotsOf(plant: Plant, itemCode: string) {
     const stock = await readStock(plant, itemCode);
     const lotId = stock.find(({ lot }) => lot?.code === LOT_CODE)?.lot?.id;
@@ -55,7 +57,7 @@ describe('PP8 what a can was made of', () => {
       .flatMap(({ item, lot }) =>
         lot === null ? [] : [{ itemCode: item.code, lotCode: lot.code }],
       )
-      .sort((left, right) => left.itemCode.localeCompare(right.itemCode));
+      .sort((left, right) => left.lotCode.localeCompare(right.lotCode));
   }
 
   it('PP8 TC1 the lot of a can names the batch lot it was filled from', async () => {
@@ -80,7 +82,11 @@ describe('PP8 what a can was made of', () => {
 
   it('PP8 TC3 a reversed dispensing leaves the inputs and stays in the history', async () => {
     const { plant, orderId, dispensings } = await makeBatch();
+    // A dispensing from the store issues the stock first and consumes it with its last movement.
     const consumedBy = dispensings.at(-1)?.movementIds.at(-1);
+    if (consumedBy === undefined) {
+      throw new Error('The last dispensing posted nothing.');
+    }
     await plant.as('MGR-1').post(productionFloorPaths.reversePosting, {
       businessDate: plant.seeded.businessDate,
       orderId,
@@ -93,7 +99,7 @@ describe('PP8 what a can was made of', () => {
     const reversed = postings.find(({ movementId }) => movementId === consumedBy);
     expect(reversed?.reversedBy).toEqual(expect.any(String));
     expect(postings).toContainEqual(
-      expect.objectContaining<Partial<ProductionOrderPosting>>({ reversalOf: consumedBy ?? null }),
+      expect.objectContaining<Partial<ProductionOrderPosting>>({ reversalOf: consumedBy }),
     );
   });
 });
