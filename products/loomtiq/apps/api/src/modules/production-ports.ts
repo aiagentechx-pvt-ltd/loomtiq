@@ -31,6 +31,7 @@ import { isZeroQuantity } from '@loomtiq/quantity';
 import { readUnitCodes } from '@loomtiq/reference';
 import type { Edition } from './edition';
 import { readMasterDataByIds } from './named-items';
+import { rethrowWithInventoryCode } from './nested-inventory-refusal';
 import { loadExtraLineReasons } from './pack-source';
 
 type Port<Name extends keyof ProductionPorts> = Required<ProductionPorts>[Name];
@@ -193,7 +194,7 @@ function stockReads(inventory: InventoryHttpPorts) {
   } satisfies ProductionPorts;
 }
 
-/** The commands of inventory that production nests. */
+/** The commands of inventory that production nests. Each refusal keeps inventory's code and status. */
 function stockCommands(ports: InventoryHttpPorts) {
   return {
     raiseMaterialRequest: ({ executeNested, branchId, command }) =>
@@ -205,21 +206,35 @@ function stockCommands(ports: InventoryHttpPorts) {
           quantitiesAlreadyChecked: true,
         }),
         command,
-      ),
+      ).catch(rethrowWithInventoryCode),
     issueAgainstRequest: ({ executeNested, branchId, command }) =>
-      executeNested(issueAgainstRequestCommand({ branchId, ports }), command),
+      executeNested(issueAgainstRequestCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     issueUnitsAgainstRequest: ({ executeNested, branchId, command }) =>
-      executeNested(issueUnitsAgainstRequestCommand({ branchId, ports }), command),
+      executeNested(issueUnitsAgainstRequestCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     issueToProduction: ({ executeNested, branchId, command }) =>
-      executeNested(issueToProductionCommand({ branchId, ports }), command),
+      executeNested(issueToProductionCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     issueHandlingUnitsToProduction: ({ executeNested, branchId, command }) =>
-      executeNested(issueHandlingUnitsToProductionCommand({ branchId, ports }), command),
+      executeNested(issueHandlingUnitsToProductionCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     reportProduction: ({ executeNested, branchId, command }) =>
-      executeNested(productionReportCommand({ branchId, ports }), command),
+      executeNested(productionReportCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     returnFromProduction: ({ executeNested, branchId, command }) =>
-      executeNested(returnFromProductionCommand({ branchId, ports }), command),
+      executeNested(returnFromProductionCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     returnHandlingUnitsFromProduction: ({ executeNested, branchId, command }) =>
-      executeNested(returnHandlingUnitsFromProductionCommand({ branchId, ports }), command),
+      executeNested(returnHandlingUnitsFromProductionCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
   } satisfies ProductionPorts;
 }
 
@@ -238,7 +253,8 @@ export function productionPorts(inventory: InventoryHttpPorts, edition: Edition)
     itemsTrackedByLot: readItemsTrackedByLot,
     describeLots: lotsWithMeasuredValues,
     readRequestHolds,
-    lockStockToProduce,
+    lockStockToProduce: (session, stock) =>
+      lockStockToProduce(session, stock).catch(rethrowWithInventoryCode),
     extraReasons: () => extraReasons,
     ...stockReads(inventory),
     ...stockCommands(inventory),

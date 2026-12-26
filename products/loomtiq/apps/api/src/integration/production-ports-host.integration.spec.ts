@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import {
   allocationPaths,
+  inventoryCommandErrors,
   inventoryMovementPaths,
   inventoryReadPaths,
   materialRequestPaths,
@@ -99,12 +100,12 @@ describe('#1517 production over inventory, through the host', () => {
     return draft.recipeVersionId;
   }
 
-  /** An order of 10 shirts, released: it asks the store for 100 buttons. */
-  async function releaseOrder(shift: InspectionShift) {
+  /** A released order, of 10 shirts unless the test says another number. It asks the store for 10 buttons a shirt. */
+  async function releaseOrder(shift: InspectionShift, shirts = '10') {
     const recipeVersionId = await publishRecipe(shift);
     const saved = await post<SaveProductionOrderResult>(shift, productionOrderPaths.save, {
       itemId: itemIdOf(shift, 'TEE-CREW-01'),
-      quantity: pieces('10'),
+      quantity: pieces(shirts),
       productionPlaceId: locationIdOf(shift, 'PRD-01'),
       neededBy: shift.seeded.businessDate,
       recipeVersionId,
@@ -269,6 +270,24 @@ describe('#1517 production over inventory, through the host', () => {
       status: 400,
       body: { fields: [{ message: expect.stringContaining('2.5 H87, at most 0 decimals') }] },
     });
+    expect((await buttonsAt(shift, 'STO-A1'))?.onHand).toEqual(pieces('600'));
+  });
+
+  it("#1517 TC2 answers with inventory's own code when the store has too little, and moves nothing", async () => {
+    const shift = await startProductionShift();
+    const { orderId } = await releaseOrder(shift, '100');
+    const orderLineId = await orderLineIdOf(shift, orderId);
+    const stockKeyId = await buttonKeyAt(shift, 'STO-A1');
+
+    const refused = await attempt(shift, {
+      method: 'POST',
+      path: productionFloorPaths.dispense,
+      bearer: shift.owner,
+      body: { ...dispenseBody(shift, { orderLineId, stockKeyId }), quantity: pieces('700') },
+    });
+
+    const { code, message } = inventoryCommandErrors.insufficientStock;
+    expect(refused).toMatchObject({ status: 422, body: { code, message } });
     expect((await buttonsAt(shift, 'STO-A1'))?.onHand).toEqual(pieces('600'));
   });
 
