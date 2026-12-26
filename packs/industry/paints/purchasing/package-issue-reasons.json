@@ -1,0 +1,20 @@
+{
+  "reasons": [
+    {
+      "code": "damaged",
+      "messageKey": "pack.paints.packageIssueReason.damaged"
+    },
+    {
+      "code": "leaking",
+      "messageKey": "pack.paints.packageIssueReason.leaking"
+    },
+    {
+      "code": "unlabelled",
+      "messageKey": "pack.paints.packageIssueReason.unlabelled"
+    },
+    {
+      "code": "dented",
+      "messageKey": "pack.paints.packageIssueReason.dented"
+    }
+  ]
+}

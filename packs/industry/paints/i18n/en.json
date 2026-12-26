@@ -24,6 +24,11 @@
   "pack.paints.handlingUnitType.pallet": "Pallet",
   "pack.paints.placeZone.general": "General stock",
   "pack.paints.placeZone.quarantine": "Quarantine",
+  "pack.paints.holdReason.container_damaged": "Container is damaged",
+  "pack.paints.holdReason.leaking": "Container leaks",
+  "pack.paints.holdReason.label_query": "Question about the label",
+  "pack.paints.holdReason.storage_temperature": "Stored too warm or too cold",
+  "pack.paints.holdReason.supplier_query": "Question to the supplier",
   "pack.paints.stockAge.band_1": "0–30 days",
   "pack.paints.stockAge.band_2": "31–90 days",
   "pack.paints.stockAge.band_3": "91–180 days",
@@ -67,5 +72,9 @@
   "pack.paints.measure.units_within_tolerance": "Samples within tolerance",
   "pack.paints.extraLineReason.adjust_after_failed_test": "Adjustment after a failed test",
   "pack.paints.extraLineReason.rework": "Rework of a finished batch",
-  "pack.paints.extraLineReason.shortfall": "Shortfall against the ordered quantity"
+  "pack.paints.extraLineReason.shortfall": "Shortfall against the ordered quantity",
+  "pack.paints.packageIssueReason.damaged": "Damaged",
+  "pack.paints.packageIssueReason.leaking": "Leaking",
+  "pack.paints.packageIssueReason.unlabelled": "No label",
+  "pack.paints.packageIssueReason.dented": "Dented"
 }

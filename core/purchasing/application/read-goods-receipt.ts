@@ -170,6 +170,7 @@ export async function readGoodsReceipt(
       expectedReceiptId: receipt.expectedReceiptId,
       deliveryNoteRef: receipt.deliveryNoteRef,
       vehicleRef: receipt.vehicleRef,
+      note: receipt.note,
       startedAt: receipt.startedAt.toISOString(),
       confirmedAt: receipt.confirmedAt?.toISOString() ?? null,
       createdBy: { id: receipt.createdBy, name: receipt.createdByName },

@@ -1,0 +1,20 @@
+{
+  "reasons": [
+    {
+      "code": "damaged",
+      "messageKey": "pack.apparel.packageIssueReason.damaged"
+    },
+    {
+      "code": "wet",
+      "messageKey": "pack.apparel.packageIssueReason.wet"
+    },
+    {
+      "code": "unlabelled",
+      "messageKey": "pack.apparel.packageIssueReason.unlabelled"
+    },
+    {
+      "code": "open",
+      "messageKey": "pack.apparel.packageIssueReason.open"
+    }
+  ]
+}
