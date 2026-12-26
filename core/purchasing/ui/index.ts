@@ -101,8 +101,10 @@ export { MemorySupplierPortalApi } from './memory-supplier-portal-api';
 export {
   emptySupplierPortalHome,
   sampleSupplierPortalHome,
+  sampleSupplierPortalOrder,
   supplierPortalSampleIds,
 } from './supplier-portal-sample';
+export { SupplierOrderScreen, type SupplierOrderScreenProps } from './supplier-order-screen';
 export {
   SupplierPackingListScreen,
   type SupplierPackingListScreenProps,
