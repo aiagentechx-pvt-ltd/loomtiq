@@ -3212,6 +3212,9 @@ export const en = {
   'purchasing.review.issue.weight': 'Weight mismatch',
   'purchasing.review.issue.countShort': 'Count short',
   'purchasing.review.issue.countExcess': 'Count over',
+  'purchasing.review.issue.flagged': 'Flagged: {reason}',
+  'purchasing.review.packageIssuesNotRead':
+    'The package issues could not be read, so the review was not opened. Try again.',
   'purchasing.review.apply.label': 'Apply to selected',
   'purchasing.review.apply.bulk': 'Decision to apply',
   'purchasing.review.apply.button': 'Apply',
