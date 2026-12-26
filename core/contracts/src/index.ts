@@ -1753,6 +1753,23 @@ export {
   type StockMeasures,
 } from './inventory-measures';
 export {
+  countAccuracySchema,
+  idleStockQuerySchema,
+  idleStockSchema,
+  stockAgeSchema,
+  stockHealthDaysSchema,
+  stockHealthLimits,
+  stockHealthMessages,
+  stockHealthPaths,
+  zoneFillSchema,
+  type CountAccuracy,
+  type IdleStock,
+  type IdleStockLine,
+  type IdleStockQuery,
+  type StockAge,
+  type ZoneFill,
+} from './inventory-stock-health';
+export {
   integrationBacklogPaths,
   integrationBacklogSchema,
   type IntegrationBacklog,
