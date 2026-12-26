@@ -55,7 +55,8 @@ const REFUSAL_HTTP_MESSAGE: Record<string, string> = Object.fromEntries(
 /**
  * Maps a WriteError to the HTTP status and body the client sees.
  * Coded inventory refusals carry `refusalCode`; the filter maps the 422
- * codes by that code alone (never by English text).
+ * codes by that code alone (never by English text). A host uses it to give a refusal of a nested
+ * inventory command the same answer on another module's route.
  */
 export function httpWriteFailure(failure: WriteError): {
   status: number;
