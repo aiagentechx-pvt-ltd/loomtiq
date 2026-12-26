@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, and reports the output of an order; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, reports the output of an order, reverses one of its postings, and reads orders; the screens come in later tasks.
 
 ## Glossary
 
@@ -28,9 +28,13 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
 | Made line     | A line of an output report that brings in the main output, a co-product or a by-product, and not packed pieces.                                         |
+| Packed line   | A line of an output report that fills pieces of a packed item from one lot of bulk.                                                                     |
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
+| Posting       | A stock movement that names the order as its document.                                                                                                  |
+| Reversal      | A second movement that undoes a posting. The first stays as it was.                                                                                     |
+| Final figures | Expected, reported and yield of each output, and what packing used of each bulk lot. Stored once, when the order is closed.                             |
 | Deviation     | A new limit for one order line, accepted with a reason by somebody who then cannot dispense against it.                                                 |
 
 ## Tables
@@ -177,26 +181,80 @@ Both need an order that is released or in progress, and a line that is not finis
 - **A handling unit** goes back whole, and the quantity must be all it still holds. It is moved first and checked by the lines of that movement, because its content is locked only by the move. A refusal rolls the move back.
 - The order must be in progress or completed.
 - The caller needs `production.dispensing.save`, and inventory's `inventory.return-production.save`.
-- Inventory refuses to read a document with more than 500 movement lines, so an order beyond that returns nothing here.
 
 ## Reporting output
 
-`POST /v1/production/orders/report-output` brings what the order made into stock. An order may be reported in several parts. All made lines of one report are one movement of inventory: a production report with the order as its source document. It consumes nothing, because the materials were consumed when they were dispensed.
+`POST /v1/production/orders/report-output` brings what the order made into stock. An order may be reported in several parts. All made lines of one report are one movement of inventory: a production report with the order as its source document. It consumes nothing, because the materials were consumed when they were dispensed. Each packed line is a movement of its own ([Packing](#packing)).
 
 - Each line must be an item and variant that the order lists as its main output, a co-product or a by-product. Anything else is refused with `order_output_mismatch`, a packed item in a made line too.
+- What inventory refuses about a line is shown at that line of the report, because one report can post several movements. It refuses an unknown or inactive place without naming a line.
 - **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
 - **A made line may name a stored lot only when this order made it**, in an earlier part or before an adjustment. A lot that another document made is refused at its lot code, naming the lot and that document, and so is a lot whose origin is not known. This is looked at again after the posting, so two orders that make the same new lot at the same moment cannot share it. When their business dates differ, inventory refuses the second one first, at the manufacture date.
 - A report dated after today at the branch is refused, because a lot keeps its date for good. An earlier day is allowed.
 - What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
-- **Output that needs an inspection is held** (`application/inspect-output.ts`). The host says which items do. It is posted as `quality_hold` with the reason `awaiting_qc`, and only into a place of the type `quality`; the report names the place. It must name its lot, because an inspection is of a lot: a line without one is refused at its lot code. An inspection request opens in the same transaction. Other output is posted as available.
+- **Output that needs an inspection is held** (`application/inspect-output.ts`). The host says which items do. It is posted as `quality_hold` with the reason `awaiting_qc`, and only into a place of the type `quality`; the report names the place. It must name its lot, because an inspection is of a lot: a made line without one is refused at its lot code. An inspection request opens in the same transaction. Other output is posted as available.
   - One request covers the handling units of one lot in the report, or the loose stock of one stock key.
   - Its source document is the order, with the first movement line that it covers, because an order reports the same output again: in parts, or after an adjustment.
   - It asks for all that its stock keys hold, not only for what this report added. After an adjustment the earlier part is still there.
   - A lot that quality asked to adjust stays held without a request until the next report of that lot. That report also asks for the rest of the lot: its other handling units join the request, and loose stock at another place gets a request of its own, with that stock key added to the name of the line.
   - One limit: a request takes 500 handling units, so an adjusted lot of more than that cannot be reported again.
   - While a request is open, nothing can be added to its stock keys: not to its handling units, nor loose stock of the lot at the same place. Quality refuses it with `stock_key_under_inspection`, shown at the output lines of that lot with the number of the open request, and nothing is posted.
-- Packed pieces are refused. Packing comes in a later task, before a host calls this command.
 - The caller needs `production.output.save`, inventory's `inventory.production.save`, and `quality.request.save` for output that must be inspected.
+
+## Packing
+
+A packed line of the same route (`application/packed-lines.ts`, `application/pack-output.ts`) fills pieces of an item that the order lists as packed. It names the bulk with how much was drawn, the materials used, and where the pieces went. All is checked and locked before the first posting.
+
+- **One movement for each packed line** uses up the bulk and the materials and brings in the pieces. Inventory counts everything a movement uses as an input of everything it brings in, so two bulk lots never share one.
+- **The bulk** must be the item the order makes, available, and not past its last day. Where it lies elsewhere in the branch, a quality place too, inventory's transfer first brings it to the production place: loose stock as much as is drawn, a handling unit whole. What is left in the unit stays there, under a new stock key. It goes back by inventory's transfer, because a return of leftovers counts only what was issued.
+- **The pieces get the code and the manufacture date of the bulk lot**, not the date of the report. An item that is not tracked by lot gets none. Pieces are counted in the unit of the order. Those that must be inspected are held like other output. Pieces of an item that is not tracked by lot cannot be inspected, so they are refused at the bulk.
+- **A material** is a line of that packed item on this order, and its stock lies at the production place. It is judged and stored as a dispensing, so it counts in the total of the line. An empty list says that the materials were dispensed before.
+- **What packing used** (`application/packing-use.ts`) comes back for each bulk lot of the order so far: the bulk drawn, what the recipes expect for the pieces, and the loss. It is worked out from the movements that name the order. A reversed one does not count.
+- The caller also needs `inventory.transfer.save` when bulk has to be moved.
+
+## Completing and closing an order
+
+`POST /v1/production/orders/complete` ends the production of an order that is in progress. The person decides when all output is reported.
+
+- The main output must have been reported, less what was reversed. Otherwise the answer is `order_main_output_not_reported`.
+- No output may still wait for quality: not for an inspection, and not for a new report after quality asked to adjust the lot. Otherwise the answer is `order_output_not_settled`, with the lot. The check covers the whole lot, so two orders that pack from one bulk lot into the same item wait for each other. Output without a lot never waits, because an inspection is of a lot.
+- The material request is closed as done, which frees the stock it still holds. A request that was issued in full is closed already. When a store lets one hold go at the same moment, the answer is `write_conflict_retry`, nothing changes and the completion can be sent again.
+- A low yield refuses nothing. After the completion the order takes only returns of what was not used, and corrections.
+- The caller needs `production.order.edit`, and `inventory.material-request.cancel` while the request is open.
+
+`POST /v1/production/orders/close` ends the review of a completed order. Nothing is posted against it afterwards.
+
+- **The final figures are stored once, on the event `closed`** (`domain/final-figures.ts`): expected, reported and yield for each output, and what packing used of each bulk lot. Until then they are worked out from the movements of the order, because a correction can still change them.
+- A posting that was reversed does not count, and neither does its reversal (`domain/standing-movements.ts`).
+- A correction after the completion may leave no main output. The order can still be closed; its yield is then zero.
+- The caller needs `production.order.approve`.
+
+## Reversing one posting
+
+`POST /v1/production/orders/reverse-posting` undoes one stock movement of an order with a second one that names it. Nothing that was posted is changed. It is allowed while the order is in progress or completed, and refused once it is closed.
+
+- The movement must name the order. Any other is refused with `order_posting_mismatch`, also what was issued against the material request: that goes back as a leftover.
+- **What was brought to the production place goes back only as far as it was not used**, or other stock of the lot that lies there would go in its place. Reverse the consumption first. Otherwise the answer is `order_leftover_too_much`. All bulk of a lot that the order packed counts as used, also what was made at the place: bulk that this leaves there goes back by inventory's transfer.
+- Output with an open inspection is refused with `order_output_under_inspection`. After quality asked to adjust a lot, nothing is open and its report can be reversed, unless stock of the lot at that place was taken away before, also that of an earlier report.
+- **Held output goes back only while no held stock of its lot at that place was taken away.** All reports share one stock key, so once quality released or rejected part of it, or part was moved, nobody can tell whose stock is left. The same goes for the pieces that two orders packed from one lot of bulk. The reversal is refused at `movementId`, and quality decides about the rest.
+- Output that quality released has another stock key than the one it was reported into, so its report can no longer be reversed: inventory finds not enough stock. A wrong quantity that is found after the inspection is put right by a count.
+- Inventory refuses a movement that was reversed already, a reversal, and stock that is no longer there. What it says about a line is shown at `movementId`.
+- Each dispensing of the movement gets a reversal row (`production_order_dispensing.reverses_id`), which takes it off the total of its line. A finished line stays finished: what is missing is added as an extra line.
+- One call undoes one movement. A packing whose bulk was moved first is two, and its report comes first.
+- A completed order takes no new output, so a wrong report is reversed and reported again before the completion.
+- A lot stays the lot of the order that made it, with its manufacture date, also when that report is reversed. When the code was a mistake, the right output is reported under another code.
+- The order keeps its status and gets a new version and the event `posting_reversed`, so nobody closes it on figures read before.
+- The caller needs `production.order.edit` and `inventory.reversal.save`.
+
+## Reading orders
+
+`GET /v1/production/orders` gives one page of the orders of the active branch, the newest first, by number, status and needed-by date. `GET /v1/production/orders/{orderId}` gives one order. Both need `production.order.view`.
+
+- **A draft shows what a release would copy now** (`application/order-preview.ts`): its lines have no id. A release refuses a recipe that it cannot use, for example of a packed item without one; the preview leaves its lines out, so a draft always opens. When the rounding difference fits no line, nothing is scaled: `lines` is empty, `outputs` has the packed items alone, and `residue` names the line of the recipe. An order that was cancelled as a draft shows the same preview.
+- A line shows what it asks for, exact and rounded, the limits in force with the deviation behind each, and the total dispensed less what was reversed.
+- **Yield and loss are worked out from the movements of the order until it is closed.** From then on they are the stored ones.
+- `postings` are the stock movements that name the order. `reversedBy` names the movement that undid one. What the material request brought is not among them.
+- The read holds the order as `for share`, so it shows one state and waits for a command that is writing.
 
 ## Permissions
 

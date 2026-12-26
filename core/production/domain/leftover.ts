@@ -10,6 +10,8 @@ export interface LotOfItem {
 }
 
 interface PostedLine extends LotOfItem {
+  /** The stock that the line took from or added to. */
+  readonly stockKeyId: string;
   /** What the line did to stock. On a reversal, what it undoes. */
   readonly effect: 'consumed' | 'produced' | 'other';
   /** In the base unit of the item. */
@@ -28,6 +30,8 @@ export interface PostedMovement {
 /** Copies of inventory's movement types: stock brought to a production place, and stock taken back. */
 const ISSUED = 'issue_production';
 const RETURNED = 'return_production';
+/** Its movement type for bulk that a packing brings to the production place. */
+const MOVED = 'transfer';
 
 type Change = 'adds' | 'takes' | 'none';
 
@@ -81,3 +85,15 @@ export function leftoverOf(
   }
   return { value: left, unit: baseUnit };
 }
+
+/**
+ * The movements with every move of bulk read as an issue. A leftover leaves such a move out, because
+ * the store takes bulk back by a move of its own. What undoes the move has to count it.
+ */
+export const withMovesAsIssues = (movements: readonly PostedMovement[]): PostedMovement[] =>
+  movements.map((posted) =>
+    posted.movementType === MOVED ? { ...posted, movementType: ISSUED } : posted,
+  );
+
+/** Whether a movement brought stock to a production place. Read moves as issues first where they count. */
+export const isIssue = ({ movementType }: PostedMovement) => movementType === ISSUED;

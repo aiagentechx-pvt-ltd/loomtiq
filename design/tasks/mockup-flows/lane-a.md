@@ -12,7 +12,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `src/purchasing-commands.ts`, `src/purchasing-goods-receipt-read.ts`, `tests/`
 - **Copy this:** The optional fields that #1541 added to the same two files
 - **After:** nothing in this plan
-- **Out of scope:** Server and page. A receipt in parts (W20).
+- **Out of scope:** Server and page. A receipt in parts (RP2, RP3).
 - **Size:** about 60 lines
 - **Review:** Usual review.
 
@@ -32,7 +32,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `infra/schema.ts` and a new migration (one nullable column), `infra/goods-receipt-repository.ts`, `application/goods-receipt-draft.ts`, `application/read-goods-receipt.ts`, `README.md`
 - **Copy this:** The `confirmed_on` column and `infra/migrations/0026_goods_receipt_confirmed_on.sql`
 - **After:** RC1
-- **Order against other work:** #1554 changes the confirm beside it: the later one rebases.
+- **Order against other work:** #1554 changes the confirm beside it: the later one rebases. RP12, RP13 and RP14 change `application/goods-receipt-draft.ts` and `application/goods-receipt-confirm.ts` too: the later one rebases. Purchasing migration turns, one schema change at a time: this task first, then RC8, then RP4, then RP5.
 - **Out of scope:** Any change to what a confirm posts.
 - **Size:** about 150 lines
 - **Review:** Usual review.
@@ -54,8 +54,8 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/review-confirm-cards.tsx`, `ui/receiving-draft.ts`, `ui/memory-purchasing-api.ts`, stories, catalogue keys `purchasing.review.note*`
 - **Copy this:** The reason field of `ui/discrepancy-form.tsx`
 - **After:** RC2
-- **Order against other work:** After #1555, which changes `ui/receiving-draft.ts`.
-- **Out of scope:** "Partial GRN" and "Approve" (W20, W1).
+- **Order against other work:** After #1555, which changes `ui/receiving-draft.ts`. RP32 and RP33 change the review page too: the later one rebases.
+- **Out of scope:** "Approve" (W1). "Partial GRN" is RP33, which also owns the test that the choice is turned on.
 - **Size:** about 150 lines
 - **Review:** Usual review.
 
@@ -64,7 +64,6 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 | AC1 | A draft with a note        | The page is opened again   | The note is there                            | TC1 shows the saved note                |
 | AC2 | A note that is being typed | The confirm is refused     | The note is still in the field               | TC2 keeps the note after a refusal      |
 | AC3 | A note of 501 characters   | The clerk leaves the field | The field says the limit and nothing is sent | TC3 names the limit of the note         |
-| AC4 | The choice "Partial GRN"   | The page shows             | It stays turned off with its reason          | TC4 keeps the partial choice turned off |
 
 ## RC4: Contract: an issue flagged on one package
 
@@ -157,7 +156,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `infra/schema.ts` table `goods_receipt_package_issue` (append-only), `infra/party-scope.ts` (the new table is `closed`), a new migration, `infra/migration.json`, `infra/package-issue-repository.ts` (new)
 - **Copy this:** `infra/package-weight-repository.ts` and its table; `goods_receipt_discrepancy_photo` for the scope
 - **After:** RC4
-- **Order against other work:** Purchasing migration turn: after RC2.
+- **Order against other work:** Purchasing migration turn: after RC2. RP4 and RP5 follow this task, one schema change at a time.
 - **Out of scope:** The command (RC9). `infra/party-scope.sql-escape.ts` is not changed: it writes the policies of a closed table already. If it had to change, the task stops, because that file needs the CTO office (rule 5).
 - **Size:** about 200 lines
 - **Review:** An independent review, then **RBP reads it before it is merged**: a new table with its own row-level security.
@@ -200,7 +199,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/package-issue-dialog.tsx` (new), `ui/declared-packages.tsx`, `ui/http-purchasing-api.ts`, `ui/memory-receiving-helpers.ts`, stories, catalogue keys `purchasing.packageIssue.*`
 - **Copy this:** `ui/package-weight-row.tsx`, and `ui/post-held-command.ts` for a lost answer
 - **After:** RC9
-- **Order against other work:** After #1555, on the same page.
+- **Order against other work:** After #1555, on the same page. GS22 and GS23 edit `waiting-panel.tsx`, `inbound-cells.tsx` and `memory-purchasing-read-api.ts`: they merge after this task if it is still open. RP31 changes the receiving page too: the later one rebases.
 - **Out of scope:** The handheld (FA10, FA11).
 - **Size:** about 280 lines
 - **Review:** Usual review.
@@ -221,6 +220,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/review-decision-rows.ts`, `ui/review-decision-row-views.tsx`, stories, catalogue keys `purchasing.review.packageIssue*`
 - **Copy this:** The row for a package beyond its weight tolerance in `ui/review-decision-rows.ts`
 - **After:** RC9
+- **Order against other work:** RP32 and RP33 change the review page too: the later one rebases.
 - **Out of scope:** A claim from a flag (W8).
 - **Size:** about 150 lines
 - **Review:** Usual review.
@@ -241,6 +241,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `ui/inbound-tile-ports.ts`, `ui/inbound-summary-tiles.tsx`, `ui/review-confirm-cards.tsx`, stories, catalogue keys `purchasing.postings.*`
 - **Copy this:** The `awaitingPutAway` tile and its `TileSource`
 - **After:** nothing in this plan
+- **Order against other work:** GS22 and GS23 edit `waiting-panel.tsx`, `inbound-cells.tsx` and `memory-purchasing-read-api.ts`: they merge after this task if it is still open. RP32, RP33 and RP34 change the review page and the board too: the later one rebases.
 - **Out of scope:** Reading the figure (GP12). The state of one receipt.
 - **Size:** about 180 lines
 - **Review:** Usual review.

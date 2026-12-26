@@ -34,6 +34,7 @@ export const items = {
   binder: item('BINDER'),
   filler: item('FILLER'),
   packed: item('PACKED', { baseUnit: 'H87', baseDecimals: 0 }),
+  label: item('LABEL', { baseUnit: 'H87', baseDecimals: 0 }),
   liquid: item('LIQUID', { baseUnit: 'LTR' }),
   retired: item('RETIRED', { active: false }),
 };
@@ -97,8 +98,8 @@ export const ports = {
 export const recipes = (wired: ProductionPorts = ports, db: AppDatabase = database.app) =>
   new RecipeController({ db, catalogue, resolver: database.resolver, ports: wired });
 
-export const orders = (wired: ProductionPorts = ports) =>
-  new OrderController({ db: database.app, catalogue, resolver: database.resolver, ports: wired });
+export const orders = (wired: ProductionPorts = ports, db: AppDatabase = database.app) =>
+  new OrderController({ db, catalogue, resolver: database.resolver, ports: wired });
 
 export function requestBy(
   user: SeededUser,

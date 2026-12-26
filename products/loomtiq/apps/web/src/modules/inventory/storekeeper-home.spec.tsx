@@ -230,10 +230,7 @@ describe('storekeeper home', () => {
       renderHome(new MemoryInventoryReadApi());
 
       expect(await screen.findByRole('region', { name: 'Next up' })).toBeVisible();
-      const watchOutRegion = screen.getByRole('region', { name: 'Watch out' });
-      expect(
-        within(watchOutRegion).getByText('Capacity warnings are not set up yet'),
-      ).toBeVisible();
+      expect(screen.getByRole('region', { name: 'Watch out' })).toBeVisible();
     });
 
     it('INV-H1 TC3 keeps the Next up card when the summary cannot be read', async () => {
@@ -946,8 +943,8 @@ describe('storekeeper home', () => {
     it('INV-H4 TC3 does not claim all is well when counts cannot be read for lack of access', async () => {
       renderHome(putAwayWith(0));
 
-      await within(watchOut()).findByText('Capacity warnings are not set up yet');
       await screen.findByText('Needs access to stock counts');
+      await screen.findByRole('button', { name: /Quality pending/ });
       expect(within(watchOut()).queryByText('Nothing needs a look right now.')).toBeNull();
     });
 
@@ -961,18 +958,91 @@ describe('storekeeper home', () => {
       ).toBeVisible();
     });
 
-    it('INV-H4 TC4 always notes that capacity warnings are not set up', async () => {
-      renderHome(putAwayWith(1));
+    /** A home whose places fill up: each code with its units of ten, and how many there are in all. */
+    async function renderFillingUp(places: [string, number][], placeCount = places.length) {
+      const api = putAwayWith(1);
+      api.nearlyFullPlaces = () =>
+        Promise.resolve({
+          nearlyFullPercent: 80,
+          placeCount,
+          places: places.map(([code, used], index) => ({
+            id: `0199b2a0-7c31-7abc-8def-33${String(index).padStart(10, '0')}`,
+            code,
+            path: `MAIN/${code}`,
+            used,
+            capacityUnits: 10,
+          })),
+        });
+      return renderHome(api, undefined, { work: { counts: await reviewOf([]) } });
+    }
 
-      await within(watchOut()).findByText(/on quality hold/);
+    it('#1774 TC1 names the full places with their units and capacity', async () => {
+      await renderFillingUp([
+        ['A-01', 10],
+        ['B-02', 9],
+      ]);
 
-      expect(within(watchOut()).getByText('Capacity warnings are not set up yet')).toBeVisible();
+      expect(
+        await within(watchOut()).findByText('Nearly full: A-01 (10 of 10), B-02 (9 of 10)'),
+      ).toBeVisible();
+    });
+
+    it('#1774 TC1 names three places and says how many more fill up', async () => {
+      await renderFillingUp(
+        [
+          ['A-01', 10],
+          ['B-02', 9],
+          ['C-03', 8],
+          ['D-04', 8],
+        ],
+        14,
+      );
+
+      expect(
+        await within(watchOut()).findByText(
+          'Nearly full: A-01 (10 of 10), B-02 (9 of 10), C-03 (8 of 10), +11',
+        ),
+      ).toBeVisible();
+    });
+
+    it('#1774 TC2 stays quiet without a limit', async () => {
+      renderHome(putAwayWith(0), undefined, { work: { counts: await reviewOf([]) } });
+
+      expect(await within(watchOut()).findByText('Nothing needs a look right now.')).toBeVisible();
+      expect(within(watchOut()).queryByText(/Nearly full/)).toBeNull();
+    });
+
+    it('#1774 TC3 keeps the other alerts when the places cannot be read', async () => {
+      const api = putAwayWith(2);
+      api.nearlyFullPlaces = () => Promise.reject(new Error('The place service is down.'));
+      renderHome(api, undefined, { work: { counts: await reviewOf([]) } });
+
+      expect(
+        await within(watchOut()).findByText('Some alerts could not be checked.'),
+      ).toBeVisible();
+      expect(
+        within(watchOut()).getByText('2 received pallets or lines are on quality hold'),
+      ).toBeVisible();
     });
 
     it.each(['light', 'dark'] as const)(
       'INV-H4 TC5 reads the put-away queue once and has no axe violations in %s',
       async (scheme) => {
         const api = putAwayWith(2);
+        api.nearlyFullPlaces = () =>
+          Promise.resolve({
+            nearlyFullPercent: 80,
+            placeCount: 1,
+            places: [
+              {
+                id: '0199b2a0-7c31-7abc-8def-330000000001',
+                code: 'A-01',
+                path: 'MAIN/A-01',
+                used: 9,
+                capacityUnits: 10,
+              },
+            ],
+          });
         const { container } = renderHome(api, undefined, {
           colorScheme: scheme,
           work: {
@@ -982,6 +1052,7 @@ describe('storekeeper home', () => {
           },
         });
         await within(watchOut()).findByText('Waiting for review: C-1');
+        await within(watchOut()).findByText('Nearly full: A-01 (9 of 10)');
         await screen.findByRole('button', { name: /Quality pending/ });
 
         const results = await axe.run(container, { resultTypes: ['violations'] });

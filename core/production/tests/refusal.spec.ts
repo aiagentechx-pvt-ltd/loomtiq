@@ -14,7 +14,10 @@ describe('a refusal of another module at the fields of this request', () => {
     const refused = new RefusedElsewhere(WriteErrorCode.invalid, 'Refused.', {
       fields: [{ field: 'number', message: 'INSP-00001' }],
     });
-    const shown = new RefusalAtFields(refused, ['lines.0', 'lines.2']);
+    const shown = new RefusalAtFields(refused, [
+      { field: 'lines.0', message: 'INSP-00001' },
+      { field: 'lines.2', message: 'INSP-00001' },
+    ]);
     expect(shown.status).toBe(422);
     expect(shown.toBody()).toEqual({
       code: 'number_taken',
