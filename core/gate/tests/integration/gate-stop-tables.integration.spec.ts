@@ -102,7 +102,12 @@ describe('gate stop tables', () => {
     const stop: StoredStop = { ...at(), expectedReceiptIds: [uuidv7()] };
     await storeStop(home().user, { ...stop, status: 'turned_away' });
 
-    await storeStop(home().user, stop);
+    const held = await storeStop(home().user, stop);
+
+    const links = await readAs(home().user, (tx) =>
+      findOpenStopLinks(tx, stop.expectedReceiptIds ?? []),
+    );
+    expect(links.map((link) => link.gateStopId)).toEqual([held]);
   });
 
   it('#1998 TC3 refuses a held stop with a decision, and a decided one without its person, instant or reason', async () => {

@@ -8,6 +8,7 @@ import {
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
+import { z } from 'zod';
 import { heldSeconds } from '../domain/held-seconds';
 import { decodeStopCursor, encodeStopCursor } from '../domain/page-cursor';
 import {
@@ -77,7 +78,7 @@ async function withReceiptsAndPhotos(
   );
 }
 
-const clockOf = ({ ports, now }: GateReadCaller) => ({ ports, asOf: now?.() ?? new Date() });
+const readContextOf = ({ ports, now }: GateReadCaller) => ({ ports, asOf: now?.() ?? new Date() });
 
 /** One page of the stops of one status, newest first. Held ones when the query names no status. */
 export async function readGateStops(caller: GateReadCaller, query: unknown): Promise<GateStops> {
@@ -89,7 +90,7 @@ export async function readGateStops(caller: GateReadCaller, query: unknown): Pro
     const page = found.slice(0, pageSize);
     const last = page[page.length - 1];
     return gateStopsSchema.parse({
-      rows: await withReceiptsAndPhotos(tx, clockOf(caller), page),
+      rows: await withReceiptsAndPhotos(tx, readContextOf(caller), page),
       nextPageToken:
         found.length > pageSize && last !== undefined
           ? encodeStopCursor({ stoppedAt: last.stoppedAt.toISOString(), gateStopId: last.id })
@@ -100,10 +101,13 @@ export async function readGateStops(caller: GateReadCaller, query: unknown): Pro
 }
 
 /** The stop by id, whatever its status. */
-export function readGateStop(caller: GateReadCaller, id: string): Promise<GateStop> {
+export async function readGateStop(caller: GateReadCaller, id: string): Promise<GateStop> {
+  if (!z.uuid().safeParse(id).success) {
+    throw new GateRefusal(gateStopErrors.gateStopNotFound, 'gateStopId', id);
+  }
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
     const stop = await findStopById(tx, id);
-    const [read] = await withReceiptsAndPhotos(tx, clockOf(caller), stop ? [stop] : []);
+    const [read] = await withReceiptsAndPhotos(tx, readContextOf(caller), stop ? [stop] : []);
     if (!read) {
       throw new GateRefusal(gateStopErrors.gateStopNotFound, 'gateStopId', id);
     }

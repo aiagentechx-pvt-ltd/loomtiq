@@ -21,6 +21,7 @@ import {
   type DockDoorStatus,
   type DockSlotStatus,
   type GateStopStatus,
+  plainTimePattern,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
@@ -50,8 +51,7 @@ export const DOOR_ONE_VEHICLE_INDEX = 'gate_visit_door_one_vehicle_uidx';
 /** Named so a booking can tell this violation: the expected receipt already has an open slot. */
 export const OPEN_SLOT_FOR_RECEIPT_INDEX = 'gate_dock_slot_receipt_open_uidx';
 
-const PLAIN_TIME_PATTERN = '^([01][0-9]|2[0-3]):[0-5][0-9]$';
-const isPlainTime = (column: PgColumn) => sql`${column} ~ ${sql.raw(`'${PLAIN_TIME_PATTERN}'`)}`;
+const isPlainTime = (column: PgColumn) => sql`${column} ~ ${sql.raw(`'${plainTimePattern}'`)}`;
 
 const listOf = (codes: readonly string[]) => sql.raw(codes.map((code) => `'${code}'`).join(', '));
 
