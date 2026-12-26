@@ -47,6 +47,9 @@ describe('suppliers of the packing list upload', () => {
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:template'), revokeObjectURL: vi.fn() });
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     const dialog = await openUploadOn(board, api);
+    expect(
+      within(dialog).getByText('Choose a supplier, arrival date and file to preview.'),
+    ).toBeInTheDocument();
     await pickUploadSupplier('SUP-099 New Supplier');
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Download template' }));
