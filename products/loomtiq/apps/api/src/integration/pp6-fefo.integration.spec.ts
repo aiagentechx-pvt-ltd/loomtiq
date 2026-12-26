@@ -115,7 +115,11 @@ describe('PP6 cans leave in the order they end', () => {
 
     const { taken, skipped } = await proposeFor(plant, '100');
 
-    expect(taken.map(({ lotCode }) => lotCode)).not.toContain(EXPIRED);
+    expect(taken).toEqual([
+      { lotCode: UNDER_SIX_MONTHS_LEFT, quantity: pieces('20') },
+      { lotCode: NEXT_TO_END, quantity: pieces('30') },
+      { lotCode: FRESH, quantity: pieces('40') },
+    ]);
     expect(skipped).toEqual([{ lotCode: EXPIRED, reason: 'expired' }]);
   });
 });
