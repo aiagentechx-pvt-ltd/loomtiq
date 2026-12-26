@@ -1481,6 +1481,18 @@ export {
 } from './purchasing-package-issue';
 
 export {
+  closeExpectedReceiptRestResultSchema,
+  closeExpectedReceiptRestSchema,
+  closeRestDecisions,
+  closeRestErrors,
+  restClosureReasonsSchema,
+  type CloseExpectedReceiptRestInput,
+  type CloseExpectedReceiptRestResult,
+  type CloseRestDecision,
+  type RestClosureReasons,
+} from './purchasing-close-rest';
+
+export {
   closePalletResultSchema,
   closePalletSchema,
   receivedPalletSchema,

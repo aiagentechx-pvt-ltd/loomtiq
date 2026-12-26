@@ -32,6 +32,7 @@ export const purchasingReadPaths = {
   openOrderLines: '/v1/purchasing/open-order-lines',
   packageTypes: '/v1/purchasing/package-types',
   packageLabels: '/v1/purchasing/expected-receipts/{expectedReceiptId}/package-labels',
+  restClosureReasons: '/v1/purchasing/rest-closure-reasons',
 } as const;
 
 export const purchasingMessages = {
