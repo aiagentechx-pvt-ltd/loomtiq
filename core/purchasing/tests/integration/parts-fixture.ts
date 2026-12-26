@@ -1,3 +1,4 @@
+import { keepOpenDisposition } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { goodsReceipt } from '../../infra/schema';
 import {
@@ -11,28 +12,28 @@ import {
   type Writer,
 } from './purchasing-fixtures';
 
-interface DeliveryLine {
+interface ExpectedReceiptLineRef {
   orderLineId: string;
   expectedLineId: string;
 }
 
-export interface Delivery {
+export interface ExpectedReceiptWithLines {
   id: string;
   branchId: string;
   supplierId: string;
-  lines: DeliveryLine[];
+  lines: ExpectedReceiptLineRef[];
 }
 
 /** A submitted expected receipt with one line per declared quantity, each against its own order line. */
-export async function insertDelivery(
+export async function insertExpectedReceiptWithLines(
   tx: AppDatabase,
   writer: Writer,
-  delivery: { supplierId: string; declared: readonly string[] },
-): Promise<Delivery> {
-  const { supplierId, declared } = delivery;
+  expected: { supplierId: string; declared: readonly string[] },
+): Promise<ExpectedReceiptWithLines> {
+  const { supplierId, declared } = expected;
   const id = await insertExpectedReceipt(tx, writer, { supplierId });
   const purchaseOrderId = await insertOrder(tx, writer, { supplierId });
-  const lines: DeliveryLine[] = [];
+  const lines: ExpectedReceiptLineRef[] = [];
   for (const [index, quantityValue] of declared.entries()) {
     const orderLineId = await insertOrderLine(tx, writer, {
       purchaseOrderId,
@@ -50,7 +51,7 @@ export async function insertDelivery(
 }
 
 interface PartLine {
-  line: DeliveryLine | undefined;
+  line: ExpectedReceiptLineRef | undefined;
   counted: string;
   /** A short of this quantity that is kept open. */
   keptOpen?: string;
@@ -59,16 +60,16 @@ interface PartLine {
 }
 
 export type NewPart = Partial<typeof goodsReceipt.$inferInsert> & {
-  delivery: Delivery;
+  expected: ExpectedReceiptWithLines;
   lines: readonly PartLine[];
 };
 
-/** A goods receipt of the delivery, confirmed unless the overrides say otherwise, written straight to its tables. */
+/** A goods receipt of the expected receipt, confirmed unless the overrides say otherwise, written straight to its tables. */
 export async function insertPart(tx: AppDatabase, writer: Writer, part: NewPart): Promise<string> {
-  const { delivery, lines, ...overrides } = part;
+  const { expected, lines, ...overrides } = part;
   const goodsReceiptId = await insertGoodsReceipt(tx, writer, {
-    supplierId: delivery.supplierId,
-    expectedReceiptId: delivery.id,
+    supplierId: expected.supplierId,
+    expectedReceiptId: expected.id,
     status: 'confirmed',
     confirmedAt: new Date('2026-12-02T10:00:00.000Z'),
     confirmedOn: '2026-12-02',
@@ -76,7 +77,7 @@ export async function insertPart(tx: AppDatabase, writer: Writer, part: NewPart)
   });
   for (const [index, { line, counted, keptOpen, claimed }] of lines.entries()) {
     if (!line) {
-      throw new Error(`Line ${index + 1} of the part names no line of the delivery.`);
+      throw new Error(`Line ${index + 1} of the part names no line of the expected receipt.`);
     }
     const goodsReceiptLineId = await insertGoodsReceiptLine(tx, writer, {
       goodsReceiptId,
@@ -89,7 +90,7 @@ export async function insertPart(tx: AppDatabase, writer: Writer, part: NewPart)
       await insertDiscrepancy(tx, writer, {
         goodsReceiptLineId,
         quantityValue: keptOpen,
-        disposition: 'keep_open',
+        disposition: keepOpenDisposition,
       });
     }
     if (claimed !== undefined) {

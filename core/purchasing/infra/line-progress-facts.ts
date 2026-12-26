@@ -99,7 +99,7 @@ async function findPartQuantities(
   tx: AppDatabase,
   goodsReceiptIds: readonly string[],
 ): Promise<Map<string, Map<string, PartQuantity>>> {
-  const isOfTheParts = inArray(goodsReceiptLine.goodsReceiptId, [...goodsReceiptIds]);
+  const linesOfTheParts = inArray(goodsReceiptLine.goodsReceiptId, [...goodsReceiptIds]);
   const orderLineOfPart = [goodsReceiptLine.goodsReceiptId, goodsReceiptLine.purchaseOrderLineId];
   const counted = await tx
     .select({
@@ -108,7 +108,7 @@ async function findPartQuantities(
       value: sum(goodsReceiptLine.countedValue),
     })
     .from(goodsReceiptLine)
-    .where(isOfTheParts)
+    .where(linesOfTheParts)
     .groupBy(...orderLineOfPart);
   const keptOpen = await tx
     .select({
@@ -121,15 +121,16 @@ async function findPartQuantities(
       goodsReceiptLine,
       eq(goodsReceiptLine.id, goodsReceiptDiscrepancy.goodsReceiptLineId),
     )
-    .where(and(isOfTheParts, eq(goodsReceiptDiscrepancy.disposition, keepOpenDisposition)))
+    .where(and(linesOfTheParts, eq(goodsReceiptDiscrepancy.disposition, keepOpenDisposition)))
     .groupBy(...orderLineOfPart);
+  const keptOpenByLine = new Map(
+    keptOpen.map((row) => [`${row.goodsReceiptId}:${row.orderLineId}`, row.value]),
+  );
   const quantities = new Map<string, Map<string, PartQuantity>>();
   for (const { goodsReceiptId, orderLineId, value } of counted) {
     const ofPart = quantities.get(goodsReceiptId) ?? new Map<string, PartQuantity>();
-    const kept = keptOpen.find(
-      (row) => row.goodsReceiptId === goodsReceiptId && row.orderLineId === orderLineId,
-    );
-    ofPart.set(orderLineId, { countedValue: value ?? '0', keptOpenValue: kept?.value ?? '0' });
+    const keptOpenValue = keptOpenByLine.get(`${goodsReceiptId}:${orderLineId}`) ?? '0';
+    ofPart.set(orderLineId, { countedValue: value ?? '0', keptOpenValue });
     quantities.set(goodsReceiptId, ofPart);
   }
   return quantities;

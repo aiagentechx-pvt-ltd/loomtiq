@@ -10,7 +10,7 @@ export interface LineProgressValues {
   closedValue: string;
   stillExpectedValue: string;
   unit: string;
-  /** The branch's business date since which a rest is kept open. Null when nothing is still expected. */
+  /** The branch's business date since which the line has a rest. Null when nothing is still expected. */
   keptOpenSince: string | null;
 }
 
