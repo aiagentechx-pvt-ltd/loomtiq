@@ -164,11 +164,16 @@ function PreviewBody(props: {
   preview: PackingListPreview | null;
   failure: string | null;
   file: File | null;
+  fixedSupplierId: string | undefined;
   mappingBusy: boolean;
   onConfirmMapping: () => void;
   onRetry: () => void;
 }) {
   const t = useMessages();
+  const emptyKey =
+    props.fixedSupplierId === undefined
+      ? 'purchasing.packingListUpload.empty'
+      : 'purchasing.packingListUpload.emptyForSupplier';
   return (
     <>
       {props.preview?.supplierDocumentNumber ? (
@@ -189,7 +194,7 @@ function PreviewBody(props: {
       ) : null}
       {props.failure ? <InlineAlert tone="error" title={props.failure} /> : null}
       {props.failure === null && props.preview === null && props.file === null ? (
-        <EmptyState kind="nothing-yet" titleKey="purchasing.packingListUpload.empty" />
+        <EmptyState kind="nothing-yet" titleKey={emptyKey} />
       ) : null}
       {props.failure !== null && props.preview === null && props.file !== null ? (
         <ErrorState titleKey="purchasing.packingListUpload.previewFailed" onRetry={props.onRetry} />
@@ -294,6 +299,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
           preview={upload.preview}
           failure={upload.failure}
           file={upload.file}
+          fixedSupplierId={props.fixedSupplierId}
           mappingBusy={upload.mappingBusy}
           onConfirmMapping={() => {
             void upload.confirmMapping();
