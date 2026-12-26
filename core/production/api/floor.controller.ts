@@ -15,8 +15,9 @@ import { addExtraLineCommand } from '../application/add-extra-line';
 import { dispenseCommand } from '../application/dispense';
 import { finishLineCommand } from '../application/finish-line';
 import { returnLeftoverCommand } from '../application/return-leftover';
+import { reportOutputCommand } from '../application/report-output';
 import { requirePort } from '../application/refusal';
-import { dispensingApprove, dispensingSave } from '../domain/permissions';
+import { dispensingApprove, dispensingSave, outputSave } from '../domain/permissions';
 import { writeCallerOf, type ProductionDeps } from './deps';
 import { activeBranchOf, type ProductionRequest } from './request';
 import { PRODUCTION_DEPS } from './tokens';
@@ -77,6 +78,16 @@ export class FloorController {
   async returnLeftover(@Req() request: ProductionRequest, @Body() body: unknown) {
     const { ports } = this.deps;
     const command = returnLeftoverCommand({ branchId: activeBranchOf(request), ports });
+    return executeCommand(await writeCallerOf(this.deps, request), command, body);
+  }
+
+  /** Brings what the order made into stock. */
+  @Post('report-output')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(outputSave))
+  async reportOutput(@Req() request: ProductionRequest, @Body() body: unknown) {
+    const { ports } = this.deps;
+    const command = reportOutputCommand({ branchId: activeBranchOf(request), ports });
     return executeCommand(await writeCallerOf(this.deps, request), command, body);
   }
 }

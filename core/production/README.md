@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, and returns what was not used; the other commands and the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases and cancels orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, and reports the output of an order; the other commands and the screens come in later tasks.
 
 ## Glossary
 
@@ -27,6 +27,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Dispensing    | Taking a weighed or counted quantity of stock, at the production place or still in the store, and consuming it against an order line.                   |
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
+| Made line     | A line of an output report that brings in the main output, a co-product or a by-product, and not packed pieces.                                         |
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
 | Yield         | What an output brought in, against what was expected of it.                                                                                             |
 | Loss          | The bulk consumed in packing beyond the expected quantity.                                                                                              |
@@ -177,6 +178,17 @@ Both need an order that is released or in progress, and a line that is not finis
 - The order must be in progress or completed.
 - The caller needs `production.dispensing.save`, and inventory's `inventory.return-production.save`.
 - Inventory refuses to read a document with more than 500 movement lines, so an order beyond that returns nothing here.
+
+## Reporting output
+
+`POST /v1/production/orders/report-output` brings what the order made into stock. An order may be reported in several parts. All made lines of one report are one movement of inventory: a production report with the order as its source document. It consumes nothing, because the materials were consumed when they were dispensed.
+
+- Each line must be an item and variant that the order lists as its main output, a co-product or a by-product. Anything else is refused with `order_output_mismatch`, a packed item in a made line too.
+- **The report that makes a lot gives it its manufacture date**, the business date of that report. A later report onto the same lot changes no date. An expiry date follows from the shelf life of the item; a report states none.
+- **A made line may name a stored lot only when this order made it**, in an earlier part or before an adjustment. A lot that another document made is refused at its lot code, naming the lot and that document, and so is a lot whose origin is not known. This is looked at again after the posting, so two orders that make the same new lot at the same moment cannot share it. When their business dates differ, inventory refuses the second one first, at the manufacture date.
+- What was reported is not stored in this module. It is read from inventory by the order. The audit names the quantity, the lot code and the movement under each output.
+- Output is posted as available, and packed pieces are refused. The quality hold and packing come in later tasks, before a host calls this command.
+- The caller needs `production.output.save`, and inventory's `inventory.production.save`.
 
 ## Permissions
 

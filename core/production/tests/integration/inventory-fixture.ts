@@ -18,6 +18,7 @@ import {
   PRODUCTION_ORDER_DOCUMENT_TYPE as ownDocumentType,
   raiseMaterialRequestCommand,
   readDocumentMovements,
+  readLotOrigins,
   readMaterialRequest,
   readMaterialRequestInTransaction,
   readMaterialRequests,
@@ -256,7 +257,7 @@ async function lookupHandlingUnits(tx: AppDatabase, unitIds: readonly string[]) 
   );
 }
 
-const readMovementsOf: Required<ProductionPorts>['readDocumentMovements'] = async (
+export const readMovementsOf: Required<ProductionPorts>['readDocumentMovements'] = async (
   tx,
   document,
 ) => {
@@ -320,6 +321,7 @@ export async function wiredToInventory({ hasOrderSeries = true } = {}): Promise<
           command,
         ),
       lookupHandlingUnits,
+      lookupLots: readLotOrigins,
       readDocumentMovements: readMovementsOf,
       returnFromProduction: ({ executeNested, branchId, command }) =>
         executeNested(returnFromProductionCommand({ branchId, ports: inventoryPorts }), command),

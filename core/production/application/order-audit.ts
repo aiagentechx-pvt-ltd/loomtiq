@@ -107,3 +107,23 @@ export const auditedReturn = (
       return_movement_id: movementId,
     },
   );
+
+/** What a report brought in is read from inventory, so the audit says it under the output of the order. */
+export const auditedReport = (
+  { id, branchId }: Pick<OrderOutputRow, 'id' | 'branchId'>,
+  reported: {
+    readonly movementId: string;
+    readonly quantity: Quantity;
+    readonly lotCode: string | null;
+  },
+): AuditedRow =>
+  auditedUpdate(
+    { entity: 'production_order_output', entityId: id, branchId },
+    {},
+    {
+      reported_value: plainFigure(reported.quantity.value),
+      reported_unit: reported.quantity.unit,
+      reported_lot_code: reported.lotCode,
+      report_movement_id: reported.movementId,
+    },
+  );
