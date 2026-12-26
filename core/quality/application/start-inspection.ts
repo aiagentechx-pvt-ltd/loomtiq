@@ -17,6 +17,7 @@ import {
   type CommandSession,
 } from '@loomtiq/write';
 import { samplingSnapshotText } from '../domain/sampling';
+import { UnlistedClassError, withTableRow } from '../domain/scoring/acceptance-count-params';
 import { canonicalParams } from '../domain/scoring/canonical-params';
 import type { ScoringMethod, ScoringParameters } from '../domain/scoring/method';
 import { UnknownScoringMethodError } from '../domain/scoring/registry';
@@ -140,6 +141,25 @@ async function parametersToStart(
     );
   }
   return settableLimits.apply(parameters, limits);
+}
+
+/** The parameters the inspection keeps: those of a standard with a table take the row's numbers. */
+function parametersByRow(
+  parameters: ScoringParameters,
+  standardCode: string,
+  sample: SampleAtStart | null,
+): ScoringParameters {
+  if (!sample?.snapshot.tableRow) {
+    return parameters;
+  }
+  try {
+    return withTableRow(parameters, sample.snapshot.tableRow);
+  } catch (error) {
+    if (error instanceof UnlistedClassError) {
+      throw refusalOf('standardCode', `Standard "${standardCode}": ${error.message}`);
+    }
+    throw error;
+  }
 }
 
 /** A unit of the new inspection, with the lot its stock key row names. */
@@ -297,7 +317,11 @@ export function startInspectionCommand(
       });
       const inspectionId = await storeStart(session, {
         request,
-        chosen: { standard, parameters, method },
+        chosen: {
+          standard,
+          parameters: parametersByRow(parameters, standard.code, sample),
+          method,
+        },
         units,
         sample,
       });

@@ -18,13 +18,18 @@ export {
   readSamplingSnapshot,
   samplingSnapshotText,
   settableSamplingNumbers,
+  splitSampleSize,
   type PickingRule,
   type PickInput,
   type SamplingNumberProblem,
   type SamplingSnapshot,
 } from './sampling';
 export { acceptanceCountMethod } from './scoring/acceptance-count-method';
-export { acceptanceCountParamsSchema } from './scoring/acceptance-count-params';
+export {
+  acceptanceCountParamsSchema,
+  UnlistedClassError,
+  withTableRow,
+} from './scoring/acceptance-count-params';
 export { canonicalParams } from './scoring/canonical-params';
 export { characteristicLimitsMethod } from './scoring/characteristic-limits-method';
 export {

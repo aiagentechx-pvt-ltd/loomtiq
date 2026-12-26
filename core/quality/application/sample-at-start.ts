@@ -1,5 +1,6 @@
 import {
   inspectionErrors,
+  sampleErrors,
   type InspectionStandard,
   type SampleOrigin,
   type SamplingPlan,
@@ -11,6 +12,7 @@ import {
   pickUnits,
   planSampleSize,
   settableSamplingNumbers,
+  splitSampleSize,
   type SamplingSnapshot,
 } from '../domain/sampling';
 import type { JoiningUnit } from '../infra/sample-repository';
@@ -20,6 +22,8 @@ import type { QualityPorts } from './ports';
 import type { SourceLine } from './read-request-findings';
 
 const FIRST_ROUND = 1;
+
+type TableRow = NonNullable<SamplingSnapshot['tableRow']>;
 
 /** A unit of the new inspection, with the lot of its stock; null when the request does not state it. */
 export interface UnitToSample {
@@ -77,13 +81,32 @@ async function planToStart(
   return settableSamplingNumbers.apply(plan, numbers);
 }
 
-function refuseUnbuiltPlan(code: string, { method, basis }: SamplingPlan): void {
-  if (method === 'acceptance_table') {
-    throw new Error(`Standard "${code}" samples by the method ${method}, which is not built yet.`);
-  }
+function refuseUnbuiltPlan(code: string, { basis }: SamplingPlan): void {
   if (basis === 'pieces') {
     throw new Error(`Standard "${code}" samples on the basis ${basis}, which is not built yet.`);
   }
+}
+
+/** The row of the standard's table for this lot size; null for a plan that has no table. */
+function tableRowOf(
+  { code, samplingTable }: InspectionStandard,
+  { method }: SamplingPlan,
+  lotSize: number,
+): TableRow | null {
+  if (method !== 'acceptance_table') {
+    return null;
+  }
+  if (!samplingTable) {
+    throw new Error(`Standard "${code}" samples by a table, and the host gave it none.`);
+  }
+  const row = samplingTable.bands.find(
+    ({ lotSizeFrom, lotSizeTo }) =>
+      lotSizeFrom <= lotSize && (lotSizeTo === null || lotSize <= lotSizeTo),
+  );
+  if (!row) {
+    throw refusalOf('standardCode', sampleErrors.samplingTableHasNoBand.message);
+  }
+  return row;
 }
 
 function unitsByLot(units: readonly UnitToSample[]): Map<string | null, UnitToSample[]> {
@@ -94,24 +117,42 @@ function unitsByLot(units: readonly UnitToSample[]): Map<string | null, UnitToSa
   return byLot;
 }
 
+/** The plan's count for each lot. A table is read once, for the whole request, and its size is spread. */
+function targetSizesOf(
+  plan: SamplingPlan,
+  lotSizes: readonly number[],
+  tableRow: TableRow | null,
+): number[] {
+  if (!tableRow) {
+    return lotSizes.map((lotSize) => planSampleSize(plan, lotSize));
+  }
+  const unitCount = lotSizes.reduce((total, lotSize) => total + lotSize, 0);
+  return splitSampleSize(planSampleSize(plan, unitCount, tableRow.sampleSize), lotSizes);
+}
+
 type SampledLot = {
   readonly lot: SamplingSnapshot['lots'][number];
   readonly joining: readonly JoiningUnit[];
 };
 
+interface LotToSample {
+  readonly lotCode: string | null;
+  readonly units: readonly UnitToSample[];
+  readonly targetSize: number;
+  readonly seed: string;
+}
+
 /**
- * Sizes the plan's count by the whole lot and picks it from the units that are not flagged: a
- * flagged unit comes on top. When the plan takes every unit, a flagged one is simply among them.
+ * Picks the plan's count from the units of a lot that are not flagged: a flagged unit comes on top.
+ * When the plan takes every unit, a flagged one is simply among them.
  */
 function sampleLot(
   plan: SamplingPlan,
-  { lotCode, units, seed }: { lotCode: string | null; units: UnitToSample[]; seed: string },
+  { lotCode, units, targetSize, seed }: LotToSample,
   flaggedIds: ReadonlySet<string>,
 ): SampledLot {
   const { selection } = plan;
   const isManual = selection === 'manual';
-  const lotSize = units.length;
-  const targetSize = planSampleSize(plan, lotSize);
   const excludedIds = plan.method === 'all' && !isManual ? new Set<string>() : flaggedIds;
   const picked = isManual ? [] : pickUnits({ units, excludedIds, selection, seed }, targetSize);
   const flagged = units.filter((unit) => excludedIds.has(unit.id));
@@ -121,7 +162,7 @@ function sampleLot(
     lotCode,
   });
   return {
-    lot: { lotCode, lotSize, targetSize },
+    lot: { lotCode, lotSize: units.length, targetSize },
     joining: [...picked.map(joinAs('plan')), ...flagged.map(joinAs('flag'))],
   };
 }
@@ -137,20 +178,34 @@ export async function sampleAtStart(
     return null;
   }
   const plan = await planToStart(session, scope, { code, plan: sampling });
-  const base = { plan, round: FIRST_ROUND, furtherUnits: null, tableRow: null };
+  refuseUnbuiltPlan(code, plan);
+  const { requestId, source, units } = request;
+  // Without handling units the request is one unit, so a table is read for a lot of one.
+  const tableRow = tableRowOf(request.standard, plan, units.length);
+  const base = { plan, round: FIRST_ROUND, furtherUnits: null, tableRow };
   if (!request.hasHandlingUnits) {
     return { snapshot: { ...base, skipped: true, lots: [] }, joining: [] };
   }
-  refuseUnbuiltPlan(code, plan);
-  const { requestId, source, units } = request;
   const flaggedIds = await flaggedUnitIds(session.tx, scope.ports.receivingFindings, {
     plan,
     source,
     units,
   });
   // Lot by lot, so that no lot of the request is left out.
-  const sampled = [...unitsByLot(units)].map(([lotCode, lotUnits]) =>
-    sampleLot(plan, { lotCode, units: lotUnits, seed: lotSeed(requestId, lotCode) }, flaggedIds),
+  const lots = [...unitsByLot(units)];
+  const lotSizes = lots.map(([, lotUnits]) => lotUnits.length);
+  const targetSizes = targetSizesOf(plan, lotSizes, tableRow);
+  const sampled = lots.map(([lotCode, lotUnits], index) =>
+    sampleLot(
+      plan,
+      {
+        lotCode,
+        units: lotUnits,
+        targetSize: targetSizes[index] ?? 0,
+        seed: lotSeed(requestId, lotCode),
+      },
+      flaggedIds,
+    ),
   );
   return {
     snapshot: { ...base, skipped: false, lots: sampled.map(({ lot }) => lot) },

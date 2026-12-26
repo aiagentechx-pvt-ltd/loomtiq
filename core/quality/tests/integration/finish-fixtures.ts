@@ -163,15 +163,17 @@ export function finishInspectionBody(requestId: string, overrides: Record<string
   };
 }
 
+type FinishPorts = Parameters<typeof finishUnitCommand>[0]['ports'];
+
 export const finishUnit = (
   body: unknown,
-  ports = finishPorts(),
+  ports: FinishPorts = finishPorts(),
   options?: Parameters<typeof capture>[2],
 ) => capture((branchId) => finishUnitCommand({ branchId, ports }), body, options);
 
 export const finishInspection = (
   body: unknown,
-  ports = finishPorts(),
+  ports: FinishPorts = finishPorts(),
   options?: Parameters<typeof capture>[2],
 ) => capture((branchId) => finishInspectionCommand({ branchId, ports }), body, options);
 
