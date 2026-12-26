@@ -184,8 +184,8 @@ export function storedReceipt(id: string) {
 }
 
 /**
- * Puts a draft on an expected receipt that already has one, as older data can hold. A save refuses
- * a second open draft, so the link is written directly.
+ * Puts a draft on an expected receipt that already has one or is received, as older data can hold.
+ * A save refuses both, so the link is written directly.
  */
 export async function linkSecondDraft(goodsReceiptId: string, expectedReceiptId: string) {
   await readAs(home().user, (tx) =>

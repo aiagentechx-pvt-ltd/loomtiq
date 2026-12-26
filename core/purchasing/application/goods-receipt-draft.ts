@@ -8,11 +8,11 @@ import {
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { compareDecimal } from '@loomtiq/decimal';
 import type { CommandDefinition, WriteStamp } from '@loomtiq/write';
 import { acceptedQuantity } from '../domain/accepted-quantity';
 import { goodsReceiptSave } from '../domain/permissions';
 import {
-  findExpectedQuantities,
   findExpectedReceiptForUpdate,
   type ExpectedReceiptStatus,
 } from '../infra/expected-receipt-repository';
@@ -23,18 +23,22 @@ import {
   replaceGoodsReceiptDraft,
   type NewGoodsReceiptLine,
 } from '../infra/goods-receipt-repository';
+import { findDeclaredLinesOf } from '../infra/line-progress-facts';
 import { findOrderLines } from '../infra/purchase-order-repository';
 import { openQuantities } from './accepted-lines';
-import { assertBranchInScope, invalid } from './errors';
+import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, loadOpenDraft, staleDraft } from './goods-receipt-load';
 import { assertExpectedReceiptKept } from './goods-receipt-draft-units';
 import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
+import { assertKeptOpenFits } from './kept-open-check';
+import { readStillExpected } from './line-progress';
 import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
 import { refuseStoredLineId } from './stored-line-id';
 
 type DraftInput = SaveGoodsReceiptDraftInput;
 
+const ZERO = '0';
 const VOIDED: ExpectedReceiptStatus = 'voided';
 const locationMissing = 'The location was not found.';
 const expectedReceiptMissing = 'The expected receipt was not found.';
@@ -56,17 +60,20 @@ function namedPhotoIds(input: DraftInput): string[] {
   ];
 }
 
+/** What is still expected by order line. Empty for a receipt with no expected receipt. */
+type StillExpectedByOrderLine = ReadonlyMap<string, string>;
+
 /**
- * Only an expected receipt of this branch that is not voided can be received against. The row is
- * held until the draft is stored.
+ * Only an expected receipt of this branch that is not voided and still expects something can be
+ * received against. The row is held until the draft is stored. Answers what is still expected on it.
  */
 async function assertExpectedReceiptUsable(
   tx: AppDatabase,
   expectedReceiptId: string | null,
   branchId: string,
-): Promise<void> {
+): Promise<StillExpectedByOrderLine> {
   if (expectedReceiptId === null) {
-    return;
+    return new Map();
   }
   const expected = await findExpectedReceiptForUpdate(tx, expectedReceiptId);
   if (!expected || expected.branchId !== branchId) {
@@ -75,6 +82,17 @@ async function assertExpectedReceiptUsable(
   if (expected.status === VOIDED) {
     throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
   }
+  const { lines } = await readStillExpected(tx, expectedReceiptId);
+  if (lines.every((line) => compareDecimal(line.stillExpected, ZERO) === 0)) {
+    refuseWith(purchasingCommandErrors.nothingStillExpected, 'expectedReceiptId');
+  }
+  const stillExpected = new Map(
+    lines.map((line) => [line.expectedReceiptLineId, line.stillExpected]),
+  );
+  const declared = await findDeclaredLinesOf(tx, expectedReceiptId);
+  return new Map(
+    declared.map((line) => [line.purchaseOrderLineId, stillExpected.get(line.id) ?? ZERO]),
+  );
 }
 
 /**
@@ -104,23 +122,39 @@ async function assertNoOpenDraft(
   }
 }
 
-/** The refusals that need no line: units already scanned or a package flagged, an unusable expected receipt, another open draft. */
+/**
+ * The refusals that need no line: units already scanned or a package flagged, an unusable expected
+ * receipt, another open draft. Answers what is still expected.
+ */
 async function assertSaveAllowed(
   tx: AppDatabase,
   input: DraftInput,
   branchId: string,
-): Promise<void> {
+): Promise<StillExpectedByOrderLine> {
   await assertExpectedReceiptKept(tx, input, branchId);
-  await assertExpectedReceiptUsable(tx, input.expectedReceiptId, branchId);
+  const stillExpected = await assertExpectedReceiptUsable(tx, input.expectedReceiptId, branchId);
   await assertNoOpenDraft(tx, input, branchId);
+  return stillExpected;
+}
+
+function discrepanciesOf(line: DraftInput['lines'][number]): NewGoodsReceiptLine['discrepancies'] {
+  return line.discrepancies.map((entry) => ({
+    kind: entry.kind,
+    quantityValue: entry.quantity.value,
+    reasonCode: entry.reasonCode,
+    disposition: entry.disposition,
+    note: entry.note,
+    photoFileIds: entry.photoFileIds,
+  }));
 }
 
 /** Checks the supplier, locations and order lines; returns the lines ready to store. */
 async function checkedLines(
   options: PurchasingCommandOptions,
   tx: AppDatabase,
-  input: DraftInput,
+  draft: { input: DraftInput; stillExpected: StillExpectedByOrderLine },
 ): Promise<NewGoodsReceiptLine[]> {
+  const { input, stillExpected } = draft;
   const { ports } = options;
   const suppliers = await ports.lookupSuppliers(tx, [input.supplierId]);
   if (suppliers.get(input.supplierId)?.active !== true) {
@@ -133,9 +167,6 @@ async function checkedLines(
   const orderLineIds = input.lines.map((line) => line.purchaseOrderLineId);
   const orderLines = await findOrderLines(tx, options.branchId, orderLineIds);
   const open = await openQuantities(tx, orderLines);
-  const declared = input.expectedReceiptId
-    ? await findExpectedQuantities(tx, input.expectedReceiptId)
-    : new Map<string, string>();
   return input.lines.map((line, index) => {
     assertSupportedLine(line, index);
     const orderLine = orderLines.find((candidate) => candidate.id === line.purchaseOrderLineId);
@@ -147,26 +178,23 @@ async function checkedLines(
     if (!locations.has(line.toLocationId)) {
       throw invalid(`lines.${index}.toLocationId`, locationMissing);
     }
-    const openValue = open.get(orderLine.id) ?? '0';
-    const discrepancies = line.discrepancies.map((entry) => ({
-      kind: entry.kind,
-      quantityValue: entry.quantity.value,
-      reasonCode: entry.reasonCode,
-      disposition: entry.disposition,
-      note: entry.note,
-      photoFileIds: entry.photoFileIds,
-    }));
+    const openValue = open.get(orderLine.id) ?? ZERO;
+    const discrepancies = discrepanciesOf(line);
+    const expectedValue = stillExpected.get(orderLine.id) ?? openValue;
+    const parts = discrepancies.map((entry) => ({ ...entry, quantity: entry.quantityValue }));
+    assertKeptOpenFits(`lines.${index}`, {
+      expected: expectedValue,
+      counted: line.countedQuantity.value,
+      discrepancies: parts,
+    });
     return {
       id: line.lineId ?? uuidv7(),
       lineNumber: index + 1,
       purchaseOrderLineId: orderLine.id,
-      expectedValue: declared.get(orderLine.id) ?? openValue,
+      expectedValue,
       openValue,
       countedValue: line.countedQuantity.value,
-      acceptedValue: acceptedQuantity(
-        line.countedQuantity.value,
-        discrepancies.map((entry) => ({ ...entry, quantity: entry.quantityValue })),
-      ),
+      acceptedValue: acceptedQuantity(line.countedQuantity.value, parts),
       unit: orderLine.unit,
       toLocationId: line.toLocationId,
       lotCode: line.lot?.code ?? null,
@@ -241,8 +269,8 @@ export function saveGoodsReceiptDraftCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
-      await assertSaveAllowed(tx, input, options.branchId);
-      const lines = await checkedLines(options, tx, input);
+      const stillExpected = await assertSaveAllowed(tx, input, options.branchId);
+      const lines = await checkedLines(options, tx, { input, stillExpected });
       const header = {
         supplierId: input.supplierId,
         expectedReceiptId: input.expectedReceiptId,
