@@ -330,6 +330,7 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
         },
         waitingCharge: null,
         photoFileIds: input.photoFileIds,
+        note: input.note === undefined ? (existing?.note ?? null) : input.note,
         lines,
       },
     };
