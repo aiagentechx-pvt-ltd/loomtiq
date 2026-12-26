@@ -48,6 +48,7 @@ import { isZeroQuantity } from '@loomtiq/quantity';
 import { readUnitCodes } from '@loomtiq/reference';
 import type { Edition } from './edition';
 import { lookupVariants, readMasterDataByIds } from './named-items';
+import { rethrowWithInventoryCode } from './nested-inventory-refusal';
 import { loadExtraLineReasons } from './pack-source';
 
 type Port<Name extends keyof ProductionPorts> = Required<ProductionPorts>[Name];
@@ -230,8 +231,8 @@ function stockReads(inventory: InventoryHttpPorts) {
   } satisfies ProductionPorts;
 }
 
-/** The commands of inventory that production nests. */
-function stockCommands(ports: InventoryHttpPorts) {
+/** The commands of inventory on the material request of an order. Each refusal keeps inventory's code and status. */
+function requestCommands(ports: InventoryHttpPorts) {
   return {
     raiseMaterialRequest: ({ executeNested, branchId, command }) =>
       executeNested(
@@ -242,29 +243,19 @@ function stockCommands(ports: InventoryHttpPorts) {
           quantitiesAlreadyChecked: true,
         }),
         command,
-      ),
+      ).catch(rethrowWithInventoryCode),
     issueAgainstRequest: ({ executeNested, branchId, command }) =>
-      executeNested(issueAgainstRequestCommand({ branchId, ports }), command),
+      executeNested(issueAgainstRequestCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     issueUnitsAgainstRequest: ({ executeNested, branchId, command }) =>
-      executeNested(issueUnitsAgainstRequestCommand({ branchId, ports }), command),
-    issueToProduction: ({ executeNested, branchId, command }) =>
-      executeNested(issueToProductionCommand({ branchId, ports }), command),
-    issueHandlingUnitsToProduction: ({ executeNested, branchId, command }) =>
-      executeNested(issueHandlingUnitsToProductionCommand({ branchId, ports }), command),
-    reportProduction: ({ executeNested, branchId, command }) =>
-      executeNested(productionReportCommand({ branchId, ports }), command),
-    returnFromProduction: ({ executeNested, branchId, command }) =>
-      executeNested(returnFromProductionCommand({ branchId, ports }), command),
-    returnHandlingUnitsFromProduction: ({ executeNested, branchId, command }) =>
-      executeNested(returnHandlingUnitsFromProductionCommand({ branchId, ports }), command),
-    transferStock: ({ executeNested, branchId, command }) =>
-      executeNested(transferCommand({ branchId, ports }), command),
-    transferHandlingUnits: ({ executeNested, branchId, command }) =>
-      executeNested(transferHandlingUnitsCommand({ branchId, ports }), command),
-    reverseDocumentMovement: ({ executeNested, branchId, command }) =>
-      executeNested(reverseDocumentMovementCommand({ branchId, ports }), command),
+      executeNested(issueUnitsAgainstRequestCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     closeMaterialRequest: ({ executeNested, branchId, command }) =>
-      executeNested(closeMaterialRequestCommand({ branchId }), command),
+      executeNested(closeMaterialRequestCommand({ branchId }), command).catch(
+        rethrowWithInventoryCode,
+      ),
     cancelMaterialRequest: ({ executeNested, branchId, command }) =>
       executeNested(
         cancelMaterialRequestCommand({
@@ -272,6 +263,42 @@ function stockCommands(ports: InventoryHttpPorts) {
           ownDocumentType: PRODUCTION_ORDER_DOCUMENT_TYPE,
         }),
         command,
+      ).catch(rethrowWithInventoryCode),
+  } satisfies ProductionPorts;
+}
+
+/** The commands of inventory that move stock for an order. Each refusal keeps inventory's code and status. */
+function stockCommands(ports: InventoryHttpPorts) {
+  return {
+    issueToProduction: ({ executeNested, branchId, command }) =>
+      executeNested(issueToProductionCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
+    issueHandlingUnitsToProduction: ({ executeNested, branchId, command }) =>
+      executeNested(issueHandlingUnitsToProductionCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
+    reportProduction: ({ executeNested, branchId, command }) =>
+      executeNested(productionReportCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
+    returnFromProduction: ({ executeNested, branchId, command }) =>
+      executeNested(returnFromProductionCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
+    returnHandlingUnitsFromProduction: ({ executeNested, branchId, command }) =>
+      executeNested(returnHandlingUnitsFromProductionCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
+    transferStock: ({ executeNested, branchId, command }) =>
+      executeNested(transferCommand({ branchId, ports }), command).catch(rethrowWithInventoryCode),
+    transferHandlingUnits: ({ executeNested, branchId, command }) =>
+      executeNested(transferHandlingUnitsCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
+      ),
+    reverseDocumentMovement: ({ executeNested, branchId, command }) =>
+      executeNested(reverseDocumentMovementCommand({ branchId, ports }), command).catch(
+        rethrowWithInventoryCode,
       ),
   } satisfies ProductionPorts;
 }
@@ -301,7 +328,8 @@ export function productionPorts(
     describeLots: lotsWithMeasuredValues,
     lookupLots: readLotOrigins,
     readRequestHolds,
-    lockStockToProduce,
+    lockStockToProduce: (session, stock) =>
+      lockStockToProduce(session, stock).catch(rethrowWithInventoryCode),
     itemsToInspect: readItemsToInspect,
     stockAwaitingInspection,
     uninspectedStockOfLots,
@@ -309,6 +337,7 @@ export function productionPorts(
     stockKeysTakenFrom: readStockKeysTakenFrom,
     extraReasons: () => extraReasons,
     ...stockReads(inventory),
+    ...requestCommands(inventory),
     ...stockCommands(inventory),
     createInspectionRequest: ({ executeNested, branchId, companyId, command }) =>
       executeNested(
