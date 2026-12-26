@@ -19,6 +19,8 @@ import {
   type PutAwayQueuePage,
   type PutAwayQueueQuery,
   type PutAwayQueueRow,
+  type ScanReference,
+  type ScanResult,
   type StockLine,
   type StockPage,
   type StockQuery,
@@ -32,10 +34,11 @@ import { inventorySample, type InventorySample } from './inventory-sample';
 
 function matches(line: StockLine, query: StockQuery): boolean {
   const search = query.search?.trim().toLowerCase() ?? '';
-  const searched =
-    search === '' ||
-    line.item.code.toLowerCase().includes(search) ||
-    line.item.name.toLowerCase().includes(search);
+  const { item, lot, handlingUnit } = line;
+  // A stock line does not name the units around its own, so only the server finds stock by an outer unit.
+  const searched = [item.code, item.name, lot?.code ?? '', handlingUnit?.code ?? ''].some((text) =>
+    text.toLowerCase().includes(search),
+  );
   return (
     searched &&
     (query.locationId === undefined || line.location.id === query.locationId) &&
@@ -93,6 +96,27 @@ function toPickOrderRow(line: StockLine): PickOrderRow {
   }
   const { id, code, typeKey } = handlingUnit;
   return { kind: 'unit', stockKeyId: null, handlingUnit: { id, code, typeKey }, ...facts };
+}
+
+/** What the code names on one stock line: its unit, its lot, its place. */
+function referencesOn(line: StockLine, code: string): ScanReference[] {
+  const { handlingUnit, lot, location, item } = line;
+  const unit: ScanReference[] =
+    handlingUnit?.code === code
+      ? [
+          {
+            kind: 'handling_unit',
+            handlingUnitId: handlingUnit.id,
+            code,
+            typeKey: handlingUnit.typeKey,
+          },
+        ]
+      : [];
+  const ownLot: ScanReference[] =
+    lot?.code === code ? [{ kind: 'lot', lotId: lot.id, item, code, originLotCode: null }] : [];
+  const place: ScanReference[] =
+    location.path === code ? [{ kind: 'location', locationId: location.id, path: code }] : [];
+  return [...unit, ...ownLot, ...place];
 }
 
 /** In-memory stock for the screen tests and for building screens before the backend exists. */
@@ -181,5 +205,12 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
       rack.places.some((place) => place.id === locationId),
     );
     return Promise.resolve(found ?? { rack: null, places: [] });
+  }
+
+  /** Finds a unit or lot by its code and a place by its path. The sample holds no GTIN, so an item is never found. */
+  scan(scanned: string): Promise<ScanResult | null> {
+    const found = this.sample.lines.flatMap((line) => referencesOn(line, scanned));
+    const byIdentity = new Map(found.map((reference) => [JSON.stringify(reference), reference]));
+    return Promise.resolve({ scanned, gs1Elements: null, references: [...byIdentity.values()] });
   }
 }
