@@ -1378,12 +1378,14 @@ export {
   onSiteVisitsQuerySchema,
   onSiteVisitsSchema,
   vehicleRef,
+  visitDockDoorSchema,
   visitStopSchema,
   type GateCheck,
   type GateVisit,
   type GateVisitDetails,
   type OnSiteVisits,
   type OnSiteVisitsQuery,
+  type VisitDockDoor,
 } from './gate-visit';
 
 export {
@@ -1425,6 +1427,31 @@ export {
   type TurnHeldVehicleAwayInput,
   type TurnVehicleAwayInput,
 } from './gate-stop-commands';
+
+export {
+  dockDoorLimits,
+  dockDoorReadPaths,
+  dockDoorSchema,
+  dockDoorsQuerySchema,
+  dockDoorsSchema,
+  dockDoorStatuses,
+  type DockDoor,
+  type DockDoors,
+  type DockDoorsQuery,
+  type DockDoorStatus,
+} from './gate-dock-door';
+
+export {
+  assignDockDoorResultSchema,
+  assignDockDoorSchema,
+  dockDoorErrors,
+  dockDoorResultSchema,
+  saveDockDoorSchema,
+  type AssignDockDoorInput,
+  type AssignDockDoorResult,
+  type DockDoorResult,
+  type SaveDockDoorInput,
+} from './gate-dock-door-commands';
 
 export {
   gatePassCode,
