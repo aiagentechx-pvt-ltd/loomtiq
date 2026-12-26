@@ -1,14 +1,18 @@
 import type { INestApplication } from '@nestjs/common';
 import {
+  inventoryReadPaths,
   productionOrderPaths,
   recipePaths,
   type ProductionOrder,
   type RecipePage,
   type ReleaseProductionOrderResult,
   type SaveProductionOrderResult,
+  type StockLine,
+  type StockPage,
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
+import { compareDecimal } from '@loomtiq/decimal';
 import { orgScopeResolver } from '@loomtiq/org';
 import { createTestIssuer, type TestDatabase, type TestIssuer } from '@loomtiq/testing';
 import { join } from 'node:path';
@@ -19,7 +23,7 @@ import { paintsRoles, paintsUsers } from '../demo/seed-paints-roles';
 import { PACKS_ROOT, type Edition } from '../modules/edition';
 import { registeredPermissions } from '../permissions';
 import { hostUsers, startHostApiOn } from './host-support';
-import { hostClient } from './inspection-host-support';
+import { hostClient, type HostAnswer } from './inspection-host-support';
 
 const paintsEdition: Edition = {
   industry: { id: 'paints', root: join(PACKS_ROOT, 'industry', 'paints') },
@@ -31,6 +35,8 @@ type UserCode = (typeof paintsUsers)[number]['code'];
 /** What one person does over the running api, with their own rights. */
 interface PersonSteps {
   post<Result>(path: string, body: object): Promise<Result>;
+  /** The answer as sent, for a step that is refused. */
+  tryPost(path: string, body: object): Promise<HostAnswer>;
   get<Result>(path: string): Promise<Result>;
 }
 
@@ -38,6 +44,8 @@ interface PersonSteps {
 export interface Plant {
   readonly seeded: SeedPaintsResult;
   readonly as: (userCode: UserCode) => PersonSteps;
+  /** One more person, who holds the rights of both demo users. */
+  readonly signInWithRightsOf: (first: UserCode, second: UserCode) => Promise<PersonSteps>;
 }
 
 export const kilograms = (value: string) => ({ value, unit: 'KGM' });
@@ -72,7 +80,7 @@ export function usePaintsPlant(database: TestDatabase) {
     await app.close();
   });
 
-  const { step } = hostClient(() => baseUrl);
+  const { attempt, step } = hostClient(() => baseUrl);
   const { makeOwner, makeUser } = hostUsers(database, () => issuer);
 
   const stepsOf = (branchId: string, bearer: string): PersonSteps => {
@@ -84,6 +92,7 @@ export function usePaintsPlant(database: TestDatabase) {
     });
     return {
       post: (path, body) => step({ branchId }, postOf(path, body)),
+      tryPost: (path, body) => attempt({ branchId }, postOf(path, body)),
       get: (path) => step({ branchId }, { method: 'GET', path, bearer }),
     };
   };
@@ -99,10 +108,13 @@ export function usePaintsPlant(database: TestDatabase) {
       edition: paintsEdition,
     });
     const { branchId } = seeded;
+    const signIn = async (code: string, keys: readonly string[]) => {
+      const { token } = await makeUser(code, keys, branchId);
+      return stepsOf(branchId, await token());
+    };
     const people = new Map<UserCode, PersonSteps>();
     for (const { code } of paintsUsers) {
-      const { token } = await makeUser(code, keysOf(code), branchId);
-      people.set(code, stepsOf(branchId, await token()));
+      people.set(code, await signIn(code, keysOf(code)));
     }
     const as = (userCode: UserCode): PersonSteps => {
       const person = people.get(userCode);
@@ -111,7 +123,9 @@ export function usePaintsPlant(database: TestDatabase) {
       }
       return person;
     };
-    return { seeded, as };
+    const signInWithRightsOf = (first: UserCode, second: UserCode) =>
+      signIn('BOTH-1', [...new Set([...keysOf(first), ...keysOf(second)])]);
+    return { seeded, as, signInWithRightsOf };
   };
 }
 
@@ -119,6 +133,11 @@ export const readOrder = (plant: Plant, orderId: string) =>
   plant
     .as('PLAN-1')
     .get<ProductionOrder>(productionOrderPaths.detail.replace('{orderId}', orderId));
+
+export async function readStock(plant: Plant, itemCode: string): Promise<StockLine[]> {
+  const { rows } = await plant.as('OPR-1').get<StockPage>(inventoryReadPaths.stock);
+  return rows.filter(({ item }) => item.code === itemCode);
+}
 
 /** The recipe of the bulk paint, with its newest published version. */
 export async function readBatchRecipe(plant: Plant) {
@@ -148,4 +167,33 @@ export async function releaseBatch(
     orderId: saved.orderId,
     expectedVersion: saved.version,
   });
+}
+
+/** The order line of a material, as the server reads it now. */
+export async function lineOf(plant: Plant, orderId: string, itemCode: string) {
+  const { lines } = await readOrder(plant, orderId);
+  const line = lines.find(({ item }) => item.code === itemCode);
+  if (!line?.lineId) {
+    throw new Error(`The order has no released line for ${itemCode}.`);
+  }
+  return { ...line, lineId: line.lineId };
+}
+
+/** What a dispensing of kilograms sends: the first stock of the material that holds that much. */
+export async function dispenseBody(
+  plant: Plant,
+  { orderId, itemCode, kilos }: { orderId: string; itemCode: string; kilos: string },
+) {
+  const stock = (await readStock(plant, itemCode)).find(
+    ({ onHand }) => compareDecimal(onHand.value, kilos) >= 0,
+  );
+  if (stock === undefined) {
+    throw new Error(`No single stock of ${itemCode} holds ${kilos} kg.`);
+  }
+  return {
+    businessDate: plant.seeded.businessDate,
+    orderLineId: (await lineOf(plant, orderId, itemCode)).lineId,
+    stockKeyId: stock.stockKeyId,
+    quantity: kilograms(kilos),
+  };
 }

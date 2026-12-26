@@ -19,7 +19,7 @@ interface HostRequest {
 }
 
 /** What the server answered: the status and the body as sent. */
-interface HostAnswer {
+export interface HostAnswer {
   status: number;
   body: { ['data']?: unknown; code?: string; fields?: { field: string; message: string }[] };
 }
