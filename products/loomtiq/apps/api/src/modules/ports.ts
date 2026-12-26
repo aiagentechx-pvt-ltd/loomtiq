@@ -19,7 +19,6 @@ import {
   type InventoryHttpPorts,
   type PlaceZonesPack,
   type StockCountPack,
-  type StockHealthRules,
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
@@ -52,6 +51,7 @@ import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/referenc
 import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
+import { holdReasonPorts } from './hold-reasons';
 import { itemLookup } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
 import { DEFAULT_EDITION, type Edition } from './edition';
@@ -142,7 +142,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     stockCountRules,
     placeZones,
     placeZoneLabels,
-    stockHealthRules: loadStockHealthRules(packRoot),
+    packRoot,
     floorPush: input.floorPush,
     settings,
   });
@@ -190,7 +190,7 @@ interface InventoryPortSetup {
   readonly stockCountRules: StockCountPack | undefined;
   readonly placeZones: PlaceZonesPack | undefined;
   readonly placeZoneLabels: Readonly<Record<string, string>> | undefined;
-  readonly stockHealthRules: StockHealthRules | undefined;
+  readonly packRoot: string;
   readonly settings: SettingsDeps;
 }
 
@@ -205,10 +205,11 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     stockCountRules,
     placeZones,
     placeZoneLabels,
-    stockHealthRules,
+    packRoot,
     floorPush,
     settings,
   } = setup;
+  const stockHealthRules = loadStockHealthRules(packRoot);
   return {
     ...(floorPush && {
       countAwaitingReview: (count: CountAwaitingReview) =>
@@ -237,6 +238,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     ...(stockCountRules ? { stockCountRules: () => stockCountRules } : {}),
     ...(placeZones ? { placeZones: () => placeZones } : {}),
     ...(placeZoneLabels ? { placeZoneLabels: () => placeZoneLabels } : {}),
+    ...holdReasonPorts(packRoot),
     ...(stockHealthRules ? { stockHealth: () => stockHealthRules } : {}),
   };
 }
