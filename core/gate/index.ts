@@ -7,6 +7,10 @@ export { holdVehicleCommand } from './application/hold-vehicle';
 export type { ExpectedReceiptRecord, GatePorts, VehicleArrival } from './application/ports';
 export { turnHeldVehicleAwayCommand } from './application/turn-held-vehicle-away';
 export { turnVehicleAwayCommand } from './application/turn-vehicle-away';
+export {
+  findGateVisitsOfReceipts,
+  type GateVisitOfReceipt,
+} from './application/visits-of-receipts';
 export { moduleName, postgresSchema } from './domain';
 export {
   gateStopEdit,
