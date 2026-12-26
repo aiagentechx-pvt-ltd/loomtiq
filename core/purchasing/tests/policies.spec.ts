@@ -29,6 +29,7 @@ const branchTables = [
   'goods_receipt_pallet_closure',
   'goods_receipt_package_issue',
   'expected_receipt_line_closure',
+  'expected_receipt_line_progress',
 ];
 
 describe('purchasing row level security', () => {

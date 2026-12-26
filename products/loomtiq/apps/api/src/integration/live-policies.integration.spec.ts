@@ -51,6 +51,7 @@ const branchTables = [
   'purchasing.expected_receipt',
   'purchasing.expected_receipt_line',
   'purchasing.expected_receipt_line_closure',
+  'purchasing.expected_receipt_line_progress',
   'purchasing.expected_receipt_unit',
   'purchasing.expected_receipt_unit_attribute',
   'purchasing.gate_pass',
