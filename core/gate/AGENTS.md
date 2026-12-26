@@ -7,3 +7,5 @@ Gate imports no peer module (`@loomtiq/purchasing` and the rest). Purchasing dat
 The gate page's banner for the connected system counts every kind of document of the branch. It gets its state in the `postings` prop (`BranchPostings`), which the host reads; the module never imports integration. A vehicle's own line (`postingIssues`) stands beside it.
 
 Why a vehicle may be held or turned away is pack data: the topic `stop-reasons` in `pack/`. Never write a reason code, or a rule about one, in this module. A reason that needs a note says so with `noteRequired`.
+
+A stop (`gate_stop`) is not a visit. Holding or turning away writes no visit, no gate-in and nothing to the expected receipt. Every new stop goes through `recordStop`, so a hold and a turn-away make the same checks.

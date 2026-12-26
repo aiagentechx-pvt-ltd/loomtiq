@@ -26,7 +26,7 @@ export interface GateCommandOptions {
 }
 
 const SUBMITTED = 'submitted' satisfies (typeof expectedReceiptStatuses)[number];
-const EXPECTED_RECEIPT_FIELD = 'expectedReceiptIds';
+export const EXPECTED_RECEIPT_FIELD = 'expectedReceiptIds';
 
 /** The command's branch is the principal's active branch; it must be one the principal may use. */
 export function assertBranchInScope(scope: ResolvedScope, branchId: string): void {
@@ -39,7 +39,7 @@ export function assertBranchInScope(scope: ResolvedScope, branchId: string): voi
 }
 
 /** Refuses the first expected receipt that is unknown here, not submitted, or in another branch. */
-async function assertReceiptsCanArrive(
+export async function assertReceiptsCanArrive(
   options: GateCommandOptions,
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
