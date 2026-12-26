@@ -57,6 +57,20 @@
       "when": 1798091544467,
       "tag": "0007_policy_id_list_subselect",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798257222463,
+      "tag": "0008_gate_stop",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798257242664,
+      "tag": "0009_gate_stop_row_level_security",
+      "breakpoints": true
     }
   ]
 }
