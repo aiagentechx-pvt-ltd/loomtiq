@@ -35,6 +35,13 @@ export const gateSampleStopReasons: readonly GateStopReason[] = [
   { code: 'other', label: 'Other', noteRequired: true },
 ];
 
+/** The expected receipt of the sample held vehicle. */
+export const heldReceiptChoice = {
+  expectedReceiptId: gateSampleIds.expectedReceiptOther,
+  expectedReceiptNumber: 'ER-7702',
+  supplier: { code: 'SUP-002', name: 'Second Supplier' },
+} as const;
+
 /** A vehicle held for its papers, 42 minutes before the instant it was read. */
 export function createHeldStopSample(): GateStop {
   return {
@@ -42,7 +49,9 @@ export function createHeldStopSample(): GateStop {
     status: 'held',
     vehicleRef: 'TRK-5120',
     driverName: 'Imran S',
-    expectedReceipts: [{ id: gateSampleIds.expectedReceiptOther, number: 'ER-7702' }],
+    expectedReceipts: [
+      { id: heldReceiptChoice.expectedReceiptId, number: heldReceiptChoice.expectedReceiptNumber },
+    ],
     reasonCode: 'papers_missing',
     note: null,
     photoFileIds: [],

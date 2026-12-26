@@ -131,6 +131,34 @@ describe('stops of the memory gate api', () => {
     expect((await api.stops()).total).toBe(1);
   });
 
+  it('#2010 TC4 refuses the command id of a hold for turning the vehicle away', async () => {
+    const api = new MemoryGateApi();
+    const command = hold();
+    await api.holdVehicle(command);
+
+    expect(await api.turnVehicleAway(command)).toMatchObject({
+      ok: false,
+      failure: { code: 'idempotency_conflict' },
+    });
+  });
+
+  it('#2010 TC1 pages the held vehicles, and gives no row after one that is no longer held', async () => {
+    const api = new MemoryGateApi();
+    for (const vehicleRef of ['TRK-1', 'TRK-2', 'TRK-3']) {
+      await api.holdVehicle(hold({ vehicleRef, expectedReceiptIds: [] }));
+    }
+    const first = await api.stops({ pageSize: 2 });
+    const pageToken = first.nextPageToken ?? '';
+
+    const second = await api.stops({ pageSize: 2, pageToken });
+    await api.turnHeldVehicleAway(turnHeldAway(pageToken));
+    const afterDecision = await api.stops({ pageSize: 2, pageToken });
+
+    expect(first.rows.map((stop) => stop.vehicleRef)).toEqual(['TRK-3', 'TRK-2']);
+    expect(second).toMatchObject({ rows: [{ vehicleRef: 'TRK-1' }], nextPageToken: null });
+    expect(afterDecision).toEqual({ rows: [], nextPageToken: null, total: 2 });
+  });
+
   it('#2010 TC4 refuses a receipt that is unknown or on site', async () => {
     const api = new MemoryGateApi({ withSampleVisit: true });
 

@@ -86,7 +86,11 @@ export class MemoryGateStops {
     const found = [...this.stops.values()]
       .filter((stop) => stop.status === status)
       .sort((a, b) => b.stoppedAt.localeCompare(a.stoppedAt) || b.id.localeCompare(a.id));
-    const start = pageToken ? found.findIndex((stop) => stop.id === pageToken) + 1 : 0;
+    const tokenAt = found.findIndex((stop) => stop.id === pageToken);
+    if (pageToken !== undefined && tokenAt === -1) {
+      return { rows: [], nextPageToken: null, total: found.length };
+    }
+    const start = tokenAt + 1;
     const rows = found.slice(start, start + pageSize);
     const hasMore = start + pageSize < found.length;
     return {
@@ -104,14 +108,14 @@ export class MemoryGateStops {
   hold(command: HoldVehicleInput): GateStopWriteResult {
     const parsed = holdVehicleSchema.safeParse(command);
     return parsed.success
-      ? this.answerOnce(parsed.data, () => this.addStop(parsed.data, 'held'))
+      ? this.answerOnce('hold', parsed.data, () => this.addStop(parsed.data, 'held'))
       : invalidCommand(parsed.error);
   }
 
   turnAway(command: TurnVehicleAwayInput): GateStopWriteResult {
     const parsed = turnVehicleAwaySchema.safeParse(command);
     return parsed.success
-      ? this.answerOnce(parsed.data, () => this.addStop(parsed.data, 'turned_away'))
+      ? this.answerOnce('turnAway', parsed.data, () => this.addStop(parsed.data, 'turned_away'))
       : invalidCommand(parsed.error);
   }
 
@@ -121,9 +125,17 @@ export class MemoryGateStops {
       return invalidCommand(parsed.error);
     }
     const { gateStopId, reasonCode, note } = parsed.data;
-    return this.answerOnce(parsed.data, () => {
+    return this.answerOnce('turnHeldAway', parsed.data, () => {
       const refusal = this.notHeldRefusal(gateStopId) ?? this.reasonRefusal(reasonCode, note);
-      return refusal ?? this.decide(gateStopId, 'turned_away', { reasonCode, note: note ?? null });
+      if (refusal) {
+        return refusal;
+      }
+      const decidedAt = this.options.now().toISOString();
+      return this.decide(gateStopId, 'turned_away', {
+        reasonCode,
+        note: note ?? null,
+        decidedAt,
+      });
     });
   }
 
@@ -154,10 +166,13 @@ export class MemoryGateStops {
   }
 
   /** Lets a held vehicle in, and gives what its visit shows of the stop. */
-  letIn(gateStopId: string, note: string | null): GateVisit['stop'] {
+  letIn(
+    gateStopId: string,
+    decision: { note: string | null; decidedAt: string },
+  ): GateVisit['stop'] {
     const { id, reasonCode, stoppedAt, heldSeconds } = this.decide(gateStopId, 'let_in', {
       reasonCode: null,
-      note,
+      ...decision,
     });
     return { id, reasonCode, stoppedAt, heldSeconds };
   }
@@ -171,12 +186,13 @@ export class MemoryGateStops {
     };
   }
 
-  /** The same command id and payload get the first answer; a refusal is not kept. */
+  /** The same command, id and payload get the first answer; a refusal is not kept. */
   private answerOnce(
+    commandName: 'hold' | 'turnAway' | 'turnHeldAway',
     command: { commandId: string },
     handle: () => GateStop | Refusal,
   ): GateStopWriteResult {
-    const payloadKey = JSON.stringify(command);
+    const payloadKey = JSON.stringify([commandName, command]);
     const answered = this.answers.get(command.commandId);
     if (answered) {
       return answered.payloadKey === payloadKey
@@ -195,7 +211,8 @@ export class MemoryGateStops {
   private addStop(input: HoldVehicleInput, status: 'held' | 'turned_away'): GateStop | Refusal {
     const refusal =
       this.receiptRefusal(input.expectedReceiptIds) ??
-      this.reasonRefusal(input.reasonCode, input.note);
+      this.reasonRefusal(input.reasonCode, input.note) ??
+      this.heldReceiptRefusal(input.expectedReceiptIds);
     if (refusal) {
       return refusal;
     }
@@ -233,7 +250,7 @@ export class MemoryGateStops {
     if (expectedReceiptIds.some(isOnSite)) {
       return writeRefusal(gateCommandErrors.expectedReceiptOnSite, 'expectedReceiptIds');
     }
-    return this.heldReceiptRefusal(expectedReceiptIds);
+    return undefined;
   }
 
   private reasonRefusal(reasonCode: string, note: string | undefined): Refusal | undefined {
@@ -249,17 +266,16 @@ export class MemoryGateStops {
   private decide(
     gateStopId: string,
     status: 'let_in' | 'turned_away',
-    reason: { reasonCode: string | null; note: string | null },
+    decision: { reasonCode: string | null; note: string | null; decidedAt: string },
   ): GateStop {
     const stop = this.stops.get(gateStopId);
     if (!stop) {
       throw new Error(`The stop ${gateStopId} was not checked before its decision.`);
     }
-    const decidedAt = this.options.now().toISOString();
     const decided: GateStop = {
       ...stop,
       status,
-      decision: { ...reason, decidedBy: gateSamplePeople.guard, decidedAt },
+      decision: { ...decision, decidedBy: gateSamplePeople.guard },
     };
     this.stops.set(gateStopId, decided);
     return this.asOfNow(decided);

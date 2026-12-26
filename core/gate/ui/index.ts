@@ -14,6 +14,7 @@ export {
   gateSamplePassCode,
   gateSamplePeople,
   gateSampleStopReasons,
+  heldReceiptChoice,
 } from './gate-sample';
 export {
   GateScreen,

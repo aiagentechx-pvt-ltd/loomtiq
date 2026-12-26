@@ -31,6 +31,7 @@ import {
   createHeldStopSample,
   gateSamplePeople,
   gateSampleStopReasons,
+  heldReceiptChoice,
 } from './gate-sample';
 import { invalidCommand, MemoryGateStops } from './memory-gate-stops';
 
@@ -99,7 +100,10 @@ export class MemoryGateApi implements GateApi {
   constructor(options: MemoryGateApiOptions = {}) {
     const sample = createGateSample();
     const choices = new Map(
-      (options.choices ?? [sample.choice]).map((choice) => [choice.expectedReceiptId, choice]),
+      (options.choices ?? [sample.choice, heldReceiptChoice]).map((choice) => [
+        choice.expectedReceiptId,
+        choice,
+      ]),
     );
     const visits = new Map<string, GateVisit>();
     if (options.withSampleVisit) {
@@ -183,7 +187,10 @@ export class MemoryGateApi implements GateApi {
         return { id, number: choice?.expectedReceiptNumber ?? id };
       }),
       stop: input.gateStopId
-        ? this.gateStops.letIn(input.gateStopId, input.letInNote ?? null)
+        ? this.gateStops.letIn(input.gateStopId, {
+            note: input.letInNote ?? null,
+            decidedAt: gateInAt,
+          })
         : null,
     };
     const result: GateVisitResult = {
