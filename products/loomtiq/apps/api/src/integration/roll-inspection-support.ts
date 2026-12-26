@@ -153,5 +153,5 @@ export function rollInspectionSteps(host: InspectionHost) {
     return inspectStarted(shift, held, defectsOfRoll);
   }
 
-  return { rollRequest, inspectorWrite, startInspection, inspectStarted, inspectLot };
+  return { rollRequest, inspectorWrite, readRun, startInspection, inspectStarted, inspectLot };
 }

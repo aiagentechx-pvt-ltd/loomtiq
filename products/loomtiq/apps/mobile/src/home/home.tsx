@@ -17,6 +17,7 @@ import { useMinuteClock } from '../clock/use-minute-clock';
 import { isBuilt } from '../navigation/built-routes';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { FieldScanDock, ScanNoticeCard, useScanHandling } from '../scan/scan-handling';
+import { GrantedScreens } from './granted-screens';
 import { greetingKey } from './greeting-key';
 
 /** The auth routes are the only ones served without the `/v1` prefix. */
@@ -145,6 +146,7 @@ export function Home({ person, device, connection, push, onSignOut }: ScreenProp
           messageKey="shell.signIn.employeeCode"
           values={{ code: person.employeeCode }}
         />
+        <GrantedScreens open={push} />
         <FieldButton labelKey="shell.user.signOut" onPress={onSignOut} />
       </MenuSheet>
       {notice !== undefined && <ScanNoticeCard notice={notice} onPick={pickMatch} />}

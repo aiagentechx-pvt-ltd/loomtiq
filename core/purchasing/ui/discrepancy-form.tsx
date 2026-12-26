@@ -5,6 +5,7 @@ import {
   purchasingLimits,
   purchasingMessages,
   unpostedDiscrepancyKinds,
+  type GoodsReceiptLine,
   type Quantity,
 } from '@loomtiq/contracts';
 import { FormDialog, Select, TextField } from '@loomtiq/ui/form';
@@ -19,7 +20,8 @@ export interface DiscrepancyDraft {
   kind: DiscrepancyKind;
   quantity: Quantity;
   reasonCode: string;
-  disposition: DiscrepancyDisposition;
+  /** A saved line can hold a decision this form does not offer. */
+  disposition: GoodsReceiptLine['discrepancies'][number]['disposition'];
   note: string | null;
   photoFileIds: string[];
 }

@@ -4,6 +4,7 @@ import { gatePackTopics } from '@loomtiq/gate';
 import { inventoryPackTopics } from '@loomtiq/inventory';
 import { labellingPackTopics } from '@loomtiq/labelling';
 import { masterDataPackTopics } from '@loomtiq/master-data';
+import { productionPackTopics } from '@loomtiq/production';
 import { purchasingPackTopics } from '@loomtiq/purchasing';
 import { qualityPackTopics } from '@loomtiq/quality';
 import type { z } from 'zod';
@@ -16,6 +17,7 @@ const topicsByModule: Readonly<Record<string, PackTopics>> = {
   inventory: inventoryPackTopics,
   labelling: labellingPackTopics,
   'master-data': masterDataPackTopics,
+  production: productionPackTopics,
   purchasing: purchasingPackTopics,
   quality: qualityPackTopics,
 };

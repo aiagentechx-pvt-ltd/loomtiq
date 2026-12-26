@@ -6,7 +6,7 @@ Other modules import only `index.ts` (`@loomtiq/production`).
 
 Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
-Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, reports the output of an order, reverses one of its postings, and reads orders; the screens come in later tasks.
+Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The module has its permissions and the tables of recipes and orders so far. It saves, publishes and retires recipe versions, saves, releases, cancels, completes and closes orders, dispenses materials from the line or straight from the store, accepts a new limit for a line, finishes one, adds a line beyond the recipe, returns what was not used, reports the output of an order, reverses one of its postings, and reads orders.
 
 ## Glossary
 
@@ -27,6 +27,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | Dispensing    | Taking a weighed or counted quantity of stock, at the production place or still in the store, and consuming it against an order line.                   |
 | Output        | What an order brings into stock: its main output, any co-products and by-products, and the pieces it is packed in.                                      |
 | Tolerance     | The percentage allowed under and over a line's quantity, judged on the total dispensed.                                                                 |
+| Variance      | How the dispensed total of a line stands to its limits.                                                                                                 |
 | Made line     | A line of an output report that brings in the main output, a co-product or a by-product, and not packed pieces.                                         |
 | Packed line   | A line of an output report that fills pieces of a packed item from one lot of bulk.                                                                     |
 | Bulk          | The order's main output, before it is packed.                                                                                                           |
@@ -132,12 +133,13 @@ Stock that is still in the store is issued to the production place first, in the
 
 - **Loose stock:** as much as the order's request holds of it is issued against the request. The rest is issued to production, with the order as its source document. So one dispensing can post three movements. An extra line takes only stock that no request holds, its own order's request included: that one asked for the lines of the recipe. A store that wants held stock used for it lets the hold go first.
 - **A handling unit is issued whole**, and only what was dispensed is consumed from it. It counts for the request while the request still asks for the item. After that, for an extra line, or when the unit holds other stock too, it is issued with the order as its source document.
-- Stock that another request holds is refused by inventory, and so is stock at a place that nothing is issued from. Nothing is posted then.
+- Stock that another request holds is refused by inventory, and so is stock at a place that nothing is issued from. Nothing is posted then. What inventory refuses about a line of its own is shown at `quantity` when it is about how much, and otherwise at `stockKeyId`.
 
 What is dispensed, from either place:
 
 - **The total of the line is judged, not the single weight:** its dispensings, less their reversals, and this one. A total above the upper limit is refused. A limit that somebody accepted replaces the line's own, and that person cannot dispense against the line.
 - Stock on hold is refused whatever the reason, and so is a lot after its last day. That day is compared with today at the branch, not with the date in the request.
+- The line of a packed item that uses what the order makes takes no dispensing: it is refused at `orderLineId`. That bulk is used up by reporting the packed pieces ([Packing](#packing)), which also counts its loss.
 - The stock must be of the item and variant of the line. Any stock at the production place may be used, also what was brought for another order there.
 - A quantity in another unit must come out exactly in the base unit of the item: grams into kilograms do, most pounds do not. The person then enters it in the base unit.
 - A line that is linked by a lot attribute has no limits: its dispensings are only added up.
@@ -151,7 +153,7 @@ What is dispensed, from either place:
 - A new limit that would put the lower limit above the upper one is refused with `order_line_limits_reversed`.
 - An upper limit below what is dispensed already is accepted: nothing more can be dispensed then.
 - The limit must come out exactly in the base unit of the item, with no more decimals than the item has. A line that is linked by a lot attribute has no limits, so it takes none.
-- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force.
+- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force. Who accepted a lower limit cannot use it to [finish the line](#finishing-a-line) either.
 
 ## Finishing a line
 
@@ -159,7 +161,7 @@ What is dispensed, from either place:
 
 - A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
 - Only the lower limit is judged. The upper one was judged with every dispensing, so an upper limit lowered afterwards does not stop the finish.
-- The caller needs `production.dispensing.save`. Whoever accepted a limit of the line may finish it.
+- The caller needs `production.dispensing.save`. A line below the lower limit of its recipe is finished by somebody other than the person who accepted its newest lower limit; that person is refused with `order_deviation_accepted_by_self`. From the recipe's lower limit on, no accepted limit is used and anyone with the permission may finish the line.
 
 Both need an order that is released or in progress, and a line that is not finished.
 
@@ -198,7 +200,7 @@ Both need an order that is released or in progress, and a line that is not finis
   - It asks for all that its stock keys hold, not only for what this report added. After an adjustment the earlier part is still there.
   - A lot that quality asked to adjust stays held without a request until the next report of that lot. That report also asks for the rest of the lot: its other handling units join the request, and loose stock at another place gets a request of its own, with that stock key added to the name of the line.
   - One limit: a request takes 500 handling units, so an adjusted lot of more than that cannot be reported again.
-  - While a request is open, nothing can be added to its stock keys: not to its handling units, nor loose stock of the lot at the same place. Quality refuses it with `stock_key_under_inspection`, shown at the output lines of that lot with the number of the open request, and nothing is posted.
+  - While a request is open, nothing can be added to its stock keys: not to its handling units, nor loose stock of the lot at the same place. Quality refuses it with `stock_key_under_inspection`, shown at the output lines of that lot with the number of the open request, and nothing is posted. Held stock that was moved after its request opened is still in that request, so nothing can be added to that handling unit, nor to loose stock of the lot where it lies now. Production refuses that itself, with the same code. The refusal is shown at the output line and names the lot, not the request. It goes by the moves of the stock, so an adjusted part of a lot can be refused too, at a place where stock of a request that is still open once lay: decide that request first.
 - The caller needs `production.output.save`, inventory's `inventory.production.save`, and `quality.request.save` for output that must be inspected.
 
 ## Packing
@@ -206,8 +208,8 @@ Both need an order that is released or in progress, and a line that is not finis
 A packed line of the same route (`application/packed-lines.ts`, `application/pack-output.ts`) fills pieces of an item that the order lists as packed. It names the bulk with how much was drawn, the materials used, and where the pieces went. All is checked and locked before the first posting.
 
 - **One movement for each packed line** uses up the bulk and the materials and brings in the pieces. Inventory counts everything a movement uses as an input of everything it brings in, so two bulk lots never share one.
-- **The bulk** must be the item the order makes, available, and not past its last day. Where it lies elsewhere in the branch, a quality place too, inventory's transfer first brings it to the production place: loose stock as much as is drawn, a handling unit whole. What is left in the unit stays there, under a new stock key. It goes back by inventory's transfer, because a return of leftovers counts only what was issued.
-- **The pieces get the code and the manufacture date of the bulk lot**, not the date of the report. An item that is not tracked by lot gets none. Pieces are counted in the unit of the order. Those that must be inspected are held like other output. Pieces of an item that is not tracked by lot cannot be inspected, so they are refused at the bulk.
+- **The bulk** must be the item the order makes, available, and not past its last day. Where it lies elsewhere in the branch, a quality place too, inventory's transfer first brings it to the production place: loose stock as much as is drawn, a handling unit whole. Bulk at any other production place is refused, because another order may be filling from it: bring it to the store or to the place of this order first. What is left in the unit stays there, under a new stock key. It goes back by inventory's transfer, because a return of leftovers counts only what was issued.
+- **The pieces get the code and the manufacture date of the bulk lot**, not the date of the report. An item that is not tracked by lot gets none. Orders that pack one bulk lot add to one lot of pieces. When a receipt, an opening balance or something unknown made the lot of that code, the packing is refused at the bulk, also when that receipt was reversed: the lot stays its lot. Any production order counts as the maker, whatever bulk it packed. Pieces are counted in the unit of the order. Those that must be inspected are held like other output. Pieces of an item that is not tracked by lot cannot be inspected, so they are refused at the bulk.
 - **A material** is a line of that packed item on this order, and its stock lies at the production place. It is judged and stored as a dispensing, so it counts in the total of the line. An empty list says that the materials were dispensed before.
 - **What packing used** (`application/packing-use.ts`) comes back for each bulk lot of the order so far: the bulk drawn, what the recipes expect for the pieces, and the loss. It is worked out from the movements that name the order. A reversed one does not count.
 - The caller also needs `inventory.transfer.save` when bulk has to be moved.
@@ -226,7 +228,7 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 
 - **The final figures are stored once, on the event `closed`** (`domain/final-figures.ts`): expected, reported and yield for each output, and what packing used of each bulk lot. Until then they are worked out from the movements of the order, because a correction can still change them.
 - A posting that was reversed does not count, and neither does its reversal (`domain/standing-movements.ts`).
-- A correction after the completion may leave no main output. The order can still be closed; its yield is then zero.
+- Of the main output something must be left. When a correction after the completion took back all of it, the close is refused. The order then stays completed: it takes no new output and cannot be cancelled.
 - The caller needs `production.order.approve`.
 
 ## Reversing one posting
@@ -256,6 +258,22 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 - `postings` are the stock movements that name the order. `reversedBy` names the movement that undid one. What the material request brought is not among them.
 - The read holds the order as `for share`, so it shows one state and waits for a command that is writing.
 
+## Screens
+
+The screens are in `ui/`, the project `core-production-ui`, and are imported as `@loomtiq/production/ui`. They follow the base admin pattern; there is no mockup.
+
+- `RecipeListScreen` lists the recipes with their published and newest versions. `RecipeScreen` shows one recipe with all its versions.
+- `NewRecipeScreen` writes the first version of a recipe. `RecipeScreen` writes the next one, writes a draft over (its author only), and publishes or retires a version. Both use `RecipeVersionForm`.
+- `OrderListScreen` lists the orders of the branch, `NewOrderScreen` drafts one from a published recipe version, and `OrderScreen` shows one order. A draft has no number and shows the preview the server scaled. A released order shows what was dispensed against the limits, the yield, the loss, the stock movements and the status history. An order cancelled as a draft shows only its history.
+- `OrderScreen` also offers what the person may do by the order's status: release, complete, close or cancel it, accept a deviation on an open line, and reverse a stock movement. Each is one dialog that sends one command. Reversing also needs `inventory.reversal.save`, and cancelling an order with a material request `inventory.material-request.cancel`.
+- The recipe form links a material to a lot attribute only by quantity, and lets one take the rounding difference only by percentage, as the server does.
+- A screen takes the `grants` of the signed-in person. Without the view permission it reads nothing and says "No access".
+- `ProductionApi` is the port to the server: `httpProductionApi` for the app, `MemoryProductionApi` in stories and specs.
+- The host passes `findItems`, because production reads no other module's data. Without it, for a person who may not search the items, the list has no filter by item.
+- The host also passes `writing`, what a form offers: items and units, and for an order also places (`findPlaces`). Without it `RecipeScreen` and `OrderScreen` offer no form.
+- Drafting an order also needs `production.recipe.view`, because an order names a published recipe version.
+- A unit link shows the code of the lot attribute: the recipe carries no label of it.
+
 ## Permissions
 
 | Key                             | Allows                                                                                                |
@@ -269,17 +287,18 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 | `production.order.approve`      | Releasing and closing an order                                                                        |
 | `production.order.cancel`       | Cancelling an order nothing was posted against                                                        |
 | `production.dispensing.save`    | Dispensing materials, finishing a line, adding one beyond the recipe, and returning what was not used |
-| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it                                   |
+| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense or finish the line with it                |
 | `production.output.save`        | Reporting output                                                                                      |
 
 The stock postings inside these commands also need inventory's own keys, and an inspection request needs quality's.
 
 ## Troubleshooting
 
-| Symptom                                                  | Likely cause                                                                                                                                                                                                |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `module-boundary.spec.ts` lists a file under TC3 or TC4  | The file imports below another module's `index.ts`, or inventory imports production                                                                                                                         |
-| `isolation-guard.integration.spec.ts` lists a table      | No spec gives the table to `defineTenantIsolation` or `defineAppendOnlyTenantIsolation`, or the call does not start its line with `name`, `schema` and `table` in that order                                |
-| A request answers `port_not_wired`                       | The host did not pass the port it names to `ProductionModule.register`                                                                                                                                      |
-| A release answers "The quantity is too small for line …" | The line comes to nothing at the decimals of its item, or the rounding of the other lines used up the balance line. Order more, or use an item that is kept to more decimals: those of an item never change |
-| `module-boundary.spec.ts` lists a file under TC5         | The file uses an industry word; the list is `industryWords` in that spec                                                                                                                                    |
+| Symptom                                                     | Likely cause                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `module-boundary.spec.ts` lists a file under TC3 or TC4     | The file imports below another module's `index.ts`, or inventory imports production                                                                                                                                                                                                                                                                                      |
+| `isolation-guard.integration.spec.ts` lists a table         | No spec gives the table to `defineTenantIsolation` or `defineAppendOnlyTenantIsolation`, or the call does not start its line with `name`, `schema` and `table` in that order                                                                                                                                                                                             |
+| A request answers `port_not_wired`                          | The host did not pass the port it names to `ProductionModule.register`                                                                                                                                                                                                                                                                                                   |
+| A release answers "The quantity is too small for line …"    | The line comes to nothing at the decimals of its item, or the rounding of the other lines used up the balance line. Order more, or use an item that is kept to more decimals: those of an item never change                                                                                                                                                              |
+| A part of a lot stays on hold and has no inspection request | It was adjusted, and an open request names a stock key that it had before. `uninspectedStockOfLots` follows the earlier stock keys without their order, so it can leave out too much. That is accepted: a second request could release what the first one failed. The next output report of the lot opens a request for it, once no open request names one of those keys |
+| `module-boundary.spec.ts` lists a file under TC5            | The file uses an industry word; the list is `industryWords` in that spec                                                                                                                                                                                                                                                                                                 |
