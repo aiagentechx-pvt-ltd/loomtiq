@@ -50,6 +50,7 @@ export interface RequestToDecide {
   readonly sourceModule: string | null;
   readonly sourceType: string | null;
   readonly sourceId: string | null;
+  readonly previousRequestId: string | null;
   /** The request's stock key rows, empty when it is not made of handling units. */
   readonly stockKeys: readonly RequestStockKey[];
 }
@@ -82,6 +83,7 @@ const REQUEST_TO_DECIDE_COLUMNS = {
   sourceModule: inspectionRequest.sourceModule,
   sourceType: inspectionRequest.sourceType,
   sourceId: inspectionRequest.sourceId,
+  previousRequestId: inspectionRequest.previousRequestId,
 };
 
 /** The request must belong to the branch deciding it; the scope alone lets a user see several. */

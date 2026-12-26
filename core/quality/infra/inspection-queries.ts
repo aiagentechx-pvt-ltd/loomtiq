@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { lotResult, resultMeasure, unitResult } from './result-schema';
+import type { EarlierRound } from './round-queries';
 import { requestKeyOfUnit } from './sample-repository';
 import {
   characteristicResult,
@@ -215,14 +216,18 @@ export interface RequestVerdicts {
   readonly lotFailed: boolean;
   /** The request's own lot result, whatever its verdict. */
   readonly lotResultId: string | null;
-  /** The stock keys of the units whose result has the verdict `fail`. Empty with no inspection. */
+  /** The stock keys of the units that failed in any round. Empty with no inspection. */
   readonly failedStockKeyIds: readonly string[];
 }
 
-/** Two statements, however many units the request has. */
+/**
+ * The request's own lot result, which covers every round of the lot, and the units that failed in
+ * it or in a round before it, each once. Two statements, however many units the request has.
+ */
 export async function findRequestVerdicts(
   tx: AppDatabase,
   requestId: string,
+  earlierRounds: readonly EarlierRound[],
 ): Promise<RequestVerdicts> {
   const lotRows = await tx
     .select({ id: lotResult.id, verdict: lotResult.verdict })
@@ -231,11 +236,22 @@ export async function findRequestVerdicts(
     .where(eq(inspection.requestId, requestId));
   // Through the inspection, so both joins use an index: inspection_unit has none on request_id.
   const failedUnitRows = await tx
-    .select({ stockKeyId: inspectionUnit.stockKeyId })
+    .selectDistinct({ stockKeyId: inspectionUnit.stockKeyId })
     .from(inspection)
     .innerJoin(inspectionUnit, eq(inspectionUnit.inspectionId, inspection.id))
     .innerJoin(unitResult, eq(unitResult.unitId, inspectionUnit.id))
-    .where(and(eq(inspection.requestId, requestId), eq(unitResult.verdict, FAIL_VERDICT)));
+    .where(
+      and(
+        or(
+          eq(inspection.requestId, requestId),
+          inArray(
+            inspection.id,
+            earlierRounds.map((round) => round.inspectionId),
+          ),
+        ),
+        eq(unitResult.verdict, FAIL_VERDICT),
+      ),
+    );
   return {
     lotFailed: lotRows.some((row) => row.verdict === FAIL_VERDICT),
     lotResultId: lotRows[0]?.id ?? null,

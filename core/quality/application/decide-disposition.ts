@@ -25,6 +25,7 @@ import {
   type ReleaseToCheck,
 } from '../infra/adjusted-lot-queries';
 import { findRequestVerdicts } from '../infra/inspection-queries';
+import { findEarlierRounds, type EarlierRound } from '../infra/round-queries';
 import { findReceiptResult, receiptOf } from '../infra/receipt-result-repository';
 import { GOODS_RECEIPT_SOURCE, PRODUCTION_OUTPUT_SOURCE } from '../infra/schema';
 import {
@@ -44,7 +45,8 @@ import type { QualityPorts } from './ports';
 import { refuseReleaseOfSharedStock } from './shared-stock';
 import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
 
-const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
+const INSPECTED_STATE = 'awaiting_decision';
+const DECIDABLE_STATES = ['ready', INSPECTED_STATE];
 const STATUS_CHANGE_PURPOSE = 'change-status';
 const ADJUST_OUTPUT_ONLY_MESSAGE =
   'Only a lot of production output can be adjusted, and this request has another source.';
@@ -103,6 +105,25 @@ function loadDecidable(found: RequestToDecide | null, input: DecideDispositionIn
     refuseField('requestId', qualityDecisionErrors.requestNotReady.message);
   }
   return found;
+}
+
+/**
+ * The rounds of inspection before this request's own. A further round is decided only after its own
+ * inspection, whose lot result covers every round: otherwise a failed lot could be released from its
+ * follow-up at once. A request that follows nothing may be decided without an inspection.
+ */
+async function loadEarlierRounds(
+  tx: AppDatabase,
+  request: RequestToDecide,
+): Promise<readonly EarlierRound[]> {
+  if (request.previousRequestId === null) {
+    return [];
+  }
+  const rounds = await findEarlierRounds(tx, request.id);
+  if (rounds.length > 0 && request.state !== INSPECTED_STATE) {
+    refuseField('requestId', qualityDecisionErrors.requestNotReady.message);
+  }
+  return rounds;
 }
 
 /**
@@ -193,22 +214,26 @@ function assertAdjustable(
 /**
  * A failed lot releases no unit, not even a passed one: a partial release of a failed lot is a
  * concession, which needs approval and is not built (ADR-0026 decisions 6 and 8). A failed unit is
- * refused only when it is itself released; rejecting it is what a split is for. Reject is never
+ * refused, whatever round it failed in, only when it is itself released; rejecting it is what a split is for. Reject is never
  * blocked, and a request with no inspection has no result to refuse on, unless its stock was adjusted.
  */
 async function assertReleasable(
   tx: AppDatabase,
-  decision: { request: RequestToDecide; planned: readonly PlannedStock[] },
+  decision: {
+    request: RequestToDecide;
+    earlierRounds: readonly EarlierRound[];
+    planned: readonly PlannedStock[];
+  },
   input: DecideDispositionInput,
 ): Promise<void> {
-  const { request, planned } = decision;
+  const { request, earlierRounds, planned } = decision;
   const released = planned.filter((line) => line.action === 'release');
   const releasesNothing = planned.length > 0 ? released.length === 0 : input.action !== 'release';
   if (releasesNothing) {
     return;
   }
   await refuseFailedReceipt(tx, request);
-  const verdicts = await findRequestVerdicts(tx, request.id);
+  const verdicts = await findRequestVerdicts(tx, request.id, earlierRounds);
   if (verdicts.lotFailed) {
     throw new DecisionRefusal(qualityDecisionErrors.lotResultFailed, 'action');
   }
@@ -362,8 +387,9 @@ export function decideDispositionCommand(
       const { input, tx, stamp, scope, actor } = session;
       refuseOutsideScope(scope, factory.branchId);
       const request = await loadRequest(tx, factory.branchId, input);
+      const earlierRounds = await loadEarlierRounds(tx, request);
       const { planned, action } = planDecision(request, input);
-      await assertReleasable(tx, { request, planned }, input);
+      await assertReleasable(tx, { request, earlierRounds, planned }, input);
       const moved = planned.filter(isMoved);
       const dispositionId = uuidv7();
       const movementId = await postStock(session, factory, { moved, dispositionId });
