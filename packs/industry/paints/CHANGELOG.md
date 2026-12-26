@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.7.0
+
+- Gate: new topic `stop-reasons`. Five reasons to hold a vehicle or turn it away: papers missing, seal broken, not expected, outside receiving hours, other. "Other" needs a note. The same five as the apparel pack, because a stop is about the vehicle. A minor version: only new keys.
+
 ## 0.6.0
 
 - Inventory: a place counts as nearly full when 85 percent of its capacity is in use. The share is the example of the approved screen design, for the client to confirm.

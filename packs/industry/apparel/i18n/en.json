@@ -78,5 +78,10 @@
   "pack.apparel.packageIssueReason.damaged": "Damaged",
   "pack.apparel.packageIssueReason.wet": "Wet",
   "pack.apparel.packageIssueReason.unlabelled": "No label",
-  "pack.apparel.packageIssueReason.open": "Open or torn"
+  "pack.apparel.packageIssueReason.open": "Open or torn",
+  "pack.apparel.gate.stopReason.papers_missing": "Papers missing",
+  "pack.apparel.gate.stopReason.seal_broken": "Seal broken",
+  "pack.apparel.gate.stopReason.not_expected": "Not expected",
+  "pack.apparel.gate.stopReason.outside_hours": "Outside receiving hours",
+  "pack.apparel.gate.stopReason.other": "Other"
 }
