@@ -138,19 +138,25 @@ function HistoryCard({ contents }: { contents: readonly StockLine[] }) {
   );
 }
 
-/** "Move to bin" on a unit's card: what a press opens, or why it is off. */
-export interface MoveAction {
+/** An action on a unit's card: what a press opens, or why it is off. */
+interface UnitAction {
   onPress: () => void;
   offReasonKey: MessageKey | undefined;
 }
 
+/** "Move to bin" and "Put on hold". */
+export interface UnitActions {
+  move: UnitAction;
+  hold: UnitAction;
+}
+
 /** The four actions as the mockup has them; those not built yet are turned off with their reason. */
-function ActionButtons({ move }: { move: MoveAction }) {
+function ActionButtons({ move, hold }: UnitActions) {
   return (
     <>
       <ButtonRow>
         <FieldButton labelKey="floor.lookup.moveToBin" tone="primary" {...move} />
-        <FieldButton labelKey="floor.lookup.putOnHold" offReasonKey="floor.lookup.off.putOnHold" />
+        <FieldButton labelKey="floor.lookup.putOnHold" {...hold} />
       </ButtonRow>
       <ButtonRow>
         <FieldButton
@@ -184,8 +190,15 @@ function StockSummary({
   );
 }
 
+interface UnitCardProps {
+  view: HandlingUnitView;
+  actions: UnitActions;
+  /** Why a person put stock of the unit on hold; left out when nobody did. */
+  heldFor: string | undefined;
+}
+
 /** What a scanned handling unit shows as in MOB-Lookup: the card, the actions and the history. */
-export function UnitCard({ view, move }: { view: HandlingUnitView; move: MoveAction }) {
+export function UnitCard({ view, actions, heldFor }: UnitCardProps) {
   const { contents, children } = view;
   const shared = sharedLine(contents);
   const status = unitStatus(contents);
@@ -202,12 +215,15 @@ export function UnitCard({ view, move }: { view: HandlingUnitView; move: MoveAct
           <MessageText messageKey="floor.lookup.holdsUnits" values={{ count: children.length }} />
         )}
         {empty && <MessageText messageKey="floor.lookup.empty" />}
+        {heldFor !== undefined && (
+          <LabelValueGrid items={[{ labelKey: 'floor.lookup.hold.heldFor', text: heldFor }]} />
+        )}
         <LabelValueGrid items={unitCells(view, shared)} />
         {contents.length > 0 && (
           <MessageText messageKey="floor.lookup.off.inspection" variant="support" />
         )}
       </FieldCard>
-      <ActionButtons move={move} />
+      <ActionButtons {...actions} />
       <HistoryCard contents={contents} />
     </>
   );

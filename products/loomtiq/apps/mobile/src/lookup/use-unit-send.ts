@@ -1,0 +1,85 @@
+import { useRef, useState } from 'react';
+import type { z } from 'zod';
+import type { MessageKey } from '@loomtiq/i18n';
+import { FieldApiError, FieldApiErrorKind } from '@loomtiq/mobile-kit';
+import { useFieldApi } from '../api/field-api-context';
+import { wordsNotice, type Notice, type SendFailure } from '../commands/send-failure';
+import type { UnitStep } from './use-unit-step';
+
+/** What was sent for a unit: the command, with whatever the step shows of it. */
+interface SentCommand {
+  command: { commandId: string };
+}
+
+interface UnitSendInput<Sent extends SentCommand> extends UnitStep<Sent> {
+  path: string;
+  resultSchema: z.ZodType;
+  failureOf: (error: unknown, sent: Sent) => SendFailure;
+  /** Said while the command is being sent. */
+  sendingKey: MessageKey;
+  showNotice: (notice: Notice | undefined) => void;
+}
+
+/**
+ * Whether the server settled the command, so that it need not be remembered. A send that was turned
+ * away unjudged says nothing about an earlier send of the same command.
+ */
+function isSettled(outcome: SendFailure['outcome'], sentBefore: boolean): boolean {
+  switch (outcome) {
+    case 'alreadySaved':
+    case 'refused':
+      return true;
+    case 'notJudged':
+      return !sentBefore;
+    case 'unknown':
+      return false;
+  }
+}
+
+const isForbidden = (error: unknown) =>
+  error instanceof FieldApiError && error.kind === FieldApiErrorKind.forbidden;
+
+/** Sends one command for one unit from a step of the lookup, and posts it once (rule 11). */
+export function useUnitSend<Sent extends SentCommand>(input: UnitSendInput<Sent>) {
+  const { unit, unanswered, sendingKey, showNotice, onSaved, onForbidden } = input;
+  const api = useFieldApi();
+  const sendingNow = useRef(false);
+  const [sending, setSending] = useState(false);
+
+  /** Sends the command with no answer yet as it was, or else the one `newCommand` makes. */
+  const send = async (newCommand: () => Sent | undefined) => {
+    if (sendingNow.current) return;
+    const earlier = unanswered.get(unit.id);
+    const sent = earlier ?? newCommand();
+    if (sent === undefined) return;
+    sendingNow.current = true;
+    setSending(true);
+    showNotice(undefined);
+    // Kept before it is sent, so a worker who leaves and comes back cannot make a second one of it.
+    unanswered.set(unit.id, sent);
+    try {
+      await api.send(input.path, sent.command, input.resultSchema);
+      unanswered.delete(unit.id);
+      onSaved({ wasAlreadySaved: false });
+    } catch (error) {
+      const failure = input.failureOf(error, sent);
+      const settled = isSettled(failure.outcome, earlier !== undefined);
+      if (settled) unanswered.delete(unit.id);
+      showNotice(failure.notice);
+      if (failure.outcome === 'alreadySaved') onSaved({ wasAlreadySaved: true });
+      // The step stays open while an earlier send has no answer: the worker can still send it again.
+      if (settled && isForbidden(error)) onForbidden();
+    } finally {
+      sendingNow.current = false;
+      setSending(false);
+    }
+  };
+
+  /** The answer to a command being sent must reach the worker, so the step stays open until it came. */
+  const leave = () => {
+    if (sendingNow.current) showNotice(wordsNotice(sendingKey));
+    else input.back();
+  };
+
+  return { send, sending, isSending: () => sendingNow.current, leave };
+}

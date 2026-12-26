@@ -1,20 +1,31 @@
-import type { HandlingUnitView, StockLine } from '@loomtiq/contracts';
+import { qualityHoldReasonCode, type HandlingUnitView, type StockLine } from '@loomtiq/contracts';
 
-type Status = StockLine['status'];
+/** The status of stock in the words of the lookup: a hold by a person is told apart from quality's. */
+export type LookupStatus = StockLine['status'] | 'on_hold';
 
 /** The order in which a status stops stock being used; a unit shows the first one any line has. */
 const MOST_RESTRICTIVE_FIRST = [
   'blocked',
   'damaged',
   'quality_hold',
+  'on_hold',
   'available',
-] as const satisfies readonly Status[];
+] as const satisfies readonly LookupStatus[];
 
-export function unitStatus(contents: readonly StockLine[]): Status {
-  return (
-    MOST_RESTRICTIVE_FIRST.find((status) => contents.some((line) => line.status === status)) ??
-    'available'
-  );
+export function lineStatus({ status, statusReason }: StockLine): LookupStatus {
+  const heldByPerson =
+    status === 'quality_hold' && statusReason !== null && statusReason !== qualityHoldReasonCode;
+  return heldByPerson ? 'on_hold' : status;
+}
+
+export function unitStatus(contents: readonly StockLine[]): LookupStatus {
+  const statuses = contents.map(lineStatus);
+  return MOST_RESTRICTIVE_FIRST.find((status) => statuses.includes(status)) ?? 'available';
+}
+
+/** All stock of a unit, that of the units nested in it included: a hold takes all of it. */
+export function allStockOf({ contents, nestedContents }: HandlingUnitView): StockLine[] {
+  return [...contents, ...nestedContents];
 }
 
 /** What a line is, apart from how much of it there is: item, variant and lot. */

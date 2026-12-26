@@ -332,7 +332,6 @@ it('APP-FA05 TC4 each turned-off action shows its reason and a press does nothin
   await waitFor(() => expect(callsTo(fetchSpy, '/inventory/ledger')).toHaveLength(1));
   const calls = fetchSpy.mock.calls.length;
   const actions = [
-    ['floor.lookup.putOnHold', 'floor.lookup.off.putOnHold'],
     ['floor.lookup.printLabel', 'floor.lookup.off.printLabel'],
     ['floor.lookup.reportIssue', 'floor.lookup.off.reportIssue'],
   ] as const;
