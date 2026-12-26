@@ -4,12 +4,18 @@ import {
   masterPartyLimits,
   type ItemData,
   type ItemDetail,
+  type ItemVariantData,
   type ItemVariantDetail,
   type MasterPartyData,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ItemDefinitionTopics } from '../domain/pack';
-import { findItemsByCodes, findItemsByIds, findVariantsByItemIds } from '../infra/item-repository';
+import {
+  findItemsByCodes,
+  findItemsByIds,
+  findVariantsByIds,
+  findVariantsByItemIds,
+} from '../infra/item-repository';
 import { findPartiesByCodes, findPartiesByIds } from '../infra/party-repository';
 import { resolveVariantAttributes } from './attribute-resolve';
 import { readCurrentValues } from './current-values';
@@ -41,6 +47,18 @@ export async function readItemsByIds(tx: AppDatabase, ids: readonly string[]): P
     return [];
   }
   return (await findItemsByIds(tx, ids)).map(toItemData);
+}
+
+/** Variants by their own ids, active or not, one query. Unknown ids are left out. */
+export async function readVariantsByIds(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ItemVariantData[]> {
+  assertWithinLimit('ids', ids);
+  if (ids.length === 0) {
+    return [];
+  }
+  return (await findVariantsByIds(tx, ids)).map(toVariantData);
 }
 
 /** Parties by code, ignoring case, one query. Unknown codes are left out. */

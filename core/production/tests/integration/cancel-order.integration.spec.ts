@@ -10,6 +10,7 @@ import {
   storedRequests,
   wiredToInventory,
 } from './inventory-fixture';
+import { reachTheLock, signal } from './lock-fixture';
 import {
   nextStep,
   planner,
@@ -41,18 +42,6 @@ async function saveNewDraft() {
   const { recipeVersionId } = await publish();
   return saveDraft(wired, { recipeVersionId });
 }
-
-/** A promise and the function that keeps it. */
-function signal() {
-  let give = () => {};
-  const given = new Promise<void>((resolve) => {
-    give = resolve;
-  });
-  return { given, give };
-}
-
-/** Long enough for a command that was just sent to come to the lock it has to wait for. */
-const reachTheLock = () => new Promise((resolve) => setTimeout(resolve, 200));
 
 const orderRow = (orderId: string) => eq(productionOrder.id, orderId);
 
