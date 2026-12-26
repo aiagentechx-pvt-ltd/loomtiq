@@ -61,13 +61,17 @@ function detailsOf(visit: VisitRow): Omit<GateVisitDetails, 'checks' | 'photoFil
 async function stopsOfVisits(
   tx: AppDatabase,
   visits: readonly VisitRow[],
-): Promise<ReadonlyMap<string | null, StopSummaryRow>> {
+): Promise<ReadonlyMap<string, StopSummaryRow>> {
   const stopIds = visits.flatMap((visit) => visit.gateStopId ?? []);
   const stops = stopIds.length === 0 ? [] : await findStopsByIds(tx, stopIds);
   return new Map(stops.map((stop) => [stop.id, stop]));
 }
 
-function visitStopOf(visit: VisitRow, stop: StopSummaryRow | undefined): GateVisit['stop'] {
+function visitStopOf(
+  visit: VisitRow,
+  stops: ReadonlyMap<string, StopSummaryRow>,
+): GateVisit['stop'] {
+  const stop = visit.gateStopId === null ? undefined : stops.get(visit.gateStopId);
   if (!stop) {
     return null;
   }
@@ -114,7 +118,7 @@ async function withReceiptNumbers(
           .filter((photo) => photo.gateVisitId === visit.id)
           .map((photo) => photo.attachmentId),
       },
-      stop: visitStopOf(visit, stops.get(visit.gateStopId)),
+      stop: visitStopOf(visit, stops),
       expectedReceipts: links
         .filter((link) => link.gateVisitId === visit.id)
         .map((link) => {
