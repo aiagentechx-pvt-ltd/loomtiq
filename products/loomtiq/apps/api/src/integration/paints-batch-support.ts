@@ -10,8 +10,18 @@ import {
   type ReportOutputResult,
   type WorklistRow,
 } from '@loomtiq/contracts';
-import { BULK_ITEM } from '../demo/seed-paints-data';
-import { dispenseBody, itemIdOf, kilograms, placeIdOf, type Plant } from './paints-host-support';
+import { BULK_ITEM, FINISHED_ITEM } from '../demo/seed-paints-data';
+import {
+  dispenseBody,
+  itemIdOf,
+  kilograms,
+  pieces,
+  placeIdOf,
+  readOrder,
+  readStock,
+  variantIdOf,
+  type Plant,
+} from './paints-host-support';
 
 const STANDARD_CODE = 'decorative_batch';
 /** A result inside the limits of the pack for each thing the standard measures. */
@@ -58,6 +68,58 @@ export const reportBulk = (
   });
 
 const requestPath = (path: string, requestId: string) => path.replace('{requestId}', requestId);
+
+/** Packs of one size, and the bulk that was drawn to fill them. */
+interface Filling {
+  readonly variantCode: string;
+  readonly count: string;
+  readonly kilos: string;
+}
+
+/** The operator takes the empty cans and labels of every pack from the store, each for its line. */
+async function dispensePackages(plant: Plant, orderId: string): Promise<void> {
+  const { lines, outputs } = await readOrder(plant, orderId);
+  for (const { packedOutputNo, lineId, item } of lines) {
+    const output = outputs.find(({ outputNo }) => outputNo === packedOutputNo);
+    if (output === undefined || item.code === BULK_ITEM) {
+      continue;
+    }
+    const [stock] = await readStock(plant, item.code);
+    if (stock === undefined) {
+      throw new Error(`There is no ${item.code} in stock.`);
+    }
+    await plant.as('OPR-1').post(productionFloorPaths.dispense, {
+      ...today(plant),
+      orderLineId: lineId,
+      stockKeyId: stock.stockKeyId,
+      quantity: output.expected,
+    });
+  }
+}
+
+/** The operator fills packs from one released batch lot into the finished goods store. */
+export async function fillPacks(
+  plant: Plant,
+  { orderId, lotCode, fillings }: { orderId: string; lotCode: string; fillings: Filling[] },
+): Promise<ReportOutputResult> {
+  await dispensePackages(plant, orderId);
+  const bulk = (await readStock(plant, BULK_ITEM)).find(({ lot }) => lot?.code === lotCode);
+  if (bulk === undefined) {
+    throw new Error(`There is no bulk of lot ${lotCode} in stock.`);
+  }
+  return plant.as('OPR-1').post(productionFloorPaths.reportOutput, {
+    ...today(plant),
+    orderId,
+    lines: fillings.map(({ variantCode, count, kilos }) => ({
+      kind: 'packed',
+      itemId: itemIdOf(plant, FINISHED_ITEM),
+      variantId: variantIdOf(plant, variantCode),
+      bulk: { stockKeyId: bulk.stockKeyId, quantity: kilograms(kilos) },
+      materials: [],
+      pieces: [{ toLocationId: placeIdOf(plant, 'FG-01'), quantity: pieces(count) }],
+    })),
+  });
+}
 
 export const readRequest = (plant: Plant, requestId: string) =>
   plant.as('INSP-1').get<WorklistRow>(requestPath(qualityReadPaths.request, requestId));
@@ -106,4 +168,23 @@ export async function decide(
     expectedRequestVersion: (await readRequest(plant, requestId)).version,
     action,
   });
+}
+
+/** The one inspection that a report of bulk opened. */
+export function onlyRequestOf({ inspectionRequestIds }: ReportOutputResult): string {
+  const [requestId, ...others] = inspectionRequestIds;
+  if (requestId === undefined || others.length > 0) {
+    throw new Error(`The report opened ${inspectionRequestIds.length} inspections, not one.`);
+  }
+  return requestId;
+}
+
+/** A batch that was made, passed its test and is released, so it can be filled. */
+export async function makeReleasedBatch(
+  plant: Plant,
+  { orderId, lotCode, kilos }: { orderId: string; lotCode: string; kilos: string },
+): Promise<void> {
+  const requestId = onlyRequestOf(await reportBulk(plant, { orderId, lotCode, kilos }));
+  await inspectBatch(plant, requestId);
+  await decide(plant, requestId, 'release');
 }
