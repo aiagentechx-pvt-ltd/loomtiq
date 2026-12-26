@@ -1,0 +1,1821 @@
+{
+  "id": "8a2d4816-1dea-4a24-bc0c-f1812ce1dba9",
+  "prevId": "b505bae0-8ec8-43ee-91b4-b248954c7c5c",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "gate.gate_dock_door": {
+      "name": "gate_dock_door",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "gate_dock_door_code_uidx": {
+          "name": "gate_dock_door_code_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"code\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_dock_door_tenant_branch_id_uk": {
+          "name": "gate_dock_door_tenant_branch_id_uk",
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "gate_dock_door_status_chk": {
+          "name": "gate_dock_door_status_chk",
+          "value": "\"gate\".\"gate_dock_door\".\"status\" in ('active', 'inactive')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "gate.gate_dock_slot": {
+      "name": "gate_dock_slot",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dock_door_id": {
+          "name": "dock_door_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot_date": {
+          "name": "slot_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_time": {
+          "name": "start_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_time": {
+          "name": "end_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booked_by_id": {
+          "name": "booked_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "booked_by_name": {
+          "name": "booked_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arrived_visit_id": {
+          "name": "arrived_visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "gate_dock_slot_schedule_idx": {
+          "name": "gate_dock_slot_schedule_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "slot_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dock_door_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "gate_dock_slot_door_fk": {
+          "name": "gate_dock_slot_door_fk",
+          "tableFrom": "gate_dock_slot",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "dock_door_id"
+          ],
+          "tableTo": "gate_dock_door",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "gate_dock_slot_visit_fk": {
+          "name": "gate_dock_slot_visit_fk",
+          "tableFrom": "gate_dock_slot",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "arrived_visit_id"
+          ],
+          "tableTo": "gate_visit",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_dock_slot_tenant_branch_id_uk": {
+          "name": "gate_dock_slot_tenant_branch_id_uk",
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "gate_dock_slot_status_chk": {
+          "name": "gate_dock_slot_status_chk",
+          "value": "\"gate\".\"gate_dock_slot\".\"status\" in ('booked', 'cancelled', 'arrived')"
+        },
+        "gate_dock_slot_start_chk": {
+          "name": "gate_dock_slot_start_chk",
+          "value": "\"gate\".\"gate_dock_slot\".\"start_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
+        },
+        "gate_dock_slot_end_chk": {
+          "name": "gate_dock_slot_end_chk",
+          "value": "\"gate\".\"gate_dock_slot\".\"end_time\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'"
+        },
+        "gate_dock_slot_window_chk": {
+          "name": "gate_dock_slot_window_chk",
+          "value": "\"gate\".\"gate_dock_slot\".\"end_time\" > \"gate\".\"gate_dock_slot\".\"start_time\""
+        },
+        "gate_dock_slot_arrived_chk": {
+          "name": "gate_dock_slot_arrived_chk",
+          "value": "(\"gate\".\"gate_dock_slot\".\"status\" = 'arrived') = (\"gate\".\"gate_dock_slot\".\"arrived_visit_id\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "gate.gate_dock_slot_expected_receipt": {
+      "name": "gate_dock_slot_expected_receipt",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_dock_slot_id": {
+          "name": "gate_dock_slot_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_receipt_id": {
+          "name": "expected_receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "open": {
+          "name": "open",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "gate_dock_slot_receipt_open_uidx": {
+          "name": "gate_dock_slot_receipt_open_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expected_receipt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"gate\".\"gate_dock_slot_expected_receipt\".\"open\"",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "gate_dock_slot_expected_receipt_slot_fk": {
+          "name": "gate_dock_slot_expected_receipt_slot_fk",
+          "tableFrom": "gate_dock_slot_expected_receipt",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "gate_dock_slot_id"
+          ],
+          "tableTo": "gate_dock_slot",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_dock_slot_expected_receipt_uk": {
+          "name": "gate_dock_slot_expected_receipt_uk",
+          "columns": [
+            "tenant_id",
+            "gate_dock_slot_id",
+            "expected_receipt_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "gate.gate_stop": {
+      "name": "gate_stop",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "driver_name": {
+          "name": "driver_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason_code": {
+          "name": "reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stopped_by_id": {
+          "name": "stopped_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stopped_by_name": {
+          "name": "stopped_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stopped_at": {
+          "name": "stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by_id": {
+          "name": "decided_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by_name": {
+          "name": "decided_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_reason_code": {
+          "name": "decision_reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "gate_stop_status_idx": {
+          "name": "gate_stop_status_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stopped_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_stop_tenant_branch_id_uk": {
+          "name": "gate_stop_tenant_branch_id_uk",
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "gate_stop_status_chk": {
+          "name": "gate_stop_status_chk",
+          "value": "\"gate\".\"gate_stop\".\"status\" in ('held', 'let_in', 'turned_away')"
+        },
+        "gate_stop_held_chk": {
+          "name": "gate_stop_held_chk",
+          "value": "\"gate\".\"gate_stop\".\"status\" <> 'held' or num_nonnulls(\"gate\".\"gate_stop\".\"decided_by_id\", \"gate\".\"gate_stop\".\"decided_by_name\", \"gate\".\"gate_stop\".\"decided_at\", \"gate\".\"gate_stop\".\"decision_reason_code\", \"gate\".\"gate_stop\".\"decision_note\") = 0"
+        },
+        "gate_stop_decided_chk": {
+          "name": "gate_stop_decided_chk",
+          "value": "\"gate\".\"gate_stop\".\"status\" = 'held' or (\"gate\".\"gate_stop\".\"decided_by_id\" is not null and \"gate\".\"gate_stop\".\"decided_by_name\" is not null and \"gate\".\"gate_stop\".\"decided_at\" is not null and \"gate\".\"gate_stop\".\"decided_at\" >= \"gate\".\"gate_stop\".\"stopped_at\")"
+        },
+        "gate_stop_turned_away_chk": {
+          "name": "gate_stop_turned_away_chk",
+          "value": "\"gate\".\"gate_stop\".\"status\" <> 'turned_away' or \"gate\".\"gate_stop\".\"decision_reason_code\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "gate.gate_stop_expected_receipt": {
+      "name": "gate_stop_expected_receipt",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_stop_id": {
+          "name": "gate_stop_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_receipt_id": {
+          "name": "expected_receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "open": {
+          "name": "open",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "gate_stop_expected_receipt_open_uidx": {
+          "name": "gate_stop_expected_receipt_open_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expected_receipt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"gate\".\"gate_stop_expected_receipt\".\"open\"",
+          "concurrently": false
+        },
+        "gate_stop_expected_receipt_receipt_idx": {
+          "name": "gate_stop_expected_receipt_receipt_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expected_receipt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "gate_stop_expected_receipt_stop_fk": {
+          "name": "gate_stop_expected_receipt_stop_fk",
+          "tableFrom": "gate_stop_expected_receipt",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "gate_stop_id"
+          ],
+          "tableTo": "gate_stop",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_stop_expected_receipt_uk": {
+          "name": "gate_stop_expected_receipt_uk",
+          "columns": [
+            "tenant_id",
+            "gate_stop_id",
+            "expected_receipt_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "gate.gate_stop_photo": {
+      "name": "gate_stop_photo",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_stop_id": {
+          "name": "gate_stop_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attachment_id": {
+          "name": "attachment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "gate_stop_photo_stop_fk": {
+          "name": "gate_stop_photo_stop_fk",
+          "tableFrom": "gate_stop_photo",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "gate_stop_id"
+          ],
+          "tableTo": "gate_stop",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_stop_photo_uk": {
+          "name": "gate_stop_photo_uk",
+          "columns": [
+            "tenant_id",
+            "gate_stop_id",
+            "attachment_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "gate.gate_visit": {
+      "name": "gate_visit",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "driver_name": {
+          "name": "driver_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_in_at": {
+          "name": "gate_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_out_at": {
+          "name": "gate_out_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_by_id": {
+          "name": "recorded_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_by_name": {
+          "name": "recorded_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "driver_phone": {
+          "name": "driver_phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "container_ref": {
+          "name": "container_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seal_ref": {
+          "name": "seal_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invoice_ref": {
+          "name": "invoice_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivery_note_ref": {
+          "name": "delivery_note_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gross_weight_value": {
+          "name": "gross_weight_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gross_weight_unit": {
+          "name": "gross_weight_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invoice_gross_weight_value": {
+          "name": "invoice_gross_weight_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invoice_gross_weight_unit": {
+          "name": "invoice_gross_weight_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gate_stop_id": {
+          "name": "gate_stop_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "gate_visit_on_site_idx": {
+          "name": "gate_visit_on_site_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gate_in_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"gate\".\"gate_visit\".\"gate_out_at\" is null",
+          "concurrently": false
+        },
+        "gate_visit_gate_stop_uidx": {
+          "name": "gate_visit_gate_stop_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gate_stop_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"gate\".\"gate_visit\".\"gate_stop_id\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "gate_visit_gate_stop_fk": {
+          "name": "gate_visit_gate_stop_fk",
+          "tableFrom": "gate_visit",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "gate_stop_id"
+          ],
+          "tableTo": "gate_stop",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_visit_tenant_branch_id_uk": {
+          "name": "gate_visit_tenant_branch_id_uk",
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "gate_visit_gate_out_chk": {
+          "name": "gate_visit_gate_out_chk",
+          "value": "\"gate\".\"gate_visit\".\"gate_out_at\" is null or \"gate\".\"gate_visit\".\"gate_out_at\" >= \"gate\".\"gate_visit\".\"gate_in_at\""
+        },
+        "gate_visit_gross_weight_pair_chk": {
+          "name": "gate_visit_gross_weight_pair_chk",
+          "value": "(\"gate\".\"gate_visit\".\"gross_weight_value\" is null) = (\"gate\".\"gate_visit\".\"gross_weight_unit\" is null)"
+        },
+        "gate_visit_gross_weight_chk": {
+          "name": "gate_visit_gross_weight_chk",
+          "value": "\"gate\".\"gate_visit\".\"gross_weight_value\" > 0"
+        },
+        "gate_visit_gross_weight_unit_chk": {
+          "name": "gate_visit_gross_weight_unit_chk",
+          "value": "\"gate\".\"gate_visit\".\"gross_weight_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "gate_visit_invoice_gross_weight_pair_chk": {
+          "name": "gate_visit_invoice_gross_weight_pair_chk",
+          "value": "(\"gate\".\"gate_visit\".\"invoice_gross_weight_value\" is null) = (\"gate\".\"gate_visit\".\"invoice_gross_weight_unit\" is null)"
+        },
+        "gate_visit_invoice_gross_weight_chk": {
+          "name": "gate_visit_invoice_gross_weight_chk",
+          "value": "\"gate\".\"gate_visit\".\"invoice_gross_weight_value\" > 0"
+        },
+        "gate_visit_invoice_gross_weight_unit_chk": {
+          "name": "gate_visit_invoice_gross_weight_unit_chk",
+          "value": "\"gate\".\"gate_visit\".\"invoice_gross_weight_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "gate.gate_visit_check": {
+      "name": "gate_visit_check",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_visit_id": {
+          "name": "gate_visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_key": {
+          "name": "check_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passed": {
+          "name": "passed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "gate_visit_check_visit_fk": {
+          "name": "gate_visit_check_visit_fk",
+          "tableFrom": "gate_visit_check",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "gate_visit_id"
+          ],
+          "tableTo": "gate_visit",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_visit_check_uk": {
+          "name": "gate_visit_check_uk",
+          "columns": [
+            "tenant_id",
+            "gate_visit_id",
+            "check_key"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "gate_visit_check_key_chk": {
+          "name": "gate_visit_check_key_chk",
+          "value": "\"gate\".\"gate_visit_check\".\"check_key\" in ('seal_intact', 'documents_present', 'vehicle_clean', 'driver_ready')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "gate.gate_visit_door": {
+      "name": "gate_visit_door",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_visit_id": {
+          "name": "gate_visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dock_door_id": {
+          "name": "dock_door_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assigned_by_id": {
+          "name": "assigned_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assigned_by_name": {
+          "name": "assigned_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assigned_at": {
+          "name": "assigned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_door": {
+          "name": "on_door",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "gate_visit_door_one_vehicle_uidx": {
+          "name": "gate_visit_door_one_vehicle_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dock_door_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"gate\".\"gate_visit_door\".\"on_door\"",
+          "concurrently": false
+        },
+        "gate_visit_door_current_uidx": {
+          "name": "gate_visit_door_current_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gate_visit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"gate\".\"gate_visit_door\".\"on_door\"",
+          "concurrently": false
+        },
+        "gate_visit_door_visit_idx": {
+          "name": "gate_visit_door_visit_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gate_visit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "gate_visit_door_visit_fk": {
+          "name": "gate_visit_door_visit_fk",
+          "tableFrom": "gate_visit_door",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "gate_visit_id"
+          ],
+          "tableTo": "gate_visit",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "gate_visit_door_door_fk": {
+          "name": "gate_visit_door_door_fk",
+          "tableFrom": "gate_visit_door",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "dock_door_id"
+          ],
+          "tableTo": "gate_dock_door",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "gate.gate_visit_expected_receipt": {
+      "name": "gate_visit_expected_receipt",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_visit_id": {
+          "name": "gate_visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_receipt_id": {
+          "name": "expected_receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_site": {
+          "name": "on_site",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {
+        "gate_visit_expected_receipt_on_site_uidx": {
+          "name": "gate_visit_expected_receipt_on_site_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expected_receipt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"gate\".\"gate_visit_expected_receipt\".\"on_site\"",
+          "concurrently": false
+        },
+        "gate_visit_expected_receipt_receipt_idx": {
+          "name": "gate_visit_expected_receipt_receipt_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expected_receipt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "gate_visit_expected_receipt_visit_fk": {
+          "name": "gate_visit_expected_receipt_visit_fk",
+          "tableFrom": "gate_visit_expected_receipt",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "gate_visit_id"
+          ],
+          "tableTo": "gate_visit",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_visit_expected_receipt_uk": {
+          "name": "gate_visit_expected_receipt_uk",
+          "columns": [
+            "tenant_id",
+            "gate_visit_id",
+            "expected_receipt_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "gate.gate_visit_photo": {
+      "name": "gate_visit_photo",
+      "schema": "gate",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_visit_id": {
+          "name": "gate_visit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attachment_id": {
+          "name": "attachment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "gate_visit_photo_visit_fk": {
+          "name": "gate_visit_photo_visit_fk",
+          "tableFrom": "gate_visit_photo",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "gate_visit_id"
+          ],
+          "tableTo": "gate_visit",
+          "schemaTo": "gate",
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gate_visit_photo_uk": {
+          "name": "gate_visit_photo_uk",
+          "columns": [
+            "tenant_id",
+            "gate_visit_id",
+            "attachment_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "gate": "gate"
+  },
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
