@@ -155,7 +155,7 @@ What is dispensed, from either place:
 
 - A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
 - Only the lower limit is judged. The upper one was judged with every dispensing, so an upper limit lowered afterwards does not stop the finish.
-- The caller needs `production.dispensing.save`. Whoever accepted a limit of the line may finish it.
+- The caller needs `production.dispensing.save`. A line below the lower limit of its recipe is finished by somebody other than the person who accepted its newest lower limit; that person is refused with `order_deviation_accepted_by_self`. From the recipe's lower limit on, no accepted limit is used and anyone with the permission may finish the line.
 
 Both need an order that is released or in progress, and a line that is not finished.
 
