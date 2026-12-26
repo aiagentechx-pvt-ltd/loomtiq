@@ -435,6 +435,43 @@ describe('expired stock', () => {
     expect(branchToday).not.toHaveBeenCalled();
   });
 
+  function reportOutput(line: ReturnType<typeof inboundLotLine>) {
+    return runCommand(productionReportCommand(factory()), {
+      commandId: uuidv7(),
+      businessDate: TODAY,
+      sourceDocument: { type: 'job', id: null, code: 'JOB-1' },
+      consumed: [],
+      produced: [{ ...line, status: 'available' }],
+    });
+  }
+
+  it('#1903 TC3 is not reported as output onto a production place', async () => {
+    const itemId = await seedLotTrackedItem();
+    const line = inboundLotLine(itemId, await seedLocation('production'));
+
+    await expect(reportOutput(line)).rejects.toMatchObject({
+      refusalCode: shelfLifeErrors.stockExpired.code,
+      fields: [
+        {
+          field: 'produced.0.lot.expiryDate',
+          message: expect.stringContaining(`(L1, ${YESTERDAY})`),
+        },
+      ],
+    });
+    expect(await countRows(movement)).toBe(0);
+  });
+
+  it.each([
+    { name: 'expired output onto a storage place', type: 'storage', expiryDate: YESTERDAY },
+    { name: 'good output onto a production place', type: 'production', expiryDate: TODAY },
+  ])('#1903 TC3 a report still posts $name', async ({ type, expiryDate }) => {
+    const itemId = await seedLotTrackedItem();
+
+    await reportOutput(inboundLotLine(itemId, await seedLocation(type), expiryDate));
+
+    expect(await countRows(movement)).toBe(1);
+  });
+
   it('#1549 TC7 is not issued against a request, and the request keeps its hold', async () => {
     await seedMaterialRequestSeries();
     const { itemId, stockKeyId } = await receiveLot(await seedLocation('storage'), YESTERDAY);
