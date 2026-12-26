@@ -63,6 +63,10 @@ describe('units the results table leaves out', () => {
     score: null,
     scoreIsLive: false,
     missingCharacteristics: [],
+    lotCode: null,
+    sampleOrigin: null,
+    removal: null,
+    piecesChecked: null,
   });
   const run = (unitsInspected: number): InspectionRun => ({
     inspectionId: '0199b2a0-7c31-7abc-8def-0b0000000001',
@@ -79,6 +83,7 @@ describe('units the results table leaves out', () => {
     },
     units: [unit(1), unit(2), unit(3), unit(4), unit(5)],
     lotResult: { verdict: 'pass', grade: null, measures: [], unitsInspected },
+    sample: null,
   });
 
   it('#957 TC2 counts the inspected units not listed and the units not inspected', () => {

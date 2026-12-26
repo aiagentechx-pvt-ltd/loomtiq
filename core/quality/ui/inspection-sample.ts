@@ -15,6 +15,8 @@ export const inspectionSetupSample: InspectionSetup = {
       characteristics: [{ code: 'width', label: 'Width', unit: 'MTR', required: true }],
       measures: [{ code: 'defect_count', label: 'Defects', decimals: 0 }],
       scoringMethodKey: 'count',
+      sampling: null,
+      samplingTable: null,
     },
     {
       code: 'standard_b',
@@ -27,11 +29,14 @@ export const inspectionSetupSample: InspectionSetup = {
       characteristics: [{ code: 'width', label: 'Width', unit: 'MTR', required: true }],
       measures: [{ code: 'defect_count', label: 'Defects', decimals: 0 }],
       scoringMethodKey: 'count',
+      sampling: null,
+      samplingTable: null,
     },
   ],
   severityClasses: [{ code: 'minor', label: 'Minor', hint: null }],
   zones: [{ code: 'zone_a', label: 'Zone A' }],
   defects: [{ code: 'defect_a', label: 'Defect A', severityClasses: ['minor'] }],
+  unitRemovalReasons: [],
 };
 
 /** How many sample units a started inspection has. */
@@ -126,11 +131,14 @@ export const characteristicLimitsSample: InspectionSample = {
           { code: 'units_failed', label: 'Units failed', decimals: 0 },
         ],
         scoringMethodKey: 'characteristic_limits',
+        sampling: null,
+        samplingTable: null,
       },
     ],
     severityClasses: [],
     zones: [],
     defects: [],
+    unitRemovalReasons: [],
   },
   scoreUnit: limitsScore,
   scoreLot: limitsLotScore,

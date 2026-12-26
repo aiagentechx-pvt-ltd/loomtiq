@@ -38,6 +38,10 @@ describe('disposition options', () => {
       score,
       scoreIsLive: false,
       missingCharacteristics: [],
+      lotCode: null,
+      sampleOrigin: null,
+      removal: null,
+      piecesChecked: null,
     });
     const run = (
       units: InspectionRun['units'],
@@ -57,6 +61,7 @@ describe('disposition options', () => {
       },
       units,
       lotResult,
+      sample: null,
     });
     expect(releaseBlock(null)).toBeNull();
     expect(releaseBlock(run([unit(passed)], { ...passed, unitsInspected: 1 }))).toBeNull();

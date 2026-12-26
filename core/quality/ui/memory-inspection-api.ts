@@ -120,8 +120,13 @@ export class MemoryInspectionApi implements QualityInspectionApi {
             score: null,
             scoreIsLive: true,
             missingCharacteristics: standard.characteristics.map((item) => item.code),
+            lotCode: null,
+            sampleOrigin: null,
+            removal: null,
+            piecesChecked: null,
           })),
           lotResult: null,
+          sample: null,
         };
         this.runs.set(command.requestId, run);
         return {
