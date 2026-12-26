@@ -1,8 +1,10 @@
 import {
   allocationErrors,
   documentNumberErrors,
+  productionFloorErrors,
   productionOrderErrors,
   recipeErrors,
+  shelfLifeErrors,
 } from '@loomtiq/contracts';
 import {
   WriteError,
@@ -22,7 +24,9 @@ const setupErrors = {
 export type ProductionError =
   | (typeof recipeErrors)[keyof typeof recipeErrors]
   | (typeof productionOrderErrors)[keyof typeof productionOrderErrors]
+  | (typeof productionFloorErrors)[keyof typeof productionFloorErrors]
   | typeof documentNumberErrors.numberTaken
+  | typeof shelfLifeErrors.stockExpired
   | (typeof setupErrors)[keyof typeof setupErrors];
 
 /** The status each refusal travels with. The body carries the production code, not this one. */
@@ -51,6 +55,21 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   order_already_started: WriteErrorCode.conflict,
   order_main_output_not_reported: WriteErrorCode.conflict,
   order_output_not_settled: WriteErrorCode.conflict,
+  order_line_not_found: WriteErrorCode.notFound,
+  order_line_finished: WriteErrorCode.conflict,
+  order_line_stock_mismatch: WriteErrorCode.invalid,
+  order_stock_held: WriteErrorCode.conflict,
+  stock_expired: WriteErrorCode.invalid,
+  order_line_above_limit: WriteErrorCode.conflict,
+  order_line_below_limit: WriteErrorCode.conflict,
+  order_deviation_accepted_by_self: WriteErrorCode.invalid,
+  order_line_limits_reversed: WriteErrorCode.invalid,
+  order_extra_reason_unknown: WriteErrorCode.invalid,
+  order_output_mismatch: WriteErrorCode.invalid,
+  order_leftover_too_much: WriteErrorCode.conflict,
+  order_leftover_unit_mismatch: WriteErrorCode.invalid,
+  order_posting_mismatch: WriteErrorCode.invalid,
+  order_output_under_inspection: WriteErrorCode.conflict,
   number_taken: WriteErrorCode.conflict,
   port_not_wired: WriteErrorCode.conflict,
 };
@@ -74,6 +93,31 @@ export class ProductionRefusal extends WriteError {
 
   override toBody(): WriteFailureBody {
     return { ...super.toBody(), code: this.refusal.code, message: this.refusal.message };
+  }
+}
+
+/** A refusal of another module, shown at the fields of this request that caused it. Its code and its words stay. */
+export class RefusalAtFields extends WriteError {
+  /** A module may give a refusal another status than its code has. */
+  override readonly status: number;
+
+  constructor(
+    private readonly refused: WriteError,
+    fields: readonly string[],
+  ) {
+    super(refused.code, refused.message, {
+      fields: fields.flatMap((field) =>
+        (refused.fields ?? [refused]).map(({ message }) => ({ field, message })),
+      ),
+      cause: refused,
+    });
+    this.status = refused.status;
+    this.name = 'RefusalAtFields';
+  }
+
+  override toBody(): WriteFailureBody {
+    const { code, message } = this.refused.toBody();
+    return { ...super.toBody(), code, message };
   }
 }
 

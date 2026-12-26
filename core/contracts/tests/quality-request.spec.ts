@@ -1,6 +1,8 @@
 import {
+  assignInspectionRequestSchema,
   cancelInspectionRequestSchema,
   createInspectionRequestSchema,
+  inspectionAssigneesSchema,
   inspectionRequestStates,
   inspectionSources,
   markRequestReadySchema,
@@ -169,10 +171,52 @@ describe('worklist', () => {
     expect(worklistPageSchema.safeParse(page).success).toBe(true);
   });
 
+  it('#1758 TC1 reads an older worklist, where nobody is assigned', () => {
+    const page = worklistPageSchema.parse({ rows: [row], nextPageToken: null, countsByState });
+    expect(page.rows[0]?.assignee).toBeUndefined();
+  });
+
+  it('#1758 TC1 reads the person a request is given to', () => {
+    const assignee = { id, name: 'Inspector A' };
+    expect(worklistRowSchema.parse({ ...row, assignee }).assignee).toEqual(assignee);
+    expect(worklistRowSchema.parse({ ...row, assignee: null }).assignee).toBeNull();
+  });
+
+  it.each([
+    { sent: undefined, mine: undefined },
+    { sent: 'true', mine: true },
+    { sent: 'false', mine: false },
+  ])('#1758 asks for the requests of the caller with mine as $sent', ({ sent, mine }) => {
+    expect(worklistQuerySchema.parse({ mine: sent }).mine).toBe(mine);
+  });
+
   it('QA-T00 TC6 rejects a quantity given as a JavaScript number', () => {
     const numeric = { ...row, lot: { code: 'L-9', quantity: 120 } };
     const page = { rows: [numeric], nextPageToken: null, countsByState };
     expect(worklistPageSchema.safeParse(page).success).toBe(false);
+  });
+});
+
+describe('assign an inspection request', () => {
+  const assignment = { commandId: id, requestId: id, expectedVersion: 1, assigneeId: id };
+
+  it('#1758 TC2 gives a request to a person, or takes it back', () => {
+    expect(assignInspectionRequestSchema.parse(assignment)).toEqual(assignment);
+    const takenBack = { ...assignment, assigneeId: null };
+    expect(assignInspectionRequestSchema.parse(takenBack)).toEqual(takenBack);
+  });
+
+  it.each(['commandId', 'expectedVersion', 'assigneeId'])(
+    '#1758 TC2 needs an id and a version: refuses an assignment without %s',
+    (field) => {
+      const result = assignInspectionRequestSchema.safeParse({ ...assignment, [field]: undefined });
+      expect(issuePaths(result)).toEqual([field]);
+    },
+  );
+
+  it('#1758 lists the people a request can be given to', () => {
+    const list = { people: [{ id, name: 'Inspector A' }] };
+    expect(inspectionAssigneesSchema.parse(list)).toEqual(list);
   });
 });
 

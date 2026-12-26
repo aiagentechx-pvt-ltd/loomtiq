@@ -16,7 +16,7 @@ interface Deviation {
 }
 
 /** An order line as it is judged. Every quantity is in the base unit of its item. */
-interface JudgedLine {
+export interface JudgedLine {
   readonly lineNumber: number;
   /** What the line asks for. Null on a linked line, which has no limits: only a lot's value gives its base quantity. */
   readonly rounded: Quantity | null;
@@ -99,8 +99,8 @@ function judgeStock(stock: StockToDispense, today: string): DispensingRefusal | 
   return null;
 }
 
-/** Not `addQuantity`: that rounds to the decimals of the unit, and knows no unit of the tenant's own. */
-function totalWith(dispensed: Quantity, quantity: Quantity): Quantity {
+/** The total with one more dispensing. Not `addQuantity`: that rounds to the decimals of the unit, and knows no unit of the tenant's own. */
+export function totalWith(dispensed: Quantity, quantity: Quantity): Quantity {
   assertSameUnit(dispensed.unit, quantity.unit);
   return { value: addDecimal(dispensed.value, quantity.value), unit: dispensed.unit };
 }
@@ -139,4 +139,29 @@ export function judgeFinish(line: JudgedLine): DispensingRefusal | null {
     refusal: productionFloorErrors.belowLowerLimit,
     detail: `line ${line.lineNumber}: ${quantityText(line.dispensed)} against ${quantityText(limits.lower)}`,
   };
+}
+
+type NewLimitVerdict =
+  | { readonly kind: 'accepted' }
+  /** A linked line is not judged, so a limit would do nothing. */
+  | { readonly kind: 'no_limits' }
+  | { readonly kind: 'reversed'; readonly detail: string };
+
+/** Whether a line may get this limit in place of the one it has on that side. */
+export function judgeNewLimit(
+  line: JudgedLine,
+  side: Deviation['side'],
+  quantity: Quantity,
+): NewLimitVerdict {
+  const limits = lineLimits(line);
+  if (limits === null) {
+    return { kind: 'no_limits' };
+  }
+  const lower = side === 'lower' ? quantity : limits.lower;
+  const upper = side === 'upper' ? quantity : limits.upper;
+  if (compareQuantity(lower, upper) > 0) {
+    const detail = `line ${line.lineNumber}: ${quantityText(lower)} above ${quantityText(upper)}`;
+    return { kind: 'reversed', detail };
+  }
+  return { kind: 'accepted' };
 }
