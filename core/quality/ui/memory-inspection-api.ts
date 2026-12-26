@@ -120,12 +120,15 @@ export class MemoryInspectionApi implements QualityInspectionApi {
             score: null,
             scoreIsLive: true,
             missingCharacteristics: standard.characteristics.map((item) => item.code),
+            earlierResult: null,
             lotCode: null,
             sampleOrigin: null,
             removal: null,
             piecesChecked: null,
           })),
           lotResult: null,
+          round: 1,
+          furtherUnits: null,
           sample: null,
         };
         this.runs.set(command.requestId, run);
@@ -184,6 +187,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
               severityClass: command.severityClass,
               along: command.along,
               zone: command.zone,
+              photoFileIds: command.photoFileIds ?? [],
               recordedBy: SAMPLE_PERSON,
               recordedAt: SAMPLE_INSTANT,
             },
@@ -245,7 +249,11 @@ export class MemoryInspectionApi implements QualityInspectionApi {
         if (run.units.some((unit) => unit.state === 'open')) {
           return refused(captureErrors.unitNotFinished);
         }
-        const lotResult = { ...this.sample.scoreLot(run.units), unitsInspected: run.units.length };
+        const lotResult = {
+          ...this.sample.scoreLot(run.units),
+          unitsInspected: run.units.length,
+          rounds: 1,
+        };
         const version = run.requestVersion + 1;
         this.runs.set(command.requestId, {
           ...run,

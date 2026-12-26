@@ -46,6 +46,7 @@ function unitView(
     score,
     scoreIsLive: false,
     missingCharacteristics: [],
+    earlierResult: null,
     lotCode: null,
     sampleOrigin: null,
     removal: null,
@@ -72,6 +73,8 @@ function runWith(
     },
     units,
     lotResult,
+    round: 1,
+    furtherUnits: null,
     sample: null,
   };
 }
@@ -79,14 +82,17 @@ function runWith(
 const passingRun = runWith([unitView('1', passScore), unitView('2', passScore)], {
   ...passScore,
   unitsInspected: 2,
+  rounds: 1,
 });
 const failedUnitRun = runWith([unitView('1', passScore), unitView('2', failScore)], {
   ...passScore,
   unitsInspected: 2,
+  rounds: 1,
 });
 const failedLotRun = runWith([unitView('1', passScore), unitView('2', passScore)], {
   ...failScore,
   unitsInspected: 2,
+  rounds: 1,
 });
 
 function inspectionReads(run: InspectionRun | null): InspectionReads {
