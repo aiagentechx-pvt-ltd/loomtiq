@@ -339,7 +339,7 @@ describe('purchasing tables', () => {
     await inTenant(tenant, (tx) => insertDiscrepancy(tx, writer, { goodsReceiptLineId: lineId }));
   });
 
-  it('#2086 TC1 TC2 TC3 stores each of the five decisions and refuses any other', async () => {
+  it('#2086 TC1 TC2 stores each of the five decisions and refuses any other', async () => {
     const tenant = homeTenant();
     const writer = writerAt(tenant, 0);
     const { receiptLineId } = await inTenant(tenant, (tx) => insertDocumentChain(tx, writer));
