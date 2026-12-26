@@ -1,7 +1,8 @@
-import { inventoryCommandLimits } from '@loomtiq/contracts';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
+import { addDecimal } from '@loomtiq/decimal';
 import { withScopedTransaction } from '@loomtiq/tenancy';
-import { useTestDatabase, type SeededUser } from '@loomtiq/testing';
+import { asUser, useTestDatabase, type SeededUser } from '@loomtiq/testing';
 import {
   openingBalanceCommand,
   productionReportCommand,
@@ -12,6 +13,7 @@ import {
   transferCommand,
   type DocumentMovement,
 } from '../../index';
+import { movement, movementLine } from '../../infra/schema';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
 import { DAY, nar } from './handling-unit-fixtures';
 import {
@@ -40,7 +42,7 @@ async function lotItem() {
   return itemId;
 }
 
-/** 1000 of a new lot-tracked item at a new production place. */
+/** 2000 of a new lot-tracked item at a new production place. */
 async function materialOnFloor(lotCode: string) {
   const itemId = await lotItem();
   const placeId = await seedLocation('production');
@@ -53,7 +55,7 @@ async function materialOnFloor(lotCode: string) {
         {
           itemId,
           variantId: null,
-          quantity: nar('1000'),
+          quantity: nar('2000'),
           toLocationId: placeId,
           lot: { code: lotCode },
         },
@@ -93,7 +95,7 @@ describe('movements of a source document', () => {
     unitCodeOf.clear();
   });
 
-  it('#1478 TC1 shows what a report against the document consumed and produced', async () => {
+  it('#1478 TC1, #1890 TC2 shows what a report against the document consumed and produced', async () => {
     const material = await materialOnFloor('R-1');
     const madeId = await lotItem();
     const { data: reported } = await runCommand(reportCommand(), {
@@ -280,21 +282,124 @@ describe('movements of a source document', () => {
     }
   });
 
-  it('#1478 refuses a document with more lines than one read takes, naming it', async () => {
-    const material = await materialOnFloor('R-1');
-    const line = { stockKeyId: material.stockKeyId, quantity: nar('1') };
-    const { linesMax } = inventoryCommandLimits;
-    await runCommand(reportCommand(), {
-      ...reportBody(material, '1'),
-      consumed: Array.from({ length: linesMax }, () => line),
-    });
-    expect((await readAs(clerk()))[0]?.lines).toHaveLength(linesMax);
-    await runCommand(reportCommand(), reportBody(material, '1'));
+  describe('of an order with many lines', () => {
+    /** One report that consumes 1 of the material on each of so many lines. */
+    async function consumeOnLines(material: Material, lineCount: number) {
+      const line = { stockKeyId: material.stockKeyId, quantity: nar('1') };
+      const { data: reported } = await runCommand(reportCommand(), {
+        ...reportBody(material, '1'),
+        consumed: Array.from({ length: lineCount }, () => line),
+      });
+      return reported.movementId;
+    }
 
-    await expect(readAs(clerk())).rejects.toMatchObject({
-      fields: [
-        { field: 'sourceDocument', message: expect.stringContaining(`doc_a ${DOCUMENT.id}`) },
-      ],
+    const linesOf = (movements: readonly DocumentMovement[]) =>
+      movements.flatMap(({ lines }) => lines);
+
+    const totalOf = (movements: readonly DocumentMovement[], effect: string) =>
+      linesOf(movements)
+        .filter((line) => line.effect === effect)
+        .reduce((total, { baseQuantity }) => addDecimal(total, baseQuantity.value), '0');
+
+    it('#1890 TC1 reads 1,200 lines whole, oldest first, with exact totals', async () => {
+      const material = await materialOnFloor('R-1');
+      const madeId = await lotItem();
+      const posted = [
+        await consumeOnLines(material, 500),
+        await consumeOnLines(material, 499),
+        await consumeOnLines(material, 200),
+      ];
+      const { data: packed } = await runCommand(reportCommand(), {
+        ...reportBody(material, '1'),
+        consumed: [],
+        produced: [
+          {
+            itemId: madeId,
+            variantId: null,
+            quantity: nar('7'),
+            toLocationId: material.placeId,
+            status: 'available',
+            lot: { code: 'B-1' },
+          },
+        ],
+      });
+
+      const movements = await readAs(clerk());
+
+      expect(idsOf(movements)).toEqual([...posted, packed.movementId]);
+      expect(movements.map(({ lines }) => lines.length)).toEqual([500, 499, 200, 1]);
+      expect(totalOf(movements, 'consumed')).toBe('1199');
+      expect(totalOf(movements, 'produced')).toBe('7');
+    });
+
+    it('#1890 TC3 misses and repeats no line at 500 lines and at 501', async () => {
+      const material = await materialOnFloor('R-1');
+      await consumeOnLines(material, 500);
+      const oneBatch = linesOf(await readAs(clerk()));
+      await consumeOnLines(material, 1);
+      const oneLineMore = linesOf(await readAs(clerk()));
+
+      expect(new Set(oneBatch.map(({ lineId }) => lineId)).size).toBe(500);
+      expect(oneBatch).toHaveLength(500);
+      expect(new Set(oneLineMore.map(({ lineId }) => lineId)).size).toBe(501);
+      expect(oneLineMore).toHaveLength(501);
+    });
+
+    it('#1890 TC3 misses and repeats no movement at 501 movements', async () => {
+      const material = await materialOnFloor('R-1');
+      const firstId = await consumeOnLines(material, 1);
+      await asUser(database, clerk(), async (tx) => {
+        const [first] = await tx.select().from(movement).where(eq(movement.id, firstId));
+        const [line] = await tx
+          .select()
+          .from(movementLine)
+          .where(eq(movementLine.movementId, firstId));
+        if (first === undefined || line === undefined) {
+          throw new Error(`Movement ${firstId} was not stored with its line.`);
+        }
+        const copyIds = Array.from({ length: 500 }, () => uuidv7());
+        await tx
+          .insert(movement)
+          .values(copyIds.map((id) => ({ ...first, id, commandId: uuidv7() })));
+        await tx
+          .insert(movementLine)
+          .values(copyIds.map((movementId) => ({ ...line, id: uuidv7(), movementId })));
+      });
+
+      const movements = await readAs(clerk());
+
+      expect(new Set(idsOf(movements)).size).toBe(501);
+      expect(movements.every(({ lines }) => lines.length === 1)).toBe(true);
+    });
+
+    it('#1890 TC4 sends more statements for another batch, not for another line', async () => {
+      const material = await materialOnFloor('R-1');
+      const counting = countingReaderOf(database, clerk());
+      const { db, auth, resolver } = counting.reader;
+      const statementsToRead = async () => {
+        const before = counting.statements();
+        await withScopedTransaction(db, auth, resolver, (tx) =>
+          readDocumentMovements(tx, ports, DOCUMENT),
+        );
+        return counting.statements() - before;
+      };
+      try {
+        await consumeOnLines(material, 1);
+        const forOneLine = await statementsToRead();
+        await consumeOnLines(material, 499);
+        expect(await statementsToRead()).toBe(forOneLine);
+
+        await consumeOnLines(material, 1);
+        const forTwoBatches = await statementsToRead();
+        const forOneMoreBatch = forTwoBatches - forOneLine;
+        await consumeOnLines(material, 499);
+        expect(await statementsToRead()).toBe(forTwoBatches);
+
+        await consumeOnLines(material, 200);
+        expect(await statementsToRead()).toBe(forTwoBatches + forOneMoreBatch);
+      } finally {
+        await counting.end();
+      }
     });
   });
 });

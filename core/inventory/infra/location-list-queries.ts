@@ -15,6 +15,11 @@ export interface LocationListRow {
   path: string;
 }
 
+export interface LocationByIdRow extends LocationListRow {
+  branchId: string;
+  active: boolean;
+}
+
 export interface LocationPageFilter {
   /** Types to list; undefined means every physical type. */
   readonly types: readonly string[] | undefined;
@@ -66,11 +71,11 @@ export async function pageLocations(
     .limit(filter.limit);
 }
 
-/** Locations by id in one query (for purchasing's and labelling's ports), with the branch each belongs to. */
+/** Locations by id in one query, active or not, each with its branch. */
 export async function queryLocationsByIds(
   tx: AppDatabase,
   ids: readonly string[],
-): Promise<(LocationListRow & { branchId: string })[]> {
+): Promise<LocationByIdRow[]> {
   if (ids.length === 0) {
     return [];
   }
@@ -78,6 +83,7 @@ export async function queryLocationsByIds(
     .select({
       id: location.id,
       branchId: location.branchId,
+      active: location.active,
       code: location.code,
       name: location.name,
       type: location.locationType,

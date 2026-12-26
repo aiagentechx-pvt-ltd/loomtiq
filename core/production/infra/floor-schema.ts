@@ -110,8 +110,8 @@ export const productionOrderDispensing = production.table(
 /**
  * Append-only: a new lower or upper limit for one order line, accepted with a reason. The row
  * with the highest number of each side is in force. An id or a time would not say which one is the
- * newest, because each API process makes its own. `created_by` accepted it; the dispense command will
- * refuse that person (#1504), not the database.
+ * newest, because each API process makes its own. `created_by` accepted it; the dispense command
+ * refuses that person, not the database.
  */
 export const productionOrderDeviation = production.table(
   'production_order_deviation',
