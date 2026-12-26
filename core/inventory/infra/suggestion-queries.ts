@@ -1,21 +1,14 @@
 import { and, eq, inArray, notExists, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
 import type { AppDatabase } from '@loomtiq/db';
 import { handlingUnit } from './handling-unit-schema';
 import type { HandlingUnitNode } from './handling-unit-repository';
+import { isStoragePlaceOf, type StoragePlaceRow } from './place-fill-queries';
 import { placeRule } from './place-rule-schema';
 import { balance, location, stockKey } from './schema';
 import { stockCountLocation } from './stock-count-schema';
 
-const STORAGE_PLACE = 'storage';
-
 /** An active leaf storage place that no open count freezes. */
-export interface CandidatePlaceRow {
-  readonly id: string;
-  readonly branchId: string;
-  readonly code: string;
-  readonly path: string;
-}
+export type CandidatePlaceRow = StoragePlaceRow;
 
 /** A stock key that holds stock (its on-hand is not zero) at a place, loose or in a unit. */
 export interface StockedKeyRow {
@@ -48,7 +41,6 @@ export async function findCandidatePlaces(
   if (branchIds.length === 0) {
     return [];
   }
-  const child = alias(location, 'child_place');
   const rows = await tx
     .select({
       id: location.id,
@@ -59,15 +51,7 @@ export async function findCandidatePlaces(
     .from(location)
     .where(
       and(
-        inArray(location.branchId, [...branchIds]),
-        eq(location.locationType, STORAGE_PLACE),
-        eq(location.active, true),
-        notExists(
-          tx
-            .select({ id: child.id })
-            .from(child)
-            .where(and(eq(child.parentId, location.id), eq(child.active, true))),
-        ),
+        isStoragePlaceOf(tx, branchIds),
         notExists(
           tx
             .select({ id: stockCountLocation.id })

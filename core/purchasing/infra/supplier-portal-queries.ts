@@ -28,6 +28,31 @@ export function pageOpenOrdersOf(tx: AppDatabase, supplierId: string, limit: num
     .limit(limit);
 }
 
+/** One confirmed order of the supplier. The supplier is checked here as well as by the database policies. */
+export async function findConfirmedOrderOf(
+  tx: AppDatabase,
+  supplierId: string,
+  purchaseOrderId: string,
+) {
+  const rows = await tx
+    .select({
+      id: purchaseOrder.id,
+      number: purchaseOrder.number,
+      branchId: purchaseOrder.branchId,
+      orderDate: purchaseOrder.orderDate,
+    })
+    .from(purchaseOrder)
+    .where(
+      and(
+        eq(purchaseOrder.id, purchaseOrderId),
+        eq(purchaseOrder.supplierId, supplierId),
+        eq(purchaseOrder.status, 'confirmed'),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 /** The supplier's expected receipts that are not voided, newest expected arrival first. */
 export function pageShipmentsOf(tx: AppDatabase, supplierId: string, limit: number) {
   return tx
