@@ -17,7 +17,12 @@ import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
 import { GateOutCard } from './gate-out-card';
 import { OnSiteTable } from './on-site-table';
-import { PostingBanner, type PostingIssue } from './posting-banner';
+import {
+  BranchPostingsBanner,
+  PostingBanner,
+  type BranchPostings,
+  type PostingIssue,
+} from './posting-banner';
 import type { WeightUnitsFailed } from './visit-detail-fields';
 import type { GatePhotoUpload } from './visit-photos';
 import type { GateWeightTolerance } from './weight-variance';
@@ -51,6 +56,10 @@ export interface GateScreenProps {
   /** Gate-ins that did not post to the connected system; the host passes none yet. */
   postingIssues?: readonly PostingIssue[];
   onRetryPosting?: (issue: PostingIssue) => void;
+  /** How the branch's documents stand with the connected system; without it there is no banner for them. */
+  postings?: BranchPostings;
+  /** Opens the runs of the connected system. */
+  onOpenPostings?: () => void;
 }
 
 type Direction = 'in' | 'out';
@@ -301,8 +310,8 @@ function DirectionSwitch(props: {
  * Purchasing data arrives only through `expectedReceiptChoices` and `loadWaiting`.
  */
 export function GateScreen(props: GateScreenProps) {
-  const { api, loadWaiting, canRecordGateIn, canRecordGateOut, postingIssues, onRetryPosting } =
-    props;
+  const { api, loadWaiting, canRecordGateIn, canRecordGateOut } = props;
+  const { postingIssues, onRetryPosting, postings, onOpenPostings } = props;
   const t = useMessages();
   const { load, waitingByReceipt, loadAll, loadMore } = useOnSiteLoad(api, loadWaiting);
   const [direction, setDirection] = useState<Direction>('in');
@@ -321,6 +330,9 @@ export function GateScreen(props: GateScreenProps) {
       actions={<DirectionSwitch direction={direction} onChange={setDirection} />}
     >
       <Stack>
+        {postings ? (
+          <BranchPostingsBanner postings={postings} onOpenPostings={onOpenPostings} />
+        ) : null}
         <PostingBanner postingIssues={postingIssues ?? []} onRetryPosting={onRetryPosting} />
         <ColumnPair
           first={

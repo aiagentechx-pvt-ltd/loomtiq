@@ -1,10 +1,13 @@
 import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
+import { FloorController } from '../api/floor.controller';
 import { OrderController } from '../api/order.controller';
 import { RecipeController } from '../api/recipe.controller';
 import { permissions } from '../index';
 
 const { list, detail, saveVersion, publishVersion, retireVersion } = RecipeController.prototype;
+const { dispense, acceptDeviation, finishLine, addExtraLine, returnLeftover, reportOutput } =
+  FloorController.prototype;
 
 describe('production routes check their own action', () => {
   it.each([
@@ -16,6 +19,12 @@ describe('production routes check their own action', () => {
     ['#1499 save', OrderController.prototype.save, 'production.order.save'],
     ['#1500 release', OrderController.prototype.release, 'production.order.approve'],
     ['#1501 cancel', OrderController.prototype.cancel, 'production.order.cancel'],
+    ['#1504 dispense', dispense, 'production.dispensing.save'],
+    ['#1507 TC2 acceptDeviation', acceptDeviation, 'production.dispensing.approve'],
+    ['#1507 finishLine', finishLine, 'production.dispensing.save'],
+    ['#1508 TC6 addExtraLine', addExtraLine, 'production.dispensing.save'],
+    ['#1506 TC5 returnLeftover', returnLeftover, 'production.dispensing.save'],
+    ['#1509 TC7 reportOutput', reportOutput, 'production.output.save'],
   ])('%s requires %s, a registered key', (_route, handler, key) => {
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);

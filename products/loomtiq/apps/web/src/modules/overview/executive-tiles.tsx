@@ -5,6 +5,7 @@ import type { PurchasingMeasuresApi } from '@loomtiq/purchasing/ui';
 import type { QualityReadApi } from '@loomtiq/quality/ui';
 import { KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
+import { useMeasures } from '../use-measures';
 import { executivePaths, type OpenPath } from './executive-paths';
 import {
   dockToStockHours,
@@ -26,7 +27,6 @@ import {
   MeasureTile,
   OneMeasureTile,
   ReadStatus,
-  useMeasures,
   type TileFigures,
   type Translate,
 } from './measure-tile';

@@ -1,8 +1,9 @@
-import { and, asc, eq, gt, ilike, inArray, isNotNull, not, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { physicalLocationTypes } from '../domain/location-type';
 import { unclassifiedStateKey, type StockStateRule } from '../domain/stock-state';
 import { handlingUnit } from './handling-unit-schema';
+import { queryInChunks } from './query-in-chunks';
 import {
   balance,
   itemCopy,
@@ -13,11 +14,9 @@ import {
   movementLine,
   stockKey,
 } from './schema';
+import { matchesSearch } from './stock-search-condition';
 
 const physicalTypes = [...physicalLocationTypes];
-
-/** Each id is one parameter, and PostgreSQL takes at most 65,535 of them in one statement. */
-const MAX_STOCK_KEYS_PER_STATEMENT = 10_000;
 
 export interface StockLineRow {
   stockKeyId: string;
@@ -100,7 +99,7 @@ function stockStateCondition(rules: readonly StockStateRule[], stateKey: string)
   return or(...firstMatches, ...noRuleMatches) ?? sql`false`;
 }
 
-function stockFilter(filter: StockListFilter): SQL | undefined {
+function stockFilter(tx: AppDatabase, filter: StockListFilter): SQL | undefined {
   const search = filter.search?.trim();
   return and(
     inArray(location.locationType, physicalTypes),
@@ -111,7 +110,7 @@ function stockFilter(filter: StockListFilter): SQL | undefined {
     filter.status ? eq(stockKey.status, filter.status) : undefined,
     filter.afterId ? gt(stockKey.id, filter.afterId) : undefined,
     filter.state ? stockStateCondition(filter.state.rules, filter.state.stateKey) : undefined,
-    search ? or(ilike(itemCopy.code, `%${search}%`), ilike(itemCopy.name, `%${search}%`)) : undefined,
+    search ? matchesSearch(tx, search) : undefined,
   );
 }
 
@@ -136,7 +135,7 @@ async function listPhysicalStockKeys(
       itemCopy,
       and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
     )
-    .where(stockFilter(filter))
+    .where(stockFilter(tx, filter))
     .groupBy(stockKey.id)
     .having(onHandAboveZero())
     .orderBy(asc(stockKey.id))
@@ -363,20 +362,6 @@ export interface StockKeyPlaceRow {
   code: string;
   name: string;
   locationType: string;
-}
-
-/** Runs a query over any number of ids, one statement per chunk; no statement for no ids. */
-async function queryInChunks<Row>(
-  stockKeyIds: readonly string[],
-  queryChunk: (chunk: string[]) => Promise<Row[]>,
-): Promise<Row[]> {
-  const rows: Row[] = [];
-  for (let start = 0; start < stockKeyIds.length; start += MAX_STOCK_KEYS_PER_STATEMENT) {
-    rows.push(
-      ...(await queryChunk(stockKeyIds.slice(start, start + MAX_STOCK_KEYS_PER_STATEMENT))),
-    );
-  }
-  return rows;
 }
 
 /**
