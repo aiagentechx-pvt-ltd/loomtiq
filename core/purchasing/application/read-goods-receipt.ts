@@ -1,4 +1,5 @@
 import { goodsReceiptDetailSchema, type GoodsReceiptDetail } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import { checkTolerance, receiptTolerance } from '../domain/receipt-tolerance';
 import { deriveUnloading } from '../domain/unloading-state';
 import {
@@ -7,13 +8,16 @@ import {
   findGoodsReceiptLines,
   type GoodsReceiptLineRecord,
 } from '../infra/goods-receipt-repository';
+import { findPackageIssues } from '../infra/package-issue-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
 import { findWaitingChargeOf, type RecordedWaitingCharge } from '../infra/read-waiting-queries';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
-import type { NamedRecord } from './ports';
+import type { NamedRecord, PurchasingPorts } from './ports';
 import { notFound } from './errors';
 import { receiptPhotoIds } from './goods-receipt-photos';
+import { packageIssueView } from './package-issue-view';
+import { reasonLabelsOf } from './package-weighing-view';
 import { receivedUnitsOfLines } from './read-received-units';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
@@ -120,6 +124,30 @@ function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookup
   };
 }
 
+/** The flagged packages, and the photos that belong to the receipt itself and not to a flag or a discrepancy. */
+async function issuesAndPhotosView(
+  tx: AppDatabase,
+  receipt: {
+    goodsReceiptId: string;
+    discrepancyPhotos: Lookups['discrepancyPhotos'];
+    ports: PurchasingPorts;
+  },
+) {
+  const { goodsReceiptId, discrepancyPhotos, ports } = receipt;
+  const issues = await findPackageIssues(tx, goodsReceiptId);
+  const reasonLabels = reasonLabelsOf(ports.packageIssueReasons?.() ?? []);
+  return {
+    photoFileIds: await receiptPhotoIds(tx, {
+      goodsReceiptId,
+      photosListedElsewhere: [
+        ...[...discrepancyPhotos.values()].flat(),
+        ...issues.flatMap((issue) => issue.photoAttachmentIds),
+      ],
+    }),
+    packageIssues: issues.map((issue) => packageIssueView(issue, reasonLabels)),
+  };
+}
+
 /**
  * One goods receipt with its lines, in the caller's scope. It opens its own transaction, and throws
  * not found for an id the caller cannot see.
@@ -179,7 +207,7 @@ export async function readGoodsReceipt(
       movementId: receipt.movementId,
       unloading: unloadingView(await findUnloadingEvents(tx, id)),
       waitingCharge: waitingChargeView(await findWaitingChargeOf(tx, id)),
-      photoFileIds: await receiptPhotoIds(tx, { goodsReceiptId: id, discrepancyPhotos }),
+      ...(await issuesAndPhotosView(tx, { goodsReceiptId: id, discrepancyPhotos, ports })),
       lines: entries.map((entry, index) => lineView(entry, checks[index], lookups)),
     });
   });
