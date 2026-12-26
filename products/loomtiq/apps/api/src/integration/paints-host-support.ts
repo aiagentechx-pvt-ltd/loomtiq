@@ -11,10 +11,10 @@ import {
   type StockPage,
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
 import { orgScopeResolver } from '@loomtiq/org';
-import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { createTestIssuer, type TestDatabase, type TestIssuer } from '@loomtiq/testing';
 import { join } from 'node:path';
 import { idOf } from '../demo/seed-issue';
@@ -44,8 +44,8 @@ interface PersonSteps {
 /** The seeded demo plant, with its people signed in. */
 export interface Plant {
   readonly seeded: SeedPaintsResult;
-  /** For a read of the database that no route gives. */
-  readonly ownerAuth: VerifiedAuthContext;
+  /** Reads as the owner what no route gives. */
+  readonly readDatabase: <Found>(read: (tx: AppDatabase) => Promise<Found>) => Promise<Found>;
   readonly as: (userCode: UserCode) => PersonSteps;
   /** One more person, who holds the rights of both demo users. */
   readonly signInWithRightsOf: (first: UserCode, second: UserCode) => Promise<PersonSteps>;
@@ -106,9 +106,10 @@ export function usePaintsPlant(database: TestDatabase) {
 
   return async function startPlant(): Promise<Plant> {
     const owner = await makeOwner();
+    const resolver = orgScopeResolver(database.app);
     const seeded = await seedPaints({
       db: database.app,
-      resolver: orgScopeResolver(database.app),
+      resolver,
       tenantId: owner.tenantId,
       userId: owner.id,
       granted: new Set(registeredPermissions.map(permissionKey)),
@@ -137,7 +138,9 @@ export function usePaintsPlant(database: TestDatabase) {
       userId: owner.id,
       assignment: { level: 'corporate' },
     };
-    return { seeded, ownerAuth, as, signInWithRightsOf };
+    const readDatabase: Plant['readDatabase'] = (read) =>
+      withScopedTransaction(database.app, ownerAuth, resolver, read);
+    return { seeded, readDatabase, as, signInWithRightsOf };
   };
 }
 

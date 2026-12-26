@@ -4,9 +4,7 @@ import {
   type OrderLineResult,
   type ReportOutputResult,
 } from '@loomtiq/contracts';
-import { orgScopeResolver } from '@loomtiq/org';
 import { disposition } from '@loomtiq/quality';
-import { withScopedTransaction } from '@loomtiq/tenancy';
 import { useTestDatabase } from '@loomtiq/testing';
 import { BULK_ITEM } from '../demo/seed-paints-data';
 import {
@@ -73,16 +71,12 @@ describe('PP3 a batch that fails its test and is adjusted', () => {
   }
 
   /** The decisions of the branch, oldest first. No route gives a past decision. */
-  const readDecisions = (plant: Plant) =>
-    withScopedTransaction(
-      database.app,
-      plant.ownerAuth,
-      orgScopeResolver(database.app),
-      async (tx) =>
-        tx
-          .select({ requestId: disposition.requestId, action: disposition.action })
-          .from(disposition)
-          .orderBy(disposition.createdAt),
+  const readDecisions = ({ readDatabase }: Plant) =>
+    readDatabase(async (tx) =>
+      tx
+        .select({ requestId: disposition.requestId, action: disposition.action })
+        .from(disposition)
+        .orderBy(disposition.createdAt),
     );
 
   it('PP3 TC1 holds the finished batch for its inspection and opens the request', async () => {
