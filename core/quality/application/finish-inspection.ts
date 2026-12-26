@@ -36,6 +36,7 @@ import {
 } from '../infra/result-repository';
 import { findSampleRows } from '../infra/sample-repository';
 import { CaptureRefusal, notFound } from './capture-support';
+import { earlierRoundsOf } from './earlier-rounds';
 import { currentSample, missingFromSample } from './sample-progress';
 import { measuresOf, scoreLot, scoringOf, type ScoringPorts } from './scoring-support';
 
@@ -98,10 +99,11 @@ function refuseUnfinishedUnits(units: readonly UnitOfInspection[]): void {
 async function refuseTooLittleInspected(
   tx: AppDatabase,
   run: InspectionToScore,
-  { units, finishedCount }: { units: readonly UnitOfInspection[]; finishedCount: number },
+  units: readonly UnitOfInspection[],
 ): Promise<void> {
   const snapshot =
     run.samplingSnapshot === null ? null : readSamplingSnapshot(run.samplingSnapshot);
+  const finishedCount = units.filter((unit) => unit.state === FINISHED_STATE).length;
   const isSampled = snapshot !== null && !snapshot.skipped;
   if (finishedCount < (isSampled ? 1 : run.minimumUnits)) {
     throw new CaptureRefusal(captureErrors.tooFewUnits, 'requestId');
@@ -197,7 +199,7 @@ async function storeFinish(
 }
 
 /**
- * Scores the lot from the finished units' stored figures, stores the lot result, finishes the
+ * Scores the lot from the stored figures of the units finished in this round and the earlier ones, stores the lot result, finishes the
  * inspection and hands the request to the decision. With a sample, every unit of it must be finished.
  * Units never started stay open.
  */
@@ -221,8 +223,15 @@ export function finishInspectionCommand(
       const scoring = scoringOf(factory.ports, run);
       const units = await lockUnitsOfInspection(tx, run.id);
       refuseUnfinishedUnits(units);
-      const storedScores = await findStoredUnitScores(tx, run.id);
-      await refuseTooLittleInspected(tx, run, { units, finishedCount: storedScores.length });
+      await refuseTooLittleInspected(tx, run, units);
+      const rounds = await earlierRoundsOf(tx, {
+        requestId: request.id,
+        samplingSnapshot: run.samplingSnapshot,
+      });
+      const storedScores = await findStoredUnitScores(tx, [
+        run.id,
+        ...rounds.map((round) => round.inspectionId),
+      ]);
       const score = scoreLot(scoring, storedScores);
       const resultId = await storeFinish(session, {
         lot,

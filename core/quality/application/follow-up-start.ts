@@ -7,7 +7,7 @@ import {
   type SamplingSnapshot,
 } from '../domain/sampling';
 import type { StandardOfInspection } from '../infra/inspection-repository';
-import { findEarlierRounds, findJudgedStockKeys } from '../infra/round-queries';
+import { findEarlierResults, findEarlierRounds } from '../infra/round-queries';
 import type { JoiningUnit } from '../infra/sample-repository';
 import { CaptureRefusal } from './capture-support';
 import { refusalOf } from './field-refusal';
@@ -87,8 +87,8 @@ export async function followUpStart(
   if (input.standardCode !== standard.standardCode) {
     throw new CaptureRefusal(inspectionErrors.standardFixedByRound, 'standardCode');
   }
-  const judgedKeys = await findJudgedStockKeys(tx, rounds);
-  const pool = units.filter((unit) => !judgedKeys.has(unit.stockKeyId));
+  const earlierResults = await findEarlierResults(tx, rounds);
+  const pool = units.filter((unit) => !earlierResults.has(unit.stockKeyId));
   if (pool.length === 0) {
     throw refusalOf('requestId', inspectionErrors.noUnits.message);
   }

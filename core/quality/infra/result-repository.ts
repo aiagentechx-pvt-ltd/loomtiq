@@ -177,10 +177,13 @@ export async function countFailedUnits(tx: AppDatabase, inspectionId: string): P
   return failed?.units ?? 0;
 }
 
-/** The stored scores of the finished units of an inspection, figures as the method returned them. */
+/**
+ * The stored scores of the finished units of these inspections, figures as the method returned them.
+ * By stock key, so that the order does not depend on the round a unit was inspected in.
+ */
 export async function findStoredUnitScores(
   tx: AppDatabase,
-  inspectionId: string,
+  inspectionIds: readonly string[],
 ): Promise<readonly StoredUnitScore[]> {
   const results = await tx
     .select({
@@ -190,8 +193,8 @@ export async function findStoredUnitScores(
     })
     .from(unitResult)
     .innerJoin(inspectionUnit, eq(inspectionUnit.id, unitResult.unitId))
-    .where(eq(inspectionUnit.inspectionId, inspectionId))
-    .orderBy(asc(inspectionUnit.position));
+    .where(inArray(inspectionUnit.inspectionId, [...inspectionIds]))
+    .orderBy(asc(inspectionUnit.stockKeyId));
   if (results.length === 0) {
     return [];
   }

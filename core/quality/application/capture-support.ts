@@ -15,16 +15,15 @@ import {
 } from '@loomtiq/write';
 import type { AppDatabase } from '@loomtiq/db';
 import type { z } from 'zod';
-import { readSamplingSnapshot } from '../domain/sampling';
 import {
   findInspectionToCapture,
   lockUnitToCapture,
   type UnitToCapture,
 } from '../infra/result-line-repository';
-import { findEarlierRounds, findJudgedStockKeys } from '../infra/round-queries';
+import { findEarlierResults } from '../infra/round-queries';
+import { earlierRoundsOf } from './earlier-rounds';
 
 const OPEN_STATE = 'open';
-const FIRST_ROUND = 1;
 
 export type CaptureResult = z.infer<typeof captureResultSchema>;
 export type CaptureError =
@@ -77,11 +76,9 @@ async function refuseJudgedEarlier(
   { requestId, stockKeyId }: UnitToCapture,
   samplingSnapshot: string | null,
 ): Promise<void> {
-  if (samplingSnapshot === null || readSamplingSnapshot(samplingSnapshot).round === FIRST_ROUND) {
-    return;
-  }
-  const judgedKeys = await findJudgedStockKeys(tx, await findEarlierRounds(tx, requestId));
-  if (judgedKeys.has(stockKeyId)) {
+  const rounds = await earlierRoundsOf(tx, { requestId, samplingSnapshot });
+  const earlierResults = await findEarlierResults(tx, rounds);
+  if (earlierResults.has(stockKeyId)) {
     throw new CaptureRefusal(captureErrors.unitJudgedEarlier, 'inspectionUnitId');
   }
 }

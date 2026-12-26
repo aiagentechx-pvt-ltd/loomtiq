@@ -26,8 +26,9 @@ import {
   type JoinedRow,
   type SampleRow,
 } from '../infra/sample-repository';
-import { findEarlierRounds, findJudgedStockKeys } from '../infra/round-queries';
+import { findEarlierResults } from '../infra/round-queries';
 import { CaptureRefusal, notFound } from './capture-support';
+import { earlierRoundsOf } from './earlier-rounds';
 import type { QualityPorts } from './ports';
 import { auditedJoin } from './sampled-unit';
 
@@ -121,14 +122,13 @@ async function joinReplacement(
   const { lotCode } = joined;
   const isFurtherRound = snapshot.round > FIRST_ROUND;
   const units = await findUnitsWithLot(tx, run.id);
-  const judgedKeys = isFurtherRound
-    ? await findJudgedStockKeys(tx, await findEarlierRounds(tx, run.requestId))
-    : new Set<string>();
+  const earlierResults = await findEarlierResults(tx, await earlierRoundsOf(tx, run));
   const position = units.find((candidate) => candidate.id === unit.id)?.position ?? 0;
   const pick = {
     units: units.filter(
       (candidate) =>
-        (isFurtherRound || candidate.lotCode === lotCode) && !judgedKeys.has(candidate.stockKeyId),
+        (isFurtherRound || candidate.lotCode === lotCode) &&
+        !earlierResults.has(candidate.stockKeyId),
     ),
     selection: plan.selection,
     seed: lotSeed(run.requestId, isFurtherRound ? null : lotCode),

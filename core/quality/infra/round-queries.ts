@@ -2,9 +2,8 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { inspectMoreAction } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { StandardOfInspection } from './inspection-repository';
+import { unitResult } from './result-schema';
 import { disposition, inspection, inspectionRequest, inspectionUnit } from './schema';
-
-const FINISHED_STATE = 'finished';
 
 /** An inspection of the same stock that was decided `inspect_more`, and what it was judged by. */
 export interface EarlierRound {
@@ -73,23 +72,37 @@ export async function findEarlierRounds(
   return rounds;
 }
 
-/** The stock keys that have a result in one of these rounds: a unit is inspected once. */
-export async function findJudgedStockKeys(
+/** What an earlier round said of a unit. */
+export interface EarlierResult {
+  /** 1 for the first inspection of the lot. */
+  readonly round: number;
+  readonly verdict: string;
+}
+
+/** The result of each stock key that these rounds judged, in one statement: a unit is inspected once. */
+export async function findEarlierResults(
   tx: AppDatabase,
   rounds: readonly EarlierRound[],
-): Promise<ReadonlySet<string>> {
+): Promise<ReadonlyMap<string, EarlierResult>> {
   if (rounds.length === 0) {
-    return new Set();
+    return new Map();
   }
-  const inspectionIds = rounds.map((round) => round.inspectionId);
+  const roundById = new Map(
+    rounds.map((earlier, index) => [earlier.inspectionId, rounds.length - index]),
+  );
   const judged = await tx
-    .select({ stockKeyId: inspectionUnit.stockKeyId })
-    .from(inspectionUnit)
-    .where(
-      and(
-        inArray(inspectionUnit.inspectionId, inspectionIds),
-        eq(inspectionUnit.state, FINISHED_STATE),
-      ),
-    );
-  return new Set(judged.map((unit) => unit.stockKeyId));
+    .select({
+      inspectionId: inspectionUnit.inspectionId,
+      stockKeyId: inspectionUnit.stockKeyId,
+      verdict: unitResult.verdict,
+    })
+    .from(unitResult)
+    .innerJoin(inspectionUnit, eq(inspectionUnit.id, unitResult.unitId))
+    .where(inArray(inspectionUnit.inspectionId, [...roundById.keys()]));
+  return new Map(
+    judged.flatMap(({ inspectionId, stockKeyId, verdict }) => {
+      const round = roundById.get(inspectionId);
+      return round === undefined ? [] : [[stockKeyId, { round, verdict }] as const];
+    }),
+  );
 }
