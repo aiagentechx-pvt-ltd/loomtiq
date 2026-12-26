@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { pageSize, pageToken, quantitySchema } from './inventory-read';
-import { count, id, person } from './purchasing-refs';
+import { count, id, namedRef, person } from './purchasing-refs';
 
 export const gateLimits = {
   vehicleRefLength: 30,
@@ -78,6 +78,9 @@ export const visitStopSchema = z.object({
   heldSeconds: count,
 });
 
+/** The dock door of a visit, and since when. */
+export const visitDockDoorSchema = namedRef.extend({ assignedAt: z.iso.datetime() });
+
 export const gateVisitSchema = z.object({
   id,
   vehicleRef,
@@ -94,6 +97,8 @@ export const gateVisitSchema = z.object({
   details: gateVisitDetailsSchema.optional(),
   /** Null for a vehicle that was let in at once. */
   stop: visitStopSchema.nullable().default(null),
+  /** Null for a vehicle that waits for a door. */
+  dockDoor: visitDockDoorSchema.nullable().default(null),
 });
 
 export const onSiteVisitsQuerySchema = z.object({ pageSize, pageToken: pageToken.optional() });
@@ -107,5 +112,6 @@ export const onSiteVisitsSchema = z.object({
 
 export type GateVisit = z.infer<typeof gateVisitSchema>;
 export type GateVisitDetails = z.infer<typeof gateVisitDetailsSchema>;
+export type VisitDockDoor = z.infer<typeof visitDockDoorSchema>;
 export type GateCheck = z.infer<typeof gateCheckSchema>;
 export type OnSiteVisits = z.infer<typeof onSiteVisitsSchema>;
