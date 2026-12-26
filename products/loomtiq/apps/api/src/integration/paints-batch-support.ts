@@ -93,10 +93,13 @@ async function dispensePackages(plant: Plant, orderId: string): Promise<void> {
       continue;
     }
     const [stock] = await readStock(plant, item.code);
+    if (stock === undefined) {
+      throw new Error(`There is no ${item.code} in stock.`);
+    }
     await plant.as('OPR-1').post(productionFloorPaths.dispense, {
       ...today(plant),
       orderLineId: lineId,
-      stockKeyId: stock?.stockKeyId,
+      stockKeyId: stock.stockKeyId,
       quantity: output.expected,
     });
   }
@@ -109,6 +112,9 @@ export async function fillPacks(
 ): Promise<ReportOutputResult> {
   await dispensePackages(plant, orderId);
   const bulk = (await readStock(plant, BULK_ITEM)).find(({ lot }) => lot?.code === lotCode);
+  if (bulk === undefined) {
+    throw new Error(`There is no bulk of lot ${lotCode} in stock.`);
+  }
   return plant.as('OPR-1').post(productionFloorPaths.reportOutput, {
     ...today(plant),
     orderId,
@@ -116,7 +122,7 @@ export async function fillPacks(
       kind: 'packed',
       itemId: itemIdOf(plant, FINISHED_ITEM),
       variantId: variantIdOf(plant, variantCode),
-      bulk: { stockKeyId: bulk?.stockKeyId, quantity: kilograms(kilos) },
+      bulk: { stockKeyId: bulk.stockKeyId, quantity: kilograms(kilos) },
       materials: [],
       pieces: [{ toLocationId: placeIdOf(plant, 'FG-01'), quantity: pieces(count) }],
     })),

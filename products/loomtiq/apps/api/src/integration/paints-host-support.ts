@@ -19,7 +19,7 @@ import { createTestIssuer, type TestDatabase, type TestIssuer } from '@loomtiq/t
 import { join } from 'node:path';
 import { idOf } from '../demo/seed-issue';
 import { seedPaints, type SeedPaintsResult } from '../demo/seed-paints';
-import { BULK_ITEM, FINISHED_ITEM } from '../demo/seed-paints-data';
+import { BULK_ITEM, FINISHED_ITEM, PIECE } from '../demo/seed-paints-data';
 import { paintsRoles, paintsUsers } from '../demo/seed-paints-roles';
 import { PACKS_ROOT, type Edition } from '../modules/edition';
 import { registeredPermissions } from '../permissions';
@@ -52,7 +52,7 @@ export interface Plant {
 }
 
 export const kilograms = (value: string) => ({ value, unit: 'KGM' });
-export const pieces = (value: string) => ({ value, unit: 'H87' });
+export const pieces = (value: string) => ({ value, unit: PIECE });
 export const itemIdOf = ({ seeded }: Plant, code: string) => idOf(seeded.itemIds, code, 'item');
 export const placeIdOf = ({ seeded }: Plant, code: string) =>
   idOf(seeded.locationIds, code, 'location');
@@ -196,7 +196,7 @@ export async function releaseBatch(
 /** The order line of a material, as the server reads it now. */
 export async function lineOf(plant: Plant, orderId: string, itemCode: string) {
   const { lines } = await readOrder(plant, orderId);
-  // An extra line comes after the line of the recipe, and is the one still to be dispensed.
+  // An extra line comes after the recipe's line for the same material: take the extra one.
   const line = lines.filter(({ item }) => item.code === itemCode).at(-1);
   if (!line?.lineId) {
     throw new Error(`The order has no released line for ${itemCode}.`);
