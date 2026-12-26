@@ -231,6 +231,23 @@ export function findReceiptLinks(
     .orderBy(gateVisitExpectedReceipt.id);
 }
 
+/** Those of these expected receipts that are on a vehicle that has not left. One query. */
+export async function findOnSiteReceiptIds(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<string[]> {
+  const links = await tx
+    .select({ expectedReceiptId: gateVisitExpectedReceipt.expectedReceiptId })
+    .from(gateVisitExpectedReceipt)
+    .where(
+      and(
+        inArray(gateVisitExpectedReceipt.expectedReceiptId, [...expectedReceiptIds]),
+        eq(gateVisitExpectedReceipt.onSite, true),
+      ),
+    );
+  return links.map((link) => link.expectedReceiptId);
+}
+
 /** The expected receipts of every visit this vehicle has on site at the branch. One query. */
 export function findOnSiteReceiptLinksOfVehicle(
   tx: AppDatabase,

@@ -177,6 +177,7 @@ describe('purchasing waiting charge and status reads', () => {
         waitingSeconds: 3600,
         chargeableMinutes: 55,
         amount: { amount: '550.00', currency: 'BDT' },
+        heldStop: null,
       },
     ]);
   });

@@ -29,8 +29,17 @@ import {
   readOnSiteVisits,
   type GateReadCaller,
 } from '../application/read-gate-visit';
+import { holdVehicleCommand } from '../application/hold-vehicle';
+import { turnHeldVehicleAwayCommand } from '../application/turn-held-vehicle-away';
+import { turnVehicleAwayCommand } from '../application/turn-vehicle-away';
 import { moduleName, postgresSchema } from '../domain/name';
-import { gateVisitEdit, gateVisitSave, gateVisitView } from '../domain/permissions';
+import {
+  gateStopEdit,
+  gateStopSave,
+  gateVisitEdit,
+  gateVisitSave,
+  gateVisitView,
+} from '../domain/permissions';
 import type { GateDeps } from './deps';
 import { activeBranch, signedIn, type GateRequest, type SignedIn } from './request';
 import { GATE_DEPS } from './tokens';
@@ -38,7 +47,7 @@ import { WriteErrorFilter } from './write-error.filter';
 
 const gateLogger = new Logger('gate');
 
-/** Gate routes. Each holds a `gate.visit.<action>` key; a command runs at the active branch. */
+/** Gate routes. Each holds a `gate.visit.<action>` or `gate.stop.<action>` key; a command runs at the active branch. */
 @UseFilters(new WriteErrorFilter())
 @Controller('gate')
 export class GateController {
@@ -89,7 +98,7 @@ export class GateController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(gateVisitEdit))
   async recordGateOut(@Req() request: GateRequest, @Param('id') id: string, @Body() body: unknown) {
-    assertSameVisit(id, body);
+    assertSameId(id, body, 'gateVisitId');
     return this.runCommand(request, (branchId) => recordGateOutCommand({ branchId }), body);
   }
 
@@ -104,6 +113,44 @@ export class GateController {
   @RequirePermission(permissionKey(gateVisitView))
   async visit(@Req() request: GateRequest, @Param('id') id: string) {
     return { ['data']: await readGateVisit(this.reader(request), id) };
+  }
+
+  @Post('stops')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateStopSave))
+  async holdVehicle(@Req() request: GateRequest, @Body() body: unknown) {
+    return this.runCommand(
+      request,
+      (branchId) => holdVehicleCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  @Post('stops/turn-away')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateStopEdit))
+  async turnVehicleAway(@Req() request: GateRequest, @Body() body: unknown) {
+    return this.runCommand(
+      request,
+      (branchId) => turnVehicleAwayCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  @Post('stops/:id/turn-away')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateStopEdit))
+  async turnHeldVehicleAway(
+    @Req() request: GateRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameId(id, body, 'gateStopId');
+    return this.runCommand(
+      request,
+      (branchId) => turnHeldVehicleAwayCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
   }
 
   private reader(request: GateRequest): GateReadCaller {
@@ -139,18 +186,12 @@ export class GateController {
   }
 }
 
-/** The id in the URL is the visit; a body that names another one is refused. */
-function assertSameVisit(urlId: string, body: unknown): void {
-  const bodyId =
-    typeof body === 'object' && body !== null ? Reflect.get(body, 'gateVisitId') : undefined;
+/** The id in the URL is the record; a body that names another one is refused. */
+function assertSameId(urlId: string, body: unknown, field: string): void {
+  const bodyId = typeof body === 'object' && body !== null ? Reflect.get(body, field) : undefined;
   if (bodyId !== urlId) {
     throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: [
-        {
-          field: 'gateVisitId',
-          message: 'The id in the address and in the body must be the same.',
-        },
-      ],
+      fields: [{ field, message: 'The id in the address and in the body must be the same.' }],
     });
   }
 }
