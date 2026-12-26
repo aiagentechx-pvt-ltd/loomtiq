@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.13.0
+
+- Inventory: five reasons to put stock on hold: damage suspected, wrong item suspected, a question about the label, a question to the supplier, to be counted again. They are examples for the client to confirm.
+
 ## 0.12.0
 
 - Receiving: four reasons to flag one package of a goods receipt: damaged, wet, no label, open or torn. They are examples until the client confirms them. A minor version: only new keys.
