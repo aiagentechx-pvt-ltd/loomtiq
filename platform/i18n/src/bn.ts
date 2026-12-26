@@ -299,7 +299,17 @@ export const bn: Catalogue = {
   'floor.receive.closeYes': 'বন্ধ করুন',
   'floor.receive.keepOpen': 'খোলা রাখুন',
   'floor.receive.palletClosed': 'প্যালেট {pallet} {count}টি ইউনিট সহ বন্ধ হয়েছে',
-  'floor.receive.off.flag': 'ইউনিট চিহ্নিত করা এখনও তৈরি হয়নি',
+  'floor.receive.flag.about': '{code} এর চিহ্ন',
+  'floor.receive.flag.why': '{code} এর সমস্যা কী?',
+  'floor.receive.flag.keep': 'চিহ্নিত করবেন না',
+  'floor.receive.flag.sendAgain': 'চিহ্ন আবার পাঠান',
+  'floor.receive.flag.forbidden': 'আপনি প্যাকেজ চিহ্নিত করতে পারবেন না',
+  'floor.receive.flag.off.noReasons':
+    'চিহ্নিত করার কোনো কারণ ঠিক করা নেই, তাই কিছু চিহ্নিত করা যায় না',
+  'floor.receive.flag.off.noPackage': 'আগে প্যাকেজ স্ক্যান করুন',
+  'floor.receive.flag.off.reasonsLoading': 'চিহ্নিত করার কারণ পড়া হচ্ছে',
+  'floor.receive.flag.off.reasonsFailed': 'চিহ্নিত করার কারণ পড়া যায়নি',
+  'floor.receive.flag.off.unanswered': 'একটি চিহ্নের উত্তর এখনও আসেনি। আগে সেটি আবার পাঠান।',
   'floor.receive.off.noPalletInHand': 'হাতে কোনো প্যালেট নেই',
   'floor.receive.off.palletEmpty': 'খালি প্যালেট বন্ধ করা যায় না',
   'floor.receive.off.hostSilent':

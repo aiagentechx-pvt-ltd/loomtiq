@@ -318,7 +318,18 @@ export const ta: Catalogue = {
   'floor.receive.closeYes': 'மூடு',
   'floor.receive.keepOpen': 'திறந்தே வை',
   'floor.receive.palletClosed': 'பேலட் {pallet} {count} அலகுகளுடன் மூடப்பட்டது',
-  'floor.receive.off.flag': 'அலகைக் குறிப்பது இன்னும் உருவாக்கப்படவில்லை',
+  'floor.receive.flag.about': '{code} மீதான குறி',
+  'floor.receive.flag.why': '{code} இல் என்ன சிக்கல்?',
+  'floor.receive.flag.keep': 'குறிக்க வேண்டாம்',
+  'floor.receive.flag.sendAgain': 'குறியை மீண்டும் அனுப்பு',
+  'floor.receive.flag.forbidden': 'பொதிகளைக் குறிக்க உங்களுக்கு அனுமதி இல்லை',
+  'floor.receive.flag.off.noReasons':
+    'குறிப்பதற்கான காரணங்கள் அமைக்கப்படவில்லை, அதனால் எதையும் குறிக்க முடியாது',
+  'floor.receive.flag.off.noPackage': 'முதலில் பொதியை ஸ்கேன் செய்யவும்',
+  'floor.receive.flag.off.reasonsLoading': 'குறிப்பதற்கான காரணங்கள் படிக்கப்படுகின்றன',
+  'floor.receive.flag.off.reasonsFailed': 'குறிப்பதற்கான காரணங்களைப் படிக்க முடியவில்லை',
+  'floor.receive.flag.off.unanswered':
+    'ஒரு குறிக்கு இன்னும் பதில் வரவில்லை. முதலில் அதை மீண்டும் அனுப்பவும்.',
   'floor.receive.off.noPalletInHand': 'கையில் பேலட் இல்லை',
   'floor.receive.off.palletEmpty': 'காலி பேலட்டை மூட முடியாது',
   'floor.receive.off.hostSilent':

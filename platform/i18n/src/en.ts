@@ -4131,7 +4131,17 @@ export const en = {
   'floor.receive.closeYes': 'Close it',
   'floor.receive.keepOpen': 'Keep it open',
   'floor.receive.palletClosed': 'Pallet {pallet} is closed with {count} units',
-  'floor.receive.off.flag': 'Flagging a unit is not built yet',
+  'floor.receive.flag.about': 'Flag on {code}',
+  'floor.receive.flag.why': 'What is wrong with {code}?',
+  'floor.receive.flag.keep': 'Do not flag',
+  'floor.receive.flag.sendAgain': 'Send the flag again',
+  'floor.receive.flag.forbidden': 'You may not flag packages',
+  'floor.receive.flag.off.noReasons':
+    'No reasons are set up for flagging, so nothing can be flagged',
+  'floor.receive.flag.off.noPackage': 'Scan the package first',
+  'floor.receive.flag.off.reasonsLoading': 'Reading the reasons for flagging',
+  'floor.receive.flag.off.reasonsFailed': 'The reasons for flagging could not be read',
+  'floor.receive.flag.off.unanswered': 'A flag has no answer yet. Send it again first.',
   'floor.receive.off.noPalletInHand': 'No pallet in hand',
   'floor.receive.off.palletEmpty': 'An empty pallet cannot be closed',
   'floor.receive.off.hostSilent':
