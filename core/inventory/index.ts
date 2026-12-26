@@ -35,6 +35,8 @@ export {
   checkTrackingPack,
   classifyStockState,
   handlingUnitTypesPackSchema,
+  holdReasonsPackSchema,
+  type HoldReasonsPack,
   inventoryPackTopics,
   moduleName,
   placeZonesPackSchema,
