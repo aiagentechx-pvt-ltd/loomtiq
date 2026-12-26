@@ -34,7 +34,7 @@ export function finishLineCommand({
     resultSchema: orderLineResultSchema,
     handle: async ({ tx, input: { commandId, orderLineId }, actor, stamp }) => {
       const line = await holdOpenLine(tx, { orderLineId, branchId });
-      const refused = judgeFinish(await judgedLineOf(tx, line, ports));
+      const refused = judgeFinish(await judgedLineOf(tx, line, ports), actor.id);
       if (refused !== null) {
         throw new ProductionRefusal(refused.refusal, LINE_FIELD, refused.detail);
       }

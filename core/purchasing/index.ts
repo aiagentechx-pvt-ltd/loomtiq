@@ -70,6 +70,7 @@ export {
 } from './domain/permissions';
 export { supplierPortalRouteKeys, supplierRoleKeys } from './domain/supplier-portal-keys';
 export { purchasing } from './infra';
+export { flagPackageIssueCommand } from './application/flag-package-issue';
 export { recordPackageWeightCommand } from './application/package-weighing';
 export { recordReceivedUnitCommand } from './application/received-unit-record';
 export { closePalletCommand } from './application/pallet-close';

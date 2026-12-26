@@ -86,7 +86,13 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
     openRoute(route);
   };
 
-  return { notice, lastCode, setNotice, handleScan, pickMatch };
+  /** For a step that takes over the screen: no notice stays, and the answer to a scan still on its way is dropped. */
+  const dropScan = () => {
+    latest.current += 1;
+    setNotice(undefined);
+  };
+
+  return { notice, lastCode, setNotice, handleScan, pickMatch, dropScan };
 }
 
 function noticeWords(notice: ScanNotice): { key: MessageKey; values?: MessageValues } {
@@ -138,12 +144,15 @@ export function FieldScanDock({
   lastCode,
   placeholderKey,
   onCameraRefused,
+  cameraLent = false,
   focusLent,
 }: {
   onScan: (code: string) => void;
   lastCode: string | undefined;
   placeholderKey: MessageKey;
   onCameraRefused: () => void;
+  /** True while the screen itself uses the camera: a handheld gives it to one view at a time. */
+  cameraLent?: boolean;
   /** True while the screen's own text field is open. */
   focusLent?: boolean;
 }) {
@@ -159,13 +168,15 @@ export function FieldScanDock({
       lastCode={lastCode}
       placeholderKey={placeholderKey}
       focusLent={focusLent}
-      camera={(onCode) => (
-        <BarcodeCamera
-          onCode={onCode}
-          onRefused={onCameraRefused}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
+      camera={(onCode) =>
+        cameraLent ? null : (
+          <BarcodeCamera
+            onCode={onCode}
+            onRefused={onCameraRefused}
+            style={StyleSheet.absoluteFill}
+          />
+        )
+      }
       rfidOffReasonKey="floor.off.noHardware"
     />
   );

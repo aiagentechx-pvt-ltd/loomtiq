@@ -1,4 +1,5 @@
 import type {
+  FlagPackageIssueInput,
   CommitPackingListInput,
   ConfirmGoodsReceiptInput,
   DiscardGoodsReceiptDraftInput,
@@ -16,6 +17,8 @@ import type {
   OpenOrderLinesQuery,
   OpenOrderSuppliers,
   PackageLabels,
+  PackageIssueReasons,
+  PackageIssueResult,
   PackageWeightReasons,
   PackageWeightResult,
   packageTypesSchema,
@@ -81,6 +84,9 @@ export type UnloadingWriteResult =
 export type PackageWeightWriteResult =
   { ok: true; weighing: PackageWeightResult } | { ok: false; failure: WriteFailureBody };
 
+export type PackageIssueWriteResult =
+  { ok: true; issue: PackageIssueResult } | { ok: false; failure: WriteFailureBody };
+
 export type PhotoUploadResult =
   { ok: true; photo: { id: string; name: string } } | { ok: false; failure: WriteFailureBody };
 
@@ -103,6 +109,10 @@ export interface PurchasingReceivingApi {
   packageWeightReasons(): Promise<PackageWeightReasons>;
   /** Weighs one declared package of a draft. Weighing again adds a row; the latest counts. */
   recordPackageWeight(command: RecordPackageWeightInput): Promise<PackageWeightWriteResult>;
+  /** The edition's reasons for a package issue; none when it flags no packages. */
+  packageIssueReasons(): Promise<PackageIssueReasons>;
+  /** Flags an issue on one declared package of a draft. The draft's read then lists it. */
+  flagPackageIssue(command: FlagPackageIssueInput): Promise<PackageIssueWriteResult>;
 }
 
 export type ExpectedReceiptWriteResult =
