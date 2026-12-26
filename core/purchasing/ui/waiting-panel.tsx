@@ -43,9 +43,13 @@ async function readFigures(args: {
       // Read only for the time held. The recorded charge stands without it.
       readStatus(args.api, args.expectedReceiptId).catch(() => undefined),
     ]);
-    return receipt?.waitingCharge
-      ? { kind: 'charge', charge: receipt.waitingCharge, heldStop: status?.heldStop ?? null }
-      : { kind: 'none' };
+    const charge = receipt?.waitingCharge;
+    if (!charge) {
+      return { kind: 'none' };
+    }
+    // The status is of the newest visit, which may be a later vehicle than the one charged.
+    const isSameVisit = status?.gateVisitId === charge.gateVisitId;
+    return { kind: 'charge', charge, heldStop: isSameVisit ? status.heldStop : null };
   }
   const status = await readStatus(args.api, args.expectedReceiptId);
   return status ? { kind: 'status', status } : { kind: 'none' };
