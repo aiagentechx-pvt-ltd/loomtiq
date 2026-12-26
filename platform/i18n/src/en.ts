@@ -4142,6 +4142,25 @@ export const en = {
   'floor.receive.flag.off.reasonsLoading': 'Reading the reasons for flagging',
   'floor.receive.flag.off.reasonsFailed': 'The reasons for flagging could not be read',
   'floor.receive.flag.off.unanswered': 'A flag has no answer yet. Send it again first.',
+  'floor.receive.flag.send': 'Send the flag',
+  'floor.receive.flag.sending': 'Sending. Stay on this screen until it is done.',
+  'floor.receive.flag.photo': 'Photo {number}',
+  'floor.receive.flag.photoCount': 'Photos: {count}',
+  'floor.receive.flag.photoAdd': 'Add a photo',
+  'floor.receive.flag.photoTake': 'Take the photo',
+  'floor.receive.flag.photoClose': 'Close the camera',
+  'floor.receive.flag.photoRemove': 'Press to remove it',
+  'floor.receive.flag.photoRefused':
+    'The app may not use the camera. You can send the flag without a photo.',
+  'floor.receive.flag.photoNotTaken': 'The photo could not be taken. Try again.',
+  'floor.receive.flag.photoFailed':
+    'Photo {number} could not be sent, so nothing is flagged yet. Send the flag again, or remove the photo first.',
+  'floor.receive.flag.photoTooLarge':
+    'Photo {number} is too large, so nothing is flagged yet. Remove it and take another.',
+  'floor.receive.flag.off.started': 'Send or give up the open flag first',
+  'floor.receive.flag.off.photosFull': 'A flag takes no more photos',
+  'floor.receive.flag.off.cameraStarting': 'The camera is starting',
+  'floor.receive.flag.off.taking': 'Taking the photo',
   'floor.receive.off.noPalletInHand': 'No pallet in hand',
   'floor.receive.off.palletEmpty': 'An empty pallet cannot be closed',
   'floor.receive.off.hostSilent':

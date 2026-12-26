@@ -81,6 +81,7 @@ const why = (code: string) => translate('floor.receive.flag.why', { code });
 async function flagAsWet() {
   await press('floor.receive.flagIssue');
   await fireEvent.press(await screen.findByRole('button', { name: WET }));
+  await press('floor.receive.flag.send');
 }
 
 const flagBodies = (calls: Call[]) =>
@@ -102,6 +103,7 @@ describe('#1779 flag a package', () => {
     await press('floor.receive.flagIssue');
     expect(await screen.findByText(why('R-0001'))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: WET }));
+    await press('floor.receive.flag.send');
 
     expect(await screen.findByText(WET)).toBeTruthy();
     expect(screen.getAllByText(translate('floor.receive.flagged'))).toHaveLength(2);
@@ -160,14 +162,15 @@ describe('#1779 flag a package', () => {
     expect(new Set(flagBodies(calls).map((body) => body['commandId'])).size).toBe(1);
   });
 
-  it('#1779 TC2 two presses on a reason send one flag', async () => {
+  it('#1779 TC2 two presses on Send the flag send one flag', async () => {
     const post = held();
     const { calls } = await renderWithPackage({ posts: [post.answer] });
     await press('floor.receive.flagIssue');
-    const reason = await screen.findByRole('button', { name: WET });
+    await fireEvent.press(await screen.findByRole('button', { name: WET }));
+    const send = screen.getByRole('button', { name: translate('floor.receive.flag.send') });
     await act(async () => {
-      reason.props.onClick();
-      reason.props.onClick();
+      send.props.onClick();
+      send.props.onClick();
       await Promise.resolve();
     });
     expect(flagBodies(calls)).toHaveLength(1);
@@ -248,8 +251,10 @@ describe('#1779 flag a package', () => {
       screen.getByText(translate('floor.receive.flag.about', { code: 'R-0001' })),
     ).toBeTruthy();
     await waitFor(() =>
-      expect(stateOf('floor.receive.flagIssue')).toMatchObject({ disabled: false }),
+      expect(stateOf('floor.receive.flag.send')).toMatchObject({ disabled: false }),
     );
+    await press('floor.receive.flag.keep');
+    expect(screen.queryByText(message)).toBeNull();
   });
 
   it('#1779 a delivery that is no longer a draft takes no flag', async () => {
