@@ -6,6 +6,8 @@ import {
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
+import { nullIfBlank } from './new-expected-receipt-logic';
+import type { ReceiptNote } from './receipt-note';
 import type { ReceivingLineState } from './receiving-line';
 import { toleranceResult } from './receiving-tolerance';
 
@@ -85,10 +87,13 @@ function sortedIds(ids: readonly string[]): string {
 export function hasUnsavedChanges(args: {
   lines: ReceivingLineState[];
   photoFileIds: readonly string[];
+  noteText: string;
   saved: GoodsReceiptDetail | null;
 }): boolean {
-  const { lines, photoFileIds, saved } = args;
+  const { lines, photoFileIds, noteText, saved } = args;
   if (saved === null || lines.some((line) => line.lineId === null)) return true;
+  // The server stores the note trimmed, and a blank one as null.
+  if (nullIfBlank(noteText) !== saved.note) return true;
   if (sortedIds(photoFileIds) !== sortedIds(saved.photoFileIds)) return true;
   return JSON.stringify(applyDraft(lines, saved)) !== JSON.stringify(lines);
 }
@@ -160,7 +165,9 @@ export function buildDraftCommand(args: {
   expiryBeforeManufacture: string;
   /** The receipt's own photos; each discrepancy carries its own. */
   photoFileIds: string[];
+  note: Pick<ReceiptNote, 'text' | 'error'>;
 }): SaveGoodsReceiptDraftInput | { error: string } {
+  if (args.note.error !== null) return { error: args.note.error };
   const parsedLines = [];
   for (const line of args.lines) {
     const counted = quantitySchema.safeParse({
@@ -188,6 +195,7 @@ export function buildDraftCommand(args: {
     goodsReceiptId: args.goodsReceiptId,
     expectedVersion: args.version,
     photoFileIds: args.photoFileIds,
+    note: nullIfBlank(args.note.text),
     lines: parsedLines,
   };
 }

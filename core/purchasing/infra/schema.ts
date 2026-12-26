@@ -206,6 +206,8 @@ export const goodsReceipt = purchasing.table(
     expectedReceiptId: uuid('expected_receipt_id'),
     deliveryNoteRef: text('delivery_note_ref'),
     vehicleRef: text('vehicle_ref'),
+    /** What the clerk wrote to the supplier and the approver about the whole delivery. */
+    note: text('note'),
     startedAt: timestamp('started_at', { withTimezone: true, mode: 'date' }).notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true, mode: 'date' }),
     /** The branch's business date of the confirmation; null on receipts confirmed before it was kept. */
