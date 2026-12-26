@@ -15,6 +15,7 @@ export const qualityReadPaths = {
   worklist: '/v1/quality/worklist',
   request: '/v1/quality/requests/{requestId}',
   findings: '/v1/quality/requests/{requestId}/findings',
+  assignees: '/v1/quality/assignees',
 } as const;
 
 export const qualityMessages = {
@@ -226,6 +227,28 @@ export const markRequestReadySchema = z.object({
   expectedVersion: version,
 });
 
+/** Gives a request to a person, moves it to someone else, or takes it back when `assigneeId` is null. */
+export const assignInspectionRequestSchema = z.object({
+  commandId,
+  requestId: id,
+  expectedVersion: version,
+  assigneeId: id.nullable(),
+});
+
+export const inspectionAssignmentErrors = {
+  requestClosed: {
+    code: 'inspection_request_closed',
+    message: 'This request is decided or cancelled, so it cannot be given to anyone.',
+  },
+  notAssignable: {
+    code: 'person_not_assignable',
+    message: 'This person cannot take an inspection request of this branch.',
+  },
+} as const;
+
+/** The people a request of the active branch can be given to, by name. */
+export const inspectionAssigneesSchema = z.object({ people: z.array(person) });
+
 export const inspectionRequestResultSchema = z.object({
   commandId,
   requestId: id,
@@ -246,6 +269,11 @@ export const worklistQuerySchema = z
     standardCode: code.optional(),
     /** The person who started the inspection. */
     inspectorId: id.optional(),
+    /** Only requests that the caller has: assigned to them, or with an inspection they started. */
+    mine: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((value) => value === true || value === 'true')
+      .optional(),
     /** Only requests of one receipt (source module, type and id, without the line): all three or none. */
     receiptModule: receiptRefSchema.shape.module.optional(),
     receiptType: receiptRefSchema.shape.type.optional(),
@@ -320,6 +348,8 @@ export const worklistRowSchema = z.object({
   standard: z.object({ id, name: z.string(), version: z.number().int().min(1) }).nullable(),
   /** The person who started the inspection; null until then. */
   inspector: person.nullable(),
+  /** The person the request is given to. Null: nobody. Absent from an older server. */
+  assignee: person.nullable().optional(),
   /**
    * Where the lot's stock is now. Null: the request names no stock, or inventory does not know its key.
    * Absent: this host reads no places (inventory is switched off).
@@ -356,6 +386,8 @@ export const worklistPageSchema = z.object({
 export type CreateInspectionRequestInput = z.infer<typeof createInspectionRequestSchema>;
 export type CancelInspectionRequestInput = z.infer<typeof cancelInspectionRequestSchema>;
 export type MarkRequestReadyInput = z.infer<typeof markRequestReadySchema>;
+export type AssignInspectionRequestInput = z.infer<typeof assignInspectionRequestSchema>;
+export type InspectionAssignees = z.infer<typeof inspectionAssigneesSchema>;
 export type InspectionRequestResult = z.infer<typeof inspectionRequestResultSchema>;
 export type WorklistQuery = z.infer<typeof worklistQuerySchema>;
 export type WorklistRow = z.infer<typeof worklistRowSchema>;

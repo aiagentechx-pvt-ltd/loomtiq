@@ -10,6 +10,7 @@ import { PageFrame, translate, useMessages, type Crumb } from '@loomtiq/ui/shell
 import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
 import type { DocumentHistoryApi } from './document-history-api';
 import { ReceivingHistory } from './document-history-section';
+import type { PostingState } from './inbound-tile-ports';
 import { PackageWeightsSection } from './package-weights-section';
 import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
@@ -46,6 +47,8 @@ export interface ReceivingScreenProps {
   historyGoodsReceiptId?: string;
   /** Without it the side column draws "Print package labels" turned off. */
   onPrintLabels?: () => void;
+  /** How the branch's documents stand with the connected system; without it the review says "Not set up". */
+  postings?: PostingState;
   /** Which page shows: the receiving page or the review. Without it the screen keeps its own. */
   view?: ReceivingView;
   onViewChange?: (view: ReceivingView) => void;
@@ -225,6 +228,7 @@ interface ReceivingWorkspaceProps {
   historyApi?: DocumentHistoryApi;
   historyGoodsReceiptId?: string;
   onPrintLabels?: () => void;
+  postings?: PostingState;
 }
 
 function ReceivingWorkPage(
@@ -299,6 +303,7 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
         heading={receivingHeading(expected)}
         canApprove={props.canApprove}
         waiting={waiting}
+        postings={props.postings}
         startedAt={startedAt}
         progress={progressOn('review')}
       />
@@ -336,6 +341,28 @@ function ReceivedDelivery(props: {
   );
 }
 
+type NotReadyKind = 'loading' | 'failed' | 'missing';
+
+function NotReadyState({ kind }: { kind: NotReadyKind }) {
+  switch (kind) {
+    case 'loading':
+      return <LoadingState />;
+    case 'failed':
+      return <ErrorState titleKey="purchasing.receiving.error" />;
+    case 'missing':
+      return <ErrorState titleKey="purchasing.receiving.notFound" />;
+  }
+}
+
+/** The page before there is a delivery to show: it loads, it failed, or there is none. */
+function ReceivingNotReady({ kind }: { kind: NotReadyKind }) {
+  return (
+    <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
+      <NotReadyState kind={kind} />
+    </PageFrame>
+  );
+}
+
 /** Count goods against an expected receipt, record discrepancies, save and confirm. */
 export function ReceivingScreen({
   api,
@@ -346,6 +373,7 @@ export function ReceivingScreen({
   canApprove,
   onConfirmed,
   onPrintLabels,
+  postings,
   view,
   onViewChange,
   ...history
@@ -358,26 +386,8 @@ export function ReceivingScreen({
     view,
     onViewChange,
   });
-  if (session.loadState.kind === 'loading') {
-    return (
-      <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
-        <LoadingState />
-      </PageFrame>
-    );
-  }
-  if (session.loadState.kind === 'failed') {
-    return (
-      <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
-        <ErrorState titleKey="purchasing.receiving.error" />
-      </PageFrame>
-    );
-  }
-  if (session.loadState.kind === 'missing') {
-    return (
-      <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
-        <ErrorState titleKey="purchasing.receiving.notFound" />
-      </PageFrame>
-    );
+  if (session.loadState.kind !== 'ready') {
+    return <ReceivingNotReady kind={session.loadState.kind} />;
   }
   const { expected, draft } = session.loadState.value;
   if (expected.status === 'received') {
@@ -393,6 +403,7 @@ export function ReceivingScreen({
       expected={expected}
       openDraft={draft}
       onPrintLabels={onPrintLabels}
+      postings={postings}
       {...history}
     />
   );

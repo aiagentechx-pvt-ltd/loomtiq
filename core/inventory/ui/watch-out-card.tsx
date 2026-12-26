@@ -1,12 +1,14 @@
+import type { NearlyFullPlaces } from '@loomtiq/contracts';
 import { InlineAlert, SectionCard, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { HomeWork } from './use-home-work';
 
 const REVIEW_NUMBERS_SHOWN = 3;
-const NUMBERS_SEPARATOR = ', ';
+const FULL_PLACES_SHOWN = 3;
+const NAMES_SEPARATOR = ', ';
 
 export interface WatchOutCardProps {
-  work: Pick<HomeWork, 'putAway' | 'inReview'>;
+  work: Pick<HomeWork, 'putAway' | 'inReview' | 'nearlyFull'>;
   /** Called by the quality hold alert's action; without it the action is not drawn. */
   onOpenPutAway?: () => void;
   /** Called by the review alert's action; without it the action is not drawn. */
@@ -22,26 +24,44 @@ function reviewNumbersOf(numbers: readonly string[], hasMore: boolean): string {
   const more = numbers.length - shown.length;
   const morePart = more > 0 ? `+${more}` : '';
   const tail = hasMore ? `${morePart}+` : morePart;
-  return (tail === '' ? shown : [...shown, tail]).join(NUMBERS_SEPARATOR);
+  return (tail === '' ? shown : [...shown, tail]).join(NAMES_SEPARATOR);
+}
+
+/** The alert that places fill up: the fullest with their units and capacity, then how many more. */
+function NearlyFullAlert({ places, placeCount }: NearlyFullPlaces) {
+  const t = useMessages();
+  if (placeCount === 0) return null;
+  const shown = places
+    .slice(0, FULL_PLACES_SHOWN)
+    .map(({ code, used, capacityUnits }) =>
+      t('inventory.home.watchOut.fullPlace', { code, used, capacity: capacityUnits }),
+    );
+  const more = placeCount - shown.length;
+  const names = (more > 0 ? [...shown, `+${more}`] : shown).join(NAMES_SEPARATOR);
+  return (
+    <InlineAlert tone="info" title={t('inventory.home.watchOut.nearlyFull', { places: names })} />
+  );
 }
 
 /**
- * What needs a look: pallets or lines on quality hold, and counts waiting for review. Both come
- * from reads the home already makes. A read that did not finish draws no alert; one that failed
- * says so; the all-clear shows only when both reads came back, so missing access never reads as
+ * What needs a look: pallets or lines on quality hold, counts waiting for review, and places that
+ * fill up. A read that did not finish draws no alert; one that failed says so; the all-clear
+ * shows only when every read came back, so missing access never reads as
  * nothing to see.
  */
 export function WatchOutCard({ work, onOpenPutAway, onOpenCounts }: WatchOutCardProps) {
   const t = useMessages();
-  const { putAway, inReview } = work;
-  const onHold = putAway.kind === 'ready' ? putAway.value.qc_hold : 0;
+  const { putAway, inReview, nearlyFull } = work;
+  const reads = [putAway, inReview, nearlyFull];
+  const onHold = putAway.kind === 'ready' ? putAway.value.counts.qc_hold : 0;
   const reviewNumbers =
     inReview.kind === 'ready' ? inReview.value.rows.map((row) => row.number) : [];
-  const readsSettled = putAway.kind !== 'loading' && inReview.kind !== 'loading';
-  const bothRead = putAway.kind === 'ready' && inReview.kind === 'ready';
+  const readsSettled = reads.every((read) => read.kind !== 'loading');
+  const allRead = reads.every((read) => read.kind === 'ready');
   const reviewHasMore = inReview.kind === 'ready' && inReview.value.hasMore;
-  const readFailed = putAway.kind === 'failed' || inReview.kind === 'failed';
-  const nothingToSee = onHold === 0 && reviewNumbers.length === 0;
+  const readFailed = reads.some((read) => read.kind === 'failed');
+  const fullPlaceCount = nearlyFull.kind === 'ready' ? nearlyFull.value.placeCount : 0;
+  const nothingToSee = onHold === 0 && reviewNumbers.length === 0 && fullPlaceCount === 0;
   return (
     <SectionCard title={t('inventory.home.watchOut.title')}>
       <Stack>
@@ -71,13 +91,13 @@ export function WatchOutCard({ work, onOpenPutAway, onOpenCounts }: WatchOutCard
             }
           />
         )}
+        {nearlyFull.kind === 'ready' && <NearlyFullAlert {...nearlyFull.value} />}
         {readsSettled && readFailed && (
           <p className="lq-section-note">{t('inventory.home.watchOut.failed')}</p>
         )}
-        {bothRead && nothingToSee && (
+        {allRead && nothingToSee && (
           <p className="lq-section-note">{t('inventory.home.watchOut.nothing')}</p>
         )}
-        <p className="lq-section-note">{t('inventory.home.watchOut.capacity')}</p>
       </Stack>
     </SectionCard>
   );

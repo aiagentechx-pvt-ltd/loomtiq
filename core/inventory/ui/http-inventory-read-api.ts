@@ -6,9 +6,12 @@ import {
   movementPageSchema,
   movementReadPaths,
   movementViewSchema,
+  nearlyFullPlacesSchema,
   pickOrderSchema,
   placeRackSchema,
+  placeRulePaths,
   putAwayQueuePageSchema,
+  scanResultSchema,
   stockLineSchema,
   stockPageSchema,
   stockStateLabelsSchema,
@@ -20,6 +23,7 @@ import {
   type MovementQuery,
   type PickOrderQuery,
   type PutAwayQueueQuery,
+  type ScanQuery,
   type StockQuery,
   type StockSummaryQuery,
 } from '@loomtiq/contracts';
@@ -103,6 +107,25 @@ async function readPlaceRack(fetchImpl: typeof fetch, locationId: string) {
   return placeRackSchema.parse(await readData(response));
 }
 
+async function readNearlyFullPlaces(fetchImpl: typeof fetch) {
+  const response = await send(fetchImpl, placeRulePaths.nearlyFull);
+  if (!response.ok) {
+    throw new Error('The nearly full places could not be loaded.');
+  }
+  return nearlyFullPlacesSchema.parse(await readData(response));
+}
+
+async function readScan(fetchImpl: typeof fetch, query: ScanQuery) {
+  const response = await send(fetchImpl, `${inventoryReadPaths.scan}?${queryString(query)}`);
+  if (response.status === 400) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error('The code could not be looked up.');
+  }
+  return scanResultSchema.parse(await readData(response));
+}
+
 /** Browser client for the inventory read routes. The shell proxies `/v1` to the api. */
 export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): InventoryReadApi {
   return {
@@ -156,6 +179,8 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
     movements: (query: MovementListQuery) => readMovements(fetchImpl, query),
     putAwayQueue: (query: PutAwayQueueQuery) => readPutAwayQueue(fetchImpl, query),
     placeRack: (locationId: string) => readPlaceRack(fetchImpl, locationId),
+    nearlyFullPlaces: () => readNearlyFullPlaces(fetchImpl),
+    scan: (scanned: string) => readScan(fetchImpl, { scanned }),
   };
 }
 

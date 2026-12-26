@@ -1,15 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
-import { cancelMaterialRequestCommand, releaseReservationsCommand } from '@loomtiq/inventory';
+import { cancelMaterialRequestCommand } from '@loomtiq/inventory';
 import { deriveCommandId } from '@loomtiq/write';
 import { productionOrder } from '../../infra/order-schema';
 import type { ProductionPorts } from '../../index';
-import {
-  inventoryPorts,
-  runInInventory,
-  storedRequests,
-  wiredToInventory,
-} from './inventory-fixture';
+import { runInInventory, storedRequests, wiredToInventory } from './inventory-fixture';
+import { reachTheLock, releaseHoldDuring, signal } from './lock-fixture';
 import {
   nextStep,
   planner,
@@ -41,18 +37,6 @@ async function saveNewDraft() {
   const { recipeVersionId } = await publish();
   return saveDraft(wired, { recipeVersionId });
 }
-
-/** A promise and the function that keeps it. */
-function signal() {
-  let give = () => {};
-  const given = new Promise<void>((resolve) => {
-    give = resolve;
-  });
-  return { given, give };
-}
-
-/** Long enough for a command that was just sent to come to the lock it has to wait for. */
-const reachTheLock = () => new Promise((resolve) => setTimeout(resolve, 200));
 
 const orderRow = (orderId: string) => eq(productionOrder.id, orderId);
 
@@ -143,29 +127,8 @@ describe('cancelling an order', () => {
 
   it('#1501 TC2 asks to try again when a store lets a hold go at that moment', async () => {
     const { body, toIssue } = await releaseWithHeldStock(wired);
-    const released = signal();
-    const mayCommit = signal();
-    const release = releaseReservationsCommand({
-      branchId: branchOf(home()),
-      ports: inventoryPorts,
-    });
-    const slowRelease: typeof release = {
-      ...release,
-      handle: async (session) => {
-        const written = await release.handle(session);
-        released.give();
-        await mayCommit.given;
-        return written;
-      },
-    };
-    const reservationIds = [toIssue.reservationId];
-    const releasing = runInInventory(slowRelease, { reservationIds, reasonCode: 'not_needed' });
-    await released.given;
-    const cancelling = refusalOf(cancel(body));
-    await reachTheLock();
-    mayCommit.give();
-    await releasing;
-    expect(await cancelling).toMatchObject({ code: 'write_conflict_retry' });
+    const attempt = releaseHoldDuring(toIssue.reservationId, () => refusalOf(cancel(body)));
+    expect(await attempt).toMatchObject({ code: 'write_conflict_retry' });
     expect(await storedOrders()).toMatchObject([{ status: 'released', version: 2 }]);
     expect(await storedRequests()).toMatchObject([{ state: 'open' }]);
     await cancel(body);

@@ -7,12 +7,13 @@ import {
   createItemVariant,
   readItemDetails,
   readVariantDetails,
+  readVariantsByIds,
   updateItem,
   updateItemVariant,
   type ItemDefinitionTopics,
 } from '../../index';
 import { definition, itemClass, newItem, sent } from './attribute-fixtures';
-import { admin, database, scoped, write } from './helpers';
+import { admin, database, otherAdmin, scoped, write } from './helpers';
 
 const definitions: ItemDefinitionTopics = {
   attributes: [
@@ -141,5 +142,51 @@ describe('item and variant details', () => {
       expect(await readItemDetails(tx, [])).toEqual([]);
       expect(await readVariantDetails(tx, [], definitions)).toEqual([]);
     });
+  });
+
+  it('#1950 TC1 reads variants of two items by their own ids in one statement, active or not', async () => {
+    const [firstItemId, secondItemId] = [
+      await savedItem('ITEM-1', []),
+      await savedItem('ITEM-2', []),
+    ];
+    const activeId = await savedVariant(firstItemId, []);
+    const inactiveId = await savedVariant(secondItemId, []);
+    const change = { label: 'Small', sku: null, gtin: null, active: false, version: 1 };
+    await updateItemVariant(writeWithDefinitions(), inactiveId, change);
+    const ids = [activeId, inactiveId];
+
+    const variants = await scoped(admin(), (tx) => readVariantsByIds(tx, ids));
+
+    expect(variants).toHaveLength(2);
+    expect(variants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: activeId,
+          itemId: firstItemId,
+          code: 'S',
+          label: 'Small',
+          active: true,
+        }),
+        expect.objectContaining({ id: inactiveId, itemId: secondItemId, active: false }),
+      ]),
+    );
+    expect(await statementsOf((tx) => readVariantsByIds(tx, ids))).toBe(1);
+  });
+
+  it('#1950 TC2 leaves out an unknown variant, and one of another tenant', async () => {
+    const variantId = await savedVariant(await savedItem('ITEM-1', []), []);
+
+    expect(await scoped(admin(), (tx) => readVariantsByIds(tx, [uuidv7()]))).toEqual([]);
+    expect(await scoped(otherAdmin(), (tx) => readVariantsByIds(tx, [variantId]))).toEqual([]);
+  });
+
+  it('#1950 TC3 refuses more variant ids than the limit, and asks nothing for none', async () => {
+    await scoped(admin(), async (tx) => {
+      await expect(readVariantsByIds(tx, MORE_IDS_THAN_ALLOWED)).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [{ field: 'ids' }],
+      });
+    });
+    expect(await statementsOf((tx) => readVariantsByIds(tx, []))).toBe(0);
   });
 });

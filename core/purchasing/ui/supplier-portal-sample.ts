@@ -1,4 +1,4 @@
-import type { SupplierPortalHome } from '@loomtiq/contracts';
+import type { SupplierPortalHome, SupplierPortalOrderDetail } from '@loomtiq/contracts';
 import { receivingSampleIds } from './purchasing-receiving-sample';
 
 function sampleId(kind: number, index: number): string {
@@ -7,6 +7,8 @@ function sampleId(kind: number, index: number): string {
 
 export const supplierPortalSampleIds = {
   branch: receivingSampleIds.branch,
+  /** The order whose lines the sample holds. */
+  orderPartlyReceived: sampleId(2, 1),
   /** Submitted, no gate pass yet. */
   shipmentWithoutPass: sampleId(1, 1),
   /** Submitted, gate pass issued. */
@@ -29,11 +31,11 @@ const branchId = supplierPortalSampleIds.branch;
 function sampleOrders(): Order[] {
   return [
     {
-      purchaseOrder: { id: sampleId(2, 1), number: 'PO-00001' },
+      purchaseOrder: { id: supplierPortalSampleIds.orderPartlyReceived, number: 'PO-00001' },
       branchId,
       orderDate: '2026-12-01',
       lineCount: 4,
-      openLineCount: 3,
+      openLineCount: 2,
       nextExpectedDate: '2026-12-12',
     },
     {
@@ -136,6 +138,39 @@ function sampleShipments(): Shipment[] {
 /** Two open orders and five shipments (submitted with and without a pass, draft, received, voided): the screen, memory-API and HTTP tests share it. */
 export function sampleSupplierPortalHome(): SupplierPortalHome {
   return { supplier, orders: sampleOrders(), shipments: sampleShipments() };
+}
+
+/** The lines of the first sample order: not received, partly received, fully received and closed by the buyer. */
+export function sampleSupplierPortalOrder(): SupplierPortalOrderDetail {
+  const lines = [
+    { ordered: '2800', received: '0', open: '2800', status: 'open' },
+    { ordered: '1200.5', received: '400.25', open: '800.25', status: 'open' },
+    { ordered: '600', received: '600', open: '0', status: 'open' },
+    { ordered: '900', received: '850', open: '50', status: 'closed' },
+  ] as const;
+  return {
+    purchaseOrder: { id: supplierPortalSampleIds.orderPartlyReceived, number: 'PO-00001' },
+    branchId,
+    orderDate: '2026-12-01',
+    lines: lines.map(({ ordered, received, open, status }, index) => {
+      const lineNumber = index + 1;
+      return {
+        lineId: sampleId(4, lineNumber),
+        lineNumber,
+        item: {
+          id: sampleId(5, lineNumber),
+          code: `ITEM-00${String(lineNumber)}`,
+          name: `Sample item ${String(lineNumber)}`,
+        },
+        variant: null,
+        orderedQuantity: { value: ordered, unit: 'MTR' },
+        receivedQuantity: { value: received, unit: 'MTR' },
+        openQuantity: { value: open, unit: 'MTR' },
+        expectedDate: status === 'open' ? '2026-12-12' : null,
+        status,
+      };
+    }),
+  };
 }
 
 export function emptySupplierPortalHome(): SupplierPortalHome {

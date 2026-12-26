@@ -13,14 +13,15 @@ import {
   type CommandDefinition,
   type CommandSession,
 } from '@loomtiq/write';
-import { judgeMove, type RequestedStock } from '../domain';
+import type { RequestedStock } from '../domain';
 import { orderApprove } from '../domain/permissions';
 import { ORDER_NUMBER_INDEX, releaseDraftOrder, type OrderRow } from '../infra/order-repository';
 import { auditedUpdate } from './audited-row';
-import { assertAsRead, holdOrder, ORDER_DOCUMENT_TYPE, ORDER_FIELD, statusOf } from './held-order';
+import { holdOrder, ORDER_DOCUMENT_TYPE, ORDER_FIELD } from './held-order';
 import { auditedLines, auditedOutputs } from './order-audit';
 import { requireProductionPlace } from './order-content';
 import { takeOrderNumber } from './order-number';
+import { assertMayMove } from './order-step';
 import type { ProductionPorts } from './ports';
 import { ProductionRefusal, requirePort } from './refusal';
 import { releasedContentOf } from './released-content';
@@ -40,11 +41,7 @@ async function takeDraftToRelease(
 ): Promise<OrderRow> {
   const { orderId, expectedVersion } = input;
   const order = await holdOrder(tx, { orderId, branchId }, ORDER_FIELD);
-  const move = judgeMove(statusOf(order), 'released');
-  if (move.kind === 'refused') {
-    throw new ProductionRefusal(move.refusal, ORDER_FIELD, move.detail);
-  }
-  assertAsRead(order, expectedVersion);
+  assertMayMove(order, 'released', expectedVersion);
   if (order.neededBy < businessDate) {
     throw new ProductionRefusal(productionOrderErrors.neededByPassed, 'neededBy', order.neededBy);
   }
