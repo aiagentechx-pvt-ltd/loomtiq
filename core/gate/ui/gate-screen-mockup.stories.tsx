@@ -1,7 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
-import { createGatePassSheet, createGateSample, gateSamplePassCode } from './gate-sample';
+import {
+  createGatePassSheet,
+  createGateSample,
+  gateSampleIds,
+  gateSamplePassCode,
+  gateSampleStopReasons,
+  heldReceiptChoice,
+} from './gate-sample';
 import { GateScreen } from './gate-screen';
 import { MemoryGateApi } from './memory-gate-api';
 
@@ -167,6 +174,48 @@ export const FullScreenGateOut: Story = {
     await DetailsAndVariance.play?.(context);
     await userEvent.click(
       await within(context.canvasElement).findByRole('button', { name: WEIGHED_VEHICLE }),
+    );
+  },
+};
+
+const heldArgs = () => ({
+  api: new MemoryGateApi({
+    withSampleVisit: true,
+    withSampleStop: true,
+    now: () => new Date('2026-12-01T08:00:00.000Z'),
+  }),
+  expectedReceiptChoices: [sample.choice, heldReceiptChoice],
+  stopReasons: gateSampleStopReasons,
+  canViewStops: true,
+  canHold: true,
+  canTurnAway: true,
+});
+
+/** A person who may hold and turn away: the Hold vehicle card, and one vehicle held for 42 minutes. */
+export const HeldVehicles: Story = { args: heldArgs() };
+
+/** Let in pressed on the held vehicle; another receipt says that its vehicle was turned away. */
+export const LetInHeldVehicle: Story = {
+  args: {
+    ...heldArgs(),
+    expectedReceiptChoices: [
+      {
+        ...sample.choice,
+        newestStop: {
+          gateStopId: gateSampleIds.stop,
+          status: 'turned_away',
+          reasonCode: 'seal_broken',
+          reasonLabel: 'Seal broken',
+          stoppedAt: '2026-12-01T03:40:00.000Z',
+          decidedAt: '2026-12-01T04:10:00.000Z',
+        },
+      },
+      heldReceiptChoice,
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', { name: 'Let in TRK-5120' }),
     );
   },
 };

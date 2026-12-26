@@ -24,13 +24,6 @@ function describedBy(control: HTMLElement): string | null {
 }
 
 describe('gate-in footer', () => {
-  it('#726 TC8 turns Reject vehicle off and describes it by its visible reason', () => {
-    renderFooter(vi.fn());
-    const reject = screen.getByRole('button', { name: 'Reject vehicle' });
-    expect(reject.hasAttribute('disabled')).toBe(true);
-    expect(describedBy(reject)).toBe('Rejecting a vehicle cannot be recorded yet.');
-  });
-
   it('#726 TC8 turns Assign dock off with one option and describes it by its visible reason', () => {
     renderFooter(vi.fn());
     const dock = screen.getByRole('combobox', { name: 'Assign dock' });
@@ -55,20 +48,16 @@ describe('gate-in footer', () => {
     expect(results.violations).toEqual([]);
   });
 
-  it('KIT-14 TC4 the gate footer uses the kit split bar, a compact dock select and a danger reason for Reject', () => {
+  it('KIT-14 TC4 the gate footer uses the kit split bar and a compact dock select', () => {
     const { container } = renderFooter(vi.fn());
     const bar = container.querySelector('.lq-sticky-actions-split');
     expect(bar).not.toBeNull();
     expect(bar?.hasAttribute('style')).toBe(false);
     const slots = bar?.querySelectorAll(':scope > .lq-action-bar-slot') ?? [];
     expect(slots).toHaveLength(2);
-    const reject = screen.getByRole('button', { name: 'Reject vehicle' });
     const dock = screen.getByRole('combobox', { name: 'Assign dock' });
-    expect(slots[0]?.contains(reject)).toBe(true);
     expect(slots[1]?.contains(dock)).toBe(true);
     expect(slots[1]?.contains(screen.getByRole('button', { name: 'Gate in' }))).toBe(true);
     expect(dock.closest<HTMLElement>('[style*="width"]')?.style.width).toBe('200px');
-    expect(reject.closest('.lq-disabled-reason-danger')).not.toBeNull();
-    expect(describedBy(reject)).toBe('Rejecting a vehicle cannot be recorded yet.');
   });
 });
