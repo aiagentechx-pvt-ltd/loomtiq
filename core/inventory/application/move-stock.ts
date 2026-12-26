@@ -33,6 +33,8 @@ export interface PreparedMove {
   readonly toStockKeyId: string;
   /** Field named on insufficient_stock; defaults to `lines.${index}.quantity`. */
   readonly quantityField?: string;
+  /** Field named on stock_frozen_by_count; defaults to `lines.${index}.stockKeyId`. */
+  readonly stockKeyField?: string;
 }
 
 export interface MoveSession {
@@ -134,6 +136,13 @@ export interface LedgerMovementFields {
   readonly reversalOf?: string | null;
 }
 
+/** The ids of a stored movement and its lines, in command line order. */
+export interface StoredMovement {
+  movementId: string;
+  lineIds: string[];
+  lines: { lineId: string; fromStockKeyId: string; toStockKeyId: string }[];
+}
+
 /** Writes the movement, its lines and its events; returns ids in command line order. */
 export async function storeMoveLedger(
   session: MoveSession,
@@ -142,11 +151,7 @@ export async function storeMoveLedger(
     prepared: readonly PreparedMove[];
     fields: LedgerMovementFields;
   },
-): Promise<{
-  movementId: string;
-  lineIds: string[];
-  lines: { lineId: string; fromStockKeyId: string; toStockKeyId: string }[];
-}> {
+): Promise<StoredMovement> {
   const { branchId, prepared, fields } = posted;
   const { tx, stamp, actor } = session;
   await assertStockNotFrozen(tx, freezeLinesOfMoves(prepared));

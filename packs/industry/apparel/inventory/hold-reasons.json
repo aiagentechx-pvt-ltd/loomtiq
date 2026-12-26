@@ -1,0 +1,24 @@
+{
+  "reasons": [
+    {
+      "code": "damage_suspected",
+      "messageKey": "pack.apparel.holdReason.damage_suspected"
+    },
+    {
+      "code": "wrong_item_suspected",
+      "messageKey": "pack.apparel.holdReason.wrong_item_suspected"
+    },
+    {
+      "code": "label_query",
+      "messageKey": "pack.apparel.holdReason.label_query"
+    },
+    {
+      "code": "supplier_query",
+      "messageKey": "pack.apparel.holdReason.supplier_query"
+    },
+    {
+      "code": "recount",
+      "messageKey": "pack.apparel.holdReason.recount"
+    }
+  ]
+}

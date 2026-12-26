@@ -1,4 +1,4 @@
-import { stockStatuses } from '@loomtiq/contracts';
+import { nearlyFullPercentSchema, stockStatuses } from '@loomtiq/contracts';
 import { z } from 'zod';
 import { messageKeySchema } from './message-key';
 import { stockStateKeySchema } from './stock-state';
@@ -15,10 +15,12 @@ const placeZoneSchema = z.object({
 
 export type PlaceZone = z.infer<typeof placeZoneSchema>;
 
-/** The pack topic `place-zones`: each zone's key, its word key and the statuses it may hold (ADR-0034 D1). */
+/** The pack topic `place-zones`: each zone's key, its word key and the statuses it may hold (ADR-0034 D1), and when a place counts as nearly full. */
 export const placeZonesPackSchema = z
   .object({
     zones: z.array(placeZoneSchema),
+    /** The percent of its capacity from which a place counts as nearly full. Absent: nobody is warned. */
+    nearlyFullPercent: nearlyFullPercentSchema.optional(),
   })
   .superRefine((pack, ctx) => {
     const zoneKeys = new Set<string>();

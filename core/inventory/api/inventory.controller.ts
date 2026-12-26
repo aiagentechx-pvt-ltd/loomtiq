@@ -13,15 +13,17 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import { inventoryReadPaths, placeRulePaths } from '@loomtiq/contracts';
+import { holdReasonPaths, inventoryReadPaths, placeRulePaths } from '@loomtiq/contracts';
 import { executeCommand } from '@loomtiq/write';
 import { createLocationCommand } from '../application/create-location';
 import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
 import { readHandlingUnit } from '../application/read-handling-unit';
+import { readHoldReasons } from '../application/read-hold-reasons';
 import { readLedger } from '../application/read-ledger';
 import { readLotInputs } from '../application/read-lot-inputs';
 import { readMovement } from '../application/read-movement';
 import { readMovements } from '../application/read-movements';
+import { readNearlyFullPlaces } from '../application/read-nearly-full-places';
 import { readPutAwayQueue } from '../application/read-put-away-queue';
 import { readPutAwaySuggestions } from '../application/read-put-away-suggestions';
 import { readStockStateLabels } from '../application/read-labels';
@@ -97,6 +99,12 @@ export class InventoryController {
   stockStateLabels(@Req() request: InventoryRequest) {
     signedInWithBranch(request);
     return { ['data']: readStockStateLabels(readPorts(this.deps)) };
+  }
+
+  @Get(routeOf(holdReasonPaths.holdReasons))
+  @RequirePermission(permissionKey(stockView))
+  holdReasons() {
+    return { ['data']: readHoldReasons(readPorts(this.deps)) };
   }
 
   @Get('stock-summary')
@@ -196,6 +204,14 @@ export class InventoryController {
     return { ['data']: await readPlacesWithoutZone(reader(request, this.deps), query) };
   }
 
+  @Get(routeOf(placeRulePaths.nearlyFull))
+  @RequirePermission(permissionKey(stockView))
+  async nearlyFullPlaces(@Req() request: InventoryRequest) {
+    return {
+      ['data']: await readNearlyFullPlaces(reader(request, this.deps), readPorts(this.deps)),
+    };
+  }
+
   @Post(routeOf(placeRulePaths.rules))
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(placeRuleSave))
@@ -289,5 +305,7 @@ function readPorts(deps: InventoryDeps): InventoryReadPorts {
     ...readPortsOf(deps),
     ...(deps.ports.placeZones && { placeZones: deps.ports.placeZones }),
     ...(deps.ports.placeZoneLabels && { placeZoneLabels: deps.ports.placeZoneLabels }),
+    ...(deps.ports.holdReasons && { holdReasons: deps.ports.holdReasons }),
+    ...(deps.ports.holdReasonLabels && { holdReasonLabels: deps.ports.holdReasonLabels }),
   };
 }

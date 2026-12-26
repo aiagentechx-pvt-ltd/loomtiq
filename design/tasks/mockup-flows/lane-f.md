@@ -276,6 +276,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `application/quality-events.ts` (new), `application/record-result.ts`, `application/record-receipt-result.ts`, `application/decide-disposition.ts`, `application/ports.ts` (the item lookup also gives the item class), `README.md`
 - **Copy this:** `core/inventory/application/movement-events.ts`
 - **After:** MG16
+- **Order against other work:** `application/decide-disposition.ts` is also changed by QS22, QS23 and QS24: one at a time, keep both additions.
 - **Out of scope:** Changing what a decision posts.
 - **Size:** about 260 lines
 - **Review:** An independent review, then **RBP reads it before it is merged**: it is on the path that decides held stock.
@@ -340,7 +341,7 @@ Tasks are listed in the order they are built. "After" holds real needs only: a t
 - **Files:** `domain/scorecard/supplier-score.ts` (new), `domain/pack/scorecard-pack.ts` (new), `domain/pack/index.ts`, `application/read-supplier-quality.ts` (from MG2)
 - **Copy this:** `domain/scoring/characteristic-limits-method.ts` for a pure function
 - **After:** MG2
-- **Out of scope:** Anything about samples (W19), weights per tenant (W12), showing it to suppliers. It reads what MG2 reads: no query of its own.
+- **Out of scope:** Anything about samples (QS10 to QS18), weights per tenant (W12), showing it to suppliers. It reads what MG2 reads: no query of its own.
 - **Size:** about 280 lines
 - **Review:** Usual review.
 
