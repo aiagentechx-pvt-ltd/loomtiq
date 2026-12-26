@@ -12,6 +12,10 @@ import {
   purchaseOrderLine,
   supplierWaitingTerms,
 } from '../../infra/schema';
+import {
+  expectedReceiptLineClosure,
+  expectedReceiptLineProgress,
+} from '../../infra/line-progress-schema';
 import { goodsReceiptUnloadingEvent } from '../../infra/unloading-schema';
 import {
   expectedReceiptUnit,
@@ -236,6 +240,54 @@ export async function insertDeclaredAttribute(
     attributeCode: 'shade',
     valueText: 'A12',
     source: 'supplier',
+    ...overrides,
+  });
+  return id;
+}
+
+/** A rest closed on one line; the caller names the expected receipt and its line. */
+export async function insertClosure(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof expectedReceiptLineClosure.$inferInsert> & {
+    expectedReceiptId: string;
+    expectedReceiptLineId: string;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(expectedReceiptLineClosure).values({
+    ...stamp(writer),
+    id,
+    quantityValue: '1',
+    unit: 'EA',
+    decision: 'claim',
+    reasonCode: 'reason_a',
+    neededApproval: false,
+    closedOn: '2026-12-02',
+    ...overrides,
+  });
+  return id;
+}
+
+/** Progress of a line that declares 86, of which 82 came and 4 are kept open. */
+export async function insertLineProgress(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof expectedReceiptLineProgress.$inferInsert> & {
+    expectedReceiptId: string;
+    expectedReceiptLineId: string;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(expectedReceiptLineProgress).values({
+    ...stamp(writer),
+    id,
+    declaredValue: '86',
+    receivedValue: '82',
+    closedValue: '0',
+    stillExpectedValue: '4',
+    unit: 'EA',
+    keptOpenSince: '2026-12-02',
     ...overrides,
   });
   return id;

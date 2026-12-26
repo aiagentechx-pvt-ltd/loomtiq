@@ -9,6 +9,10 @@ import {
   goodsReceiptPackageWeight,
 } from '../../infra/declared-package-schema';
 import { gatePass } from '../../infra/gate-pass-schema';
+import {
+  expectedReceiptLineClosure,
+  expectedReceiptLineProgress,
+} from '../../infra/line-progress-schema';
 import { insertPackageIssue } from '../../infra/package-issue-repository';
 import { lockOrderLines } from '../../infra/purchase-order-repository';
 import {
@@ -29,9 +33,11 @@ import { explainSelect, insertSupplierUserRow } from './party-scope.sql-escape';
 import { packageIssueBy } from './package-issue-fixture';
 import { addWeighing } from './package-weight-fixture';
 import {
+  insertClosure,
   insertDeclaredAttribute,
   insertDeclaredPackage,
   insertDiscrepancy,
+  insertLineProgress,
   insertExpectedLine,
   insertExpectedReceipt,
   insertGoodsReceipt,
@@ -49,7 +55,7 @@ const INSUFFICIENT_PRIVILEGE = '42501';
 
 type IdentifiedTable = PgTable & { id: PgColumn };
 
-/** The nine tables a supplier reads, by their own rows or through their parent row, and the seven it never reads. */
+/** The ten tables a supplier reads, by their own rows or through their parent row, and the eight it never reads. */
 const readableTables = {
   purchase_order: purchaseOrder,
   purchase_order_line: purchaseOrderLine,
@@ -60,6 +66,7 @@ const readableTables = {
   goods_receipt: goodsReceipt,
   goods_receipt_line: goodsReceiptLine,
   gate_pass: gatePass,
+  expected_receipt_line_progress: expectedReceiptLineProgress,
 } satisfies Record<string, IdentifiedTable>;
 
 const closedTables = {
@@ -70,6 +77,7 @@ const closedTables = {
   goods_receipt_waiting_charge: goodsReceiptWaitingCharge,
   goods_receipt_package_weight: goodsReceiptPackageWeight,
   goods_receipt_package_issue: goodsReceiptPackageIssue,
+  expected_receipt_line_closure: expectedReceiptLineClosure,
 } satisfies Record<string, IdentifiedTable>;
 
 interface SupplierRows {
@@ -114,7 +122,7 @@ function asSession<T>(userId: string, run: (tx: AppDatabase) => Promise<T>): Pro
   );
 }
 
-/** One supplier's rows in all sixteen tables, written as staff, plus the supplier's user. */
+/** One supplier's rows in all eighteen tables, written as staff, plus the supplier's user. */
 async function seedSupplier(): Promise<SupplierRows> {
   const supplierId = uuidv7();
   const userId = uuidv7();
@@ -157,6 +165,7 @@ async function seedSupplier(): Promise<SupplierRows> {
       tx,
       packageIssueBy(writer, { goodsReceiptId: receiptId, expectedReceiptUnitId: unitId }),
     );
+    await insertClosure(tx, writer, { expectedReceiptId, expectedReceiptLineId: expectedLineId });
     return {
       receiptId,
       unitId,
@@ -176,6 +185,10 @@ async function seedSupplier(): Promise<SupplierRows> {
           number: `GP-${receiptId}`,
           passCode: `gp-${receiptId}`,
         }),
+        expected_receipt_line_progress: await insertLineProgress(tx, writer, {
+          expectedReceiptId,
+          expectedReceiptLineId: expectedLineId,
+        }),
       },
     };
   });
@@ -193,7 +206,7 @@ describe('Purchasing party scope (SUP-U01)', () => {
     await database.reset();
   });
 
-  it('SUP-U01 TC1 a supplier user reads only its own supplier rows in the nine tables', async () => {
+  it('SUP-U01 TC1 #2087 TC4 a supplier user reads only its own supplier rows in the ten tables', async () => {
     const supplierA = await seedSupplier();
     const supplierB = await seedSupplier();
     for (const [name, table] of Object.entries(readableTables)) {
@@ -203,7 +216,7 @@ describe('Purchasing party scope (SUP-U01)', () => {
     expect(supplierB.visible.purchase_order).not.toBe(supplierA.visible.purchase_order);
   });
 
-  it('SUP-U01 TC2 #1749 TC2 a supplier user reads no row in the seven closed tables', async () => {
+  it('SUP-U01 TC2 #1749 TC2 #2086 TC8 a supplier user reads no row in the eight closed tables', async () => {
     const supplier = await seedSupplier();
     await seedSupplier();
     for (const [name, table] of Object.entries(closedTables)) {
@@ -222,6 +235,49 @@ describe('Purchasing party scope (SUP-U01)', () => {
     await expectPostgres(INSUFFICIENT_PRIVILEGE, () =>
       asSession(supplier.userId, (tx) => insertPackageIssue(tx, issue)),
     );
+  });
+
+  it('#2086 TC8 the database refuses a closed rest written by a supplier user', async () => {
+    const supplier = await seedSupplier();
+
+    await expectPostgres(INSUFFICIENT_PRIVILEGE, () =>
+      asSession(supplier.userId, (tx) =>
+        insertClosure(tx, writerAt(homeTenant(), 0), {
+          expectedReceiptId: supplier.visible.expected_receipt,
+          expectedReceiptLineId: supplier.visible.expected_receipt_line,
+        }),
+      ),
+    );
+  });
+
+  it('#2087 TC4 a supplier user cannot write the progress of its own line', async () => {
+    const supplier = await seedSupplier();
+    const ownProgress = eq(
+      expectedReceiptLineProgress.id,
+      supplier.visible.expected_receipt_line_progress,
+    );
+
+    await expectPostgres(INSUFFICIENT_PRIVILEGE, () =>
+      asSession(supplier.userId, (tx) =>
+        insertLineProgress(tx, writerAt(homeTenant(), 0), {
+          expectedReceiptId: supplier.visible.expected_receipt,
+          expectedReceiptLineId: supplier.visible.expected_receipt_line,
+        }),
+      ),
+    );
+    // The policies hide the row from an update and a delete, so they change nothing and raise no error.
+    const changed = await asSession(supplier.userId, async (tx) => ({
+      updated: await tx
+        .update(expectedReceiptLineProgress)
+        .set({ stillExpectedValue: '0' })
+        .where(ownProgress)
+        .returning({ id: expectedReceiptLineProgress.id }),
+      deleted: await tx
+        .delete(expectedReceiptLineProgress)
+        .where(ownProgress)
+        .returning({ id: expectedReceiptLineProgress.id }),
+    }));
+    expect(changed).toEqual({ updated: [], deleted: [] });
   });
 
   it('SUP-U01 TC3 the database refuses an expected receipt for another supplier and a line under it', async () => {
