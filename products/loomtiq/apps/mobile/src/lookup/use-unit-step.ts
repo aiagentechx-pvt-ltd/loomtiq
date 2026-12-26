@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { HandlingUnitView } from '@loomtiq/contracts';
 
 /** A change of a unit that the server saved. */
@@ -50,6 +50,10 @@ export function useUnitStep<Sent>(rereadCard: () => void) {
     /** What the open step needs, or nothing while the card is shown. */
     step,
     start: setUnit,
+    /** Nothing is left for the command sent for this unit to do. */
+    forgetUnanswered: useCallback((unitId: string) => {
+      unanswered.current.delete(unitId);
+    }, []),
     /** The change just made, of the unit whose card is shown. */
     lastSaved,
     forgetLastSaved: () => setLastSaved(undefined),

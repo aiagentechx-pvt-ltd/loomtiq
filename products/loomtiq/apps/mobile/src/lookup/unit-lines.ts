@@ -12,14 +12,13 @@ const MOST_RESTRICTIVE_FIRST = [
   'available',
 ] as const satisfies readonly LookupStatus[];
 
+/** The API has one status for both holds; only quality's own reason means that quality decides. */
 export function lineStatus({ status, statusReason }: StockLine): LookupStatus {
-  const heldByPerson =
-    status === 'quality_hold' && statusReason !== null && statusReason !== qualityHoldReasonCode;
-  return heldByPerson ? 'on_hold' : status;
+  return status === 'quality_hold' && statusReason !== qualityHoldReasonCode ? 'on_hold' : status;
 }
 
-export function unitStatus(contents: readonly StockLine[]): LookupStatus {
-  const statuses = contents.map(lineStatus);
+export function unitStatus(stock: readonly StockLine[]): LookupStatus {
+  const statuses = stock.map(lineStatus);
   return MOST_RESTRICTIVE_FIRST.find((status) => statuses.includes(status)) ?? 'available';
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   handlingUnitViewSchema,
   inventoryReadPaths,
@@ -44,17 +44,22 @@ function UnitView({
   route,
   round,
   onPick,
+  onRead,
   holdReasons,
   actionsFor,
 }: {
   route: UnitRoute;
   round: number;
   onPick: (route: AppRoute) => void;
+  onRead: (unit: HandlingUnitView) => void;
   holdReasons: HoldReasonsLoad;
   actionsFor: (unit: HandlingUnitView) => UnitActions;
 }) {
   const path = inventoryReadPaths.handlingUnit.replace('{handlingUnitId}', route.handlingUnitId);
   const unit = useRead(path, round, handlingUnitViewSchema);
+  useEffect(() => {
+    if (unit.kind === 'ready') onRead(unit.value);
+  }, [unit, onRead]);
   if (unit.kind === 'loading') return <MessageText messageKey="floor.lookup.loading" />;
   if (unit.kind === 'failed') {
     return <ScanNoticeCard notice={noticeForUnitFailure(unit.error, route.code)} onPick={onPick} />;
@@ -126,6 +131,7 @@ export function LookupScreen({ route, device, connection, back }: ScreenProps) {
             route={target.route}
             round={target.round}
             onPick={pickMatch}
+            onRead={actions.unitRead}
             holdReasons={holdReasons}
             actionsFor={(unit) => actions.actionsFor(unit, dropScan)}
           />

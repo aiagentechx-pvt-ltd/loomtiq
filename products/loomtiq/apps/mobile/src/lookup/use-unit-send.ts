@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { z } from 'zod';
+import { moveHandlingUnitsResultSchema } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import { FieldApiError, FieldApiErrorKind } from '@loomtiq/mobile-kit';
 import { useFieldApi } from '../api/field-api-context';
@@ -13,7 +13,6 @@ interface SentCommand {
 
 interface UnitSendInput<Sent extends SentCommand> extends UnitStep<Sent> {
   path: string;
-  resultSchema: z.ZodType;
   failureOf: (error: unknown, sent: Sent) => SendFailure;
   /** Said while the command is being sent. */
   sendingKey: MessageKey;
@@ -58,7 +57,7 @@ export function useUnitSend<Sent extends SentCommand>(input: UnitSendInput<Sent>
     // Kept before it is sent, so a worker who leaves and comes back cannot make a second one of it.
     unanswered.set(unit.id, sent);
     try {
-      await api.send(input.path, sent.command, input.resultSchema);
+      await api.send(input.path, sent.command, moveHandlingUnitsResultSchema);
       unanswered.delete(unit.id);
       onSaved({ wasAlreadySaved: false });
     } catch (error) {

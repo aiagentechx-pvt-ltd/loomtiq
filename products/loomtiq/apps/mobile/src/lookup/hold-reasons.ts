@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import {
   holdReasonListSchema,
   holdReasonPaths,
-  qualityHoldReasonCode,
   type HandlingUnitView,
   type HoldReasonList,
 } from '@loomtiq/contracts';
@@ -14,7 +13,7 @@ import { useRead, type ReadResult } from './use-read';
 
 export type HoldReasonsLoad = ReadResult<HoldReasonList>;
 
-/** The pack's reasons to hold stock, read once while the lookup is open. */
+/** The pack's reasons to hold stock, kept while the lookup is open and read again only after a failed read. */
 export function useHoldReasons(connection: Reachability) {
   const [round, setRound] = useState(0);
   const reasons = useRead(holdReasonPaths.holdReasons, round, holdReasonListSchema);
@@ -38,14 +37,12 @@ export function heldForText(unit: HandlingUnitView, reasons: HoldReasonsLoad): s
 }
 
 /** Why nothing in this unit can be held, or nothing when some of its stock is available. */
-function stockOffReason(unit: HandlingUnitView): MessageKey | undefined {
-  const stock = allStockOf(unit);
-  if (stock.length === 0) return 'floor.lookup.hold.off.empty';
-  if (stock.some((line) => line.status === 'available')) return undefined;
-  if (stock.some((line) => line.statusReason === qualityHoldReasonCode)) {
-    return 'floor.lookup.hold.off.quality';
-  }
-  return stock.some((line) => line.status === 'quality_hold')
+export function stockOffReason(unit: HandlingUnitView): MessageKey | undefined {
+  const statuses = allStockOf(unit).map(lineStatus);
+  if (statuses.length === 0) return 'floor.lookup.hold.off.empty';
+  if (statuses.includes('available')) return undefined;
+  if (statuses.includes('quality_hold')) return 'floor.lookup.hold.off.quality';
+  return statuses.includes('on_hold')
     ? 'floor.lookup.hold.off.held'
     : 'floor.lookup.hold.off.notAvailable';
 }

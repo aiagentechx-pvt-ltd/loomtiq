@@ -25,7 +25,7 @@ import {
 import { useFieldApi } from '../api/field-api-context';
 import { quantityText } from './quantity-text';
 import { StockStatusTag } from './stock-status-tag';
-import { itemText, sharedLine, unitStatus } from './unit-lines';
+import { allStockOf, itemText, sharedLine, unitStatus } from './unit-lines';
 
 /** The history shows the last three movements of the unit's stock. */
 const HISTORY_ROWS = 3;
@@ -200,15 +200,15 @@ interface UnitCardProps {
 /** What a scanned handling unit shows as in MOB-Lookup: the card, the actions and the history. */
 export function UnitCard({ view, actions, heldFor }: UnitCardProps) {
   const { contents, children } = view;
+  const stock = allStockOf(view);
   const shared = sharedLine(contents);
-  const status = unitStatus(contents);
   const empty = contents.length === 0 && children.length === 0;
   return (
     <>
       <FieldCard>
         <SplitRow
           left={<BigReadout text={view.code} />}
-          right={contents.length === 0 ? null : <StockStatusTag status={status} />}
+          right={stock.length === 0 ? null : <StockStatusTag status={unitStatus(stock)} />}
         />
         <StockSummary contents={contents} shared={shared} />
         {children.length > 0 && (

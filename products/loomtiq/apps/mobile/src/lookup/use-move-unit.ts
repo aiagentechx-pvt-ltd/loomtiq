@@ -4,7 +4,6 @@ import {
   inventoryCommandErrors,
   inventoryReadPaths,
   moveHandlingUnitsCommandSchema,
-  moveHandlingUnitsResultSchema,
   placeRuleErrors,
   scanResultSchema,
   type HandlingUnitView,
@@ -159,7 +158,6 @@ export function useMoveUnit(input: MoveUnitInput) {
   const { send, sending, isSending, leave } = useUnitSend<SentMove>({
     ...input,
     path: handlingUnitPaths.transfer,
-    resultSchema: moveHandlingUnitsResultSchema,
     failureOf: moveFailure,
     sendingKey: 'floor.lookup.move.off.sending',
     showNotice: setNotice,

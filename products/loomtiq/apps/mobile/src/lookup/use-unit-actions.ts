@@ -1,7 +1,8 @@
+import { useCallback } from 'react';
 import type { HandlingUnitView } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
-import { holdOffReason, useHoldReasons } from './hold-reasons';
+import { holdOffReason, stockOffReason, useHoldReasons } from './hold-reasons';
 import type { UnitActions } from './unit-card';
 import type { SentHold } from './use-hold-unit';
 import type { SentMove } from './use-move-unit';
@@ -32,7 +33,20 @@ export function useUnitActions(connection: Reachability, rereadCard: () => void)
     return hold.lastSaved && { ...hold.lastSaved, doneKey: 'floor.lookup.hold.done' };
   };
 
+  const { forgetUnanswered } = hold;
+  /**
+   * With nothing available left, a hold without an answer has landed or can change nothing. Kept, it
+   * would be sent again after a release, and its old answer would read as a new hold.
+   */
+  const unitRead = useCallback(
+    (unit: HandlingUnitView) => {
+      if (stockOffReason(unit) !== undefined) forgetUnanswered(unit.id);
+    },
+    [forgetUnanswered],
+  );
+
   return {
+    unitRead,
     moveStep: move.step,
     holdStep: hold.step,
     holdReasons: reasons,
@@ -44,15 +58,15 @@ export function useUnitActions(connection: Reachability, rereadCard: () => void)
     },
     /** `onStart` runs when a step takes over the screen. */
     actionsFor: (unit: HandlingUnitView, onStart: () => void): UnitActions => {
-      const starting = (start: (unit: HandlingUnitView) => void) => () => {
+      const openStep = (start: (unit: HandlingUnitView) => void) => {
         onStart();
         forgetLastSaved();
         start(unit);
       };
       return {
-        move: { onPress: starting(move.start), offReasonKey: moveOffReason(unit) },
+        move: { onPress: () => openStep(move.start), offReasonKey: moveOffReason(unit) },
         hold: {
-          onPress: starting(hold.start),
+          onPress: () => openStep(hold.start),
           offReasonKey: holdOffReason(unit, { isForbidden: hold.isForbidden, connection, reasons }),
         },
       };

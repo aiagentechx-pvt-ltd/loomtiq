@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   changeHandlingUnitStatusCommandSchema,
   handlingUnitPaths,
-  moveHandlingUnitsResultSchema,
   type ChangeHandlingUnitStatusCommand,
   type HoldReason,
 } from '@loomtiq/contracts';
@@ -52,7 +51,6 @@ export function useHoldUnit(input: HoldUnitInput) {
   const { send, sending, leave } = useUnitSend<SentHold>({
     ...input,
     path: handlingUnitPaths.changeStatus,
-    resultSchema: moveHandlingUnitsResultSchema,
     failureOf: (error) => sendFailureWith(error, HOLD_WORDS),
     sendingKey: 'floor.lookup.hold.off.sending',
     showNotice: setNotice,

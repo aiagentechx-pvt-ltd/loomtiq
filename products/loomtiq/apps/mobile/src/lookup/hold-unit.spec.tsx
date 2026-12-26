@@ -124,7 +124,10 @@ function serverAnswers(server: Server = {}) {
     }
     return url.endsWith(`/handling-units/${unit.id}`) ? reply(unit) : answer(404, {});
   };
-  return calls;
+  const setUnit = (next: HandlingUnitView) => {
+    unit = next;
+  };
+  return { calls, setUnit };
 }
 
 const words = (key: MessageKey) => translate(key);
@@ -137,10 +140,10 @@ const lookup = (connection: Reachability) => {
 };
 
 async function openCard(server?: Server, connection: Reachability = 'online') {
-  const calls = serverAnswers(server);
+  const { calls, setUnit } = serverAnswers(server);
   const view = await render(lookup(connection));
   await screen.findByText('R-0054');
-  return { calls, setConnection: (next: Reachability) => view.rerender(lookup(next)) };
+  return { calls, setUnit, setConnection: (next: Reachability) => view.rerender(lookup(next)) };
 }
 
 async function openStep(server?: Server) {
@@ -188,6 +191,7 @@ it('#1777 TC1 holds a unit whose stock is all in the units inside it', async () 
   await readyToConfirm({ unit: pallet });
   await press('floor.lookup.hold.confirm');
   expect(await screen.findByText(DAMAGE.label)).toBeTruthy();
+  expect(screen.getByText(words('floor.lookup.status.on_hold'))).toBeTruthy();
   await expectOff('floor.lookup.putOnHold', 'floor.lookup.hold.off.held');
 });
 
@@ -217,6 +221,13 @@ it('#1777 TC2 holds the available stock of a unit that also has stock waiting fo
   await waitFor(() => expect(button('floor.lookup.putOnHold')).toBeEnabled());
 });
 
+it('#1777 TC2 stock held without a reason is on hold, and does not wait for quality', async () => {
+  const contents = [lineWith({ status: 'quality_hold' })];
+  await openCard({ unit: unitWith({ contents }) });
+  await expectOff('floor.lookup.putOnHold', 'floor.lookup.hold.off.held');
+  expect(screen.getByText(words('floor.lookup.status.on_hold'))).toBeTruthy();
+});
+
 it.each([
   ['an empty unit', [], 'floor.lookup.hold.off.empty'],
   ['blocked stock', [lineWith({ status: 'blocked' })], 'floor.lookup.hold.off.notAvailable'],
@@ -239,6 +250,27 @@ it('#1777 TC3 posts a repeated hold once: the same command goes again, and the r
   await screen.findByText(words('floor.lookup.hold.done'));
   const [first, second] = postsTo(calls);
   expect(second?.body).toBe(first?.body);
+});
+
+it('#1777 TC3 a hold that landed without an answer is over: after a release the next one is new', async () => {
+  const { calls, setUnit } = await readyToConfirm({ holds: [networkFailure] });
+  await press('floor.lookup.hold.confirm');
+  await screen.findByText(words('floor.lookup.hold.unknown'));
+  setUnit(unitWith({ contents: [lineWith(heldBy(DAMAGE.code))] }));
+  await pressBack();
+  await expectOff('floor.lookup.putOnHold', 'floor.lookup.hold.off.held');
+
+  setUnit(unitWith());
+  await scanCode('R-0054');
+  await waitFor(() => expect(button('floor.lookup.putOnHold')).toBeEnabled());
+  await press('floor.lookup.putOnHold');
+  await fireEvent.press(screen.getByRole('button', { name: RECOUNT.label }));
+  await waitFor(() => expect(button('floor.lookup.hold.confirm')).toBeEnabled());
+  await press('floor.lookup.hold.confirm');
+  await screen.findByText(words('floor.lookup.hold.done'));
+  const [first, second] = postsTo(calls).map(bodyOf);
+  expect(second?.['reasonCode']).toBe(RECOUNT.code);
+  expect(second?.['commandId']).not.toBe(first?.['commandId']);
 });
 
 it('#1777 TC3 while the hold is sent Back waits, and the reason and Confirm are off', async () => {
