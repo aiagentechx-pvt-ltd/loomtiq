@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ErrorState, FormDialog, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { AmountToChange, freeAmountOf } from './amount-to-change';
+import { AmountToChange, startingQuantityOf } from './amount-to-change';
 import { lineTitle } from './line-title';
 import { usePlaceSearch, type PlaceFinder } from './use-place-search';
 import type { ChosenStock } from './stock-change-commands';
@@ -61,7 +61,7 @@ export interface MoveStockDialogProps {
 export function MoveStockDialog({ changer, stock, findPlaces }: MoveStockDialogProps) {
   const t = useMessages();
   const { line } = stock;
-  const [quantity, setQuantity] = useState(() => freeAmountOf(line));
+  const [quantity, setQuantity] = useState(() => startingQuantityOf(line));
   const [toLocationId, setToLocationId] = useState('');
   const isLocked = changer.isBusy || changer.unanswered !== null;
   return (
