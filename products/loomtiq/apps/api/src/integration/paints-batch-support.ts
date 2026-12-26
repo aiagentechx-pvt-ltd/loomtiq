@@ -48,13 +48,21 @@ export async function dispense(
   return plant.as('OPR-1').post(productionFloorPaths.dispense, body);
 }
 
+interface BulkReport {
+  readonly orderId: string;
+  readonly lotCode: string;
+  readonly kilos: string;
+  /** The day it was made: today when left out. */
+  readonly businessDate?: string;
+}
+
 /** The operator reports bulk of one batch lot into the tanks on hold. */
 export const reportBulk = (
   plant: Plant,
-  { orderId, lotCode, kilos }: { orderId: string; lotCode: string; kilos: string },
+  { orderId, lotCode, kilos, businessDate = plant.seeded.businessDate }: BulkReport,
 ): Promise<ReportOutputResult> =>
   plant.as('OPR-1').post(productionFloorPaths.reportOutput, {
-    ...today(plant),
+    businessDate,
     orderId,
     lines: [
       {
