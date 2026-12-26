@@ -5118,6 +5118,8 @@ export const en = {
   'production.order.posting.kind.return_production': 'Returned',
   'production.order.posting.kind.transfer': 'Moved',
   'production.order.posting.kind.reversal': 'Reversal',
+  'production.order.posting.place.consumption': 'production use',
+  'production.order.posting.place.production_output': 'production',
   'production.order.posting.moved': 'What was moved',
   'production.order.posting.line': '{quantity} of {stock}, from {from} to {to}',
   'production.order.posting.reversed': 'Reversed',

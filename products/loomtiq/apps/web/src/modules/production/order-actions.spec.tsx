@@ -213,9 +213,9 @@ describe('the stock movements of an order', () => {
   it('lists what each one moved, and marks one that was reversed', async () => {
     await showOrder({ grants: viewOnly });
     expect(rowsOf(screen.getByRole('table', { name: 'Stock movements' }))).toEqual([
-      'Used or made | 161.2 kg of POW-01 Fine powder, POW-L-0031, from MIX-A to PRODUCTION | Operator One | 22 Dec 2026, 06:00',
-      'Used or made Reversed | 48.5 kg of LIQ-02 Carrier liquid, LIQ-L-0012, DRUM-07, from STORE-01 to PRODUCTION | Operator One | 22 Dec 2026, 07:30',
-      'Reversal | 48.5 kg of LIQ-02 Carrier liquid, LIQ-L-0012, DRUM-07, from PRODUCTION to STORE-01 | Supervisor One | 22 Dec 2026, 08:00',
+      'Used or made | 161.2 kg of POW-01 Fine powder, POW-L-0031, from MIX-A to production use | Operator One | 22 Dec 2026, 06:00',
+      'Used or made Reversed | 48.5 kg of LIQ-02 Carrier liquid, LIQ-L-0012, DRUM-07, from STORE-01 to production use | Operator One | 22 Dec 2026, 07:30',
+      'Reversal | 48.5 kg of LIQ-02 Carrier liquid, LIQ-L-0012, DRUM-07, from production use to STORE-01 | Supervisor One | 22 Dec 2026, 08:00',
     ]);
   });
 
