@@ -45,7 +45,7 @@ export interface StartInspectionFactoryInput {
   readonly branchId: string;
   readonly ports: Pick<
     QualityPorts,
-    'standards' | 'scoringMethods' | 'tenantLimits' | 'tenantSampling'
+    'standards' | 'scoringMethods' | 'tenantLimits' | 'tenantSampling' | 'receivingFindings'
   >;
 }
 
@@ -290,6 +290,7 @@ export function startInspectionCommand(
       const { standard } = chosen;
       const sample = await sampleAtStart(session, factory, {
         requestId: request.id,
+        source: request,
         standard,
         units,
         hasHandlingUnits: stockKeys.length > 0,
