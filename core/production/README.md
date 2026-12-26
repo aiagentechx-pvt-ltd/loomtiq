@@ -152,7 +152,7 @@ What is dispensed, from either place:
 - A new limit that would put the lower limit above the upper one is refused with `order_line_limits_reversed`.
 - An upper limit below what is dispensed already is accepted: nothing more can be dispensed then.
 - The limit must come out exactly in the base unit of the item, with no more decimals than the item has. A line that is linked by a lot attribute has no limits, so it takes none.
-- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force.
+- The caller needs `production.dispensing.approve`, and cannot dispense against the line while the limit is in force. Who accepted a lower limit cannot use it to [finish the line](#finishing-a-line) either.
 
 ## Finishing a line
 
@@ -160,7 +160,7 @@ What is dispensed, from either place:
 
 - A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
 - Only the lower limit is judged. The upper one was judged with every dispensing, so an upper limit lowered afterwards does not stop the finish.
-- The caller needs `production.dispensing.save`. Whoever accepted a limit of the line may finish it.
+- The caller needs `production.dispensing.save`. A line below the lower limit of its recipe is finished by somebody other than the person who accepted its newest lower limit; that person is refused with `order_deviation_accepted_by_self`. From the recipe's lower limit on, no accepted limit is used and anyone with the permission may finish the line.
 
 Both need an order that is released or in progress, and a line that is not finished.
 
@@ -270,7 +270,7 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 | `production.order.approve`      | Releasing and closing an order                                                                        |
 | `production.order.cancel`       | Cancelling an order nothing was posted against                                                        |
 | `production.dispensing.save`    | Dispensing materials, finishing a line, adding one beyond the recipe, and returning what was not used |
-| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense with it                                   |
+| `production.dispensing.approve` | Accepting a deviation; the same person cannot then dispense or finish the line with it                |
 | `production.output.save`        | Reporting output                                                                                      |
 
 The stock postings inside these commands also need inventory's own keys, and an inspection request needs quality's.
