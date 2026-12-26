@@ -27,4 +27,17 @@ describe('quality module boundary', () => {
       }
     }
   });
+
+  it('#2043 TC9 picks samples without the clock, an unseeded draw or another module', () => {
+    const allowedImports = ['@loomtiq/contracts', '@loomtiq/decimal', 'zod'];
+    for (const file of sourceFiles(join(process.cwd(), 'domain', 'sampling'))) {
+      const text = readFileSync(file, 'utf8');
+      expect(text, file).not.toMatch(/Math\.random|\bDate\b/);
+      const imported = [...text.matchAll(/from '([^']+)'/g)].map(([, source]) => source);
+      const foreign = imported.filter(
+        (source) => !source?.startsWith('.') && !allowedImports.includes(source ?? ''),
+      );
+      expect(foreign, file).toEqual([]);
+    }
+  });
 });

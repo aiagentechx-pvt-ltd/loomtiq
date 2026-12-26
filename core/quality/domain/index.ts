@@ -8,6 +8,17 @@ export {
   type QualityPackProblem,
   type StandardsPack,
 } from './pack';
+export {
+  pickReplacement,
+  pickUnits,
+  planSampleSize,
+  raisedSampleSize,
+  readSamplingSnapshot,
+  samplingSnapshotText,
+  type PickingRule,
+  type PickInput,
+  type SamplingSnapshot,
+} from './sampling';
 export { acceptanceCountMethod } from './scoring/acceptance-count-method';
 export { acceptanceCountParamsSchema } from './scoring/acceptance-count-params';
 export { canonicalParams } from './scoring/canonical-params';
