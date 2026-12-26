@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inventoryCommandLimits } from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   ReceivingScreen,
@@ -8,6 +9,7 @@ import {
   receivingSampleLocations,
   receivingSamplePeople,
   receivingSampleReasons,
+  type PostingState,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
@@ -26,8 +28,11 @@ const screenProps = {
 function renderReceiving(
   api: MemoryPurchasingApi,
   colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+  postings?: PostingState,
 ) {
-  const screenElement = <ReceivingScreen api={api} onConfirmed={vi.fn()} {...screenProps} />;
+  const screenElement = (
+    <ReceivingScreen api={api} onConfirmed={vi.fn()} postings={postings} {...screenProps} />
+  );
   return render(
     <UiKitProvider colorScheme={colorScheme} timeZone="UTC">
       {screenElement}
@@ -46,6 +51,10 @@ async function openReview() {
 
 function card(name: string) {
   return within(screen.getByRole('region', { name }));
+}
+
+function noteField() {
+  return screen.getByRole('textbox', { name: /^Note/ });
 }
 
 describe('review confirm cards', () => {
@@ -83,6 +92,68 @@ describe('review confirm cards', () => {
     expect(effects.getAllByText('On confirm').length).toBeGreaterThanOrEqual(3);
     expect(effects.getAllByText('Not set up')).toHaveLength(4);
     expect(effects.getByText('Put-away tasks')).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ failed: 3, pending: 5 }, 'At this branch: 3 failed, 5 waiting', 'Some failed'],
+    [{ failed: 0, pending: 2 }, 'At this branch: 0 failed, 2 waiting', 'Connected'],
+  ])('#1753 TC1 shows the figures %o of the branch on the review', async (backlog, text, chip) => {
+    renderReceiving(newApi(), 'light', { kind: 'ready', backlog });
+    await openReview();
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText(text)).toBeInTheDocument();
+    expect(effects.getByText(chip)).toBeInTheDocument();
+    expect(effects.getAllByText('Not set up')).toHaveLength(3);
+  });
+
+  it('#1753 TC2 says Not set up on the review when nothing is connected', async () => {
+    renderReceiving(newApi(), 'light', { kind: 'not_connected' });
+    await openReview();
+
+    expect(card('What happens on confirm').getAllByText('Not set up')).toHaveLength(4);
+  });
+
+  it('#1753 TC3 says no access on the review and shows no figure', async () => {
+    renderReceiving(newApi(), 'light', { kind: 'no_access' });
+    await openReview();
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('No access')).toBeInTheDocument();
+    expect(effects.queryByText(/failed/)).not.toBeInTheDocument();
+  });
+
+  it('#1753 TC4 offers a retry on the review when the figures could not be read', async () => {
+    const onRetry = vi.fn();
+    renderReceiving(newApi(), 'light', { kind: 'failed', onRetry });
+    await openReview();
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('Could not be loaded')).toBeInTheDocument();
+    fireEvent.click(effects.getByRole('button', { name: 'Try again' }));
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1753 TC4 shows no figure on the review and keeps the focus while it loads again', async () => {
+    const api = newApi();
+    const onConfirmed = vi.fn();
+    const receiving = (postings: PostingState) => (
+      <UiKitProvider colorScheme="light" timeZone="UTC">
+        <ReceivingScreen api={api} onConfirmed={onConfirmed} postings={postings} {...screenProps} />
+      </UiKitProvider>
+    );
+    const view = render(receiving({ kind: 'failed', onRetry: vi.fn() }));
+    await openReview();
+    const retry = card('What happens on confirm').getByRole('button', { name: 'Try again' });
+    retry.focus();
+
+    view.rerender(receiving({ kind: 'loading' }));
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('Loading')).toBeInTheDocument();
+    expect(effects.queryByText(/failed/)).not.toBeInTheDocument();
+    expect(retry).toHaveFocus();
   });
 
   it('RCV-U10 TC4 says nothing is posted when the accepted quantity is 0', async () => {
@@ -140,6 +211,125 @@ describe('review confirm cards', () => {
     expect(reject).toHaveAccessibleDescription(
       'Not available yet. To drop this draft, use Discard.',
     );
+  });
+
+  it('#1744 TC1 shows the saved note when the page is opened again', async () => {
+    const api = newApi();
+    const firstVisit = renderReceiving(api);
+    await openReview();
+    const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+    fireEvent.change(noteField(), { target: { value: 'Two cartons were wet.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => {
+      expect(save).toHaveResolved();
+    });
+    firstVisit.unmount();
+
+    renderReceiving(api);
+    await openReview();
+
+    expect(noteField()).toHaveValue('Two cartons were wet.');
+  });
+
+  it('#1744 TC2 keeps the note after a refusal', async () => {
+    const api = newApi();
+    vi.spyOn(api, 'confirmGoodsReceipt').mockResolvedValue({
+      ok: false,
+      failure: { code: 'WRITE-001', message: 'The receipt cannot be confirmed now.' },
+    });
+    renderReceiving(api);
+    await openReview();
+    fireEvent.change(noteField(), { target: { value: 'Two cartons were wet.' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    expect(await screen.findByText('The receipt cannot be confirmed now.')).toBeInTheDocument();
+    expect(noteField()).toHaveValue('Two cartons were wet.');
+  });
+
+  it('#1744 TC2 shows the note and lets nobody change it after the confirm', async () => {
+    renderReceiving(newApi());
+    await openReview();
+    fireEvent.change(noteField(), { target: { value: 'Two cartons were wet.' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    await screen.findByText(/^Confirmed as GRN-/);
+    expect(noteField()).toHaveValue('Two cartons were wet.');
+    expect(noteField()).toHaveAttribute('readonly');
+  });
+
+  it('#1744 TC3 names the limit of the note when the clerk leaves the field, and sends nothing', async () => {
+    const api = newApi();
+    renderReceiving(api);
+    await openReview();
+    const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+    const confirm = vi.spyOn(api, 'confirmGoodsReceipt');
+    const limitText = 'A note is at most 500 characters.';
+
+    fireEvent.change(noteField(), {
+      target: { value: 'x'.repeat(inventoryCommandLimits.noteLength + 1) },
+    });
+    expect(screen.queryByText(limitText)).not.toBeInTheDocument();
+    fireEvent.blur(noteField());
+    expect(screen.getByText(limitText)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    expect(await screen.findAllByText(limitText)).toHaveLength(2);
+    expect(save).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('#1744 TC3 opens the review again with a note that is too long, so that it can be shortened', async () => {
+    const api = newApi();
+    renderReceiving(api);
+    await openReview();
+    const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+    const longNote = 'x'.repeat(inventoryCommandLimits.noteLength + 1);
+    fireEvent.change(noteField(), { target: { value: longNote } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
+
+    await openReview();
+
+    expect(noteField()).toHaveValue(longNote);
+    expect(noteField()).toHaveAccessibleDescription('A note is at most 500 characters.');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('#1744 TC1 takes no typing until the saved draft is read, so that none is overwritten', async () => {
+    const api = newApi();
+    renderReceiving(api);
+    await openReview();
+    let finishRead = () => {};
+    const readFinished = new Promise<void>((resolve) => {
+      finishRead = resolve;
+    });
+    const goodsReceipt = api.goodsReceipt.bind(api);
+    const readDraft = vi.spyOn(api, 'goodsReceipt').mockImplementation(async (id) => {
+      await readFinished;
+      return goodsReceipt(id);
+    });
+    fireEvent.change(noteField(), { target: { value: 'Two cartons were wet.' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => {
+      expect(readDraft).toHaveBeenCalled();
+    });
+
+    expect(noteField()).toHaveAttribute('readonly');
+    finishRead();
+    await waitFor(() => {
+      expect(noteField()).not.toHaveAttribute('readonly');
+    });
+  });
+
+  it('#1744 TC4 keeps the partial choice turned off, with its reason', async () => {
+    renderReceiving(newApi());
+    await openReview();
+
+    const partial = screen.getByRole('radio', { name: 'Partial GRN' });
+    expect(partial).toBeDisabled();
+    expect(partial).toHaveAccessibleDescription(/partial receipts and backorders are not set up/);
   });
 
   it('RCV-U10 TC7 asks for a reason before it discards from the card', async () => {

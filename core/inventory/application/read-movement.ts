@@ -1,4 +1,9 @@
-import { movementQuerySchema, movementViewSchema, type MovementView } from '@loomtiq/contracts';
+import {
+  movementQuerySchema,
+  movementViewSchema,
+  type MovementSummary,
+  type MovementView,
+} from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { decodeLineNumberCursor, encodeLineNumberCursor } from '../domain/page-cursor';
@@ -29,6 +34,21 @@ export function sourceDocumentOf(
   };
 }
 
+/** What a movement is, without its lines. */
+export function movementSummaryOf(header: MovementHeaderRow, lineCount: number): MovementSummary {
+  return {
+    movementId: header.movementId,
+    movementType: header.movementType,
+    postedAt: header.postedAt.toISOString(),
+    businessDate: header.businessDate,
+    postedBy: { id: header.postedById, name: header.postedByName },
+    reasonCode: header.reasonCode,
+    sourceDocument: sourceDocumentOf(header),
+    reversalOf: header.reversalOf,
+    lineCount,
+  };
+}
+
 /** One movement with one page of its lines, or null when it is not in the caller's scope. */
 export async function readMovement(
   reader: InventoryReader,
@@ -56,16 +76,8 @@ export async function readMovement(
     const codes = await unitCodesOf(tx, ports, page);
     const last = page[page.length - 1];
     return movementViewSchema.parse({
-      movementId: header.movementId,
-      movementType: header.movementType,
-      postedAt: header.postedAt.toISOString(),
-      businessDate: header.businessDate,
-      postedBy: { id: header.postedById, name: header.postedByName },
-      reasonCode: header.reasonCode,
+      ...movementSummaryOf(header, lineCount),
       note: header.note,
-      sourceDocument: sourceDocumentOf(header),
-      reversalOf: header.reversalOf,
-      lineCount,
       lines: page.map((line) => ({
         lineId: line.lineId,
         lineNumber: line.lineNumber,

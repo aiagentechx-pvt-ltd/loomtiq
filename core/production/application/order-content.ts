@@ -11,6 +11,9 @@ import type { ItemRecord, ProductionPorts } from './ports';
 import { storedId, storedRef } from './recipe-content';
 import { ProductionRefusal, refuseField, requirePort } from './refusal';
 
+/** The type of a place where orders are made. */
+export const PRODUCTION_PLACE = 'production';
+
 interface CheckedOrder {
   readonly content: OrderContent;
   readonly packedOutputs: readonly PackedOutput[];
@@ -24,7 +27,7 @@ export async function requireProductionPlace(
 ): Promise<void> {
   const places = await requirePort(ports.lookupPlaces, 'lookupPlaces')(tx, [placeId]);
   const place = places.get(placeId);
-  const isUsable = place?.active && place.locationType === 'production';
+  const isUsable = place?.active && place.locationType === PRODUCTION_PLACE;
   if (!isUsable || place.branchId !== branchId) {
     throw new ProductionRefusal(
       productionOrderErrors.placeNotProduction,

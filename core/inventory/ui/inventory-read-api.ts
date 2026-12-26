@@ -1,15 +1,18 @@
 import type {
+  HandlingUnitView,
   LedgerPage,
   LedgerQuery,
   MovementListQuery,
   MovementPage,
   MovementQuery,
   MovementView,
+  NearlyFullPlaces,
   PickOrder,
   PickOrderQuery,
   PlaceRack,
   PutAwayQueuePage,
   PutAwayQueueQuery,
+  ScanResult,
   StockLine,
   StockPage,
   StockQuery,
@@ -26,6 +29,8 @@ export interface InventoryReadApi {
   stock(query: StockQuery): Promise<StockPage>;
   /** Resolves to null when no line has this key. */
   stockLine(stockKeyId: string): Promise<StockLine | null>;
+  /** The unit, what it holds and what sits in it. Resolves to null when no unit has this id. */
+  handlingUnit(handlingUnitId: string): Promise<HandlingUnitView | null>;
   /** The item's available stock in the order the default allocation policy takes it, whole handling units as one row. */
   pickOrder(query: PickOrderQuery): Promise<PickOrder>;
   ledger(query: LedgerQuery): Promise<LedgerPage>;
@@ -37,4 +42,8 @@ export interface InventoryReadApi {
   putAwayQueue(query: PutAwayQueueQuery): Promise<PutAwayQueuePage>;
   /** The rack a place sits on and every place on it; no rack gives no places. A place out of scope rejects. */
   placeRack(locationId: string): Promise<PlaceRack>;
+  /** The places that reach the pack's percent of their capacity; none, and a null percent, without one. */
+  nearlyFullPlaces(): Promise<NearlyFullPlaces>;
+  /** Everything a scanned or typed code names. Resolves to null when the code is not a readable label. */
+  scan(scanned: string): Promise<ScanResult | null>;
 }

@@ -4,6 +4,7 @@ import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ensureVirtualLocation } from '../infra/location-repository';
 import { findTrackingDimensionsForItems } from '../infra/tracking-policy-repository';
+import { todayReaderOf } from './branch-today';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
@@ -20,6 +21,7 @@ import { finishInboundUnitLines } from './handling-unit-contents';
 import { newQuantities, refuseTooManyDecimals, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
+import { namedByLot, refuseExpiredIntoProduction } from './refuse-expired-stock';
 
 type OpeningLine = OpeningBalanceCommand['lines'][number];
 
@@ -94,6 +96,12 @@ function prepareLine(
   });
 }
 
+/** The opening balance as `resolveInboundLots` reads it. */
+function lotSessionOf(session: CommandSession<OpeningBalanceCommand>, context: OpeningContext) {
+  const inflow = { kind: 'opening_balance' } as const;
+  return { ...session, inflow, readToday: todayReaderOf(session, context) };
+}
+
 export type PostedOpening = PostedInbound;
 
 /** Posts the opening balance in the command's transaction: keys, ledger, then balances. */
@@ -128,8 +136,7 @@ export async function postOpening(
     definitions: context.ports.trackingDefinitions(),
     policies: await findTrackingDimensionsForItems(session.tx, itemIds),
   };
-  const inflow = { kind: 'opening_balance' } as const;
-  const resolved = await resolveInboundLots({ ...session, inflow }, tracking, lines);
+  const resolved = await resolveInboundLots(lotSessionOf(session, context), tracking, lines);
   const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };
   const { units, unitsMade } = await resolveInboundUnits(unitSession, tracking, lines);
   const drafts = lines.map((line, index) =>
@@ -142,6 +149,7 @@ export async function postOpening(
       unit: lineUnitOf(units, index),
     }),
   );
+  await refuseExpiredIntoProduction(session, context, { lookups, drafts: namedByLot(drafts) });
   const handlingUnitTypes = tracking.definitions.handlingUnitTypes;
   const prepared = await finishInboundUnitLines(session, drafts, { units, handlingUnitTypes });
   const posted = await storeInboundLedger(session, {

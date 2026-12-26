@@ -127,6 +127,8 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
     this.bindPackingListBoard(this.boardRows, (supplierId) => this.supplierOf(supplierId));
     this.canApprove = options.canApprove ?? false;
     this.actor = personFor(options.currentUserId);
+    const { goodsReceipts } = this.state;
+    this.bindPackageIssues({ sample, goodsReceipts, by: this.actor });
   }
 
   withActor(currentUserId: string, canApprove = false): MemoryPurchasingApi {
@@ -330,6 +332,8 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
         },
         waitingCharge: null,
         photoFileIds: input.photoFileIds,
+        note: input.note === undefined ? (existing?.note ?? null) : input.note,
+        packageIssues: existing?.packageIssues ?? [],
         lines,
       },
     };

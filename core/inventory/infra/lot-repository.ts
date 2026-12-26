@@ -84,7 +84,7 @@ function newLotRow(stamp: WriteStamp, entry: LotToStore) {
 /** What names a lot: one item has a code only once. */
 export type LotName = Pick<LotToStore, 'itemId' | 'code'>;
 
-function pairsMatch(entries: readonly LotName[]): SQL {
+export function matchesLotNames(entries: readonly LotName[]): SQL {
   const matches: SQL[] = [];
   for (const entry of entries) {
     const match = and(eq(lot.itemId, entry.itemId), eq(lot.code, entry.code));
@@ -167,7 +167,7 @@ export async function findOrCreateLots(
   const rows = await tx
     .select()
     .from(lot)
-    .where(and(eq(lot.tenantId, stamp.tenantId), pairsMatch(ordered)));
+    .where(and(eq(lot.tenantId, stamp.tenantId), matchesLotNames(ordered)));
   return storedByItemAndCode(ordered, rows, madeIds);
 }
 
@@ -194,6 +194,6 @@ export async function findLotsByItemAndCode(
   if (names.length === 0) {
     return [];
   }
-  const rows = await tx.select().from(lot).where(pairsMatch(names));
+  const rows = await tx.select().from(lot).where(matchesLotNames(names));
   return rows.map((row) => toStoredLot(row, false));
 }

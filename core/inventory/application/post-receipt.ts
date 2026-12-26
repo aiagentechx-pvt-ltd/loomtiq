@@ -8,6 +8,7 @@ import {
   findInspectionRequiredForItems,
   findTrackingDimensionsForItems,
 } from '../infra/tracking-policy-repository';
+import { todayReaderOf } from './branch-today';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
@@ -107,6 +108,12 @@ function refuseTooPreciseLines(
   return refuseTooManyDecimals(session, check, newQuantities(session.input.lines, lookups));
 }
 
+/** The receipt as `resolveInboundLots` reads it. */
+function lotSessionOf(session: CommandSession<ReceiveCommand>, context: ReceiptContext) {
+  const inflow = { kind: 'receipt', receiptDate: session.input.businessDate } as const;
+  return { ...session, inflow, readToday: todayReaderOf(session, context) };
+}
+
 export interface PostedReceipt extends PostedInbound {
   /** The lines a person confirmed although their lot has little life left. */
   readonly shortLifeWarnings: readonly ShortLifeWarning[];
@@ -142,8 +149,7 @@ export async function postReceipt(
     definitions: context.ports.trackingDefinitions(),
     policies: await findTrackingDimensionsForItems(session.tx, itemIds),
   };
-  const inflow = { kind: 'receipt', receiptDate: session.input.businessDate } as const;
-  const resolved = await resolveInboundLots({ ...session, inflow }, tracking, lines);
+  const resolved = await resolveInboundLots(lotSessionOf(session, context), tracking, lines);
   const shortLifeWarnings = await checkLifeAtReceipt(session, context, resolved.lotIds);
   const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };
   const { units, unitsMade } = await resolveInboundUnits(unitSession, tracking, lines);

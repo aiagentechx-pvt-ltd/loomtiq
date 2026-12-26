@@ -24,6 +24,10 @@ const workforceSource = readFileSync(
   resolve(here, '../../../../../../core/workforce/domain/permissions.ts'),
   'utf8',
 );
+const productionSource = readFileSync(
+  resolve(here, '../../../../../../core/production/domain/permissions.ts'),
+  'utf8',
+);
 const permissionsSource = [
   masterDataSource,
   orgSource,
@@ -37,6 +41,7 @@ const permissionsSource = [
   readFileSync(resolve(here, '../../../../../../core/shipping/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/labelling/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/integration/domain/permissions.ts'), 'utf8'),
+  productionSource,
 ].join('\n');
 
 function catalogueKeys(source: string): string[] {
@@ -78,6 +83,10 @@ describe('route catalogue', () => {
       'shipping.dispatch.view',
       'inventory.issue-production.save',
       'inventory.material-request.save',
+      'production.recipe.view',
+      'production.recipe.view',
+      'production.order.view',
+      'production.order.view',
       'integration.delivery.view',
       'integration.connection.view',
       'integration.mapping.view',
@@ -105,8 +114,9 @@ describe('route catalogue', () => {
       'purchasing.supplier-portal.view',
       'purchasing.supplier-portal.view',
       'purchasing.supplier-portal.view',
+      'purchasing.supplier-portal.view',
     ]);
-    // The portal permission is listed once for each of the three supplier routes.
+    // The portal permission is listed once for each of the four supplier routes.
     for (const route of webRoutes) {
       expect(keys.has(route.permission)).toBe(true);
     }
@@ -141,6 +151,7 @@ describe('route catalogue', () => {
         'labelling/printers',
         'labelling/jobs',
         'purchasing/supplier',
+        'purchasing/supplier/orders/*',
         'purchasing/supplier/packing-list',
         'purchasing/supplier/gate-pass/*',
         'quality/worklist',
@@ -155,6 +166,10 @@ describe('route catalogue', () => {
         'master-data/items',
         'master-data/items/*',
         'master-data/items/import',
+        'production/recipes',
+        'production/recipes/*',
+        'production/orders',
+        'production/orders/*',
       ].includes(item.path),
     )) {
       await expect(route.lazy()).resolves.toMatchObject({
@@ -437,14 +452,81 @@ describe('route catalogue', () => {
     expect(routes.every((route) => route.ownsFrame)).toBe(true);
   });
 
-  it('SUP-W03 TC3 lists the three supplier routes, the gate pass owning its frame', () => {
+  it('#1524 TC1 registers the recipes and the orders behind their view permission', () => {
+    const routes = webRoutes.filter((route) => route.path.startsWith('production/'));
+    expect(routes.map((route) => [route.path, route.permission, route.nav?.link])).toEqual([
+      ['production/recipes', 'production.recipe.view', 'recipes'],
+      ['production/recipes/*', 'production.recipe.view', undefined],
+      ['production/orders', 'production.order.view', 'orders'],
+      ['production/orders/*', 'production.order.view', undefined],
+    ]);
+    expect(routes.every((route) => route.ownsFrame)).toBe(true);
+  });
+
+  it.each([
+    {
+      behaviour: '#1524 TC2 shows Production with both links',
+      screens: ['recipe', 'order'],
+      action: 'view',
+      expected: [{ group: 'Production', links: ['Recipes', 'Production orders'] }],
+    },
+    {
+      behaviour: '#1524 TC2 shows only the link of the screen a person may view',
+      screens: ['order'],
+      action: 'view',
+      expected: [{ group: 'Production', links: ['Production orders'] }],
+    },
+    {
+      behaviour: '#1524 TC2 hides a screen from a person who may not view it',
+      screens: ['order'],
+      action: 'edit',
+      expected: [],
+    },
+    {
+      // Without the plan feature the server answers with no permission of the module.
+      behaviour: '#1524 TC4 hides the group when the plan lacks the module',
+      screens: [],
+      action: 'view',
+      expected: [],
+    },
+  ])('$behaviour', ({ screens, action, expected }) => {
+    const menu: MenuResponse = {
+      user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+      activeBranchId: 'branch-a',
+      assignment: { level: 'branch', branchId: 'branch-a' },
+      branches: ['branch-a'],
+      menus: [
+        { module: 'inventory', menu: 'stock', actions: ['view'] },
+        ...screens.map((screen) => ({ module: 'production', menu: screen, actions: [action] })),
+      ],
+      accessExpiresAt: null,
+    };
+    const groups = navigationFor(menu, webRoutes)
+      .filter(({ key }) => key === 'production')
+      .map((group) => ({
+        group: en[group.labelKey],
+        links: group.links.map((link) => en[link.labelKey]),
+      }));
+    expect(groups).toEqual(expected);
+  });
+
+  it('#1524 TC3 finds every permission of the production routes in the production catalogue', () => {
+    const published = catalogueKeys(productionSource);
+    const named = webRoutes
+      .filter((route) => route.path.startsWith('production/'))
+      .flatMap((route) => [route.permission, ...(route.alsoNeeds ?? [])]);
+    expect(named.filter((key) => !published.includes(key))).toEqual([]);
+  });
+
+  it('SUP-W03 TC3 lists the four supplier routes, the order and the gate pass owning their frame', () => {
     expect(
       supplierRoutes.map((route) => [route.path, route.ownsFrame === true, route.parent ?? null]),
     ).toEqual([
       ['purchasing/supplier', false, null],
+      ['purchasing/supplier/orders/*', true, 'purchasing/supplier'],
       ['purchasing/supplier/packing-list', false, 'purchasing/supplier'],
       ['purchasing/supplier/gate-pass/*', true, 'purchasing/supplier'],
     ]);
-    expect(webRoutes.slice(-3)).toEqual(supplierRoutes);
+    expect(webRoutes.slice(-supplierRoutes.length)).toEqual(supplierRoutes);
   });
 });

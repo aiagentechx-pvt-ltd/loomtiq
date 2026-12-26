@@ -15,8 +15,10 @@ import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import { issueGatePassCommand } from '../application/gate-pass';
 import { closePalletCommand } from '../application/pallet-close';
+import { flagPackageIssueCommand } from '../application/flag-package-issue';
 import { recordPackageWeightCommand } from '../application/package-weighing';
 import { readGatePassByCode, readGatePassSheet } from '../application/read-gate-pass';
+import { readPackageIssueReasons } from '../application/read-package-issue-reasons';
 import { readPackageWeightReasons } from '../application/read-package-weight-reasons';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readReceivedPackages } from '../application/read-received-packages';
@@ -34,7 +36,7 @@ import { signedIn, type PurchasingRequest } from './request';
 import { PURCHASING_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
-/** Gate pass, package weight and received-package routes; the coded refusals reach the screen as 422. */
+/** Gate pass, package weight, package issue and received-package routes; the coded refusals reach the screen as 422. */
 @Controller('purchasing')
 @UseFilters(new WriteErrorFilter())
 export class ReceivingDepthController {
@@ -70,6 +72,18 @@ export class ReceivingDepthController {
   ) {
     assertSameDocument(id, body, 'goodsReceiptId');
     return this.run(request, recordPackageWeightCommand, body);
+  }
+
+  @Post('goods-receipts/:id/package-issues')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async flagPackageIssue(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameDocument(id, body, 'goodsReceiptId');
+    return this.run(request, flagPackageIssueCommand, body);
   }
 
   @Post('goods-receipts/:id/received-units')
@@ -112,6 +126,12 @@ export class ReceivingDepthController {
   @RequirePermission(permissionKey(goodsReceiptView))
   packageWeightReasons() {
     return { ['data']: readPackageWeightReasons(this.deps.ports) };
+  }
+
+  @Get('package-issue-reasons')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  packageIssueReasons() {
+    return { ['data']: readPackageIssueReasons(this.deps.ports) };
   }
 
   private async run<TInput, TResult>(

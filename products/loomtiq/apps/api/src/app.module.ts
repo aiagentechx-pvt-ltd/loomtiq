@@ -27,6 +27,7 @@ import { InventoryModule } from '@loomtiq/inventory';
 import { LabellingModule, type PrinterSender } from '@loomtiq/labelling';
 import { WorkforceModule } from '@loomtiq/workforce';
 import { MasterDataModule } from '@loomtiq/master-data';
+import { ProductionModule } from '@loomtiq/production';
 import { PurchasingModule, supplierPortalRouteKeys, supplierRoleKeys } from '@loomtiq/purchasing';
 import { QualityModule } from '@loomtiq/quality';
 import { ShippingModule } from '@loomtiq/shipping';
@@ -306,6 +307,10 @@ export class AppModule implements NestModule {
           now: () => new Date(),
         }),
         QualityModule.register({ ...operations, ports: modulePorts.quality, businessDateOf }),
+        ProductionModule.register({
+          ...operations,
+          ports: { ...modulePorts.production, businessDateOf },
+        }),
         GateModule.register({ ...operations, ports: modulePorts.gate }),
         ShippingModule.register({
           ...operations,

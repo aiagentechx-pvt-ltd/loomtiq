@@ -1,7 +1,6 @@
 import {
   inventoryCommandErrors,
   trackingErrors,
-  type LifeSpan,
   type LotInput,
   type StockAttribute,
 } from '@loomtiq/contracts';
@@ -20,13 +19,24 @@ import {
   appendAttributeValues,
   type AttributeValueToAppend,
 } from '../infra/attribute-value-repository';
-import { findOrCreateLots, type LotToStore, type StoredLot } from '../infra/lot-repository';
+import { findOrCreateLots } from '../infra/lot-repository';
 import {
   findLifeRulesForItems,
   type LifeRules,
   type TrackingDimensions,
 } from '../infra/tracking-policy-repository';
-import { lotToStore, refuseDifferentFacts } from './inbound-lot-facts';
+import type { ReadToday } from './branch-today';
+import {
+  lotInflowOf,
+  lotsNamedBy,
+  lotToStore,
+  refuseDifferentFacts,
+  refuseMadeAfterToday,
+  requireStored,
+  shelfLifeOf,
+  type InboundLotLine,
+  type StoredLots,
+} from './inbound-lot-facts';
 import { refuseWith } from './line-support';
 
 const UNTRACKED: TrackingDimensions = {
@@ -37,12 +47,6 @@ const UNTRACKED: TrackingDimensions = {
 
 /** The command array a refusal names unless the posting says otherwise. */
 export const DEFAULT_LINES_FIELD = 'lines';
-
-/** A receipt, opening or produced line, as far as lot resolution needs to see it. */
-interface InboundLotLine {
-  readonly itemId: string;
-  readonly lot?: LotInput;
-}
 
 export interface MadeLot {
   readonly id: string;
@@ -67,7 +71,9 @@ export function lotIdOf(lotIds: readonly (string | null)[], index: number): stri
 interface LotSession {
   readonly tx: AppDatabase;
   readonly stamp: WriteStamp;
+  /** As the posting states it: the date of a receipt may lie after today at the branch. */
   readonly inflow: LotInflow;
+  readonly readToday: ReadToday;
   /** The command array the lines come from, for refusal fields; `lines` unless stated. */
   readonly linesField?: string;
 }
@@ -96,24 +102,36 @@ export async function resolveInboundLots(
   tracking: InboundTracking,
   lines: readonly InboundLotLine[],
 ): Promise<ResolvedInboundLots> {
+  const linesField = session.linesField ?? DEFAULT_LINES_FIELD;
+  const lots = lotsNamedBy(lines, linesField);
+  const lifeRules = await findLifeRulesForItems(
+    session.tx,
+    lots.map(({ itemId }) => itemId),
+  );
+  const inflow = await lotInflowOf(session.inflow, {
+    lots,
+    lifeRules,
+    readToday: session.readToday,
+  });
   const checks: LotChecks = {
     policies: tracking.policies,
     definitions: tracking.definitions.attributes,
-    lifeRules: await findLifeRulesForItems(session.tx, itemIdsWithLot(lines)),
-    inflow: session.inflow,
-    linesField: session.linesField ?? DEFAULT_LINES_FIELD,
+    lifeRules,
+    inflow,
+    linesField,
   };
   refuseInboundLotShape(lines, checks);
-  const stored = await findOrCreateLots(session.tx, session.stamp, lotsToStore(lines, checks));
+  const stored = await findOrCreateLots(
+    session.tx,
+    session.stamp,
+    lots.map((lot) => lotToStore(lot, { lifeRules, inflow })),
+  );
   refuseStoredLotFacts(lines, stored, checks);
+  await refuseMadeAfterToday(lines, { stored, linesField, readToday: session.readToday });
   refuseMissingRequiredAttributes(lines, stored, checks);
   const lotIds = lotIdsOf(lines, stored);
   await appendAttributeValues(session.tx, session.stamp, attributeRows(lines, lotIds, checks));
   return { lotIds, lotsMade: madeLots(stored) };
-}
-
-function itemIdsWithLot(lines: readonly InboundLotLine[]): string[] {
-  return lines.flatMap((line) => (line.lot === undefined ? [] : [line.itemId]));
 }
 
 export function policyOf(
@@ -200,38 +218,10 @@ function refuseBadAttributes(
   );
 }
 
-function shelfLifeOf(lifeRules: LotChecks['lifeRules'], itemId: string): LifeSpan | null {
-  return lifeRules.get(itemId)?.shelfLife ?? null;
-}
-
-function lotsToStore(
-  lines: readonly InboundLotLine[],
-  { lifeRules, inflow }: LotChecks,
-): LotToStore[] {
-  return lines.flatMap(({ itemId, lot }) => {
-    if (lot === undefined) {
-      return [];
-    }
-    return [lotToStore({ itemId, lot, shelfLife: shelfLifeOf(lifeRules, itemId), inflow })];
-  });
-}
-
-function requireStored(
-  stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
-  itemId: string,
-  code: string,
-): StoredLot {
-  const found = stored.get(itemId)?.get(code);
-  if (!found) {
-    throw new Error(`Lot ${code} for item ${itemId} was not returned.`);
-  }
-  return found;
-}
-
 /** Checked on the stored lot, so a line that joins a lot with an expiry date need not state one. */
 function refuseStoredLotFacts(
   lines: readonly InboundLotLine[],
-  stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
+  stored: StoredLots,
   { policies, lifeRules, inflow, linesField }: LotChecks,
 ): void {
   for (const [index, line] of lines.entries()) {
@@ -246,6 +236,7 @@ function refuseStoredLotFacts(
       expiryRequired,
       shelfLife: shelfLifeOf(lifeRules, line.itemId),
       inflow,
+      made: storedLot.made,
     });
     if (needsExpiry && storedLot.expiryDate === null) {
       refuseWith(trackingErrors.expiryRequired, `${field}.expiryDate`, line.lot.code);
@@ -255,7 +246,7 @@ function refuseStoredLotFacts(
 
 function refuseMissingRequiredAttributes(
   lines: readonly InboundLotLine[],
-  stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
+  stored: StoredLots,
   { definitions, linesField }: LotChecks,
 ): void {
   for (const [index, line] of lines.entries()) {
@@ -281,10 +272,7 @@ function refuseMissingRequiredAttributes(
 }
 
 /** Ids from the rows `findOrCreateLots` read or inserted, never from the command. */
-function lotIdsOf(
-  lines: readonly InboundLotLine[],
-  stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>,
-): (string | null)[] {
+function lotIdsOf(lines: readonly InboundLotLine[], stored: StoredLots): (string | null)[] {
   return lines.map((line) => {
     if (line.lot === undefined) {
       return null;
@@ -293,7 +281,7 @@ function lotIdsOf(
   });
 }
 
-function madeLots(stored: ReadonlyMap<string, ReadonlyMap<string, StoredLot>>): MadeLot[] {
+function madeLots(stored: StoredLots): MadeLot[] {
   const made: MadeLot[] = [];
   for (const byCode of stored.values()) {
     for (const lot of byCode.values()) {

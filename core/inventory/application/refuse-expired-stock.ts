@@ -3,6 +3,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { isExpired } from '../domain/lot-expiry';
 import { findLots } from '../infra/lot-repository';
 import { todayAfterDatedLot } from './branch-today';
+import { DEFAULT_LINES_FIELD } from './inbound-lots';
 import { refuseWith } from './line-support';
 import type { MoveLineDraft } from './move-stock';
 import type { InventoryPorts } from './ports';
@@ -54,13 +55,23 @@ export async function refuseExpiredStock(
   }
 }
 
-/** Moving stock onto a production place uses it, whether it is issued or transferred there. */
+/** An inbound line names no stock, so a refusal of expired stock names its lot's expiry date. */
+export function namedByLot<Draft>(drafts: readonly Draft[], linesField = DEFAULT_LINES_FIELD) {
+  return drafts.map((draft, index) => ({
+    field: `${linesField}.${index}.lot.expiryDate`,
+    draft,
+  }));
+}
+
+/** Putting stock onto a production place uses it, whether it is issued, transferred, opened or made there. */
 export async function refuseExpiredIntoProduction(
   session: { readonly tx: AppDatabase },
   context: UseContext,
   move: {
     readonly lookups: PostingLookups;
-    readonly drafts: readonly (RefusalName & { readonly draft: MoveLineDraft })[];
+    readonly drafts: readonly (RefusalName & {
+      readonly draft: Pick<MoveLineDraft, 'toDimensions'>;
+    })[];
   },
 ): Promise<void> {
   const used = move.drafts

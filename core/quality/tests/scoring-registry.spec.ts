@@ -56,6 +56,10 @@ describe('scoring registry', () => {
     expect(registerAgain).toThrow(/characteristic_limits/);
   });
 
+  it('#1757 a new registry already holds acceptance_count', () => {
+    expect(createScoringRegistry().get('acceptance_count').version).toBe(1);
+  });
+
   it('#943 TC2 names the key of a method that is not registered', () => {
     const registry = createScoringRegistry();
     registry.register(fakeMethod('method_a'));

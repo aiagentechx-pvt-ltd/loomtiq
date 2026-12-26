@@ -5,12 +5,14 @@ import {
   movementQuerySchema,
   movementSummarySchema,
   putAwayQueueQuerySchema,
+  type HandlingUnitView,
   type LedgerPage,
   type LedgerQuery,
   type MovementListQuery,
   type MovementPage,
   type MovementQuery,
   type MovementView,
+  type NearlyFullPlaces,
   type PickOrder,
   type PickOrderQuery,
   type PickOrderRow,
@@ -19,6 +21,8 @@ import {
   type PutAwayQueuePage,
   type PutAwayQueueQuery,
   type PutAwayQueueRow,
+  type ScanReference,
+  type ScanResult,
   type StockLine,
   type StockPage,
   type StockQuery,
@@ -32,10 +36,11 @@ import { inventorySample, type InventorySample } from './inventory-sample';
 
 function matches(line: StockLine, query: StockQuery): boolean {
   const search = query.search?.trim().toLowerCase() ?? '';
-  const searched =
-    search === '' ||
-    line.item.code.toLowerCase().includes(search) ||
-    line.item.name.toLowerCase().includes(search);
+  const { item, lot, handlingUnit } = line;
+  // A stock line does not name the units around its own, so only the server finds stock by an outer unit.
+  const searched = [item.code, item.name, lot?.code ?? '', handlingUnit?.code ?? ''].some((text) =>
+    text.toLowerCase().includes(search),
+  );
   return (
     searched &&
     (query.locationId === undefined || line.location.id === query.locationId) &&
@@ -95,6 +100,27 @@ function toPickOrderRow(line: StockLine): PickOrderRow {
   return { kind: 'unit', stockKeyId: null, handlingUnit: { id, code, typeKey }, ...facts };
 }
 
+/** What the code names on one stock line: its unit, its lot, its place. */
+function referencesOn(line: StockLine, code: string): ScanReference[] {
+  const { handlingUnit, lot, location, item } = line;
+  const unit: ScanReference[] =
+    handlingUnit?.code === code
+      ? [
+          {
+            kind: 'handling_unit',
+            handlingUnitId: handlingUnit.id,
+            code,
+            typeKey: handlingUnit.typeKey,
+          },
+        ]
+      : [];
+  const ownLot: ScanReference[] =
+    lot?.code === code ? [{ kind: 'lot', lotId: lot.id, item, code, originLotCode: null }] : [];
+  const place: ScanReference[] =
+    location.path === code ? [{ kind: 'location', locationId: location.id, path: code }] : [];
+  return [...unit, ...ownLot, ...place];
+}
+
 /** In-memory stock for the screen tests and for building screens before the backend exists. */
 export class MemoryInventoryReadApi implements InventoryReadApi {
   constructor(private readonly sample: InventorySample = inventorySample) {}
@@ -115,6 +141,25 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
   stockLine(stockKeyId: string): Promise<StockLine | null> {
     const found = this.sample.lines.find((line) => line.stockKeyId === stockKeyId);
     return Promise.resolve(found ?? null);
+  }
+
+  /** A sample unit holds its stock lines and no other unit. */
+  handlingUnit(handlingUnitId: string): Promise<HandlingUnitView | null> {
+    const contents = this.sample.lines.filter((line) => line.handlingUnit?.id === handlingUnitId);
+    const [first] = contents;
+    if (!first?.handlingUnit) return Promise.resolve(null);
+    const { id, code, typeKey, attributes } = first.handlingUnit;
+    return Promise.resolve({
+      id,
+      code,
+      typeKey,
+      parent: null,
+      location: first.location,
+      attributes,
+      children: [],
+      contents,
+      nestedContents: [],
+    });
   }
 
   /** The item's available sample lines in sample order, by a policy that sets no order to follow. */
@@ -181,5 +226,17 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
       rack.places.some((place) => place.id === locationId),
     );
     return Promise.resolve(found ?? { rack: null, places: [] });
+  }
+
+  /** The sample pack sets no percent, so no place is nearly full. */
+  nearlyFullPlaces(): Promise<NearlyFullPlaces> {
+    return Promise.resolve({ nearlyFullPercent: null, placeCount: 0, places: [] });
+  }
+
+  /** Finds a unit or lot by its code and a place by its path. The sample holds no GTIN, so an item is never found. */
+  scan(scanned: string): Promise<ScanResult | null> {
+    const found = this.sample.lines.flatMap((line) => referencesOn(line, scanned));
+    const byIdentity = new Map(found.map((reference) => [JSON.stringify(reference), reference]));
+    return Promise.resolve({ scanned, gs1Elements: null, references: [...byIdentity.values()] });
   }
 }

@@ -216,6 +216,13 @@ describe('inventory routes check their own action', () => {
     expect(byKey.get('inventory.ship.save')?.group).toBe('transaction');
   });
 
+  it('#1764 holding and releasing whole units requires the status change permission', () => {
+    expect(requiredKey(HandlingUnitController.prototype, 'changeUnitStatus')).toBe(
+      'inventory.status-change.save',
+    );
+    expect(byKey.get('inventory.status-change.save')?.group).toBe('transaction');
+  });
+
   it("INV-M2-T22 TC4 binds inventory's WriteErrorFilter on the handling-unit controller", () => {
     // Without it nothing maps the refusal, and the client gets a 500.
     const filters: unknown[] =
@@ -234,6 +241,7 @@ describe('inventory routes check their own action', () => {
     ['placeZones', 'inventory.place-rule.view', 'transaction'],
     ['savePlaceRule', 'inventory.place-rule.save', 'transaction'],
     ['putAwaySuggestions', 'inventory.stock.view', 'report'],
+    ['holdReasons', 'inventory.stock.view', 'report'],
     ['nearlyFullPlaces', 'inventory.stock.view', 'report'],
   ] as const)('#931 TC1 %s requires %s, a %s permission', (method, key, group) => {
     expect(requiredKey(InventoryController.prototype, method)).toBe(key);
@@ -247,6 +255,18 @@ describe('inventory routes check their own action', () => {
     expect(routeFiles).toContain('movement.controller.ts');
     for (const file of routeFiles) {
       expect(readFileSync(join(apiFolder, file), 'utf8')).not.toContain('readDocumentMovements');
+    }
+  });
+
+  it('#1936 TC1 gives no route to the movements of a document in full', () => {
+    const apiFolder = join(__dirname, '../api');
+    const routeFiles = readdirSync(apiFolder).filter((file) => file.endsWith('.controller.ts'));
+
+    expect(routeFiles).toContain('movement.controller.ts');
+    for (const file of routeFiles) {
+      expect(readFileSync(join(apiFolder, file), 'utf8')).not.toContain(
+        'describeDocumentMovements',
+      );
     }
   });
 });

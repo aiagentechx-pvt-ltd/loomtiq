@@ -39,6 +39,7 @@ export {
   checkTolerance,
   differenceNeedsDiscrepancy,
   moduleName,
+  packageIssueReasonsPackSchema,
   packageWeightPackSchema,
   postgresSchema,
   purchasingPackTopics,
@@ -50,6 +51,7 @@ export {
   type PackageWeightRules,
   type ToleranceCheck,
   type WeightTolerance,
+  type WordedReason,
 } from './domain';
 export {
   expectedReceiptCancel,
@@ -68,9 +70,11 @@ export {
 } from './domain/permissions';
 export { supplierPortalRouteKeys, supplierRoleKeys } from './domain/supplier-portal-keys';
 export { purchasing } from './infra';
+export { flagPackageIssueCommand } from './application/flag-package-issue';
 export { recordPackageWeightCommand } from './application/package-weighing';
 export { recordReceivedUnitCommand } from './application/received-unit-record';
 export { closePalletCommand } from './application/pallet-close';
+export { readPackageIssueReasons } from './application/read-package-issue-reasons';
 export { readPackageWeightReasons } from './application/read-package-weight-reasons';
 export { readReceivedPackages } from './application/read-received-packages';
 export { readReceivedUnits } from './application/read-received-units';
