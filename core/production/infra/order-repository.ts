@@ -130,6 +130,15 @@ export function orderOutputsOf(tx: AppDatabase, orderId: string): Promise<OrderO
     .orderBy(asc(productionOrderOutput.outputNumber));
 }
 
+/** Every line of the order, those beyond the recipe too, in the order of their numbers. */
+export function orderLinesOf(tx: AppDatabase, orderId: string): Promise<OrderLineRow[]> {
+  return tx
+    .select()
+    .from(productionOrderLine)
+    .where(eq(productionOrderLine.orderId, orderId))
+    .orderBy(asc(productionOrderLine.lineNumber));
+}
+
 /** The packed outputs of a draft, which has no others. */
 export function packedOutputsOf(tx: AppDatabase, orderId: string): Promise<OrderOutputRow[]> {
   return tx
@@ -283,10 +292,10 @@ export async function releaseDraftOrder(
   return { dropped, outputs, lines };
 }
 
-type StatusEventRow = typeof productionOrderStatusEvent.$inferInsert;
+type NewStatusEvent = typeof productionOrderStatusEvent.$inferInsert;
 
 /** Where an order goes, and what its event says about it. */
-type OrderMove = Pick<StatusEventRow, 'reasonCode' | 'movementId'> & {
+type OrderMove = Pick<NewStatusEvent, 'reasonCode' | 'movementId' | 'finalFigures'> & {
   readonly toStatus: (typeof productionOrderStatuses)[number];
   readonly reason: (typeof productionOrderEventReasons)[number];
   readonly createdByName: string;

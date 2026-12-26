@@ -2,8 +2,6 @@ import { permissionKey } from '@loomtiq/auth';
 import {
   dispenseCommandSchema,
   dispenseResultSchema,
-  productionFloorErrors,
-  shelfLifeErrors,
   type DispenseCommand,
   type DispenseResult,
 } from '@loomtiq/contracts';
@@ -11,20 +9,24 @@ import type { Quantity } from '@loomtiq/quantity';
 import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
 import { judgeDispensing, totalWith } from '../domain';
 import { dispensingSave } from '../domain/permissions';
-import { insertDispensing } from '../infra/dispensing-repository';
+import { insertDispensings } from '../infra/dispensing-repository';
 import type { OrderLineRow, OrderRow } from '../infra/order-repository';
 import { documentOf, holdOrder, holdOrderWithRequest } from './held-order';
-import { baseQuantityFor, LINE_FIELD, openLineOf, requireOrderIdOfLine } from './held-line';
+import {
+  baseQuantityFor,
+  LINE_FIELD,
+  QUANTITY_FIELD,
+  STOCK_FIELD,
+  openLineOf,
+  requireOrderIdOfLine,
+} from './held-line';
 import { issueForDispensing, type StockToIssue } from './issue-for-dispensing';
-import { judgedLineOf } from './judged-line';
+import { judgedLineOf, refusedFieldOf } from './judged-line';
 import { auditedDispensing } from './order-audit';
 import type { ProductionPorts, StockRecord } from './ports';
-import { ProductionRefusal, requirePort, type ProductionError } from './refusal';
+import { ProductionRefusal, requirePort } from './refusal';
 import { stockForLine } from './stock-for-line';
 import { startOrder } from './start-order';
-
-const STOCK_FIELD = 'stockKeyId';
-const QUANTITY_FIELD = 'quantity';
 
 interface DispenseOptions {
   readonly branchId: string;
@@ -46,14 +48,6 @@ async function takeLineToDispense(
   return { order, request, ...(await openLineOf(tx, order, input.orderLineId)) };
 }
 
-function fieldOf(refusal: ProductionError): string {
-  const { stockHeld, aboveUpperLimit } = productionFloorErrors;
-  if (refusal === stockHeld || refusal === shelfLifeErrors.stockExpired) {
-    return STOCK_FIELD;
-  }
-  return refusal === aboveUpperLimit ? QUANTITY_FIELD : LINE_FIELD;
-}
-
 /** Judged on the total of the line before anything is posted. Gives that total. */
 async function judgeTotal(
   { tx, stamp }: DispenseSession,
@@ -64,7 +58,7 @@ async function judgeTotal(
   const line = await judgedLineOf(tx, taken.line, ports);
   const refused = judgeDispensing({ line, stock, quantity, dispensedById: stamp.actorId, today });
   if (refused !== null) {
-    throw new ProductionRefusal(refused.refusal, fieldOf(refused.refusal), refused.detail);
+    throw new ProductionRefusal(refused.refusal, refusedFieldOf(refused.refusal), refused.detail);
   }
   return totalWith(line.dispensed, quantity);
 }
@@ -139,15 +133,17 @@ export function dispenseCommand(
       const dispensed = await judgeTotal(session, options, { line, stock, quantity });
       const taken = { order, request, line, stock, quantity };
       const posted = await issueAndConsume(session, options, taken);
-      const row = await insertDispensing(tx, line, {
-        stockKeyId: posted.stockKeyId,
-        lotId: stock.lotId,
-        quantityValue: quantity.value,
-        quantityUnit: quantity.unit,
-        movementId: posted.consumedBy,
-        createdByName: actor.label,
-        stamp,
-      });
+      const rows = await insertDispensings(tx, stamp, [
+        {
+          line,
+          stockKeyId: posted.stockKeyId,
+          lotId: stock.lotId,
+          quantityValue: quantity.value,
+          quantityUnit: quantity.unit,
+          movementId: posted.consumedBy,
+          createdByName: actor.label,
+        },
+      ]);
       const start = {
         statusAfter,
         reason: 'first_dispensing',
@@ -162,7 +158,10 @@ export function dispenseCommand(
           movementIds: posted.movementIds,
           dispensed,
         },
-        auditedRows: [auditedDispensing(row), ...(await startOrder(session, posted.order, start))],
+        auditedRows: [
+          ...rows.map(auditedDispensing),
+          ...(await startOrder(session, posted.order, start)),
+        ],
       };
     },
   };
