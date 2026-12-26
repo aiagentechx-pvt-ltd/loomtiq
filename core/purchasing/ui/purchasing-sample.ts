@@ -1,5 +1,6 @@
 import {
   inboundStages,
+  type GateStopSummary,
   type InboundBoardRow,
   type OpenOrderLine,
   type PurchaseOrderRow,
@@ -12,7 +13,7 @@ const SAMPLE_ROW_COUNT = 75;
 /** The highest ER number on the sample board; a receipt submitted in memory is numbered after it. */
 export const LAST_SAMPLE_RECEIPT_NUMBER = SAMPLE_ROW_COUNT;
 
-const idKind = { expectedReceipt: 1, goodsReceipt: 2, supplier: 3 } as const;
+const idKind = { expectedReceipt: 1, goodsReceipt: 2, supplier: 3, gateStop: 31 } as const;
 
 function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
@@ -93,6 +94,7 @@ function inboundRow(index: number): InboundBoardRow {
     discrepancyCount: stage === 'expected' ? 0 : index % 3,
     isLate: stage === 'expected' && expectedArrivalDate < purchasingSampleBusinessDate,
     stage,
+    gateStop: null,
   };
 }
 
@@ -101,6 +103,32 @@ export const purchasingSample: readonly InboundBoardRow[] = Array.from(
   { length: SAMPLE_ROW_COUNT },
   (_, index) => inboundRow(index + 1),
 );
+
+/** A vehicle held at the gate, and one that was turned away. */
+export const gateStopSamples: readonly GateStopSummary[] = [
+  {
+    gateStopId: sampleId(idKind.gateStop, 1),
+    status: 'held',
+    reasonCode: 'papers_missing',
+    reasonLabel: 'Papers missing',
+    stoppedAt: '2026-12-08T09:40:00.000Z',
+    decidedAt: null,
+  },
+  {
+    gateStopId: sampleId(idKind.gateStop, 2),
+    status: 'turned_away',
+    reasonCode: 'seal_broken',
+    reasonLabel: 'Seal broken',
+    stoppedAt: '2026-12-08T09:00:00.000Z',
+    decidedAt: '2026-12-08T09:40:00.000Z',
+  },
+];
+
+/** Three deliveries on their way: one vehicle held at the gate, one turned away, one not stopped. */
+export const stoppedAtGateSample: readonly InboundBoardRow[] = purchasingSample
+  .filter((row) => row.stage === 'expected' && row.vehicleRef !== null && row.arrivedAt === null)
+  .slice(0, gateStopSamples.length + 1)
+  .map((row, index) => ({ ...row, gateStop: gateStopSamples[index] ?? null }));
 
 const poStatuses = ['draft', 'confirmed', 'cancelled', 'closed'] as const;
 const poProgress = ['not_received', 'partly_received', 'fully_received'] as const;

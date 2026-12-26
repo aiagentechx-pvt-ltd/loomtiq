@@ -1,7 +1,8 @@
-import type { InboundBoardRow } from '@loomtiq/contracts';
+import type { GateStopSummary, InboundBoardRow } from '@loomtiq/contracts';
 import { formatPlainDate, StatusChip, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { packageCountsText } from './package-counts';
+import { StageChip } from './stage-chip';
 
 /** A smaller line under the main value of a cell, shown only when there is something to say. */
 function SecondLine({ text }: { text: string | null }) {
@@ -94,6 +95,36 @@ function arrivalText(
     return textOrDash(null);
   }
   return t('purchasing.row.eta', { date: formatPlainDate(row.expectedArrivalDate) });
+}
+
+/** The stage, with the newest stop of its vehicle at the gate under it. */
+export function StageCell({ row }: { row: InboundBoardRow }) {
+  return (
+    <>
+      <StageChip stage={row.stage} discrepancyCount={row.discrepancyCount} />
+      {row.gateStop ? <GateStopChip stop={row.gateStop} /> : null}
+    </>
+  );
+}
+
+/** Why the vehicle did not come in, and when. A vehicle that was let in has nothing to explain. */
+function GateStopChip({ stop }: { stop: GateStopSummary }) {
+  const t = useMessages();
+  const { formatDateTime } = useBranchClock();
+  if (stop.status === 'let_in') {
+    return null;
+  }
+  const isHeld = stop.status === 'held';
+  return (
+    <div>
+      <StatusChip tone={isHeld ? 'warning' : 'error'}>
+        {t(isHeld ? 'purchasing.inbound.gateStop.held' : 'purchasing.inbound.gateStop.turnedAway', {
+          reason: stop.reasonLabel ?? stop.reasonCode,
+          dateTime: formatDateTime(stop.decidedAt ?? stop.stoppedAt),
+        })}
+      </StatusChip>
+    </div>
+  );
 }
 
 /** The columns the board shows before their data exists, each with the one reason it is empty. */

@@ -2858,6 +2858,8 @@ export const en = {
   'purchasing.column.stage': 'Stage',
   'purchasing.column.inspection': 'Inspection',
   'purchasing.column.connectedSystem': 'Connected system',
+  'purchasing.inbound.gateStop.held': 'Held at the gate: {reason}, {dateTime}',
+  'purchasing.inbound.gateStop.turnedAway': 'Turned away: {reason}, {dateTime}',
   'purchasing.row.unnumbered': 'Not numbered yet',
   'purchasing.row.packageCount': '{count} {type}',
   'purchasing.row.arrived': 'Arrived {dateTime}',

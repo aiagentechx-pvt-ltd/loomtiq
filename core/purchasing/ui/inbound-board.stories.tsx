@@ -5,6 +5,7 @@ import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { receivingSamplePeople } from './purchasing-receiving-sample';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 import { InboundBoard } from './inbound-board';
+import { stoppedAtGateSample } from './purchasing-sample';
 
 /** The board read fails; the summary tiles still answer. */
 class FailedBoardApi extends MemoryPurchasingReadApi {
@@ -37,6 +38,11 @@ type Story = StoryObj<typeof meta>;
 
 /** Seventy-five sample deliveries: the summary tiles, the Active tab and Load more. */
 export const Ready: Story = {};
+
+/** The stage cell says that a vehicle is held at the gate or was turned away, why and when. */
+export const StoppedAtTheGate: Story = {
+  args: { api: new MemoryPurchasingReadApi(stoppedAtGateSample) },
+};
 
 /** Nothing is expected yet. */
 export const Empty: Story = {
