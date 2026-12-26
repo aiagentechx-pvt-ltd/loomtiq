@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { code, commandEnvelope, commandId } from './inventory-commands';
 import { quantitySchema } from './inventory-read';
 import { inspectionRequestStates, qualityMessages } from './quality-request';
+import { samplingPlanSchema, samplingTableSchema } from './quality-sampling';
 
 export const inspectionPaths = {
   setup: '/v1/quality/inspection-setup',
@@ -33,6 +34,10 @@ export const inspectionErrors = {
   limitsDoNotFit: {
     code: 'standard_limits_do_not_fit',
     message: 'The limits set for this standard do not fit it. Correct them before starting.',
+  },
+  standardFixedByRound: {
+    code: 'standard_fixed_by_round',
+    message: 'A further inspection uses the standard of the one before it.',
   },
 } as const;
 
@@ -66,6 +71,10 @@ export const inspectionStandardSchema = z.object({
   characteristics: z.array(standardCharacteristicSchema).min(1),
   measures: z.array(standardMeasureSchema),
   scoringMethodKey: code,
+  /** How the sample is picked. Null: the inspector picks at least `minimumUnits`. Null from an older server. */
+  sampling: samplingPlanSchema.nullable().default(null),
+  /** The table the plan names; null unless its method is acceptance_table. */
+  samplingTable: samplingTableSchema.nullable().default(null),
 });
 
 export const severityClassSchema = z.object({ code, label, hint: z.string().nullable() });
@@ -82,6 +91,8 @@ export const inspectionSetupSchema = z.object({
   severityClasses: z.array(severityClassSchema),
   zones: z.array(inspectionZoneSchema),
   defects: z.array(catalogueDefectSchema),
+  /** Why a unit may be taken out of the sample. Empty: no unit can be, or an older server. */
+  unitRemovalReasons: z.array(z.object({ code, label })).default([]),
 });
 
 export const startInspectionSchema = z.object({

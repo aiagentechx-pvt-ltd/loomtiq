@@ -45,6 +45,7 @@ describe('the limit of a stored result', () => {
     const lotResult = {
       ...storedScore('average_points_per_area', '20.000000'),
       unitsInspected: 1,
+      rounds: 1,
     };
     render(
       <UiKitProvider timeZone="UTC" colorScheme="light">

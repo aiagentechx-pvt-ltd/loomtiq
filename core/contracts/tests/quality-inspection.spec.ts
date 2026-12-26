@@ -1,5 +1,6 @@
 import {
   inspectionPaths,
+  inspectionSetupSchema,
   inspectionStandardSchema,
   startInspectionSchema,
 } from '../src/quality-inspection';
@@ -48,6 +49,17 @@ describe('inspection standard', () => {
   ])('FPI-03 TC1 refuses a standard with %s at its field', (_name, change, path) => {
     const result = inspectionStandardSchema.safeParse({ ...standard, ...change });
     expect(issuePaths(result)).toContain(path);
+  });
+});
+
+describe('a read from an older server', () => {
+  it('#2040 TC4 has no sampling plan and no removal reasons', () => {
+    const setup = { standards: [standard], severityClasses: [], zones: [], defects: [] };
+    expect(inspectionSetupSchema.parse(setup)).toEqual({
+      ...setup,
+      standards: [{ ...standard, sampling: null, samplingTable: null }],
+      unitRemovalReasons: [],
+    });
   });
 });
 

@@ -23,8 +23,16 @@ function runOf(units: { stockKeyId: string | null; failed: boolean }[]): Inspect
       score: unit.failed ? { ...score, measures: [] } : null,
       scoreIsLive: false,
       missingCharacteristics: [],
+      earlierResult: null,
+      lotCode: null,
+      sampleOrigin: null,
+      removal: null,
+      piecesChecked: null,
     })),
     lotResult: null,
+    round: 1,
+    furtherUnits: null,
+    sample: null,
   };
 }
 

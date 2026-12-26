@@ -148,6 +148,7 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
         version: 1,
         state: 'posted',
         movementId: newCommandId(),
+        followUpRequestId: null,
       },
     };
   }
