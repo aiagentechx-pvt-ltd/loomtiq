@@ -516,15 +516,15 @@ describe('which lot the pieces join', () => {
     expect(await contentOf(wired.storeId)).toEqual(before);
   });
 
-  it('#1989 TC1 refuses it also when the receipt made the lot after the first look', async () => {
+  it('#1989 TC1 refuses pieces whose lot a goods receipt made while the report was checked', async () => {
     const stockKeyId = await makeBulk();
     await receivePieces(receipt);
-    const looks: number[] = [];
+    let lookups = 0;
     const late: ProductionPorts = {
       ...wired.ports,
       lookupLots: async (tx, lots) => {
-        looks.push(lots.length);
-        return looks.length === 1 ? [] : wired.ports.lookupLots(tx, lots);
+        lookups += 1;
+        return lookups === 1 ? [] : wired.ports.lookupLots(tx, lots);
       },
     };
     expect(await refusalOf(report(reportOf([packed(stockKeyId)]), late))).toMatchObject({
@@ -599,6 +599,7 @@ describe('storing the materials of a packing', () => {
       await counted.reportOutput(requestBy(colleague(), PACKER_KEYS), body);
       return counting.statements();
     };
+    // The first report also starts the order and makes the lot of the pieces, so it is not compared.
     await statementsFor([material]);
     const forTwo = await statementsFor([material, material]);
     expect(await statementsFor([material, material, material])).toBe(forTwo);

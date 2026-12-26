@@ -99,8 +99,9 @@ function bulkOf(
 }
 
 /**
- * Refuses bulk that lies at the production place of another order, which may be filling from it.
- * A store or a quality place is fine: released bulk stays where it was inspected.
+ * Refuses bulk that lies at any other production place, because another order may be filling from it.
+ * Whether one is, is not looked up. A store or a quality place is fine: released bulk stays where it
+ * was inspected.
  */
 async function assertNotAtAnotherLine(
   { tx, ports, order }: PackingContext,

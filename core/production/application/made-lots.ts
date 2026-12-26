@@ -63,7 +63,8 @@ export function requireOwnLots(
 /**
  * Refuses a lot of pieces that production did not make. Pieces have the code of their bulk lot, so
  * any order that packs that lot adds to one lot of pieces (ADR-0039 D6). A receipt or an opening
- * balance with the same code is another lot, of pieces that were not filled from this bulk.
+ * balance with the same code is another lot, of pieces that were not filled from this bulk. Which
+ * bulk the other order packed is not looked up.
  */
 export async function requireLotsOfProduction(
   reading: LotReading,

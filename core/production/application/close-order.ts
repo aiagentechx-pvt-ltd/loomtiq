@@ -21,13 +21,13 @@ interface CloseOrderOptions {
   readonly ports: ProductionPorts;
 }
 
-/** A correction after the completion can take back all the main output. Its figures would then say that nothing was made. */
-function assertHasOutput(posted: PostedOrder): void {
+/** A correction after the completion can take back all the main output. The order would then be closed on a yield of zero. */
+function assertMainOutputLeft(posted: PostedOrder): void {
   const { main, isReported } = mainOutputOf(posted);
   if (!isReported) {
     refuseField(
       ORDER_FIELD,
-      `This order has no output: all that was reported of its main output (${itemText(main)}) was reversed.`,
+      `This order has no output left: all that was reported of its main output (${itemText(main)}) was reversed.`,
     );
   }
 }
@@ -55,7 +55,7 @@ export function closeOrderCommand(
         outputs: await orderOutputsOf(tx, order.id),
         movements: await movementsOfOrder(tx, ports, order),
       };
-      assertHasOutput(posted);
+      assertMainOutputLeft(posted);
       const finalFigures = await figuresOf(tx, ports, posted);
       const auditedRow = await endOrder(session, order, { toStatus, finalFigures });
       return {

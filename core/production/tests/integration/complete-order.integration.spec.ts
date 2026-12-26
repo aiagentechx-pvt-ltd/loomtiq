@@ -298,7 +298,7 @@ describe('closing an order', () => {
     });
     const before = await storedEvents();
     expect(await refusalOf(close(nextStep(orderId, 5)))).toMatchObject({
-      fields: [{ field: 'orderId', message: expect.stringContaining('has no output') }],
+      fields: [{ field: 'orderId', message: expect.stringContaining('has no output left') }],
     });
     expect(await storedEvents()).toEqual(before);
     expect(await statusNow()).toEqual(['completed']);
