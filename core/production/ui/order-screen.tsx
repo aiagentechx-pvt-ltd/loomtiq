@@ -7,6 +7,7 @@ import {
   quantityText,
   SectionCard,
   Stack,
+  textOrDash,
   type ActionGrant,
 } from '@loomtiq/ui/form';
 import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
@@ -18,7 +19,10 @@ import type { ProductionApi } from './production-api';
 import { mayDo, mayDraftOrder } from './production-permission';
 import { RecordReadState } from './record-read-state';
 import { ReleaseOrderDialog } from './release-order-dialog';
+import { StatusHistory } from './status-history';
 import { useRead } from './use-read';
+import { VarianceTable } from './variance-table';
+import { OutputTable, PackingUseTable } from './yield-tables';
 
 export interface OrderScreenProps {
   api: ProductionApi;
@@ -60,6 +64,11 @@ function OrderFacts({ order }: { order: ProductionOrder }) {
             key: 'recipeVersion',
             label: t('production.order.recipeVersion'),
             value: t('production.recipe.version', { number: order.recipeVersion.versionNumber }),
+          },
+          {
+            key: 'materialRequest',
+            label: t('production.order.materialRequest'),
+            value: textOrDash(order.materialRequest?.number),
           },
         ]}
       />
@@ -104,6 +113,26 @@ function DraftActions({ api, grants, order, onEdit, onChanged }: DraftActionsPro
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The preview of a draft, or what was dispensed and reported since the release. Then the history.
+ * An order cancelled as a draft has only its history: nothing will be made from its preview.
+ */
+function OrderParts({ order }: { order: ProductionOrder }) {
+  return (
+    <>
+      {order.status === 'draft' ? <OrderPreview order={order} /> : null}
+      {order.number === null ? null : (
+        <>
+          <VarianceTable order={order} />
+          <OutputTable outputs={order.outputs} />
+          {order.packingUse.length === 0 ? null : <PackingUseTable uses={order.packingUse} />}
+        </>
+      )}
+      <StatusHistory history={order.history} />
+    </>
   );
 }
 
@@ -172,14 +201,14 @@ function OrderPage(props: OrderScreenProps) {
             />
           ) : null}
           <OrderFacts order={order} />
-          {order.status === 'draft' ? <OrderPreview order={order} /> : null}
+          <OrderParts order={order} />
         </Stack>
       )}
     </PageFrame>
   );
 }
 
-/** One production order: a draft with the preview of its materials. */
+/** One production order: a draft with its preview, or what was dispensed and reported so far. */
 export function OrderScreen(props: OrderScreenProps) {
   if (!mayDo(props.grants, 'production.order.view')) {
     return <AccessDenied code="AUTH-005" />;

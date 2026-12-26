@@ -53,6 +53,26 @@ const liquidLine: OrderLine = {
   upperLimit: kilograms('84.166'),
 };
 
+const mainOutput: ProductionOrder['outputs'][number] = {
+  outputNo: 1,
+  role: 'main',
+  item: mixItem,
+  variant: null,
+  expected: kilograms('242.5'),
+  reported: kilograms('0'),
+  yield: { value: '0', unit: 'P1' },
+};
+
+const packedOutput: ProductionOrder['outputs'][number] = {
+  outputNo: 2,
+  role: 'packed',
+  item: kitItem,
+  variant: null,
+  expected: { value: '40', unit: 'H87' },
+  reported: { value: '0', unit: 'H87' },
+  yield: { value: '0', unit: 'P1' },
+};
+
 const draftOrder: ProductionOrder = {
   orderId: productionOrderSampleIds.draft,
   number: null,
@@ -71,26 +91,7 @@ const draftOrder: ProductionOrder = {
   materialRequest: null,
   lines: [powderLine, liquidLine],
   residue: { quantity: kilograms('-0.00033333333333'), lineNo: 1 },
-  outputs: [
-    {
-      outputNo: 1,
-      role: 'main',
-      item: mixItem,
-      variant: null,
-      expected: kilograms('242.5'),
-      reported: kilograms('0'),
-      yield: null,
-    },
-    {
-      outputNo: 2,
-      role: 'packed',
-      item: kitItem,
-      variant: null,
-      expected: { value: '40', unit: 'H87' },
-      reported: { value: '0', unit: 'H87' },
-      yield: null,
-    },
-  ],
+  outputs: [mainOutput, packedOutput],
   packingUse: [],
   postings: [],
   history: [
@@ -153,7 +154,66 @@ const inProgressOrder: ProductionOrder = {
       dispensed: kilograms('161.2'),
       finished: { by: operator, at: '2026-12-22T07:00:00.000Z' },
     },
-    { ...liquidLine, lineId: sampleId('f4'), dispensed: kilograms('40') },
+    {
+      ...liquidLine,
+      lineId: sampleId('f4'),
+      deviations: [
+        {
+          side: 'upper',
+          reason: 'The next batch needs the rest.',
+          by: supervisor,
+          at: '2026-12-22T09:00:00.000Z',
+        },
+      ],
+      dispensed: kilograms('84.5'),
+    },
+    {
+      ...powderLine,
+      lineId: sampleId('f5'),
+      lineNo: 3,
+      stage: null,
+      extraReasonCode: 'quality_correction',
+      exact: kilograms('2'),
+      rounded: kilograms('2'),
+      lowerLimit: kilograms('0'),
+      upperLimit: kilograms('2'),
+      dispensed: kilograms('1'),
+    },
+    {
+      ...powderLine,
+      lineId: sampleId('f6'),
+      lineNo: 4,
+      packedOutputNo: packedOutput.outputNo,
+      item: mixItem,
+      stage: null,
+      exact: kilograms('170'),
+      rounded: kilograms('170'),
+      lowerLimit: kilograms('170'),
+      upperLimit: kilograms('170'),
+    },
+  ],
+  outputs: [
+    {
+      ...mainOutput,
+      reported: kilograms('240'),
+      yield: { value: '98.969072', unit: 'P1' },
+    },
+    { ...packedOutput, reported: { value: '38', unit: 'H87' }, yield: { value: '95', unit: 'P1' } },
+  ],
+  packingUse: [
+    {
+      kind: 'compared',
+      bulkLot: { id: sampleId('8a'), code: 'MIX-L-0007' },
+      expected: kilograms('161.5'),
+      consumed: kilograms('163'),
+      loss: kilograms('1.5'),
+    },
+    {
+      kind: 'not_comparable',
+      bulkLot: { id: sampleId('8b'), code: 'MIX-L-0008' },
+      consumed: kilograms('12'),
+      attributeKey: 'solid_share',
+    },
   ],
   history: [
     ...releasedOrder.history,
@@ -165,6 +225,15 @@ const inProgressOrder: ProductionOrder = {
       reason: 'first_dispensing',
       reasonCode: null,
       movementId: sampleId('9a'),
+    },
+    {
+      by: supervisor,
+      at: '2026-12-22T08:00:00.000Z',
+      from: 'in_progress',
+      to: 'in_progress',
+      reason: 'posting_reversed',
+      reasonCode: 'wrong_quantity',
+      movementId: sampleId('9b'),
     },
   ],
 };

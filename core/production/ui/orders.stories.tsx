@@ -58,3 +58,17 @@ export const Draft: Story = {
     />
   ),
 };
+
+/** What was dispensed and reported so far, with a deviation, an extra line and a loss. */
+export const InProgress: Story = {
+  render: () => (
+    <OrderScreen
+      api={api}
+      grants={grants}
+      writing={writing}
+      orderId={productionOrderSampleIds.inProgress}
+      listHref="/production/orders"
+      onCrumb={() => undefined}
+    />
+  ),
+};
