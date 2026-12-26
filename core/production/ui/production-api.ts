@@ -1,15 +1,23 @@
 import type {
+  AcceptDeviationCommand,
+  CancelProductionOrderCommand,
+  CloseProductionOrderCommand,
+  CompleteProductionOrderCommand,
+  OrderLineResult,
   ProductionOrder,
   ProductionOrderListQuery,
   ProductionOrderPage,
+  ProductionOrderStatusResult,
   PublishRecipeVersionCommand,
   Recipe,
   RecipeListQuery,
   RecipePage,
   RecipeVersionStatusResult,
-  RetireRecipeVersionCommand,
   ReleaseProductionOrderCommand,
   ReleaseProductionOrderResult,
+  RetireRecipeVersionCommand,
+  ReverseOrderPostingCommand,
+  ReverseOrderPostingResult,
   SaveProductionOrderCommand,
   SaveProductionOrderResult,
   SaveRecipeVersionCommand,
@@ -44,4 +52,17 @@ export interface ProductionApi {
   releaseOrder(
     command: ReleaseProductionOrderCommand,
   ): Promise<ProductionWriteResult<ReleaseProductionOrderResult>>;
+  completeOrder(
+    command: CompleteProductionOrderCommand,
+  ): Promise<ProductionWriteResult<ProductionOrderStatusResult>>;
+  closeOrder(
+    command: CloseProductionOrderCommand,
+  ): Promise<ProductionWriteResult<ProductionOrderStatusResult>>;
+  cancelOrder(
+    command: CancelProductionOrderCommand,
+  ): Promise<ProductionWriteResult<ProductionOrderStatusResult>>;
+  acceptDeviation(command: AcceptDeviationCommand): Promise<ProductionWriteResult<OrderLineResult>>;
+  reversePosting(
+    command: ReverseOrderPostingCommand,
+  ): Promise<ProductionWriteResult<ReverseOrderPostingResult>>;
 }

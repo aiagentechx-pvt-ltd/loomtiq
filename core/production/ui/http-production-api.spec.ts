@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { recipePaths } from '@loomtiq/contracts';
+import { productionFloorPaths, productionOrderPaths, recipePaths } from '@loomtiq/contracts';
 import { WriteErrorCode } from '@loomtiq/write/envelope';
 import { httpProductionApi } from './http-production-api';
 import { MemoryProductionApi } from './memory-production-api';
@@ -16,6 +16,14 @@ const change = {
   recipeVersionId: '0199c1a0-5b20-7abc-8def-0000000000e2',
   expectedVersion: 1,
 };
+
+const orderChange = {
+  commandId: change.commandId,
+  orderId: '0199c1a0-5b20-7abc-8def-0000000000e3',
+  expectedVersion: 1,
+};
+
+const refusal = { code: 'order_step_not_allowed', message: 'x' };
 
 describe('http production api', () => {
   it('#1519 TC1 reads the recipes with only the filters that are set', async () => {
@@ -68,6 +76,39 @@ describe('http production api', () => {
     const [path, init] = fetchImpl.mock.calls[0] ?? [];
     expect(path).toBe(recipePaths.publishVersion);
     expect(init).toMatchObject({ method: 'POST', body: JSON.stringify(change) });
+  });
+
+  it.each([
+    ['completeOrder', productionOrderPaths.complete],
+    ['closeOrder', productionOrderPaths.close],
+    ['cancelOrder', productionOrderPaths.cancel],
+    ['acceptDeviation', productionFloorPaths.acceptDeviation],
+    ['reversePosting', productionFloorPaths.reversePosting],
+  ] as const)('#1523 TC5 sends the command of %s to %s', async (command, path) => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply(refusal, 409));
+    const api = httpProductionApi(fetchImpl);
+    const send: Record<typeof command, () => Promise<unknown>> = {
+      completeOrder: () => api.completeOrder(orderChange),
+      closeOrder: () => api.closeOrder(orderChange),
+      cancelOrder: () => api.cancelOrder({ ...orderChange, reasonCode: 'no_longer_needed' }),
+      acceptDeviation: () =>
+        api.acceptDeviation({
+          commandId: change.commandId,
+          orderLineId: orderChange.orderId,
+          limit: { side: 'upper', quantity: { value: '2', unit: 'KGM' } },
+          reason: 'A wet batch',
+        }),
+      reversePosting: () =>
+        api.reversePosting({
+          commandId: change.commandId,
+          businessDate: '2026-12-22',
+          orderId: orderChange.orderId,
+          movementId: orderChange.orderId,
+          reasonCode: 'entered_twice',
+        }),
+    };
+    await send[command]();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(path);
   });
 
   it('#1520 TC5 gives a coded refusal back with the fields it names', async () => {

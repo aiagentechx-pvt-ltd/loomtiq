@@ -1,10 +1,18 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { z } from 'zod';
-import { ConfirmDialog, InlineAlert } from '@loomtiq/ui/form';
+import { ConfirmDialog, InlineAlert, LockedFields, Stack } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { ProductionWriteResult } from './production-api';
 import { refusalWords } from './refusal-words';
 import { useProductionCommand } from './use-production-command';
+
+/** What a person fills in before the command is sent. */
+interface DialogFields {
+  inputs: ReactNode;
+  isFilled: boolean;
+  /** Says what to correct when the contract does not accept what was typed. Absent when nothing is typed freely. */
+  invalidKey?: MessageKey;
+}
 
 export interface CommandDialogProps<Command, Result> {
   titleKey: MessageKey;
@@ -17,6 +25,8 @@ export interface CommandDialogProps<Command, Result> {
   send: (command: Command) => Promise<ProductionWriteResult<Result>>;
   /** The command without its id. */
   body: object;
+  /** Absent when there is only something to confirm. */
+  fields?: DialogFields;
   /** The record changed, here or by someone else, so it is read again. */
   onChanged: () => void;
   onClose: () => void;
@@ -27,7 +37,7 @@ export function CommandDialog<Command extends object, Result>(
   props: CommandDialogProps<Command, Result>,
 ) {
   const { titleKey, titleVars, bodyKey, confirmKey, cancelKey, isDanger = false } = props;
-  const { schema, send, body, onChanged, onClose } = props;
+  const { schema, send, body, fields, onChanged, onClose } = props;
   const t = useMessages();
   const [failure, setFailure] = useState<string | null>(null);
   const { run, isBusy, isLocked } = useProductionCommand({
@@ -35,8 +45,11 @@ export function CommandDialog<Command extends object, Result>(
     send,
     onDone: onChanged,
     onInvalid: (error) => {
-      // The body comes from a record the server sent, so this is a fault of the screen.
-      throw new Error(`${titleKey} makes no command: ${error.message}`);
+      if (fields?.invalidKey === undefined) {
+        // The body comes from a record the server sent and from fixed lists, so this is a fault of the screen.
+        throw new Error(`${titleKey} makes no command: ${error.message}`);
+      }
+      setFailure(t(fields.invalidKey));
     },
     onRefused: (refused) => {
       setFailure(refusalWords(refused, t));
@@ -52,6 +65,7 @@ export function CommandDialog<Command extends object, Result>(
       confirmKey={confirmKey}
       cancelKey={cancelKey}
       danger={isDanger}
+      confirmDisabled={fields !== undefined && !fields.isFilled}
       busy={isBusy}
       onConfirm={() => {
         setFailure(null);
@@ -70,7 +84,12 @@ export function CommandDialog<Command extends object, Result>(
         }
       }}
     >
-      {failure === null ? null : <InlineAlert tone="error" title={failure} />}
+      <Stack>
+        {failure === null ? null : <InlineAlert tone="error" title={failure} />}
+        {fields === undefined ? null : (
+          <LockedFields isLocked={isLocked}>{fields.inputs}</LockedFields>
+        )}
+      </Stack>
     </ConfirmDialog>
   );
 }

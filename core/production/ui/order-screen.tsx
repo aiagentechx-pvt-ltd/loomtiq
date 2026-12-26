@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { ProductionOrder } from '@loomtiq/contracts';
 import {
-  Button,
   FactList,
   formatPlainDate,
   quantityText,
@@ -12,17 +11,16 @@ import {
 } from '@loomtiq/ui/form';
 import { AccessDenied, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { itemText } from './item-text';
+import { OrderActions } from './order-actions';
 import { OrderForm, type OrderWriting } from './order-form';
 import { OrderPreview } from './order-preview';
 import { OrderStatusChip } from './order-status-chip';
 import type { ProductionApi } from './production-api';
 import { mayDo, mayDraftOrder } from './production-permission';
 import { RecordReadState } from './record-read-state';
-import { ReleaseOrderDialog } from './release-order-dialog';
+import { ReleasedOrder, type ReleasedOrderProps } from './released-order';
 import { StatusHistory } from './status-history';
 import { useRead } from './use-read';
-import { VarianceTable } from './variance-table';
-import { OutputTable, PackingUseTable } from './yield-tables';
 
 export interface OrderScreenProps {
   api: ProductionApi;
@@ -76,61 +74,16 @@ function OrderFacts({ order }: { order: ProductionOrder }) {
   );
 }
 
-interface DraftActionsProps extends Pick<OrderScreenProps, 'api' | 'grants'> {
-  order: ProductionOrder;
-  /** Absent when the draft cannot be changed here. */
-  onEdit?: () => void;
-  onChanged: () => void;
-}
-
-/** What the person may do with a draft. */
-function DraftActions({ api, grants, order, onEdit, onChanged }: DraftActionsProps) {
-  const t = useMessages();
-  const [isReleasing, setIsReleasing] = useState(false);
-  return (
-    <div className="lq-page-actions">
-      {onEdit !== undefined && mayDraftOrder(grants) ? (
-        <Button onClick={onEdit}>{t('production.order.edit')}</Button>
-      ) : null}
-      {mayDo(grants, 'production.order.approve') ? (
-        <Button
-          primary
-          onClick={() => {
-            setIsReleasing(true);
-          }}
-        >
-          {t('production.order.release')}
-        </Button>
-      ) : null}
-      {isReleasing ? (
-        <ReleaseOrderDialog
-          api={api}
-          order={order}
-          onChanged={onChanged}
-          onClose={() => {
-            setIsReleasing(false);
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
 /**
- * The preview of a draft, or what was dispensed and reported since the release. Then the history.
+ * The preview of a draft, or what happened since the release. Then the history.
  * An order cancelled as a draft has only its history: nothing will be made from its preview.
  */
-function OrderParts({ order }: { order: ProductionOrder }) {
+function OrderParts(props: ReleasedOrderProps) {
+  const { order } = props;
   return (
     <>
       {order.status === 'draft' ? <OrderPreview order={order} /> : null}
-      {order.number === null ? null : (
-        <>
-          <VarianceTable order={order} />
-          <OutputTable outputs={order.outputs} />
-          {order.packingUse.length === 0 ? null : <PackingUseTable uses={order.packingUse} />}
-        </>
-      )}
+      {order.number === null ? null : <ReleasedOrder {...props} />}
       <StatusHistory history={order.history} />
     </>
   );
@@ -166,6 +119,7 @@ function OrderPage(props: OrderScreenProps) {
     // Also after Cancel: a refused save may mean that someone else changed the draft.
     readAgain();
   };
+  const canEdit = order?.status === 'draft' && writing !== undefined && mayDraftOrder(grants);
   const isForm = isEditing && writing !== undefined;
   return (
     <PageFrame
@@ -185,23 +139,21 @@ function OrderPage(props: OrderScreenProps) {
       ) : null}
       {order === null || isForm ? null : (
         <Stack>
-          {order.status === 'draft' ? (
-            <DraftActions
-              api={api}
-              grants={grants}
-              order={order}
-              onEdit={
-                writing === undefined
-                  ? undefined
-                  : () => {
-                      setIsEditing(true);
-                    }
-              }
-              onChanged={readAgain}
-            />
-          ) : null}
+          <OrderActions
+            api={api}
+            grants={grants}
+            order={order}
+            onEdit={
+              canEdit
+                ? () => {
+                    setIsEditing(true);
+                  }
+                : undefined
+            }
+            onChanged={readAgain}
+          />
           <OrderFacts order={order} />
-          <OrderParts order={order} />
+          <OrderParts api={api} grants={grants} order={order} onChanged={readAgain} />
         </Stack>
       )}
     </PageFrame>

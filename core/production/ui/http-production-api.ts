@@ -1,12 +1,16 @@
 import {
+  orderLineResultSchema,
+  productionFloorPaths,
   productionOrderPageSchema,
   productionOrderPaths,
   productionOrderSchema,
+  productionOrderStatusResultSchema,
   recipePageSchema,
   recipePaths,
   recipeSchema,
   recipeVersionStatusResultSchema,
   releaseProductionOrderResultSchema,
+  reverseOrderPostingResultSchema,
   saveProductionOrderResultSchema,
   saveRecipeVersionResultSchema,
 } from '@loomtiq/contracts';
@@ -46,5 +50,15 @@ export function httpProductionApi(fetchImpl: typeof fetch = fetch): ProductionAp
       post(productionOrderPaths.save, command, saveProductionOrderResultSchema),
     releaseOrder: (command) =>
       post(productionOrderPaths.release, command, releaseProductionOrderResultSchema),
+    completeOrder: (command) =>
+      post(productionOrderPaths.complete, command, productionOrderStatusResultSchema),
+    closeOrder: (command) =>
+      post(productionOrderPaths.close, command, productionOrderStatusResultSchema),
+    cancelOrder: (command) =>
+      post(productionOrderPaths.cancel, command, productionOrderStatusResultSchema),
+    acceptDeviation: (command) =>
+      post(productionFloorPaths.acceptDeviation, command, orderLineResultSchema),
+    reversePosting: (command) =>
+      post(productionFloorPaths.reversePosting, command, reverseOrderPostingResultSchema),
   };
 }

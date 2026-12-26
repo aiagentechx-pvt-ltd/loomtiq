@@ -46,6 +46,11 @@ export function productionApiWith(replaced: Partial<ProductionApi> = {}): Produc
     order: (orderId) => memory.order(orderId),
     saveOrder: (command) => memory.saveOrder(command),
     releaseOrder: (command) => memory.releaseOrder(command),
+    completeOrder: (command) => memory.completeOrder(command),
+    closeOrder: (command) => memory.closeOrder(command),
+    cancelOrder: (command) => memory.cancelOrder(command),
+    acceptDeviation: (command) => memory.acceptDeviation(command),
+    reversePosting: (command) => memory.reversePosting(command),
     ...replaced,
   };
 }
@@ -86,9 +91,10 @@ export function rowsOf(table: HTMLElement): string[] {
 export function renderInKit(
   node: ReactNode,
   colorScheme: 'light' | 'dark' = 'light',
+  timeZone = 'UTC',
 ): RenderResult {
   return render(
-    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
+    <UiKitProvider timeZone={timeZone} colorScheme={colorScheme}>
       {node}
     </UiKitProvider>,
   );

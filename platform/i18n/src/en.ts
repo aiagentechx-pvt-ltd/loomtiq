@@ -5075,6 +5075,16 @@ export const en = {
   'production.order.loss': 'Loss',
   'production.order.cannotCompare': 'Cannot be compared: the lot has no value for {attribute}',
   'production.order.postings': 'Stock movements',
+  'production.order.posting.kind': 'Movement',
+  'production.order.posting.kind.production': 'Used or made',
+  'production.order.posting.kind.issue_production': 'Issued to production',
+  'production.order.posting.kind.return_production': 'Returned',
+  'production.order.posting.kind.transfer': 'Moved',
+  'production.order.posting.kind.reversal': 'Reversal',
+  'production.order.posting.moved': 'What was moved',
+  'production.order.posting.line': '{quantity} of {stock}, from {from} to {to}',
+  'production.order.posting.reversed': 'Reversed',
+  'production.order.posting.correct': 'Correction',
   'production.order.history': 'Status history',
   'production.order.history.who': 'Who',
   'production.order.history.when': 'When',
@@ -5116,6 +5126,11 @@ export const en = {
   'production.order.deviation.title': 'Accept a deviation on line {line}',
   'production.order.deviation.body':
     'The new limit applies from the next dispensing on this line, and when the line is finished. Someone else has to dispense it.',
+  'production.order.deviation.now':
+    'The limits are {lower} and {upper} now, and {dispensed} was dispensed.',
+  'production.order.deviation.side': 'Limit to change',
+  'production.order.deviation.invalid':
+    'Enter the limit in digits, with a point before decimals. An upper limit is above zero. Keep the reason short.',
   'production.order.deviation.lower': 'New lower limit',
   'production.order.deviation.upper': 'New upper limit',
   'production.order.reverse': 'Reverse',
