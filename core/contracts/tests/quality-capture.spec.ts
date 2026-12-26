@@ -183,7 +183,35 @@ describe('command ids', () => {
   });
 });
 
+describe('finish a unit', () => {
+  const body = { ...envelope, inspectionUnitId: otherId };
+
+  it('#2040 TC8 leaves the pieces out when none are given, so an old retry keeps its hash', () => {
+    expect(finishUnitSchema.parse(body)).toEqual(body);
+  });
+
+  it('#2040 TC8 takes the pieces checked as a whole number from 1', () => {
+    expect(finishUnitSchema.parse({ ...body, piecesChecked: 20 }).piecesChecked).toBe(20);
+  });
+
+  it.each([0, 1.5, '20'])('#2040 TC8 refuses %j pieces', (piecesChecked) => {
+    const result = finishUnitSchema.safeParse({ ...body, piecesChecked });
+    expect(issuePaths(result)).toEqual(['piecesChecked']);
+  });
+});
+
 describe('inspection run read', () => {
+  it('#2040 TC5 parses a run from an older server, with no sample', () => {
+    const parsed = inspectionRunSchema.parse(run);
+    expect(parsed.sample).toBeNull();
+    expect(parsed.units[0]).toMatchObject({
+      lotCode: null,
+      sampleOrigin: null,
+      removal: null,
+      piecesChecked: null,
+    });
+  });
+
   it('#941 TC5 parses a finished unit', () => {
     expect(inspectionRunSchema.safeParse(run).success).toBe(true);
   });
