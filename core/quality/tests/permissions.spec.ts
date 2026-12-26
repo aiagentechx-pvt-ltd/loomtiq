@@ -7,6 +7,8 @@ import {
   permissions,
   requestSave,
   requestView,
+  samplingPlanEdit,
+  samplingPlanView,
   standardLimitEdit,
   standardLimitView,
 } from '../domain/permissions';
@@ -22,6 +24,8 @@ describe('quality permissions', () => {
       'quality.inspection.save',
       'quality.standard-limit.view',
       'quality.standard-limit.edit',
+      'quality.sampling-plan.view',
+      'quality.sampling-plan.edit',
     ]);
     for (const definition of [
       requestView,
@@ -46,6 +50,12 @@ describe('quality permissions', () => {
   it('#1222 TC11 the limits of a standard have keys of their own among the setup screens', () => {
     for (const definition of [standardLimitView, standardLimitEdit]) {
       expect(definition).toMatchObject({ group: 'setup', menuLabel: 'Standard limits' });
+    }
+  });
+
+  it('#2045 TC7 the numbers of a sampling plan have keys of their own among the setup screens', () => {
+    for (const definition of [samplingPlanView, samplingPlanEdit]) {
+      expect(definition).toMatchObject({ group: 'setup', menuLabel: 'Sampling plans' });
     }
   });
 });

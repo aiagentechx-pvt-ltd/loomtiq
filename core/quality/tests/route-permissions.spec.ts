@@ -61,6 +61,12 @@ describe('quality routes check their own action', () => {
     );
   });
 
+  it('#2045 TC7 the sampling plan permissions are registered for the routes of the host', () => {
+    expect(permissions.map(permissionKey)).toEqual(
+      expect.arrayContaining(['quality.sampling-plan.view', 'quality.sampling-plan.edit']),
+    );
+  });
+
   it('QA-T03 TC9 every handler has a permission', () => {
     const handlers = Object.getOwnPropertyNames(QualityController.prototype).filter(
       (name) => name !== 'constructor' && name !== 'reader' && name !== 'callerOf',

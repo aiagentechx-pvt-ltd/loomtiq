@@ -5,3 +5,4 @@ export {
   samplingSnapshotText,
   type SamplingSnapshot,
 } from './sampling-snapshot';
+export { settableSamplingNumbers, type SamplingNumberProblem } from './settable-numbers';
