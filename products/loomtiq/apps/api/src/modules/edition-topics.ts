@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
+import { gatePackTopics } from '@loomtiq/gate';
 import { inventoryPackTopics } from '@loomtiq/inventory';
 import { labellingPackTopics } from '@loomtiq/labelling';
 import { masterDataPackTopics } from '@loomtiq/master-data';
@@ -11,6 +12,7 @@ type PackTopics = Readonly<Record<string, z.ZodType>>;
 
 /** Each core module's topics by its folder in a pack. Add a module here and in `tools/packs/check-packs.mjs`. */
 const topicsByModule: Readonly<Record<string, PackTopics>> = {
+  gate: gatePackTopics,
   inventory: inventoryPackTopics,
   labelling: labellingPackTopics,
   'master-data': masterDataPackTopics,
