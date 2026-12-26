@@ -86,7 +86,13 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
     openRoute(route);
   };
 
-  return { notice, lastCode, setNotice, handleScan, pickMatch };
+  /** For a step that takes over the screen: no notice stays, and the answer to a scan still on its way is dropped. */
+  const dropScan = () => {
+    latest.current += 1;
+    setNotice(undefined);
+  };
+
+  return { notice, lastCode, setNotice, handleScan, pickMatch, dropScan };
 }
 
 function noticeWords(notice: ScanNotice): { key: MessageKey; values?: MessageValues } {
