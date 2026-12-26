@@ -23,6 +23,7 @@ import type { GateApi } from './gate-api';
 import {
   emptyStopReason,
   StopReasonFields,
+  stopReasonLabel,
   stopReasonErrors,
   stopReasonPayload,
 } from './stop-reason-fields';
@@ -34,6 +35,8 @@ export interface HeldVehiclesProps {
   state: HeldStopsState;
   stopReasons: readonly GateStopReason[];
   canTurnAway: boolean;
+  /** Starts the gate-in of a held vehicle. Without it the rows have no Let in. */
+  onLetIn?: (stop: GateStop) => void;
   onChanged: () => void;
   onRetry: () => void;
 }
@@ -99,8 +102,8 @@ function TurnAwayDialog(props: {
 
 function HeldRow(props: {
   stop: GateStop;
-  /** The edition's words for the reason, or its code when the edition no longer lists it. */
   reasonLabel: string;
+  onLetIn: (() => void) | undefined;
   onTurnAway: (() => void) | undefined;
 }) {
   const { stop } = props;
@@ -120,16 +123,27 @@ function HeldRow(props: {
       <td>{stop.stoppedBy.name}</td>
       <td>{durationText(t, stop.heldSeconds)}</td>
       <td>
-        {props.onTurnAway ? (
-          <Button
-            danger
-            size="small"
-            aria-label={t('gate.stop.turnAwayVehicle', { vehicle: stop.vehicleRef })}
-            onClick={props.onTurnAway}
-          >
-            {t('gate.stop.turnAway')}
-          </Button>
-        ) : null}
+        <div className="lq-row-actions">
+          {props.onLetIn ? (
+            <Button
+              size="small"
+              aria-label={t('gate.stop.letIn.vehicle', { vehicle: stop.vehicleRef })}
+              onClick={props.onLetIn}
+            >
+              {t('gate.stop.letIn.action')}
+            </Button>
+          ) : null}
+          {props.onTurnAway ? (
+            <Button
+              danger
+              size="small"
+              aria-label={t('gate.stop.turnAwayVehicle', { vehicle: stop.vehicleRef })}
+              onClick={props.onTurnAway}
+            >
+              {t('gate.stop.turnAway')}
+            </Button>
+          ) : null}
+        </div>
       </td>
     </tr>
   );
@@ -138,14 +152,14 @@ function HeldRow(props: {
 function HeldTable(props: {
   stops: readonly GateStop[];
   reasons: readonly GateStopReason[];
+  onLetIn: ((stop: GateStop) => void) | undefined;
   onTurnAway: ((stop: GateStop) => void) | undefined;
 }) {
-  const { stops, reasons, onTurnAway } = props;
+  const { stops, reasons, onLetIn, onTurnAway } = props;
   const t = useMessages();
   if (stops.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey="gate.stop.none" />;
   }
-  const labels = new Map(reasons.map((reason) => [reason.code, reason.label]));
   return (
     <table className="lq-plan-table" aria-label={t('gate.stop.title')}>
       <thead>
@@ -165,7 +179,8 @@ function HeldTable(props: {
           <HeldRow
             key={stop.id}
             stop={stop}
-            reasonLabel={labels.get(stop.reasonCode) ?? stop.reasonCode}
+            reasonLabel={stopReasonLabel(reasons, stop.reasonCode)}
+            onLetIn={onLetIn ? () => onLetIn(stop) : undefined}
             onTurnAway={onTurnAway ? () => onTurnAway(stop) : undefined}
           />
         ))}
@@ -196,6 +211,7 @@ export function HeldVehicles(props: HeldVehiclesProps) {
           <HeldTable
             stops={state.held.rows}
             reasons={stopReasons}
+            onLetIn={props.onLetIn}
             onTurnAway={canTurnAway && stopReasons.length > 0 ? setTurningAway : undefined}
           />
         </PlanTableCard>

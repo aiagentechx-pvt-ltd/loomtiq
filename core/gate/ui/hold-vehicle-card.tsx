@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { z } from 'zod';
 import {
-  gateStopErrors,
   gateStopLimits,
   holdVehicleSchema,
   type GateStop,
@@ -27,7 +26,8 @@ import {
   stopReasonErrors,
   stopReasonPayload,
 } from './stop-reason-fields';
-import { useStopCommand, type StopFailure } from './use-stop-command';
+import { useHeldReceiptWords } from './use-held-receipt-words';
+import { useStopCommand } from './use-stop-command';
 import { useVisitPhotos } from './use-visit-photos';
 import { VisitPhotos, type GatePhotoUpload } from './visit-photos';
 
@@ -148,31 +148,6 @@ function useStopSubmit(
 
 type StopSubmit = ReturnType<typeof useStopSubmit>;
 
-/**
- * The server names no receipt in this refusal, so the held list tells which one it is. A person who
- * may not see that list learns it when the command named only one.
- */
-function useRefusalWords({ choices, heldStops }: HoldVehicleCardProps) {
-  const t = useMessages();
-  return (failure: StopFailure<PressedStop>): string => {
-    if (failure.code !== gateStopErrors.expectedReceiptHeld.code) {
-      return failure.message;
-    }
-    const { expectedReceiptIds } = failure.command.command;
-    for (const stop of heldStops) {
-      const receipt = stop.expectedReceipts.find((entry) => expectedReceiptIds.includes(entry.id));
-      if (receipt?.number) {
-        return t('gate.stop.receiptHeld', { number: receipt.number, vehicle: stop.vehicleRef });
-      }
-    }
-    const [onlyId, ...otherIds] = expectedReceiptIds;
-    const named = choices.find((choice) => choice.expectedReceiptId === onlyId);
-    return named && otherIds.length === 0
-      ? t('gate.stop.receiptHeldSomewhere', { number: named.expectedReceiptNumber })
-      : failure.message;
-  };
-}
-
 function StopFieldList(
   props: HoldVehicleCardProps & {
     reasons: readonly GateStopReason[];
@@ -259,7 +234,7 @@ function StopForm(props: HoldVehicleCardProps & { reasons: readonly GateStopReas
   const t = useMessages();
   const fields = useStopFields();
   const submitState = useStopSubmit({ ...props, fields });
-  const refusalWords = useRefusalWords(props);
+  const refusalWords = useHeldReceiptWords(props.choices, props.heldStops);
   const { held, offer, failure, saved } = submitState;
   return (
     <>
@@ -276,7 +251,12 @@ function StopForm(props: HoldVehicleCardProps & { reasons: readonly GateStopReas
       <LockedFields isLocked={submitState.isLocked}>
         <StopFieldList {...props} fields={fields} errors={submitState.fieldErrors} />
       </LockedFields>
-      {failure ? <InlineAlert tone="error" title={refusalWords(failure)} /> : null}
+      {failure ? (
+        <InlineAlert
+          tone="error"
+          title={refusalWords(failure, failure.command.command.expectedReceiptIds)}
+        />
+      ) : null}
       {saved ? (
         <InlineAlert
           tone="success"

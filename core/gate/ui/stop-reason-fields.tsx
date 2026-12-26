@@ -9,6 +9,11 @@ export interface StopReasonDraft {
 
 export const emptyStopReason: StopReasonDraft = { reasonCode: '', note: '' };
 
+/** The edition's words for a reason, or its code when the edition no longer lists it. */
+export function stopReasonLabel(reasons: readonly GateStopReason[], reasonCode: string): string {
+  return reasons.find((reason) => reason.code === reasonCode)?.label ?? reasonCode;
+}
+
 /** What the command carries of the reason; a note left empty is not sent. */
 export function stopReasonPayload(draft: StopReasonDraft) {
   const note = draft.note.trim();

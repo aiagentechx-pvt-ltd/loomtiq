@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { GateVisit, OnSiteVisits, OnSiteVisitsQuery, WaitingStatus } from '@loomtiq/contracts';
 import { createGateSample, gateSamplePeople } from './gate-sample';
-import { GateScreen, type LoadWaiting } from './gate-screen';
+import { GateScreen } from './gate-screen';
 import { MemoryGateApi } from './memory-gate-api';
+import type { LoadWaiting } from './use-on-site-load';
 
 const sample = createGateSample();
 
