@@ -1627,10 +1627,13 @@ export {
   inviteSupplierUserResultSchema,
   inviteSupplierUserSchema,
   supplierCommitPackingListSchema,
+  supplierOrderPaths,
   supplierPackingListImportSchema,
   supplierPortalErrors,
   supplierPortalHomeSchema,
   supplierPortalLimits,
+  supplierPortalOrderDetailSchema,
+  supplierPortalOrderLineSchema,
   supplierPortalOrderSchema,
   supplierPortalPaths,
   supplierPortalShipmentSchema,
@@ -1642,6 +1645,8 @@ export {
   type SupplierCommitPackingList,
   type SupplierPackingListImport,
   type SupplierPortalHome,
+  type SupplierPortalOrderDetail,
+  type SupplierPortalOrderLine,
   type UserKind,
 } from './supplier-portal';
 export {
