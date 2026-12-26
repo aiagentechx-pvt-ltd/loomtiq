@@ -13,6 +13,8 @@ import {
   type RequestToDecide,
 } from '../infra/disposition-repository';
 import { findRequestVerdicts, findStockKeysWithoutResult } from '../infra/inspection-queries';
+import { findInspectionOfRequest } from '../infra/inspection-repository';
+import { hasRecordedResults } from '../infra/recorded-by-queries';
 import { findEarlierResults, type EarlierRound } from '../infra/round-queries';
 import type { NewRequestFactoryInput } from './create-request';
 import { DecisionRefusal } from './decision-refusal';
@@ -25,6 +27,8 @@ const RECORDED_STATE = 'recorded';
 export interface InspectMoreFactoryInput extends NewRequestFactoryInput {
   /** The branch's business date; without one the decision keeps no date. */
   readonly businessDate?: string;
+  /** Whether the person holds `quality.inspection.approve`, which a failed lot needs. */
+  readonly mayApprove?: boolean;
 }
 
 /** Units are asked for only while enough of the lot has no result in any round. */
@@ -46,12 +50,27 @@ async function refuseTooManyUnits(
   }
 }
 
-/** Refuses a request without a finished inspection, too many units, and a failed lot. */
+/**
+ * A further round can turn the verdict of a failed lot, so asking for it needs a second person: one
+ * who may approve and recorded nothing of any round.
+ */
+async function refuseWithoutSecondPerson(
+  { tx, stamp }: CommandSession<InspectMoreDecisionInput>,
+  { mayApprove = false }: InspectMoreFactoryInput,
+  inspectionIds: readonly string[],
+): Promise<void> {
+  if (!mayApprove || (await hasRecordedResults(tx, stamp.actorId, inspectionIds))) {
+    throw new DecisionRefusal(qualityDecisionErrors.secondPersonNeeded, 'action');
+  }
+}
+
+/** Refuses a request without a finished inspection, too many units, and a failed lot without a second person. */
 async function loadToInspectMore(
-  { tx, input }: CommandSession<InspectMoreDecisionInput>,
-  branchId: string,
+  session: CommandSession<InspectMoreDecisionInput>,
+  factory: InspectMoreFactoryInput,
 ): Promise<RequestToDecide> {
-  const request = await loadRequest(tx, branchId, input);
+  const { tx, input } = session;
+  const request = await loadRequest(tx, factory.branchId, input);
   if (request.state !== INSPECTED_STATE) {
     throw new DecisionRefusal(qualityDecisionErrors.inspectMoreNeedsFinishedInspection, 'action');
   }
@@ -59,7 +78,10 @@ async function loadToInspectMore(
   await refuseTooManyUnits(tx, { request, rounds }, input.furtherUnits);
   const { lotFailed } = await findRequestVerdicts(tx, request.id, rounds);
   if (lotFailed) {
-    throw new DecisionRefusal(qualityDecisionErrors.secondPersonNeeded, 'action');
+    const own = await findInspectionOfRequest(tx, request.id);
+    const earlierIds = rounds.map((round) => round.inspectionId);
+    const inspectionIds = own ? [own.id, ...earlierIds] : earlierIds;
+    await refuseWithoutSecondPerson(session, factory, inspectionIds);
   }
   return request;
 }
@@ -123,7 +145,7 @@ export async function inspectMore(
   session: CommandSession<InspectMoreDecisionInput>,
   factory: InspectMoreFactoryInput,
 ): Promise<{ result: DispositionResult; auditedRows: readonly AuditedRow[] }> {
-  const request = await loadToInspectMore(session, factory.branchId);
+  const request = await loadToInspectMore(session, factory);
   const { dispositionId, auditedRows } = await storeDecision(session, factory, request);
   const followUp = await createFollowUpRequest(session, factory, request.id);
   return {

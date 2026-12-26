@@ -56,6 +56,7 @@ export {
   permissions,
   requestSave,
   requestView,
+  inspectionApprove,
   samplingPlanEdit,
   samplingPlanView,
   standardLimitEdit,

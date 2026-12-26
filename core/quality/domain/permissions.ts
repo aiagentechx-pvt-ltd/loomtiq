@@ -60,6 +60,17 @@ export const inspectionSave = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+/** Checked inside the decision that asks for more units of a failed lot; it guards no route. */
+export const inspectionApprove = {
+  module: 'quality',
+  menu: 'inspection',
+  action: 'approve',
+  label: 'Approve further inspection of a failed lot',
+  group: 'transaction',
+  menuLabel: 'Inspections',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
 /** The routes are the host's: the limits are a tenant setting, which quality only reads at Start. */
 export const standardLimitView = {
   module: 'quality',
@@ -110,6 +121,7 @@ export const permissions = [
   inspectionMoveSave,
   inspectionView,
   inspectionSave,
+  inspectionApprove,
   standardLimitView,
   standardLimitEdit,
   samplingPlanView,

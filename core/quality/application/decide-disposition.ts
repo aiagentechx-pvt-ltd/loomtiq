@@ -53,6 +53,8 @@ export interface DecideDispositionFactoryInput {
   readonly companyId: string;
   /** The branch's business date. Without one the stock moves on the date of the stamp in UTC, and the decision keeps no date. */
   readonly businessDate?: string;
+  /** Whether the person may ask for more units of a failed lot. Without it nobody may. */
+  readonly mayApprove?: boolean;
   readonly ports: NewRequestFactoryInput['ports'] &
     Pick<
       QualityPorts,

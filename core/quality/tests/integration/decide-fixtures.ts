@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser } from '@loomtiq/testing';
+import { asUser, type SeededUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { decideDispositionCommand } from '../../application/decide-disposition';
 import { disposition, inspectionRequest } from '../../infra/schema';
@@ -16,15 +16,20 @@ import {
 } from './finish-fixtures';
 import { branchOf, callerOf, database, home, type fakeStatusPort } from './request-fixtures';
 
-/** Decides a request as the clerk, with inventory's status change stood in by the fake port. */
-export async function decideWith(status: ReturnType<typeof fakeStatusPort>, body: unknown) {
+/** Decides a request as the clerk, unless told otherwise, with inventory's status change stood in by the fake port. */
+export async function decideWith(
+  status: ReturnType<typeof fakeStatusPort>,
+  body: unknown,
+  { user = clerk(), mayApprove = false }: { user?: SeededUser; mayApprove?: boolean } = {},
+) {
   const branch = branchOf(home(), 0);
   const command = decideDispositionCommand({
     branchId: branch.id,
     companyId: branch.companyId,
+    mayApprove,
     ports: status,
   });
-  return executeCommand(await callerOf(clerk()), command, body);
+  return executeCommand(await callerOf(user), command, body);
 }
 
 /** Makes the body of a release for a request at the given version; the overrides win. */

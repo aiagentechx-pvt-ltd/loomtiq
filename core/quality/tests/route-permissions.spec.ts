@@ -65,6 +65,11 @@ describe('quality routes check their own action', () => {
     expect(permissionOf('removeSampleUnit')).toBe('quality.inspection.save');
   });
 
+  it('#2063 TC6 the approval of a further inspection is no permission of the decision route', () => {
+    expect(permissionOf('decide')).toBe('quality.disposition.save');
+    expect(permissions.map(permissionKey)).toContain('quality.inspection.approve');
+  });
+
   it('#2045 TC7 the sampling plan permissions are registered for the routes of the host', () => {
     expect(permissions.map(permissionKey)).toEqual(
       expect.arrayContaining(['quality.sampling-plan.view', 'quality.sampling-plan.edit']),
