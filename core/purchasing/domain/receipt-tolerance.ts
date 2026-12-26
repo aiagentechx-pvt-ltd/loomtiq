@@ -71,7 +71,7 @@ export function checkReceiptTolerance(receipt: ReceiptToleranceInput): Tolerance
   return againstExpected.result === 'under' ? againstExpected : toleranceCheckOf('within');
 }
 
-export interface RestClosureInput {
+interface RestClosureInput {
   readonly declared: string;
   /** The shortages closed on the line before this one. */
   readonly alreadyClosed: string;

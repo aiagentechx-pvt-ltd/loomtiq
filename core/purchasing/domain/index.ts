@@ -9,7 +9,6 @@ export {
   checkTolerance,
   receiptTolerance,
   type ReceiptToleranceInput,
-  type RestClosureInput,
   type ToleranceCheck,
 } from './receipt-tolerance';
 export {
