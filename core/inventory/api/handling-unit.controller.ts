@@ -11,6 +11,7 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { handlingUnitPaths, trackingCommandPaths } from '@loomtiq/contracts';
 import { executeCommand } from '@loomtiq/write';
+import { changeHandlingUnitStatusCommand } from '../application/change-handling-unit-status';
 import {
   issueHandlingUnitsToProductionCommand,
   putAwayHandlingUnitsCommand,
@@ -30,6 +31,7 @@ import {
   putAwaySave,
   returnProductionSave,
   shipSave,
+  statusChangeSave,
   trackingPolicySave,
   transferSave,
   unpackSave,
@@ -173,6 +175,21 @@ export class HandlingUnitController {
     return executeCommand(
       await writeCaller(principal, this.deps),
       shipHandlingUnitsCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
+      body,
+    );
+  }
+
+  @Post(routeOf(handlingUnitPaths.changeStatus))
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(statusChangeSave))
+  async changeUnitStatus(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      changeHandlingUnitStatusCommand({
+        branchId: principal.branchId,
+        ports: writePorts(this.deps),
+      }),
       body,
     );
   }

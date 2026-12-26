@@ -31,6 +31,7 @@ const SOURCE_LANGUAGE = 'en';
 const moduleEntries = {
   inventory: { entry: 'core/inventory/index.ts', topicsExport: 'inventoryPackTopics' },
   purchasing: { entry: 'core/purchasing/index.ts', topicsExport: 'purchasingPackTopics' },
+  production: { entry: 'core/production/index.ts', topicsExport: 'productionPackTopics' },
   quality: { entry: 'core/quality/index.ts', topicsExport: 'qualityPackTopics' },
   labelling: { entry: 'core/labelling/index.ts', topicsExport: 'labellingPackTopics' },
   'master-data': { entry: 'core/master-data/index.ts', topicsExport: 'masterDataPackTopics' },
