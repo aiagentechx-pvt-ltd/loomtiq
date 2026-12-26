@@ -342,7 +342,13 @@ describe('purchasing reads', () => {
     discrepancyCount: 0,
     isLate: false,
   };
-  const fullRow = { ...boardRow, ...listingFields };
+  const nothingStillExpected = {
+    stillExpectedLineCount: 0,
+    stillExpectedPackageCount: 0,
+    stillExpectedSince: null,
+  };
+  const olderRow = { ...boardRow, ...listingFields };
+  const fullRow = { ...olderRow, ...nothingStillExpected };
 
   it('PUR-T00 TC5 needs an inbound row to name at least one document', () => {
     const neither = { ...fullRow, expectedReceiptId: null };
@@ -365,11 +371,57 @@ describe('purchasing reads', () => {
     for (const stage of inboundStages) {
       expect(inboundBoardQuerySchema.safeParse({ stage }).success).toBe(true);
     }
-    expect(inboundStages).toEqual(['expected', 'unloading', 'in_review', 'confirmed']);
     expect(inboundBoardQuerySchema.safeParse({ stage: 'at_gate' }).success).toBe(false);
   });
 
-  it('PUR-T00c TC1 accepts one to four stages and refuses an empty, a repeated or an unknown one', () => {
+  it('#2084 TC9 lists a part-received delivery between the review and the end', () => {
+    expect(inboundStages).toEqual([
+      'expected',
+      'unloading',
+      'in_review',
+      'part_received',
+      'confirmed',
+    ]);
+  });
+
+  it('#2084 TC10 the board can ask for part-received deliveries, alone or with others', () => {
+    expect(inboundBoardQuerySchema.parse({ stage: 'part_received' }).stage).toBe('part_received');
+    expect(inboundBoardQuerySchema.parse({ stages: 'in_review,part_received' }).stages).toEqual([
+      'in_review',
+      'part_received',
+    ]);
+  });
+
+  it('#2084 TC11 a board row of an older server has nothing still expected', () => {
+    expect(inboundBoardRowSchema.parse(olderRow)).toEqual(fullRow);
+  });
+
+  it('#2084 TC12 takes a business date, not an instant, for since when goods are still expected', () => {
+    const since = (stillExpectedSince: string) =>
+      issuePaths(inboundBoardRowSchema.safeParse({ ...fullRow, stillExpectedSince }));
+
+    expect(since('2026-12-14')).toEqual([]);
+    expect(since('2026-12-14T10:00:00Z')).toEqual(['stillExpectedSince']);
+  });
+
+  it('#2084 TC13 an expected receipt line can say what is declared and still expected', () => {
+    const line = {
+      lineId: id,
+      purchaseOrder: { id, number: 'PO-1' },
+      purchaseOrderLineId: id,
+      item: namedRef,
+      variant: null,
+      quantity: meters,
+      supplierLotCode: null,
+      units: [],
+    };
+    const progress = { declared: meters, stillExpected: { value: '4', unit: 'MTR' } };
+
+    expect(expectedReceiptLineSchema.parse({ ...line, progress }).progress).toEqual(progress);
+    expect(expectedReceiptLineSchema.parse(line).progress).toBeNull();
+  });
+
+  it('PUR-T00c TC1 accepts one to all stages and refuses an empty, a repeated or an unknown one', () => {
     expect(inboundBoardQuerySchema.safeParse({ stages: ['expected'] }).success).toBe(true);
     expect(inboundBoardQuerySchema.safeParse({ stages: [...inboundStages] }).success).toBe(true);
     expect(inboundBoardQuerySchema.safeParse({ stages: [] }).success).toBe(false);
@@ -1018,6 +1070,17 @@ describe('purchasing error codes', () => {
     for (const errorCode of codes) {
       expect(errorCode).toMatch(/^[a-z]+(_[a-z]+)*$/);
     }
+  });
+
+  it('#2084 TC8 names a quantity kept open beyond the shortage and a delivery with nothing left', () => {
+    expect(purchasingCommandErrors.keepOpenBeyondShortage).toEqual({
+      code: 'keep_open_beyond_shortage',
+      message: 'More is kept open than is missing on this line.',
+    });
+    expect(purchasingCommandErrors.nothingStillExpected).toEqual({
+      code: 'nothing_still_expected',
+      message: 'Nothing is still expected on this expected receipt.',
+    });
   });
 
   it('PUR-T00 TC6 reuses the idempotency conflict inventory exports', () => {

@@ -17,6 +17,10 @@ import { waitingChargeSchema } from './purchasing-waiting';
 export const goodsReceiptStatuses = ['draft', 'confirmed', 'discarded'] as const;
 export const discrepancyKinds = ['short', 'excess', 'damaged', 'wrong_item'] as const;
 export const discrepancyDispositions = ['accept', 'return', 'claim', 'inspect'] as const;
+/** The missing quantity is still expected on the same expected receipt. For `short` only. */
+export const keepOpenDisposition = 'keep_open';
+/** Every decision a discrepancy can hold. */
+export const discrepancyDecisions = [...discrepancyDispositions, keepOpenDisposition] as const;
 export const toleranceResults = ['within', 'over', 'under'] as const;
 
 /** Kinds that are never posted: they cannot be accepted. */
@@ -68,7 +72,7 @@ export const discrepancyShape = {
   quantity: positiveQuantity,
   /** From the pack. */
   reasonCode: code,
-  disposition: z.enum(discrepancyDispositions),
+  disposition: z.enum(discrepancyDecisions),
   note: z.string().max(500).nullable(),
   photoFileIds: z.array(id).max(purchasingLimits.photosPerDiscrepancyMax),
 };

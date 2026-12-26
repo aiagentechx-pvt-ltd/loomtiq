@@ -228,6 +228,7 @@ function sampleExpectedReceipt(purchaseOrder: PurchaseOrderDetail): ExpectedRece
         quantity: openQuantity,
         supplierLotCode: 'LOT-SUP-1',
         trackedByLot: false,
+        progress: null,
         units: [
           {
             unitId: receivingSampleIds.declaredUnit,
