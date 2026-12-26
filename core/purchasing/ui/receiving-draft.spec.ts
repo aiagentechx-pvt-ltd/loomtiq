@@ -64,6 +64,7 @@ describe('receiving line figures', () => {
       commandId: '0199b2a0-7c31-7abc-8def-0a0000000001',
       invalidQuantity: 'Enter a valid counted quantity.',
       expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
+      note: { text: '', error: null },
       photoFileIds: [],
     });
 
@@ -82,20 +83,13 @@ const discrepancy: DiscrepancyDraft = {
   photoFileIds: [],
 };
 
-/** A draft saved through the in-memory server with two receipt photos, and the lines as the screen holds them. */
-async function savedScreen(discrepancies: DiscrepancyDraft[] = []): Promise<{
-  saved: GoodsReceiptDetail;
-  lines: ReceivingLineState[];
-}> {
+/** The in-memory server, and a draft of the sample delivery with two receipt photos to save there. */
+function savableDraft(discrepancies: DiscrepancyDraft[] = []) {
   const sample = createPurchasingReceivingSample();
   const orders = new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]);
+  const lines = linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location);
   const command = buildDraftCommand({
-    lines: linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location).map(
-      (line) => ({
-        ...line,
-        discrepancies,
-      }),
-    ),
+    lines: lines.map((line) => ({ ...line, discrepancies })),
     expected: sample.expectedReceipt,
     goodsReceiptId: null,
     version: null,
@@ -103,17 +97,24 @@ async function savedScreen(discrepancies: DiscrepancyDraft[] = []): Promise<{
     invalidQuantity: 'Enter a valid counted quantity.',
     expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
     photoFileIds: [firstPhoto, secondPhoto],
+    note: { text: '', error: null },
   });
   if ('error' in command) throw new Error(command.error);
   const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  return { api, command, lines };
+}
+
+/** The draft saved through the in-memory server, and the lines as the screen holds them. */
+async function savedScreen(discrepancies: DiscrepancyDraft[] = []): Promise<{
+  saved: GoodsReceiptDetail;
+  lines: ReceivingLineState[];
+}> {
+  const { api, command, lines } = savableDraft(discrepancies);
   const result = await api.saveGoodsReceiptDraft(command);
   if (!result.ok) throw new Error(result.failure.message);
   const saved = await api.goodsReceipt(result.receipt.goodsReceiptId);
   if (!saved) throw new Error('The saved draft was not found.');
-  const [line] = applyDraft(
-    linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location),
-    saved,
-  );
+  const [line] = applyDraft(lines, saved);
   if (!line) throw new Error('The sample has no line.');
   return { saved, lines: [line] };
 }
@@ -126,15 +127,26 @@ function changeFirstLine(
 }
 
 describe('unsaved changes on the receiving screen', () => {
+  it('#1744 TC1 sees a note that differs from the stored one, but not the space around it', async () => {
+    const { saved, lines } = await savedScreen();
+    const noted = { ...saved, note: 'Wet cartons.' };
+    const unsavedWith = (noteText: string) =>
+      hasUnsavedChanges({ lines, photoFileIds: saved.photoFileIds, noteText, saved: noted });
+
+    expect(unsavedWith(' Wet cartons. ')).toBe(false);
+    expect(unsavedWith('Dry cartons.')).toBe(true);
+    expect(unsavedWith('')).toBe(true);
+  });
+
   it('#864 sees no change in lines straight from the saved draft, whatever the photo order', async () => {
     const { saved, lines } = await savedScreen();
 
-    expect(hasUnsavedChanges({ lines, photoFileIds: [firstPhoto, secondPhoto], saved })).toBe(
-      false,
-    );
-    expect(hasUnsavedChanges({ lines, photoFileIds: [secondPhoto, firstPhoto], saved })).toBe(
-      false,
-    );
+    expect(
+      hasUnsavedChanges({ noteText: '', lines, photoFileIds: [firstPhoto, secondPhoto], saved }),
+    ).toBe(false);
+    expect(
+      hasUnsavedChanges({ noteText: '', lines, photoFileIds: [secondPhoto, firstPhoto], saved }),
+    ).toBe(false);
   });
 
   it('#864 sees a change in the count, the lot code, the location or the disposition', async () => {
@@ -143,6 +155,7 @@ describe('unsaved changes on the receiving screen', () => {
 
     expect(
       hasUnsavedChanges({
+        noteText: '',
         lines: changeFirstLine(lines, { countedValue: '99.000' }),
         photoFileIds,
         saved,
@@ -150,6 +163,7 @@ describe('unsaved changes on the receiving screen', () => {
     ).toBe(true);
     expect(
       hasUnsavedChanges({
+        noteText: '',
         lines: changeFirstLine(lines, { lotCode: 'LOT-NEW' }),
         photoFileIds,
         saved,
@@ -157,6 +171,7 @@ describe('unsaved changes on the receiving screen', () => {
     ).toBe(true);
     expect(
       hasUnsavedChanges({
+        noteText: '',
         lines: changeFirstLine(lines, { toLocationId: receivingSampleIds.otherLocation }),
         photoFileIds,
         saved,
@@ -164,6 +179,7 @@ describe('unsaved changes on the receiving screen', () => {
     ).toBe(true);
     expect(
       hasUnsavedChanges({
+        noteText: '',
         lines: changeFirstLine(lines, {
           discrepancies: [{ ...discrepancy, disposition: 'return' }],
         }),
@@ -179,6 +195,7 @@ describe('unsaved changes on the receiving screen', () => {
 
     expect(
       hasUnsavedChanges({
+        noteText: '',
         lines: changeFirstLine(lines, { discrepancies: [discrepancy] }),
         photoFileIds,
         saved,
@@ -186,21 +203,29 @@ describe('unsaved changes on the receiving screen', () => {
     ).toBe(true);
     expect(
       hasUnsavedChanges({
+        noteText: '',
         lines,
         photoFileIds: [...photoFileIds, '0199b2a0-7c31-7abc-8def-0000000000a3'],
         saved,
       }),
     ).toBe(true);
-    expect(hasUnsavedChanges({ lines, photoFileIds: [firstPhoto], saved })).toBe(true);
+    expect(hasUnsavedChanges({ noteText: '', lines, photoFileIds: [firstPhoto], saved })).toBe(
+      true,
+    );
     expect(
-      hasUnsavedChanges({ lines: changeFirstLine(lines, { lineId: null }), photoFileIds, saved }),
+      hasUnsavedChanges({
+        noteText: '',
+        lines: changeFirstLine(lines, { lineId: null }),
+        photoFileIds,
+        saved,
+      }),
     ).toBe(true);
   });
 
   it('#864 sees a change when nothing has been saved yet', async () => {
     const { lines } = await savedScreen();
 
-    expect(hasUnsavedChanges({ lines, photoFileIds: [], saved: null })).toBe(true);
+    expect(hasUnsavedChanges({ noteText: '', lines, photoFileIds: [], saved: null })).toBe(true);
   });
 });
 
@@ -214,6 +239,7 @@ describe('the dates of the lot on a receiving line', () => {
       commandId: '0199b2a0-7c31-7abc-8def-0a0000000003',
       invalidQuantity: 'Enter a valid counted quantity.',
       expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
+      note: { text: '', error: null },
       photoFileIds: [],
     });
   const lotSent = (lines: ReceivingLineState[]) => {
@@ -231,7 +257,12 @@ describe('the dates of the lot on a receiving line', () => {
 
     expect(lotSent(opened)).toEqual(lot);
     expect(
-      hasUnsavedChanges({ lines: opened, photoFileIds: saved.photoFileIds, saved: dated }),
+      hasUnsavedChanges({
+        noteText: '',
+        lines: opened,
+        photoFileIds: saved.photoFileIds,
+        saved: dated,
+      }),
     ).toBe(false);
   });
 
@@ -270,5 +301,28 @@ describe('the dates of the lot on a receiving line', () => {
     expect(lotSent(changeFirstLine(lines, { ...line, expiryDate: '2026-12-20' }))).toMatchObject({
       expiryDate: '2026-12-20',
     });
+  });
+});
+
+describe('the note in the sample store', () => {
+  it('#1744 TC1 keeps the note when a save leaves it out, and clears it with null', async () => {
+    const { api, command } = savableDraft();
+    let saved: GoodsReceiptDetail | null = null;
+    const saveNote = async (change: { note?: string | null }) => {
+      const { note: _note, ...withoutNote } = command;
+      const result = await api.saveGoodsReceiptDraft({
+        ...withoutNote,
+        ...change,
+        goodsReceiptId: saved?.id ?? null,
+        expectedVersion: saved?.version ?? null,
+      });
+      if (!result.ok) throw new Error(result.failure.message);
+      saved = await api.goodsReceipt(result.receipt.goodsReceiptId);
+      return saved?.note;
+    };
+
+    expect(await saveNote({ note: 'Wet cartons.' })).toBe('Wet cartons.');
+    expect(await saveNote({})).toBe('Wet cartons.');
+    expect(await saveNote({ note: null })).toBeNull();
   });
 });
