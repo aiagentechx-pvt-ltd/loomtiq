@@ -196,7 +196,7 @@ export async function releaseBatch(
 /** The order line of a material, as the server reads it now. */
 export async function lineOf(plant: Plant, orderId: string, itemCode: string) {
   const { lines } = await readOrder(plant, orderId);
-  // An extra line comes after the line of the recipe, and is the one still to be dispensed.
+  // An extra line comes after the recipe's line for the same material: take the extra one.
   const line = lines.filter(({ item }) => item.code === itemCode).at(-1);
   if (!line?.lineId) {
     throw new Error(`The order has no released line for ${itemCode}.`);
