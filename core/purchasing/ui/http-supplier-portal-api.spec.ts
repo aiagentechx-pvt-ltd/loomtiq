@@ -9,7 +9,11 @@ import { httpSupplierPortalApi } from './http-supplier-portal-api';
 import { MemorySupplierPortalApi } from './memory-supplier-portal-api';
 import { packingListSampleFiles } from './packing-list-sample';
 import { SupplierPortalRateLimitedError } from './supplier-portal-api';
-import { sampleSupplierPortalHome, supplierPortalSampleIds } from './supplier-portal-sample';
+import {
+  sampleSupplierPortalHome,
+  sampleSupplierPortalOrder,
+  supplierPortalSampleIds,
+} from './supplier-portal-sample';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000091';
 
@@ -120,6 +124,24 @@ describe('http supplier portal api', () => {
         file: new File(['a,b'], packingListSampleFiles.clean),
       }),
     ).rejects.toThrow('504');
+  });
+
+  it('#1816 TC3 reads one order, and answers null for one that is not found', async () => {
+    const order = sampleSupplierPortalOrder();
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: order }));
+    fetchImpl.mockResolvedValueOnce(reply({ code: 'WRITE-002', message: 'Not found.' }, 404));
+    fetchImpl.mockResolvedValueOnce(reply(supplierPortalErrors.rateLimited, 429));
+    const api = httpSupplierPortalApi(fetchImpl);
+
+    await expect(api.order(order.purchaseOrder.id)).resolves.toEqual(order);
+    await expect(api.order('missing')).resolves.toBeNull();
+    await expect(api.order(order.purchaseOrder.id)).rejects.toBeInstanceOf(
+      SupplierPortalRateLimitedError,
+    );
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `/v1/purchasing/supplier-portal/purchase-orders/${order.purchaseOrder.id}`,
+    );
   });
 
   it('SUP-W01 TC3 reads and issues the gate pass on the C01 paths', async () => {
