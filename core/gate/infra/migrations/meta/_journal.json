@@ -57,6 +57,48 @@
       "when": 1798091544467,
       "tag": "0007_policy_id_list_subselect",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798257222463,
+      "tag": "0008_gate_stop",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798257242664,
+      "tag": "0009_gate_stop_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798257484812,
+      "tag": "0010_dock_door_and_visit_door",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798257487917,
+      "tag": "0011_dock_door_and_visit_door_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798257649642,
+      "tag": "0012_dock_slot",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798257652612,
+      "tag": "0013_dock_slot_row_level_security",
+      "breakpoints": true
     }
   ]
 }
