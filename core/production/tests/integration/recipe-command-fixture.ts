@@ -98,8 +98,8 @@ export const ports = {
 export const recipes = (wired: ProductionPorts = ports, db: AppDatabase = database.app) =>
   new RecipeController({ db, catalogue, resolver: database.resolver, ports: wired });
 
-export const orders = (wired: ProductionPorts = ports) =>
-  new OrderController({ db: database.app, catalogue, resolver: database.resolver, ports: wired });
+export const orders = (wired: ProductionPorts = ports, db: AppDatabase = database.app) =>
+  new OrderController({ db, catalogue, resolver: database.resolver, ports: wired });
 
 export function requestBy(
   user: SeededUser,
