@@ -8,8 +8,15 @@ const database = useTestDatabase();
 
 /** Rows of these tables belong to a branch. */
 const branchTables = [
+  'gate.gate_dock_door',
+  'gate.gate_dock_slot',
+  'gate.gate_dock_slot_expected_receipt',
+  'gate.gate_stop',
+  'gate.gate_stop_expected_receipt',
+  'gate.gate_stop_photo',
   'gate.gate_visit',
   'gate.gate_visit_check',
+  'gate.gate_visit_door',
   'gate.gate_visit_expected_receipt',
   'gate.gate_visit_photo',
   'inventory.balance',
@@ -75,6 +82,7 @@ const branchTables = [
   'quality.inspection',
   'quality.inspection_request',
   'quality.inspection_request_stock_key',
+  'quality.inspection_sample_unit',
   'quality.inspection_unit',
   'quality.lot_result',
   'quality.receipt_result',

@@ -3,6 +3,7 @@
   "schema": "quality",
   "appendOnlyTables": [
     "inspection_request_stock_key",
+    "inspection_sample_unit",
     "characteristic_result",
     "defect_record",
     "result_void",

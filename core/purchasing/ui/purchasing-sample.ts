@@ -98,6 +98,7 @@ function inboundRow(index: number): InboundBoardRow {
     stillExpectedLineCount: 0,
     stillExpectedPackageCount: 0,
     stillExpectedSince: null,
+    gateStop: null,
   };
 }
 

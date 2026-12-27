@@ -145,6 +145,7 @@ export function recordPackingListOnBoard(args: {
     stillExpectedLineCount: 0,
     stillExpectedPackageCount: 0,
     stillExpectedSince: null,
+    gateStop: null,
   };
   const index = args.boardRows.findIndex(
     (entry) => entry.expectedReceiptId === args.result.expectedReceiptId,

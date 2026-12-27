@@ -1,6 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, integer, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { dispositionActions, inspectionVerdicts, receiptResultVerdicts } from '@loomtiq/contracts';
+import {
+  dispositionActions,
+  inspectionVerdicts,
+  inspectMoreAction,
+  receiptResultVerdicts,
+} from '@loomtiq/contracts';
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
@@ -126,7 +131,10 @@ export const dispositionLine = quality.table(
       columns: [table.tenantId, table.branchId, table.dispositionId],
       foreignColumns: [disposition.tenantId, disposition.branchId, disposition.id],
     }).onDelete('restrict'),
-    check('disposition_line_action_chk', checkInList(sql`${table.action}`, dispositionActions)),
+    check(
+      'disposition_line_action_chk',
+      checkInList(sql`${table.action}`, [...dispositionActions, inspectMoreAction]),
+    ),
     check('disposition_line_quantity_chk', sql`${table.quantityValue} > 0`),
   ],
 );

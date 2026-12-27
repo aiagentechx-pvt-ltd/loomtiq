@@ -9,7 +9,11 @@ import {
 } from './inventory-commands';
 import { pageSize, pageToken, quantitySchema } from './inventory-read';
 
-export const qualityLimits = { reasonLength: 200 } as const;
+export const qualityLimits = {
+  reasonLength: 200,
+  /** Photos on one defect. */
+  defectPhotosMax: 5,
+} as const;
 
 export const qualityReadPaths = {
   worklist: '/v1/quality/worklist',
@@ -357,6 +361,12 @@ export const worklistRowSchema = z.object({
   place: inspectionPlaceSchema.nullable().optional(),
   /** The standard the inspection uses, with its label. Absent until an inspection has started. */
   inspectionStandard: z.object({ code, label: z.string().min(1) }).optional(),
+  /**
+   * The request this one follows, and which round of inspection it is: 2 for the first further
+   * inspection. Null and 1 for a request that follows none. Both absent from an older server.
+   */
+  previousRequestId: id.nullable().optional(),
+  round: z.number().int().min(1).optional(),
   /** Handling units the request covers. Absent when the request is not made of units. */
   unitCount: z.number().int().min(1).optional(),
   /** Present once an inspection has started: units finished, and units that can be inspected. */

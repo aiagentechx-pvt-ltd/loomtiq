@@ -41,6 +41,7 @@ export const disputedReceipt: InboundBoardRow = {
   stillExpectedLineCount: 0,
   stillExpectedPackageCount: 0,
   stillExpectedSince: null,
+  gateStop: null,
 };
 
 /** Counted 8 hours ago; two lines differ. */

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gateStopSummarySchema } from './gate-stop';
 import { code, positiveQuantity, reference } from './inventory-commands';
 import {
   inventoryReadLimits,
@@ -32,6 +33,7 @@ export const purchasingReadPaths = {
   openOrderLines: '/v1/purchasing/open-order-lines',
   packageTypes: '/v1/purchasing/package-types',
   packageLabels: '/v1/purchasing/expected-receipts/{expectedReceiptId}/package-labels',
+  restClosureReasons: '/v1/purchasing/rest-closure-reasons',
 } as const;
 
 export const purchasingMessages = {
@@ -289,6 +291,8 @@ export const inboundBoardRowSchema = z
     stillExpectedPackageCount: count.default(0),
     /** A business date: when the first part that left something open was confirmed. Null when nothing was kept open. */
     stillExpectedSince: date.nullable().default(null),
+    /** Null when no vehicle was stopped, or a newer visit exists. The stage does not change with a stop. */
+    gateStop: gateStopSummarySchema.nullable().default(null),
   })
   .refine((row) => row.expectedReceiptId !== null || row.goodsReceiptId !== null, {
     message: purchasingMessages.oneDocument,
@@ -476,3 +480,5 @@ export type LineProgress = z.infer<typeof lineProgressSchema>;
 export type ExpectedReceiptDetail = z.infer<typeof expectedReceiptDetailSchema>;
 export type PackageLabel = z.infer<typeof packageLabelSchema>;
 export type PackageLabels = z.infer<typeof packageLabelsSchema>;
+
+export { gateStopSummarySchema, type GateStopSummary } from './gate-stop';
