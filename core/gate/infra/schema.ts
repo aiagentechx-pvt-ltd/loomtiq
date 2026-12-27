@@ -11,7 +11,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { gateCheckKeys, inventoryReadLimits } from '@loomtiq/contracts';
+import {
+  gateCheckKeys,
+  gateStopStatuses,
+  inventoryReadLimits,
+  type GateStopStatus,
+} from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
@@ -25,6 +30,14 @@ export const gate = moduleSchema('gate');
 /** Named so gate-in can tell this violation from any other unique one. */
 export const EXPECTED_RECEIPT_ON_SITE_INDEX = 'gate_visit_expected_receipt_on_site_uidx';
 
+/** Named so a hold can tell this violation: the expected receipt already has an open stop. */
+export const OPEN_STOP_FOR_RECEIPT_INDEX = 'gate_stop_expected_receipt_open_uidx';
+
+/** Named so a let-in can tell this violation: the stop already became a visit. */
+export const VISIT_OF_STOP_INDEX = 'gate_visit_gate_stop_uidx';
+
+const listOf = (codes: readonly string[]) => sql.raw(codes.map((code) => `'${code}'`).join(', '));
+
 /** A weight is both null or both set, and a set value is above zero with a unit code. */
 function weightChecks(name: string, value: PgColumn, unit: PgColumn) {
   const unitCodePattern = `^[A-Za-z0-9]{1,${inventoryReadLimits.unitCodeLength}}$`;
@@ -34,6 +47,112 @@ function weightChecks(name: string, value: PgColumn, unit: PgColumn) {
     check(`gate_visit_${name}_unit_chk`, sql`${unit} ~ ${sql.raw(`'${unitCodePattern}'`)}`),
   ];
 }
+
+/**
+ * A vehicle that was not let in at once. It is held until somebody decides, or turned away the moment
+ * it arrives. The row changes once, when a held vehicle is let in or turned away.
+ */
+export const gateStop = gate.table(
+  'gate_stop',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    vehicleRef: text('vehicle_ref').notNull(),
+    driverName: text('driver_name').notNull(),
+    status: text('status').$type<GateStopStatus>().notNull(),
+    /** A code of the pack's stop reasons (rule 8). */
+    reasonCode: text('reason_code').notNull(),
+    note: text('note'),
+    /** Names kept as text so the screen shows them without a lookup. */
+    stoppedById: uuid('stopped_by_id').notNull(),
+    stoppedByName: text('stopped_by_name').notNull(),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true, mode: 'date' }).notNull(),
+    decidedById: uuid('decided_by_id'),
+    decidedByName: text('decided_by_name'),
+    decidedAt: timestamp('decided_at', { withTimezone: true, mode: 'date' }),
+    /** Why the vehicle was turned away. The stop keeps the reason it was held for. */
+    decisionReasonCode: text('decision_reason_code'),
+    decisionNote: text('decision_note'),
+  },
+  (table) => [
+    unique('gate_stop_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    index('gate_stop_status_idx').on(
+      table.tenantId,
+      table.branchId,
+      table.status,
+      table.stoppedAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
+    check('gate_stop_status_chk', sql`${table.status} in (${listOf(gateStopStatuses)})`),
+    check(
+      'gate_stop_held_chk',
+      sql`${table.status} <> 'held' or num_nonnulls(${table.decidedById}, ${table.decidedByName}, ${table.decidedAt}, ${table.decisionReasonCode}, ${table.decisionNote}) = 0`,
+    ),
+    check(
+      'gate_stop_decided_chk',
+      sql`${table.status} = 'held' or (${table.decidedById} is not null and ${table.decidedByName} is not null and ${table.decidedAt} is not null and ${table.decidedAt} >= ${table.stoppedAt})`,
+    ),
+    check(
+      'gate_stop_turned_away_chk',
+      sql`${table.status} <> 'turned_away' or ${table.decisionReasonCode} is not null`,
+    ),
+  ],
+);
+
+/**
+ * An expected receipt the stopped vehicle brings. `open` is true until the stop is decided, and the
+ * partial unique index lets one expected receipt have only one open stop.
+ */
+export const gateStopExpectedReceipt = gate.table(
+  'gate_stop_expected_receipt',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    gateStopId: uuid('gate_stop_id').notNull(),
+    /** Owner: purchasing.expected_receipt.id (ADR-0016). Checked through the host's port, not a foreign key. */
+    expectedReceiptId: uuid('expected_receipt_id').notNull(),
+    open: boolean('open').notNull().default(true),
+  },
+  (table) => [
+    unique('gate_stop_expected_receipt_uk').on(
+      table.tenantId,
+      table.gateStopId,
+      table.expectedReceiptId,
+    ),
+    uniqueIndex(OPEN_STOP_FOR_RECEIPT_INDEX)
+      .on(table.tenantId, table.expectedReceiptId)
+      .where(sql`${table.open}`),
+    index('gate_stop_expected_receipt_receipt_idx').on(table.tenantId, table.expectedReceiptId),
+    foreignKey({
+      name: 'gate_stop_expected_receipt_stop_fk',
+      columns: [table.tenantId, table.branchId, table.gateStopId],
+      foreignColumns: [gateStop.tenantId, gateStop.branchId, gateStop.id],
+    }).onDelete('restrict'),
+  ],
+);
+
+/** One photo of a stop. The file itself is attached to the stop through `platform/files`. */
+export const gateStopPhoto = gate.table(
+  'gate_stop_photo',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    gateStopId: uuid('gate_stop_id').notNull(),
+    /** Owner: files.attachment.id. A checked id, not a foreign key. */
+    attachmentId: uuid('attachment_id').notNull(),
+  },
+  (table) => [
+    unique('gate_stop_photo_uk').on(table.tenantId, table.gateStopId, table.attachmentId),
+    foreignKey({
+      name: 'gate_stop_photo_stop_fk',
+      columns: [table.tenantId, table.branchId, table.gateStopId],
+      foreignColumns: [gateStop.tenantId, gateStop.branchId, gateStop.id],
+    }).onDelete('restrict'),
+  ],
+);
 
 /**
  * One vehicle's stay at the gate. A lifecycle record: the row is inserted at gate-in and changes
@@ -65,6 +184,8 @@ export const gateVisit = gate.table(
     grossWeightUnit: text('gross_weight_unit'),
     invoiceGrossWeightValue: quantityColumn('invoice_gross_weight_value'),
     invoiceGrossWeightUnit: text('invoice_gross_weight_unit'),
+    /** The stop this vehicle was let in from. Null for a vehicle that was let in at once. */
+    gateStopId: uuid('gate_stop_id'),
   },
   (table) => [
     unique('gate_visit_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
@@ -77,6 +198,14 @@ export const gateVisit = gate.table(
         table.id.desc().nullsFirst(),
       )
       .where(sql`${table.gateOutAt} is null`),
+    uniqueIndex(VISIT_OF_STOP_INDEX)
+      .on(table.tenantId, table.gateStopId)
+      .where(sql`${table.gateStopId} is not null`),
+    foreignKey({
+      name: 'gate_visit_gate_stop_fk',
+      columns: [table.tenantId, table.branchId, table.gateStopId],
+      foreignColumns: [gateStop.tenantId, gateStop.branchId, gateStop.id],
+    }).onDelete('restrict'),
     check(
       'gate_visit_gate_out_chk',
       sql`${table.gateOutAt} is null or ${table.gateOutAt} >= ${table.gateInAt}`,
@@ -123,8 +252,6 @@ export const gateVisitExpectedReceipt = gate.table(
   ],
 );
 
-const checkKeyList = gateCheckKeys.map((key) => `'${key}'`).join(', ');
-
 /** One security check the guard answered at gate-in. Written once with the visit, never updated. */
 export const gateVisitCheck = gate.table(
   'gate_visit_check',
@@ -138,7 +265,7 @@ export const gateVisitCheck = gate.table(
   },
   (table) => [
     unique('gate_visit_check_uk').on(table.tenantId, table.gateVisitId, table.checkKey),
-    check('gate_visit_check_key_chk', sql`${table.checkKey} in (${sql.raw(checkKeyList)})`),
+    check('gate_visit_check_key_chk', sql`${table.checkKey} in (${listOf(gateCheckKeys)})`),
     foreignKey({
       name: 'gate_visit_check_visit_fk',
       columns: [table.tenantId, table.branchId, table.gateVisitId],
