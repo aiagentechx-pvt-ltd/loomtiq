@@ -123,6 +123,7 @@ function openUnit(label: string, index: number): InspectionUnitView {
     score: null,
     scoreIsLive: true,
     missingCharacteristics: ['actual_length', 'cuttable_width'],
+    earlierResult: null,
     lotCode: null,
     sampleOrigin: null,
     removal: null,
@@ -147,6 +148,8 @@ function startingRun(unitLabel: string): InspectionRun {
     },
     units: rollLabels.map(openUnit),
     lotResult: null,
+    round: 1,
+    furtherUnits: null,
     sample: null,
   };
 }
@@ -255,6 +258,7 @@ export class SampleCaptureApi implements QualityInspectionApi {
           severityClass: command.severityClass,
           along: command.along,
           zone: command.zone,
+          photoFileIds: command.photoFileIds ?? [],
           recordedBy: 'Sample Inspector',
           recordedAt: sampleInstant,
         },

@@ -38,6 +38,7 @@ describe('disposition options', () => {
       score,
       scoreIsLive: false,
       missingCharacteristics: [],
+      earlierResult: null,
       lotCode: null,
       sampleOrigin: null,
       removal: null,
@@ -61,12 +62,20 @@ describe('disposition options', () => {
       },
       units,
       lotResult,
+      round: 1,
+      furtherUnits: null,
       sample: null,
     });
     expect(releaseBlock(null)).toBeNull();
-    expect(releaseBlock(run([unit(passed)], { ...passed, unitsInspected: 1 }))).toBeNull();
-    expect(releaseBlock(run([unit(passed)], { ...failed, unitsInspected: 1 }))).toBe('lot_failed');
-    expect(releaseBlock(run([unit(failed)], { ...passed, unitsInspected: 1 }))).toBe('unit_failed');
+    expect(
+      releaseBlock(run([unit(passed)], { ...passed, unitsInspected: 1, rounds: 1 })),
+    ).toBeNull();
+    expect(releaseBlock(run([unit(passed)], { ...failed, unitsInspected: 1, rounds: 1 }))).toBe(
+      'lot_failed',
+    );
+    expect(releaseBlock(run([unit(failed)], { ...passed, unitsInspected: 1, rounds: 1 }))).toBe(
+      'unit_failed',
+    );
     expect(releaseBlock(run([unit(failed)], null))).toBe('unit_failed');
   });
 

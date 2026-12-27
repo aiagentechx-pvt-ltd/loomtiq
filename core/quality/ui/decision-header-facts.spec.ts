@@ -63,6 +63,7 @@ describe('units the results table leaves out', () => {
     score: null,
     scoreIsLive: false,
     missingCharacteristics: [],
+    earlierResult: null,
     lotCode: null,
     sampleOrigin: null,
     removal: null,
@@ -82,7 +83,9 @@ describe('units the results table leaves out', () => {
       minimumUnits: 4,
     },
     units: [unit(1), unit(2), unit(3), unit(4), unit(5)],
-    lotResult: { verdict: 'pass', grade: null, measures: [], unitsInspected },
+    lotResult: { verdict: 'pass', grade: null, measures: [], unitsInspected, rounds: 1 },
+    round: 1,
+    furtherUnits: null,
     sample: null,
   });
 

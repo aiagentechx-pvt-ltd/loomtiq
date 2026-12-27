@@ -35,6 +35,10 @@ export const inspectionErrors = {
     code: 'standard_limits_do_not_fit',
     message: 'The limits set for this standard do not fit it. Correct them before starting.',
   },
+  standardFixedByRound: {
+    code: 'standard_fixed_by_round',
+    message: 'A further inspection uses the standard of the one before it.',
+  },
 } as const;
 
 const id = z.uuid();

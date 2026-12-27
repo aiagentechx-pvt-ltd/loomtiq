@@ -1,4 +1,6 @@
 import {
+  capturePaths,
+  defectLineSchema,
   finishInspectionSchema,
   finishUnitSchema,
   inspectionRunSchema,
@@ -97,6 +99,43 @@ describe('record a defect', () => {
       along: { value: 2.5, unit: 'MTR' },
     });
     expect(issuePaths(result)).toContain('along.value');
+  });
+});
+
+describe('photos of a defect', () => {
+  const photoIds = (count: number) =>
+    Array.from({ length: count }, (_, index) => `0199b2a0-7c31-7abc-8def-0d000000000${index}`);
+
+  it('#2042 TC8 accepts five photos', () => {
+    const body = { ...defectBody, photoFileIds: photoIds(5) };
+    expect(recordDefectSchema.parse(body)).toEqual(body);
+  });
+
+  it.each([
+    ['six photos', photoIds(6), 'photoFileIds'],
+    ['one photo twice', [otherId, otherId], 'photoFileIds'],
+    ['one photo twice in other letters', [otherId, otherId.toUpperCase()], 'photoFileIds'],
+    ['an id that is not a uuid', ['photo-1'], 'photoFileIds.0'],
+  ])('#2042 TC8 refuses %s', (_name, photoFileIds, path) => {
+    const result = recordDefectSchema.safeParse({ ...defectBody, photoFileIds });
+    expect(issuePaths(result)).toEqual([path]);
+  });
+
+  it('#2042 TC9 leaves the photos out when none are given, so an old retry keeps its hash', () => {
+    expect(recordDefectSchema.parse(defectBody)).toEqual(defectBody);
+  });
+
+  it('#2042 TC10 reads a defect line from an older server as one without photos', () => {
+    const { inspectionUnitId: _unit, commandId: _id, businessDate: _date, ...line } = defectBody;
+    const recorded = { recordedBy: 'Inspector A', recordedAt: '2026-12-22T08:00:00.000Z' };
+    const parsed = defectLineSchema.parse({ lineId: otherId, ...line, ...recorded });
+    expect(parsed.photoFileIds).toEqual([]);
+  });
+
+  it('#2042 TC10 names the address a photo is read from', () => {
+    expect(capturePaths.defectPhoto).toBe(
+      '/v1/quality/inspection-units/{inspectionUnitId}/defects/{lineId}/photos/{fileId}',
+    );
   });
 });
 
@@ -210,6 +249,13 @@ describe('inspection run read', () => {
       removal: null,
       piecesChecked: null,
     });
+  });
+
+  it('#2042 TC6 reads a run from an older server as the first round', () => {
+    const lotResult = { ...score, unitsInspected: 1 };
+    const parsed = inspectionRunSchema.parse({ ...run, state: 'finished', lotResult });
+    expect(parsed).toMatchObject({ round: 1, furtherUnits: null, lotResult: { rounds: 1 } });
+    expect(parsed.units[0]?.earlierResult).toBeNull();
   });
 
   it('#941 TC5 parses a finished unit', () => {
