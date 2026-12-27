@@ -85,6 +85,20 @@
       "when": 1798257487917,
       "tag": "0011_dock_door_and_visit_door_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798257649642,
+      "tag": "0012_dock_slot",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798257652612,
+      "tag": "0013_dock_slot_row_level_security",
+      "breakpoints": true
     }
   ]
 }

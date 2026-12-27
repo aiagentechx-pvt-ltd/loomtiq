@@ -1462,6 +1462,7 @@ export {
   dockSlotSchema,
   dockSlotStatuses,
   plainTime,
+  plainTimePattern,
   type DockSchedule,
   type DockScheduleQuery,
   type DockSlot,
