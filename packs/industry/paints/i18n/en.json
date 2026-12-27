@@ -76,5 +76,8 @@
   "pack.paints.packageIssueReason.damaged": "Damaged",
   "pack.paints.packageIssueReason.leaking": "Leaking",
   "pack.paints.packageIssueReason.unlabelled": "No label",
-  "pack.paints.packageIssueReason.dented": "Dented"
+  "pack.paints.packageIssueReason.dented": "Dented",
+  "pack.paints.restReason.supplier_will_not_deliver": "The supplier will not deliver the rest",
+  "pack.paints.restReason.buyer_cancelled": "The buyer cancelled the rest",
+  "pack.paints.restReason.delivered_elsewhere": "Delivered another way"
 }
