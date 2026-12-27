@@ -46,6 +46,10 @@ function unitView(
     score,
     scoreIsLive: false,
     missingCharacteristics: [],
+    lotCode: null,
+    sampleOrigin: null,
+    removal: null,
+    piecesChecked: null,
   };
 }
 
@@ -68,6 +72,7 @@ function runWith(
     },
     units,
     lotResult,
+    sample: null,
   };
 }
 

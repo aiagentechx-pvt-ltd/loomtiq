@@ -3,6 +3,7 @@ import { code, commandEnvelope, commandId, reference } from './inventory-command
 import { quantitySchema, signedQuantitySchema } from './inventory-read';
 import { inspectionStates, inspectionVerdicts } from './quality-inspection';
 import { inspectionRequestStates, qualityLimits, qualityMessages } from './quality-request';
+import { inspectionSampleSchema, sampleOrigins, sampleRemovalSchema } from './quality-sampling';
 
 export const capturePaths = {
   run: '/v1/quality/requests/{requestId}/inspection',
@@ -101,7 +102,12 @@ export const voidResultLineSchema = z.object({
   reason,
 });
 
-export const finishUnitSchema = z.object({ ...commandEnvelope, inspectionUnitId: id });
+export const finishUnitSchema = z.object({
+  ...commandEnvelope,
+  inspectionUnitId: id,
+  /** Pieces of the unit that were checked, for a plan on pieces. No default: it would change the hash of an old retry. */
+  piecesChecked: z.number().int().min(1).optional(),
+});
 export const finishInspectionSchema = z.object({
   ...commandEnvelope,
   requestId: id,
@@ -154,6 +160,13 @@ export const inspectionUnitViewSchema = z.object({
   score: scoreSchema.nullable(),
   scoreIsLive: z.boolean(),
   missingCharacteristics: z.array(code),
+  /** The lot of the unit's stock; null when the request does not state it. */
+  lotCode: z.string().nullable().default(null),
+  /** Why the unit is in the sample; null when it is not, or the inspection has no plan. */
+  sampleOrigin: z.enum(sampleOrigins).nullable().default(null),
+  /** Set once the unit was taken out of the sample. */
+  removal: sampleRemovalSchema.nullable().default(null),
+  piecesChecked: z.number().int().min(1).nullable().default(null),
 });
 
 export const inspectionRunSchema = z.object({
@@ -174,6 +187,8 @@ export const inspectionRunSchema = z.object({
   units: z.array(inspectionUnitViewSchema),
   /** Null until the lot is finished. */
   lotResult: scoreSchema.extend({ unitsInspected: z.number().int().min(1) }).nullable(),
+  /** Null for a standard with no plan. */
+  sample: inspectionSampleSchema.nullable().default(null),
 });
 
 export type RecordCharacteristicResultInput = z.infer<typeof recordCharacteristicResultSchema>;
