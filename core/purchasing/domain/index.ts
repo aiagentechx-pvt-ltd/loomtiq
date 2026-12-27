@@ -30,3 +30,4 @@ export {
 } from './rest-closure-pack';
 export type { WordedReason } from './pack-reasons';
 export { purchasingPackTopics } from './pack-topics';
+export { visitOfReceipt, type VisitInstant } from './visit-of-receipt';
