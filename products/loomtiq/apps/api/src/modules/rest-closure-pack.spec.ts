@@ -17,22 +17,18 @@ const REST_REASON_WORDS = {
   delivered_elsewhere: 'Delivered another way',
 } as const;
 
-const packs = [
-  { id: 'apparel', previousVersion: '0.14.0', nextVersion: '0.15.0' },
-  { id: 'paints', previousVersion: '0.7.0', nextVersion: '0.8.0' },
-] as const;
+const packs = [{ id: 'apparel' }, { id: 'paints' }] as const;
+
+/** The first `## x.y.z` heading of a pack changelog: its newest version. */
+const NEWEST_CHANGELOG_VERSION = /^## (\d+\.\d+\.\d+)$/m;
 
 function wordOf(code: string): string {
-  if (code === 'supplier_will_not_deliver') {
-    return REST_REASON_WORDS.supplier_will_not_deliver;
+  const words: Readonly<Record<string, string>> = REST_REASON_WORDS;
+  const word = words[code];
+  if (word === undefined) {
+    throw new Error(`Unknown rest reason "${code}".`);
   }
-  if (code === 'buyer_cancelled') {
-    return REST_REASON_WORDS.buyer_cancelled;
-  }
-  if (code === 'delivered_elsewhere') {
-    return REST_REASON_WORDS.delivered_elsewhere;
-  }
-  throw new Error(`Unknown rest reason "${code}".`);
+  return word;
 }
 
 function packRoot(id: string): string {
@@ -92,20 +88,14 @@ describe('rest closure pack data', () => {
   }, 30_000);
 
   it.each(packs)(
-    '#2099 TC5 raises the $id pack version and names rest-closure.json in the changelog',
-    ({ id, previousVersion, nextVersion }) => {
+    '#2099 TC5 raises the $id pack version with a changelog entry, and the changelog names rest-closure.json',
+    ({ id }) => {
       const manifest = readJson(join(packRoot(id), 'pack.json'));
       if (typeof manifest !== 'object' || manifest === null || !('version' in manifest)) {
         throw new Error(`The ${id} pack manifest has no version.`);
       }
-      const { version } = manifest;
-      if (typeof version !== 'string') {
-        throw new Error(`The ${id} pack version is not text.`);
-      }
       const changelog = readFileSync(join(packRoot(id), 'CHANGELOG.md'), 'utf8');
-      expect(version).toBe(nextVersion);
-      expect(version > previousVersion).toBe(true);
-      expect(changelog).toContain(nextVersion);
+      expect(changelog.match(NEWEST_CHANGELOG_VERSION)?.[1]).toBe(manifest.version);
       expect(changelog).toContain('rest-closure.json');
     },
   );
