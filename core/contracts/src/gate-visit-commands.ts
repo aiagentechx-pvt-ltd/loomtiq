@@ -33,6 +33,8 @@ export const recordGateInSchema = z
     /** The held stop this gate-in lets in. No default, so a retry sent before the field keeps its fingerprint (rule 11). */
     gateStopId: id.optional(),
     letInNote: gateStopNote.optional(),
+    /** The door given at gate-in. Without one the vehicle waits for a door. */
+    dockDoorId: id.optional(),
   })
   .refine(({ gateStopId, letInNote }) => letInNote === undefined || gateStopId !== undefined, {
     message: gateMessages.noteNeedsStop,

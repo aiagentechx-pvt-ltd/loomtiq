@@ -164,6 +164,7 @@ export class MemoryGateApi implements GateApi {
         return { id, number: choice?.expectedReceiptNumber ?? id };
       }),
       stop: null,
+      dockDoor: null,
     };
     const result: GateVisitResult = {
       commandId: input.commandId,
