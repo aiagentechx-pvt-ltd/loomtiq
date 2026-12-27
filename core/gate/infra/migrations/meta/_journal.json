@@ -71,6 +71,20 @@
       "when": 1798257242664,
       "tag": "0009_gate_stop_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798257484812,
+      "tag": "0010_dock_door_and_visit_door",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798257487917,
+      "tag": "0011_dock_door_and_visit_door_row_level_security",
+      "breakpoints": true
     }
   ]
 }
