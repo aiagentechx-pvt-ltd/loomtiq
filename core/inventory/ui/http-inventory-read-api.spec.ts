@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import {
   inventoryReadPaths,
   movementReadPaths,
+  type HandlingUnitView,
   type LedgerPage,
   type MovementPage,
   type MovementView,
@@ -331,6 +332,33 @@ describe('http inventory read api', () => {
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
       inventoryReadPaths.placeRack.replace('{locationId}', sampleId),
     ]);
+  });
+
+  it('#1765 TC2 reads a handling unit, and null for one that is not found', async () => {
+    const unit: HandlingUnitView = {
+      id: sampleId,
+      code: 'PAL-1',
+      typeKey: 'pallet',
+      parent: null,
+      location: null,
+      attributes: [],
+      children: [],
+      contents: [line],
+      nestedContents: [],
+    };
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ ['data']: unit }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }));
+    const api = httpInventoryReadApi(fetchImpl);
+
+    expect(await api.handlingUnit(sampleId)).toEqual(unit);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/inventory/handling-units/${sampleId}`);
+    expect(await api.handlingUnit(sampleId)).toBeNull();
+    await expect(api.handlingUnit(sampleId)).rejects.toThrow(
+      'The handling unit could not be loaded.',
+    );
   });
 
   it('#1774 TC1 reads the nearly full places, and TC3 a failed read throws', async () => {
