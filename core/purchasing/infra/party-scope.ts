@@ -74,4 +74,5 @@ export const partyScopes: readonly PartyScope[] = [
   { table: 'goods_receipt_received_unit_attribute', kind: 'closed' },
   { table: 'goods_receipt_pallet_closure', kind: 'closed' },
   { table: 'goods_receipt_package_issue', kind: 'closed' },
+  { table: 'expected_receipt_line_closure', kind: 'closed' },
 ];

@@ -225,6 +225,27 @@
       "when": 1798225647125,
       "tag": "0031_package_issue_party_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798257835533,
+      "tag": "0032_parts",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798257836592,
+      "tag": "0033_parts_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798257837684,
+      "tag": "0034_parts_party_scope",
+      "breakpoints": true
     }
   ]
 }

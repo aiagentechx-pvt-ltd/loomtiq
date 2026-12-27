@@ -12,6 +12,7 @@ import {
   purchaseOrderLine,
   supplierWaitingTerms,
 } from '../../infra/schema';
+import { expectedReceiptLineClosure } from '../../infra/line-progress-schema';
 import { goodsReceiptUnloadingEvent } from '../../infra/unloading-schema';
 import {
   expectedReceiptUnit,
@@ -236,6 +237,30 @@ export async function insertDeclaredAttribute(
     attributeCode: 'shade',
     valueText: 'A12',
     source: 'supplier',
+    ...overrides,
+  });
+  return id;
+}
+
+/** A rest closed on one line; the caller names the expected receipt and its line. */
+export async function insertClosure(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof expectedReceiptLineClosure.$inferInsert> & {
+    expectedReceiptId: string;
+    expectedReceiptLineId: string;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(expectedReceiptLineClosure).values({
+    ...stamp(writer),
+    id,
+    quantityValue: '1',
+    unit: 'EA',
+    decision: 'claim',
+    reasonCode: 'reason_a',
+    neededApproval: false,
+    closedOn: '2026-12-02',
     ...overrides,
   });
   return id;
