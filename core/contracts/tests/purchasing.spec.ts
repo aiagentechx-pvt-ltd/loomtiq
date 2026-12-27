@@ -353,6 +353,23 @@ describe('purchasing reads', () => {
     );
   });
 
+  it('#1993 TC10 reads a row without a gate stop as null, and refuses a decided stop without its time', () => {
+    const letIn = {
+      gateStopId: otherId,
+      status: 'let_in',
+      reasonCode: 'papers_missing',
+      reasonLabel: 'Papers missing',
+      stoppedAt: '2026-12-10T07:00:00.000Z',
+      decidedAt: '2026-12-10T07:42:00.000Z',
+    };
+    const withStop = (gateStop: unknown) =>
+      inboundBoardRowSchema.safeParse({ ...fullRow, gateStop });
+    expect(inboundBoardRowSchema.parse(fullRow).gateStop).toBeNull();
+    expect(withStop(letIn).success).toBe(true);
+    expect(issuePaths(withStop({ ...letIn, decidedAt: null }))).toEqual(['gateStop.decidedAt']);
+    expect(issuePaths(withStop({ ...letIn, status: 'parked' }))).toContain('gateStop.status');
+  });
+
   it('PUR-T00 TC5 rejects an arrival range that is reversed', () => {
     const result = inboundBoardQuerySchema.safeParse({
       arrivalFrom: '2026-12-10',
@@ -552,9 +569,9 @@ describe('purchasing reads', () => {
       stage: 'in_review',
       reviewStartedAt: '2026-12-10T09:30:00.000Z',
     };
-    expect(inboundBoardRowSchema.parse(fullRow)).toEqual(fullRow);
-    expect(inboundBoardRowSchema.parse(expected)).toEqual(expected);
-    expect(inboundBoardRowSchema.parse(inReview)).toEqual(inReview);
+    expect(inboundBoardRowSchema.parse(fullRow)).toEqual({ ...fullRow, gateStop: null });
+    expect(inboundBoardRowSchema.parse(expected)).toEqual({ ...expected, gateStop: null });
+    expect(inboundBoardRowSchema.parse(inReview)).toEqual({ ...inReview, gateStop: null });
   });
 
   it('#741 TC5 types a row and a summary with the new fields', () => {

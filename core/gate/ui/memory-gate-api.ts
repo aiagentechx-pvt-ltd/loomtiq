@@ -43,6 +43,14 @@ function storedWeight(weight: Quantity | null): Quantity | null {
   };
 }
 
+function storedDetails(details: RecordGateInInput['details']): RecordGateInInput['details'] {
+  return {
+    ...details,
+    grossWeight: storedWeight(details.grossWeight),
+    invoiceGrossWeight: storedWeight(details.invoiceGrossWeight),
+  };
+}
+
 function payloadKeyOf(command: RecordGateInInput): string {
   return JSON.stringify({
     vehicleRef: command.vehicleRef,
@@ -150,15 +158,13 @@ export class MemoryGateApi implements GateApi {
       gateInAt,
       gateOutAt: null,
       recordedBy: gateSamplePeople.guard,
-      details: {
-        ...input.details,
-        grossWeight: storedWeight(input.details.grossWeight),
-        invoiceGrossWeight: storedWeight(input.details.invoiceGrossWeight),
-      },
+      details: storedDetails(input.details),
       expectedReceipts: input.expectedReceiptIds.map((id) => {
         const choice = this.state.choices.get(id);
         return { id, number: choice?.expectedReceiptNumber ?? id };
       }),
+      stop: null,
+      dockDoor: null,
     };
     const result: GateVisitResult = {
       commandId: input.commandId,

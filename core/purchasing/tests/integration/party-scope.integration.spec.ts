@@ -5,9 +5,11 @@ import { asUser, expectPostgres, type SeededTenant } from '@loomtiq/testing';
 import {
   expectedReceiptUnit,
   expectedReceiptUnitAttribute,
+  goodsReceiptPackageIssue,
   goodsReceiptPackageWeight,
 } from '../../infra/declared-package-schema';
 import { gatePass } from '../../infra/gate-pass-schema';
+import { insertPackageIssue } from '../../infra/package-issue-repository';
 import { lockOrderLines } from '../../infra/purchase-order-repository';
 import {
   expectedReceipt,
@@ -24,6 +26,7 @@ import {
 import { goodsReceiptUnloadingEvent } from '../../infra/unloading-schema';
 import { database } from './command-fixture';
 import { explainSelect, insertSupplierUserRow } from './party-scope.sql-escape';
+import { packageIssueBy } from './package-issue-fixture';
 import { addWeighing } from './package-weight-fixture';
 import {
   insertDeclaredAttribute,
@@ -46,7 +49,7 @@ const INSUFFICIENT_PRIVILEGE = '42501';
 
 type IdentifiedTable = PgTable & { id: PgColumn };
 
-/** The nine tables a supplier reads, by their own rows or through their parent row, and the six it never reads. */
+/** The nine tables a supplier reads, by their own rows or through their parent row, and the seven it never reads. */
 const readableTables = {
   purchase_order: purchaseOrder,
   purchase_order_line: purchaseOrderLine,
@@ -66,6 +69,7 @@ const closedTables = {
   supplier_waiting_terms: supplierWaitingTerms,
   goods_receipt_waiting_charge: goodsReceiptWaitingCharge,
   goods_receipt_package_weight: goodsReceiptPackageWeight,
+  goods_receipt_package_issue: goodsReceiptPackageIssue,
 } satisfies Record<string, IdentifiedTable>;
 
 interface SupplierRows {
@@ -110,7 +114,7 @@ function asSession<T>(userId: string, run: (tx: AppDatabase) => Promise<T>): Pro
   );
 }
 
-/** One supplier's rows in all fifteen tables, written as staff, plus the supplier's user. */
+/** One supplier's rows in all sixteen tables, written as staff, plus the supplier's user. */
 async function seedSupplier(): Promise<SupplierRows> {
   const supplierId = uuidv7();
   const userId = uuidv7();
@@ -149,6 +153,10 @@ async function seedSupplier(): Promise<SupplierRows> {
     await insertUnloadingEvent(tx, writer, { goodsReceiptId: receiptId });
     await insertWaitingTerms(tx, writer, { supplierId });
     await insertWaitingCharge(tx, writer, { goodsReceiptId: receiptId });
+    await insertPackageIssue(
+      tx,
+      packageIssueBy(writer, { goodsReceiptId: receiptId, expectedReceiptUnitId: unitId }),
+    );
     return {
       receiptId,
       unitId,
@@ -195,13 +203,25 @@ describe('Purchasing party scope (SUP-U01)', () => {
     expect(supplierB.visible.purchase_order).not.toBe(supplierA.visible.purchase_order);
   });
 
-  it('SUP-U01 TC2 a supplier user reads no row in the six closed tables', async () => {
+  it('SUP-U01 TC2 #1749 TC2 a supplier user reads no row in the seven closed tables', async () => {
     const supplier = await seedSupplier();
     await seedSupplier();
     for (const [name, table] of Object.entries(closedTables)) {
       const seen = await asSession(supplier.userId, (tx) => idsIn(tx, table));
       expect({ name, seen }).toEqual({ name, seen: [] });
     }
+  });
+
+  it('#1749 TC2 the database refuses a package issue written by a supplier user', async () => {
+    const supplier = await seedSupplier();
+    const issue = packageIssueBy(writerAt(homeTenant(), 0), {
+      goodsReceiptId: supplier.visible.goods_receipt,
+      expectedReceiptUnitId: supplier.visible.expected_receipt_unit,
+    });
+
+    await expectPostgres(INSUFFICIENT_PRIVILEGE, () =>
+      asSession(supplier.userId, (tx) => insertPackageIssue(tx, issue)),
+    );
   });
 
   it('SUP-U01 TC3 the database refuses an expected receipt for another supplier and a line under it', async () => {

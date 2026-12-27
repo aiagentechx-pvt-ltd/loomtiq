@@ -291,11 +291,45 @@ describe('finishing a line', () => {
     expect(await refusalOf(finish())).toMatchObject({ code: 'order_line_below_limit' });
   });
 
-  it('#1507 lets the person who accepted a limit finish the line', async () => {
-    await dispense('500');
-    await accept(lowerLimit('500'));
-    await floor(wired.ports).finishLine(approver(), finishing());
-    expect((await storedLines())[0]?.finishedByName).toBe(author().email);
+  describe('by the person who accepted a limit', () => {
+    const finishAsApprover = () => floor(wired.ports).finishLine(approver(), finishing());
+
+    it('#1899 TC1, TC2 is refused below the lower limit of the recipe, and left to somebody else', async () => {
+      await dispense('500');
+      await accept(lowerLimit('500'));
+
+      expect(await refusalOf(finishAsApprover())).toMatchObject({
+        code: 'order_deviation_accepted_by_self',
+        fields: [
+          {
+            field: 'orderLineId',
+            message: expect.stringContaining('line 1: 500 KGM against 594.000 KGM'),
+          },
+        ],
+      });
+      expect((await storedLines())[0]?.finishedAt).toBeNull();
+
+      await finish();
+      expect((await storedLines())[0]?.finishedByName).toBe(colleague().email);
+    });
+
+    it('#1899 TC3 is allowed from the lower limit of the recipe on, which uses no accepted limit', async () => {
+      await dispense('594');
+      await accept(lowerLimit('500'));
+      await accept(upperLimit('610'));
+      await finishAsApprover();
+      expect((await storedLines())[0]?.finishedByName).toBe(author().email);
+    });
+
+    it('#1899 TC4 is allowed once somebody else accepted a newer lower limit', async () => {
+      await dispense('495');
+      await accept(lowerLimit('495'));
+      const second = requestBy(colleague(), APPROVER_KEYS);
+      await floor(wired.ports).acceptDeviation(second, deviationTo(lowerLimit('490')));
+      expect(await refusalOf(finish())).toMatchObject({ code: 'order_deviation_accepted_by_self' });
+      await finishAsApprover();
+      expect((await storedLines())[0]?.finishedByName).toBe(author().email);
+    });
   });
 
   it('#1507 refuses a dispensing that waited while the line was finished', async () => {

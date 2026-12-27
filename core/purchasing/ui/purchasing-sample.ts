@@ -93,6 +93,7 @@ function inboundRow(index: number): InboundBoardRow {
     discrepancyCount: stage === 'expected' ? 0 : index % 3,
     isLate: stage === 'expected' && expectedArrivalDate < purchasingSampleBusinessDate,
     stage,
+    gateStop: null,
   };
 }
 
