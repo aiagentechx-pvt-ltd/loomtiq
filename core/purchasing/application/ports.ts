@@ -82,6 +82,9 @@ export interface GateArrival {
   readonly expectedReceiptIds: readonly string[];
 }
 
+/** One of the visits that name an expected receipt. Same fields as the newest visit. */
+export type GateVisit = GateArrival;
+
 /** The host wires each port to the module that owns the data. Purchasing imports no peer module. */
 export interface PurchasingPorts {
   readonly lookupItems: Lookup<NamedRecord>;
@@ -150,4 +153,12 @@ export interface PurchasingPorts {
     tx: AppDatabase,
     asked: { branchId: string; goodsReceiptIds: readonly string[] },
   ) => Promise<ReadonlyMap<string, ReceiptReleases>>;
+  /**
+   * Every visit of each expected receipt id, oldest gate-in first. An expected receipt with no visit
+   * is left out. Absent means "use the newest visit only", as `findGateArrivals` reports it.
+   */
+  readonly findGateVisitsOfReceipts?: (
+    tx: AppDatabase,
+    expectedReceiptIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, readonly GateVisit[]>>;
 }
