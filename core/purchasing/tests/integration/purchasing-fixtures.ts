@@ -93,7 +93,7 @@ export async function insertGoodsReceipt(
   writer: Writer,
   overrides: Partial<typeof goodsReceipt.$inferInsert> = {},
 ): Promise<string> {
-  const id = uuidv7();
+  const id = overrides.id ?? uuidv7();
   await tx.insert(goodsReceipt).values({
     ...stamp(writer),
     id,
@@ -191,15 +191,18 @@ export async function insertExpectedReceipt(
 export async function insertExpectedLine(
   tx: AppDatabase,
   writer: Writer,
-  parents: { expectedReceiptId: string; purchaseOrderLineId: string },
+  overrides: Partial<typeof expectedReceiptLine.$inferInsert> & {
+    expectedReceiptId: string;
+    purchaseOrderLineId: string;
+  },
 ): Promise<string> {
   const id = uuidv7();
   await tx.insert(expectedReceiptLine).values({
     ...stamp(writer),
     id,
-    ...parents,
     quantityValue: '1',
     quantityUnit: 'EA',
+    ...overrides,
   });
   return id;
 }
