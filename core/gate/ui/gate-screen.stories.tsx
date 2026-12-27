@@ -22,6 +22,7 @@ const visits: GateVisit[] = vehicleRefs.map((vehicleRef, index) => ({
   gateOutAt: null,
   recordedBy: gateSamplePeople.guard,
   expectedReceipts: [{ id: sampleId(41, index + 1), number: `ER-770${index + 1}` }],
+  stop: null,
 }));
 
 /** Waiting figures for each receipt: a vehicle waiting, one unloading and one unloaded. */

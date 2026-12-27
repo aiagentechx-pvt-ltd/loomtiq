@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gateStopMessages, gateStopReasonCode, gateStopStatuses } from './gate-stop';
 import { code, positiveQuantity, reference } from './inventory-commands';
 import {
   inventoryReadLimits,
@@ -244,6 +245,22 @@ export const inboundBoardQuerySchema = z
     { message: purchasingMessages.windowAndDates, path: ['arrivalWindow'] },
   );
 
+/** The newest stop of an expected receipt at the gate, until a newer visit exists. */
+export const gateStopSummarySchema = z
+  .object({
+    gateStopId: id,
+    status: z.enum(gateStopStatuses),
+    reasonCode: gateStopReasonCode,
+    /** The pack's words. Null when the host has none for the code. */
+    reasonLabel: z.string().nullable(),
+    stoppedAt: z.iso.datetime(),
+    decidedAt: z.iso.datetime().nullable(),
+  })
+  .refine((stop) => (stop.status === 'held') === (stop.decidedAt === null), {
+    message: gateStopMessages.heldHasNoDecision,
+    path: ['decidedAt'],
+  });
+
 /** Rows come from expected receipts. A goods receipt made with no expected receipt has a null expectedReceiptId. */
 export const inboundBoardRowSchema = z
   .object({
@@ -274,6 +291,8 @@ export const inboundBoardRowSchema = z
     /** Decided by the server from the branch business date; a screen never computes it. */
     isLate: z.boolean(),
     stage: z.enum(inboundStages),
+    /** Null when no vehicle was stopped, or a newer visit exists. The stage does not change with a stop. */
+    gateStop: gateStopSummarySchema.nullable().default(null),
   })
   .refine((row) => row.expectedReceiptId !== null || row.goodsReceiptId !== null, {
     message: purchasingMessages.oneDocument,
@@ -446,6 +465,7 @@ export type PurchaseOrderLine = z.infer<typeof purchaseOrderLineSchema>;
 export type PurchaseOrderDetail = z.infer<typeof purchaseOrderDetailSchema>;
 export type InboundStage = (typeof inboundStages)[number];
 export type InboundBoardQuery = z.infer<typeof inboundBoardQuerySchema>;
+export type GateStopSummary = z.infer<typeof gateStopSummarySchema>;
 export type InboundBoardRow = z.infer<typeof inboundBoardRowSchema>;
 export type InboundBoardPage = z.infer<typeof inboundBoardPageSchema>;
 export type InboundSummary = z.infer<typeof inboundSummarySchema>;

@@ -15,6 +15,7 @@ export const gateMessages = {
   receiptRepeated: 'Each expected receipt can be named once per visit.',
   checkRepeated: 'Each security check can be answered once per visit.',
   photoRepeated: 'Each photo can be attached once per visit.',
+  noteNeedsStop: 'A note about letting a vehicle in needs the stop it is let in from.',
   textHasNul: 'Text cannot contain a NUL character.',
 };
 
@@ -69,6 +70,16 @@ export const gateVisitDetailsSchema = z.object({
     .default([]),
 });
 
+/** The stop a visit was let in from. */
+export const visitStopSchema = z.object({
+  id,
+  /** Plain text, because the stop contract imports this file and cannot be imported back. */
+  reasonCode: z.string().min(1),
+  stoppedAt: z.iso.datetime(),
+  /** Whole seconds from the stop to the gate-in. Never part of the waiting time. */
+  heldSeconds: count,
+});
+
 export const gateVisitSchema = z.object({
   id,
   vehicleRef,
@@ -83,6 +94,8 @@ export const gateVisitSchema = z.object({
     .min(1)
     .max(gateLimits.expectedReceiptsPerVisitMax),
   details: gateVisitDetailsSchema.optional(),
+  /** Null for a vehicle that was let in at once. */
+  stop: visitStopSchema.nullable().default(null),
 });
 
 export const onSiteVisitsQuerySchema = z.object({ pageSize, pageToken: pageToken.optional() });

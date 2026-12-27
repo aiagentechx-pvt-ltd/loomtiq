@@ -1016,6 +1016,7 @@ export {
   expectedReceiptDetailSchema,
   expectedReceiptLineSchema,
   expectedReceiptStatuses,
+  gateStopSummarySchema,
   inboundArrivalWindows,
   inboundBoardPageSchema,
   inboundBoardQuerySchema,
@@ -1049,6 +1050,7 @@ export {
   type ExpectedReceiptDetail,
   type InboundBoardPage,
   type InboundBoardQuery,
+  type GateStopSummary,
   type InboundBoardRow,
   type InboundStage,
   type InboundSummary,
@@ -1174,6 +1176,7 @@ export {
 
 export {
   freeMinutes,
+  heldStopSchema,
   waitingChargeSchema,
   waitingLimits,
   waitingPhases,
@@ -1182,6 +1185,7 @@ export {
   waitingStatusQuerySchema,
   waitingStatusSchema,
   waitingTermsSchema,
+  type HeldStop,
   type WaitingCharge,
   type WaitingStatus,
   type WaitingStatusPage,
@@ -1374,6 +1378,7 @@ export {
   onSiteVisitsQuerySchema,
   onSiteVisitsSchema,
   vehicleRef,
+  visitStopSchema,
   type GateCheck,
   type GateVisit,
   type GateVisitDetails,
@@ -1391,6 +1396,35 @@ export {
   type RecordGateInInput,
   type RecordGateOutInput,
 } from './gate-visit-commands';
+
+export {
+  gateStopLimits,
+  gateStopMessages,
+  gateStopReadPaths,
+  gateStopReasonCode,
+  gateStopReasonSchema,
+  gateStopSchema,
+  gateStopsQuerySchema,
+  gateStopsSchema,
+  gateStopStatuses,
+  type GateStop,
+  type GateStopReason,
+  type GateStops,
+  type GateStopsQuery,
+  type GateStopStatus,
+} from './gate-stop';
+
+export {
+  gateStopErrors,
+  gateStopResultSchema,
+  holdVehicleSchema,
+  turnHeldVehicleAwaySchema,
+  turnVehicleAwaySchema,
+  type GateStopResult,
+  type HoldVehicleInput,
+  type TurnHeldVehicleAwayInput,
+  type TurnVehicleAwayInput,
+} from './gate-stop-commands';
 
 export {
   gatePassCode,
