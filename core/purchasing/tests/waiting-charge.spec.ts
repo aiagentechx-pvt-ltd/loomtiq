@@ -73,6 +73,15 @@ describe('waiting charge', () => {
     expect(firstUnloadingStart([[{ action: 'pause', at: at(9, 0) }], []])).toBeNull();
   });
 
+  it('#2110 TC6 ignores a later part start and gives the first visit its own first start', () => {
+    const firstPart: UnloadingFact[] = [{ action: 'start', at: at(9, 0) }];
+    const secondPart: UnloadingFact[] = [
+      { action: 'start', at: at(7, 30) },
+      { action: 'start', at: at(15, 0) },
+    ];
+    expect(firstUnloadingStart([firstPart, secondPart], at(8, 0))).toEqual(at(9, 0));
+  });
+
   it('#119 TC8 never charges a negative amount or more minutes than were waited', () => {
     fc.assert(
       fc.property(
