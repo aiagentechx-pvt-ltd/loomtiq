@@ -23,5 +23,10 @@ export {
   type PackageWeightRules,
 } from './package-weight-pack';
 export { packageIssueReasonsPackSchema } from './package-issue-pack';
+export {
+  restClosurePackSchema,
+  type RestClosurePack,
+  type RestClosureReasons,
+} from './rest-closure-pack';
 export type { WordedReason } from './pack-reasons';
 export { purchasingPackTopics } from './pack-topics';
