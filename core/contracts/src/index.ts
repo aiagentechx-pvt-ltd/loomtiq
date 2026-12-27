@@ -1016,6 +1016,7 @@ export {
   expectedReceiptDetailSchema,
   expectedReceiptLineSchema,
   expectedReceiptStatuses,
+  lineProgressSchema,
   gateStopSummarySchema,
   inboundArrivalWindows,
   inboundBoardPageSchema,
@@ -1048,6 +1049,7 @@ export {
   submitterKinds,
   unitDecimalsSchema,
   type ExpectedReceiptDetail,
+  type LineProgress,
   type InboundBoardPage,
   type InboundBoardQuery,
   type GateStopSummary,
@@ -1201,12 +1203,14 @@ export {
 } from './purchasing-waiting-commands';
 
 export {
+  discrepancyDecisions,
   discrepancyDispositions,
   discrepancyKinds,
   goodsReceiptDetailSchema,
   goodsReceiptLineSchema,
   goodsReceiptResultSchema,
   goodsReceiptStatuses,
+  keepOpenDisposition,
   measuredAttributeSchema,
   palletRefSchema,
   toleranceResults,

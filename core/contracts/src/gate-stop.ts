@@ -105,3 +105,21 @@ export type GateStop = z.infer<typeof gateStopSchema>;
 export type GateStopReason = z.infer<typeof gateStopReasonSchema>;
 export type GateStopsQuery = z.input<typeof gateStopsQuerySchema>;
 export type GateStops = z.infer<typeof gateStopsSchema>;
+
+/** The newest stop of an expected receipt at the gate, until a newer visit exists. */
+export const gateStopSummarySchema = z
+  .object({
+    gateStopId: id,
+    status: z.enum(gateStopStatuses),
+    reasonCode: gateStopReasonCode,
+    /** The pack's words. Null when the host has none for the code. */
+    reasonLabel: z.string().nullable(),
+    stoppedAt: z.iso.datetime(),
+    decidedAt: z.iso.datetime().nullable(),
+  })
+  .refine((stop) => (stop.status === 'held') === (stop.decidedAt === null), {
+    message: gateStopMessages.heldHasNoDecision,
+    path: ['decidedAt'],
+  });
+
+export type GateStopSummary = z.infer<typeof gateStopSummarySchema>;
