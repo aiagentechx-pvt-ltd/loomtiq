@@ -246,6 +246,27 @@
       "when": 1798257837684,
       "tag": "0034_parts_party_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798258689696,
+      "tag": "0035_line_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798258690778,
+      "tag": "0036_line_progress_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798258691838,
+      "tag": "0037_line_progress_party_scope",
+      "breakpoints": true
     }
   ]
 }
