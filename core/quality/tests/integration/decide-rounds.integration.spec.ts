@@ -168,7 +168,7 @@ describe('deciding a lot over the rounds of its inspection', () => {
     expect(await failedKeysOf(made.requestId)).toEqual([]);
   });
 
-  it('#2061 TC8 releases nothing on rounds that began before the lot was adjusted', async () => {
+  it('#2061 TC9 releases nothing on rounds that began before the lot was adjusted', async () => {
     const order = { module: 'production', type: 'production_order', id: 'MO-1' };
     const [first = ''] = await runRounds([fourPass], {
       request: {
