@@ -70,6 +70,7 @@ import {
   type ResolvedStockStates,
 } from './pack-source';
 import { loadQualityPack, type ResolvedQualityPack } from './quality-pack';
+import { loadRestClosureReasons } from './rest-closure-pack-source';
 import { loadPlaceZoneLabels } from './place-zone-labels';
 import { measuredAttributesPort } from './measured-attributes';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
@@ -257,11 +258,15 @@ function purchasingPorts(
   },
 ): PurchasingPorts {
   const { inventory, quality, packageWeightRules, packageIssueReasons, packageTypes } = wired;
+  const restClosureReasons = loadRestClosureReasons(
+    (input.edition ?? DEFAULT_EDITION).industry.root,
+  );
   const packages = { packageTypes, trackingDefinitions: inventory.trackingDefinitions() };
   return {
     packageTypes: () => packageTypes,
     ...(packageWeightRules ? { packageWeightRules: () => packageWeightRules } : {}),
     ...(packageIssueReasons ? { packageIssueReasons: () => packageIssueReasons } : {}),
+    ...(restClosureReasons ? { restClosureReasons: () => restClosureReasons } : {}),
     checkPackageAttributes: (typeKey, attributes) =>
       checkPackageAttributes(packages, typeKey, attributes),
     lookupItems: itemLookup(),
