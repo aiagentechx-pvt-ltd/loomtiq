@@ -253,7 +253,7 @@ export function saveGoodsReceiptDraftCommand(
       assertBranchInScope(scope, options.branchId);
       const stillExpected = await assertSaveAllowed(tx, input, options.branchId);
       const lines = await checkedLines(options, tx, { input, stillExpected });
-      assertKeptOpenFits(lines);
+      assertKeptOpenFits(lines, stillExpected);
       const header = {
         supplierId: input.supplierId,
         expectedReceiptId: input.expectedReceiptId,

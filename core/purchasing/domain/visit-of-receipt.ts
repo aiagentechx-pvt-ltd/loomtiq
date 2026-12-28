@@ -1,5 +1,5 @@
 /** A gate visit, of which only the gate-in is needed to match a goods receipt. */
-export interface VisitInstant {
+interface VisitInstant {
   readonly gateInAt: Date;
 }
 
