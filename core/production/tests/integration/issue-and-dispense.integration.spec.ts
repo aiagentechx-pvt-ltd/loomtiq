@@ -24,7 +24,7 @@ import {
   wiredToInventory,
 } from './inventory-fixture';
 import { releaseNewOrder, storedEvents, storedOrders, type Wired } from './order-command-fixture';
-import { asPlanner, branchOf } from './order-fixture';
+import { asPlanner, branchOf, insertOrderLine } from './order-fixture';
 import { colleague, items, refusalOf, requestBy } from './recipe-command-fixture';
 import { database, home } from './recipe-fixture';
 import { allocate, bring, issue, putDown, stockAt, trackByLot } from './stock-fixture';
@@ -79,17 +79,24 @@ async function postedAs(movementIds: readonly string[]) {
 
 const issuedOfFirstLine = async () => (await storedRequests())[0]?.lines[0]?.issued.value;
 
-/** Adds a line beyond the recipe for 25 kg of the binder, and gives its id. */
-async function addExtraLine(orderId: string): Promise<string> {
-  const { data: added } = await floor(wired.ports).addExtraLine(operator(), {
-    commandId: uuidv7(),
-    orderId,
-    itemId: items.binder.id,
-    quantity: kilograms('25'),
-    reasonCode: 'reason_a',
-  });
-  return added.orderLineId;
-}
+/**
+ * An extra line for 25 kg of the binder, which the request asks for too, and gives its id. No
+ * command adds one for an item of the recipe since #2140, but an older order can still have it.
+ */
+const storeOlderExtraLine = (orderId: string): Promise<string> =>
+  asPlanner((tx) =>
+    insertOrderLine(tx, home(), {
+      orderId,
+      lineNumber: 3,
+      itemId: items.binder.id,
+      exactValue: '25',
+      roundedValue: '25',
+      underPercent: '100',
+      overPercent: '0',
+      isExtra: true,
+      extraReasonCode: 'reason_a',
+    }),
+  );
 
 const AGAINST_REQUEST = ['issue_production', 'material_request'];
 const TO_ORDER = ['issue_production', 'production_order'];
@@ -249,7 +256,7 @@ describe('dispensing loose stock that is still in the store', () => {
 
   it('#1505 TC6 issues the stock of an extra line to the order', async () => {
     const { orderId, take } = await orderWithStockInStore();
-    const orderLineId = await addExtraLine(orderId);
+    const orderLineId = await storeOlderExtraLine(orderId);
     const { data: dispensed } = await dispense(take('25', { orderLineId }));
     expect(await postedAs(dispensed.movementIds)).toEqual([TO_ORDER, CONSUMED]);
     expect(await issuedOfFirstLine()).toBe('0');
@@ -257,7 +264,7 @@ describe('dispensing loose stock that is still in the store', () => {
 
   it('#1505 TC6 leaves what the request holds alone for an extra line', async () => {
     const { orderId, take } = await orderWithStockInStore({ isHeld: true });
-    const orderLineId = await addExtraLine(orderId);
+    const orderLineId = await storeOlderExtraLine(orderId);
     const { data: dispensed } = await dispense(take('25', { orderLineId }));
     expect(await postedAs(dispensed.movementIds)).toEqual([TO_ORDER, CONSUMED]);
     expect(await issuedOfFirstLine()).toBe('0');
@@ -265,7 +272,7 @@ describe('dispensing loose stock that is still in the store', () => {
 
   it('#1505 TC6 refuses an extra line stock that only the request has', async () => {
     const { orderId, take } = await orderWithStockInStore({ value: '610', isHeld: true });
-    const orderLineId = await addExtraLine(orderId);
+    const orderLineId = await storeOlderExtraLine(orderId);
     expect(await refusalOf(dispense(take('25', { orderLineId })))).toMatchObject({
       fields: [{ field: 'quantity' }],
     });
@@ -396,7 +403,7 @@ describe('dispensing from a drum that is still in the store', () => {
 
   it('#1505 TC6 issues a drum for an extra line to the order, whatever the request asks for', async () => {
     const { orderId, take } = await orderWithStockInStore({ value: '200', drum: 'DRUM-1' });
-    const orderLineId = await addExtraLine(orderId);
+    const orderLineId = await storeOlderExtraLine(orderId);
     const { data: dispensed } = await dispense(take('25', { orderLineId }));
     expect(await postedAs(dispensed.movementIds)).toEqual([TO_ORDER, CONSUMED]);
     expect(await issuedOfFirstLine()).toBe('0');

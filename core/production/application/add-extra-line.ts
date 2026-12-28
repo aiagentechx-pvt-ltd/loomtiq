@@ -7,12 +7,14 @@ import {
   type AddExtraLineCommand,
   type OrderLineResult,
 } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal } from '@loomtiq/decimal';
 import type { Quantity } from '@loomtiq/quantity';
 import type { CommandDefinition, CommandSession } from '@loomtiq/write';
+import { isSameItem, type ItemRef } from '../domain';
 import { convertsTo, exactIn, isTooLargeToKeep, roundHalfUp } from '../domain/exact-conversion';
 import { dispensingSave } from '../domain/permissions';
-import { insertExtraLine } from '../infra/order-repository';
+import { insertExtraLine, orderLinesOf } from '../infra/order-repository';
 import { holdOrder, ORDER_FIELD } from './held-order';
 import { requireTakesDispensing } from './held-line';
 import { requireUsableItems } from './item-lookup';
@@ -76,6 +78,19 @@ async function usableItem(
   return item;
 }
 
+/** A second line for an item of the recipe would get around the upper limit that its own line has. */
+async function assertNotOnRecipe(tx: AppDatabase, orderId: string, added: ItemRef): Promise<void> {
+  const recipeLine = (await orderLinesOf(tx, orderId)).find(
+    (line) => !line.isExtra && isSameItem(line, added),
+  );
+  if (recipeLine !== undefined) {
+    refuseField(
+      'itemId',
+      `Line ${recipeLine.lineNumber} of the recipe is for this item already. Dispense against that line. More than its upper limit needs an accepted deviation.`,
+    );
+  }
+}
+
 /** Adds a line beyond the recipe, such as an adjustment after a failed test (ADR-0039 D5). Posts nothing and raises no request. */
 export function addExtraLineCommand({
   branchId,
@@ -95,8 +110,10 @@ export function addExtraLineCommand({
       requireTakesDispensing(order, ORDER_FIELD);
       assertKnownReason(reasonCode, ports);
       const item = await usableItem(session, ports);
+      const ref = storedRef(input);
+      await assertNotOnRecipe(tx, order.id, ref);
       const line = await insertExtraLine(tx, order, {
-        ...storedRef(input),
+        ...ref,
         ...EXTRA_LINE_LIMITS,
         extraReasonCode: reasonCode,
         exactValue: quantity.value,

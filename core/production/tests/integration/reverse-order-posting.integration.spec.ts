@@ -6,6 +6,7 @@ import { auditEntryProbe } from '@loomtiq/testing';
 import { deriveCommandId } from '@loomtiq/write';
 import type { ProductionPorts } from '../../index';
 import {
+  finishLines,
   floor,
   kilograms,
   releaseWithStockAtTheLine,
@@ -333,6 +334,7 @@ describe('which postings an order may reverse', () => {
     const [first] = await dispense(take('10'));
     const [second] = await dispense(take('20'));
     await report(orderId, made());
+    await finishLines(wired, orderId);
     await orders(wired.ports).complete(planner(), nextStep(orderId, 3));
     expect((await reverse(reversalOf(orderId, first))).data.status).toBe('completed');
     await orders(wired.ports).close(planner(), nextStep(orderId, 5));
@@ -346,6 +348,7 @@ describe('which postings an order may reverse', () => {
     const { orderId, take } = await releaseWithStockAtTheLine(wired);
     const [movementId] = await dispense(take('10'));
     await report(orderId, made());
+    await finishLines(wired, orderId);
     await orders(wired.ports).complete(planner(), nextStep(orderId, 3));
     await reverse(reversalOf(orderId, movementId));
     expect(

@@ -24,6 +24,7 @@ import {
   variants,
 } from './recipe-command-fixture';
 import { database, otherTenant } from './recipe-fixture';
+import { putDown } from './stock-fixture';
 
 let wired: Wired;
 let atTheLine: Awaited<ReturnType<typeof releaseWithStockAtTheLine>>;
@@ -31,7 +32,7 @@ let atTheLine: Awaited<ReturnType<typeof releaseWithStockAtTheLine>>;
 const extraLine = (change: object = {}) => ({
   commandId: uuidv7(),
   orderId: atTheLine.orderId,
-  itemId: items.binder.id,
+  itemId: items.additive.id,
   quantity: kilograms('25'),
   reasonCode: 'reason_a',
   ...change,
@@ -40,8 +41,10 @@ const extraLine = (change: object = {}) => ({
 const add = (change: object = {}, ports: ProductionPorts = wired.ports) =>
   floor(ports).addExtraLine(operator(), extraLine(change));
 
-const dispense = (orderLineId: string, value: string) =>
-  floor(wired.ports).dispense(operator(), atTheLine.take(value, { orderLineId }));
+const dispense = (orderLineId: string, value: string, stockKeyId = atTheLine.stockKeyId) =>
+  floor(wired.ports).dispense(operator(), atTheLine.take(value, { orderLineId, stockKeyId }));
+
+const BINDER_IN_A_VARIANT = { itemId: items.binder.id, variantId: variants.ofBinder.id };
 
 const setStatus = (status: string) => asPlanner((tx) => tx.update(productionOrder).set({ status }));
 
@@ -55,9 +58,8 @@ beforeEach(async () => {
 
 describe('adding a line beyond the recipe', () => {
   it('#1508 TC4 stores it as extra with its reason, after the lines of the recipe', async () => {
-    const variantId = variants.ofBinder.id;
     const { data: added } = await add({
-      variantId,
+      ...BINDER_IN_A_VARIANT,
       quantity: { value: '25000.6', unit: 'GRM' },
     });
     expect(added).toEqual({
@@ -70,8 +72,7 @@ describe('adding a line beyond the recipe', () => {
       lineNumber: 3,
       isExtra: true,
       extraReasonCode: 'reason_a',
-      itemId: items.binder.id,
-      variantId,
+      ...BINDER_IN_A_VARIANT,
       packedOutputNumber: null,
       stage: null,
       exactValue: '25000.60000000000000',
@@ -103,13 +104,14 @@ describe('adding a line beyond the recipe', () => {
   });
 
   it('#1508 TC2 posts nothing, and is dispensed like any other line up to its quantity', async () => {
+    const stockKeyId = await putDown(items.additive.id, wired.placeId, { value: '50' });
     const { data: added } = await add();
     expect(await storedDispensings()).toEqual([]);
-    await dispense(added.orderLineId, '24');
-    expect(await refusalOf(dispense(added.orderLineId, '1.001'))).toMatchObject({
+    await dispense(added.orderLineId, '24', stockKeyId);
+    expect(await refusalOf(dispense(added.orderLineId, '1.001', stockKeyId))).toMatchObject({
       code: 'order_line_above_limit',
     });
-    await dispense(added.orderLineId, '1');
+    await dispense(added.orderLineId, '1', stockKeyId);
   });
 
   it('#1508 TC2 is added to an order in progress too', async () => {
@@ -167,6 +169,25 @@ describe('adding a line beyond the recipe', () => {
     const recipeVersionId = (await storedOrders())[0]?.recipeVersionId ?? '';
     const { orderId } = await saveDraft(wired, { recipeVersionId });
     expect(await refusalOf(add({ orderId }))).toMatchObject({ code: 'order_step_not_allowed' });
+  });
+
+  it('#2140 TC5 refuses the item of a recipe line, and names that line', async () => {
+    expect(await refusalOf(add({ itemId: items.filler.id }))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [
+        { field: 'itemId', message: expect.stringMatching(/^Line 2 .*upper limit.*deviation/) },
+      ],
+    });
+    await expectNoExtraLine();
+  });
+
+  it.each([
+    ['an item that no recipe line has', {}],
+    ['another variant of the item of a recipe line', BINDER_IN_A_VARIANT],
+  ])('#2140 TC6 adds %s, also twice', async (_case, change) => {
+    await add(change);
+    await add(change);
+    expect((await storedLines()).map(({ isExtra }) => isExtra)).toEqual([false, false, true, true]);
   });
 
   it.each([
