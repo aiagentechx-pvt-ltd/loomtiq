@@ -32,7 +32,7 @@ interface SavedDoor {
 }
 
 /** The code index decides, so two people who save the same code at once cannot both succeed. */
-async function refuseTakenCode<T>(code: string, save: () => Promise<T>): Promise<T> {
+async function saveOrRefuseTakenCode<T>(code: string, save: () => Promise<T>): Promise<T> {
   try {
     return await save();
   } catch (error) {
@@ -55,11 +55,11 @@ async function addDoor(
 /** The lock comes first, so no vehicle is put on the door while it is switched off. */
 async function changeDoor(
   { tx, input, stamp }: CommandSession<SaveDockDoorInput>,
-  target: { branchId: string; dockDoorId: string },
-  values: DockDoorValues,
+  options: GateCommandOptions,
+  change: { dockDoorId: string; values: DockDoorValues },
 ): Promise<SavedDoor> {
-  const { dockDoorId } = target;
-  const door = await lockDockDoor(tx, target);
+  const { dockDoorId, values } = change;
+  const door = await lockDockDoor(tx, { branchId: options.branchId, dockDoorId });
   if (!door) {
     throw new GateRefusal(dockDoorErrors.dockDoorNotFound, DOCK_DOOR_FIELD, dockDoorId);
   }
@@ -68,7 +68,7 @@ async function changeDoor(
     throw changedByAnother(door, { id, code, name, status, version });
   }
   if (values.status === 'inactive') {
-    await assertDoorNotInUse(tx, dockDoorId);
+    await assertDoorNotInUse(options, tx, dockDoorId);
   }
   const version = door.version + 1;
   await updateDockDoor(tx, { dockDoorId, values, stamp: { ...stamp, version } });
@@ -92,7 +92,7 @@ function doorAuditRow(saved: SavedDoor, after: DockDoorValues, branchId: string)
 
 /** Adds a door to the active branch, or renames, switches off or switches on one of its doors. */
 export function saveDockDoorCommand(
-  options: Pick<GateCommandOptions, 'branchId'>,
+  options: GateCommandOptions,
 ): CommandDefinition<SaveDockDoorInput, DockDoorResult> {
   const { branchId } = options;
   return {
@@ -106,10 +106,10 @@ export function saveDockDoorCommand(
       const { commandId, dockDoorId, code, name, status } = session.input;
       assertBranchInScope(session.scope, branchId);
       const values = { code, name, status };
-      const saved = await refuseTakenCode(code, () =>
+      const saved = await saveOrRefuseTakenCode(code, () =>
         dockDoorId === undefined
           ? addDoor(session, branchId, values)
-          : changeDoor(session, { branchId, dockDoorId }, values),
+          : changeDoor(session, options, { dockDoorId, values }),
       );
       return {
         result: { commandId, dockDoorId: saved.dockDoorId, status, version: saved.version },

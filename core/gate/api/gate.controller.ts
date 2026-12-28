@@ -204,7 +204,11 @@ export class GateController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(gateDockDoorSave))
   async saveDockDoor(@Req() request: GateRequest, @Body() body: unknown) {
-    return this.runCommand(request, (branchId) => saveDockDoorCommand({ branchId }), body);
+    return this.runCommand(
+      request,
+      (branchId) => saveDockDoorCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
   }
 
   @Get('dock-doors')

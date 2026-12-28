@@ -33,7 +33,7 @@ export function bookDockSlotCommand(
       assertBranchInScope(scope, branchId);
       const door = await lockActiveDoor(tx, { branchId, dockDoorId });
       const window = { dockDoorId, slotDate, startTime, endTime };
-      await assertWindowFree(tx, { branchId, window });
+      await assertWindowFree(options, tx, { window });
       const bookedBy = { id: actor.id, name: actor.label };
       const dockSlotId = await saveOrRefuseSlottedReceipt(expectedReceiptIds, () =>
         insertDockSlot(tx, { branchId, window, expectedReceiptIds, bookedBy, stamp }),
