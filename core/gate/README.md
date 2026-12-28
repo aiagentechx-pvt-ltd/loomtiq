@@ -57,6 +57,8 @@ With `dockDoors`, the gate screen shows the door of each vehicle on site or that
 
 `DockDoorScreen` lists the dock doors of the branch with the vehicle on each. With `canSave` it also adds, renames and switches off a door; a door with a vehicle on it stays in use.
 
+`DockSchedule` is a card for the inbound page: a row for each active door over ten hours from `firstHour`, with the vehicle on the door, the booked slots and the late ones. What lies wholly outside those hours is listed under the grid. The vehicle is shown on today's schedule only, because it is on the door now. Gate does not know what is being unloaded: the page passes `unloadingReceiptIds`, and without them a bar says "On the door". The page passes another `revision` after a slot was written, so that the card reads again.
+
 The Gate in / Gate out switch at the top right of the page chooses what the left column shows: Gate in keeps the New gate-in card (and the Gate out card sits under the on-site table), Gate out replaces the card with the Gate out card. The New gate-in form stays mounted while hidden, so a half-typed gate-in and a running photo upload survive a look at Gate out. The vehicle button in an on-site row selects that vehicle; the Gate out card then shows its gross in weight and tare out, net received and invoice net as Not set, and the row's Gate out button still records the gate-out in one click (only gating out the selected vehicle clears the selection).
 
 ## Troubleshooting
