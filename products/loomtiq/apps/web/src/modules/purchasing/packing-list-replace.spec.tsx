@@ -175,7 +175,7 @@ describe('replacing the receipt a packing list corrects', () => {
     const dialog = await replaceDialog();
     expect(
       await within(dialog).findByText(
-        'Receiving has started on this expected receipt, so it cannot be voided.',
+        'This expected receipt already has a goods receipt. If that is still a draft, confirm or discard it first.',
       ),
     ).toBeInTheDocument();
     expect(commits).not.toHaveBeenCalled();

@@ -75,9 +75,10 @@ export class MemoryDeliveryRests extends MemoryExpectedReceipts {
       return closed;
     }
     const expected = this.receipts.expectedReceipts.get(command.expectedReceiptId);
-    if (expected) {
-      this.updateBoardRow(expected, {});
+    if (!expected) {
+      throw new Error(`The closed expected receipt ${command.expectedReceiptId} is not stored.`);
     }
+    this.updateBoardRow(expected, {});
     return { ok: true, result: { ...closed.result, status: 'received' } };
   }
 
@@ -111,8 +112,10 @@ export class MemoryDeliveryRests extends MemoryExpectedReceipts {
     const received: ExpectedReceiptDetail = {
       ...expected,
       lines,
-      version: expected.version + 1,
-      status: restLinesOf({ lines }).length > 0 ? 'submitted' : 'received',
+      ...(restLinesOf({ lines }).length === 0 && {
+        status: 'received',
+        version: expected.version + 1,
+      }),
     };
     this.receipts.expectedReceipts.set(received.id, received);
     this.updateBoardRow(received, {
@@ -124,7 +127,10 @@ export class MemoryDeliveryRests extends MemoryExpectedReceipts {
   }
 
   private updateBoardRow(expected: ExpectedReceiptDetail, part: Partial<InboundBoardRow>): void {
-    const { boardRows = [], businessDate = '' } = this.rests ?? {};
+    if (!this.rests) {
+      throw new Error('bindRests was not called before a delivery changed.');
+    }
+    const { boardRows, businessDate } = this.rests;
     const row = boardRows.find((candidate) => candidate.expectedReceiptId === expected.id);
     if (!row) {
       return;
@@ -143,7 +149,7 @@ export class MemoryDeliveryRests extends MemoryExpectedReceipts {
       return fail(purchasingCommandErrors.expectedReceiptInUse, 'expectedReceiptId');
     }
     const rests = restLinesOf(expected);
-    if (rests.length === 0) {
+    if (rests.length === 0 || !this.hasPart(expected)) {
       return fail(purchasingCommandErrors.nothingStillExpected, 'expectedReceiptId');
     }
     const isWhole =
@@ -152,10 +158,12 @@ export class MemoryDeliveryRests extends MemoryExpectedReceipts {
     if (!isWhole) {
       return fail(closeRestErrors.restDoesNotMatch, 'lines');
     }
-    const known = this.rests?.reasons.map(({ code }) => code) ?? [];
-    const unknown = input.lines.findIndex((line) => !known.includes(line.reasonCode));
-    if (unknown >= 0) {
-      return fail(closeRestErrors.restReasonUnknown, `lines.${unknown}.reasonCode`);
+    const knownReasonCodes = this.rests?.reasons.map(({ code }) => code) ?? [];
+    const unknownReasonIndex = input.lines.findIndex(
+      (line) => !knownReasonCodes.includes(line.reasonCode),
+    );
+    if (unknownReasonIndex >= 0) {
+      return fail(closeRestErrors.restReasonUnknown, `lines.${unknownReasonIndex}.reasonCode`);
     }
     const needsApproval = rests.some((rest) => this.isShortBeyondTolerance(expected.id, rest));
     return needsApproval && !this.rests?.canApprove
@@ -163,10 +171,25 @@ export class MemoryDeliveryRests extends MemoryExpectedReceipts {
       : null;
   }
 
+  /** A delivery nothing was received of also expects its whole quantity, but that is no rest. */
+  private hasPart(expected: ExpectedReceiptDetail): boolean {
+    return (
+      this.confirmedPartsOf(expected.id).length > 0 ||
+      expected.lines.some(({ progress, quantity }) =>
+        progress ? compareDecimal(progress.stillExpected.value, quantity.value) !== 0 : false,
+      )
+    );
+  }
+
+  private confirmedPartsOf(expectedReceiptId: string): GoodsReceiptDetail[] {
+    return [...this.receipts.goodsReceipts.values()].filter(
+      (part) => part.expectedReceiptId === expectedReceiptId && part.status === 'confirmed',
+    );
+  }
+
   /** Once the rest is closed, only what was counted has arrived of the declared quantity. */
   private isShortBeyondTolerance(expectedReceiptId: string, { line }: RestLine): boolean {
-    const counted = [...this.receipts.goodsReceipts.values()]
-      .filter((part) => part.expectedReceiptId === expectedReceiptId && part.status === 'confirmed')
+    const counted = this.confirmedPartsOf(expectedReceiptId)
       .flatMap((part) => part.lines)
       .filter(({ purchaseOrderLineId }) => purchaseOrderLineId === line.purchaseOrderLineId)
       .reduce((total, { countedQuantity }) => addDecimal(total, countedQuantity.value), '0');

@@ -28,6 +28,10 @@ export interface RestClosing {
   readonly lines: readonly RestLine[];
 }
 
+/**
+ * The lines that still expect something. Only for a delivery with a confirmed part: a delivery nothing
+ * was received of expects its whole declared quantity too, and the board says which of the two it is.
+ */
 export function restLinesOf(expected: Pick<ExpectedReceiptDetail, 'lines'>): RestLine[] {
   return expected.lines.flatMap((line) => {
     const stillExpected = line.progress?.stillExpected;

@@ -42,7 +42,10 @@ function apiWithDeliveryOf86(): MemoryPurchasingApi {
 
 async function saveCount(
   api: MemoryPurchasingApi,
-  { counted, keptOpen }: { counted: string; keptOpen?: string },
+  {
+    counted,
+    short,
+  }: { counted: string; short?: { value: string; disposition: 'keep_open' | 'claim' } },
 ): Promise<string> {
   const saved = await api.saveGoodsReceiptDraft({
     commandId: newCommandId(),
@@ -62,14 +65,14 @@ async function saveCount(
         lot: null,
         units: [],
         discrepancies:
-          keptOpen === undefined
+          short === undefined
             ? []
             : [
                 {
                   kind: 'short',
-                  quantity: pieces(keptOpen),
+                  quantity: pieces(short.value),
                   reasonCode: 'short_delivery',
-                  disposition: 'keep_open',
+                  disposition: short.disposition,
                   note: null,
                   photoFileIds: [],
                 },
@@ -94,7 +97,10 @@ async function confirm(api: MemoryPurchasingApi, goodsReceiptId: string): Promis
 /** A delivery of 86 with a confirmed part that kept what it missed open. A second person confirms it. */
 async function partReceived(counted = '82', keptOpen = '4'): Promise<MemoryPurchasingApi> {
   const api = apiWithDeliveryOf86();
-  const goodsReceiptId = await saveCount(api, { counted, keptOpen });
+  const goodsReceiptId = await saveCount(api, {
+    counted,
+    short: { value: keptOpen, disposition: 'keep_open' },
+  });
   await confirm(api.withActor(receivingSamplePeople.approver.id, true), goodsReceiptId);
   return api;
 }
@@ -114,7 +120,7 @@ async function closingBody(
     closing,
     new Map(closing.lines.map(({ line }) => [line.lineId, choice])),
   );
-  if (!body) throw new Error('Every line has a choice.');
+  if (!body) throw new Error('A line of the rest has no choice.');
   return body;
 }
 
@@ -141,7 +147,8 @@ describe('a delivery received in parts, in memory', () => {
 
   it('#2112 TC3 expects nothing more of a shortage that is not kept open', async () => {
     const api = apiWithDeliveryOf86();
-    await confirm(api, await saveCount(api, { counted: '86' }));
+    const short = { value: '4', disposition: 'claim' } as const;
+    await confirm(api, await saveCount(api, { counted: '82', short }));
 
     expect(await detailOf(api)).toMatchObject({
       status: 'received',
@@ -213,6 +220,22 @@ describe('a delivery received in parts, in memory', () => {
     expect(await api.closeExpectedReceiptRest(body)).toMatchObject({
       ok: false,
       failure: { code: purchasingCommandErrors.expectedReceiptInUse.code },
+    });
+  });
+
+  it('#2112 TC4 finds no rest to close before a part is confirmed', async () => {
+    const sample = createPurchasingReceivingSample();
+    for (const line of sample.expectedReceipt.lines) {
+      line.progress = { declared: line.quantity, stillExpected: line.quantity };
+    }
+    const api = new MemoryPurchasingApi({
+      currentUserId: receivingSamplePeople.counter.id,
+      sample,
+    });
+
+    expect(await api.closeExpectedReceiptRest(await closingBody(api))).toMatchObject({
+      ok: false,
+      failure: { code: purchasingCommandErrors.nothingStillExpected.code },
     });
   });
 

@@ -2979,7 +2979,7 @@ export const en = {
   'purchasing.error.unit_not_mapped':
     "The unit is not mapped to the branch's external system, so it cannot be entered here.",
   'purchasing.error.expected_receipt_in_use':
-    'Receiving has started on this expected receipt, so it cannot be voided.',
+    'This expected receipt already has a goods receipt. If that is still a draft, confirm or discard it first.',
   'purchasing.error.declared_beyond_tolerance':
     'With what other expected receipts already declare, this line is beyond the open quantity and its tolerance.',
   'purchasing.error.packages_do_not_add_up':
