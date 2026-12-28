@@ -9,6 +9,7 @@ import {
 } from '../infra/disposition-repository';
 import { findEarlierRounds, type EarlierRound } from '../infra/round-queries';
 import { GOODS_RECEIPT_SOURCE } from '../infra/schema';
+import { refusalOf } from './field-refusal';
 
 /** The state of a request whose own inspection is finished. */
 export const INSPECTED_STATE = 'awaiting_decision';
@@ -17,9 +18,7 @@ const DECIDABLE_STATES = ['ready', INSPECTED_STATE];
 type RequestToLoad = Pick<DecideDispositionInput, 'requestId' | 'expectedRequestVersion'>;
 
 export function refuseField(field: string, message: string): never {
-  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: [{ field, message }],
-  });
+  throw refusalOf(field, message);
 }
 
 export function conflict(): WriteError {
@@ -44,7 +43,7 @@ function loadDecidable(found: RequestToDecide | null, input: RequestToLoad) {
  * inspection, whose lot result covers every round: otherwise a failed lot could be released from its
  * follow-up at once. A request that follows nothing may be decided without an inspection.
  */
-export async function loadEarlierRounds(
+export async function earlierRoundsToDecide(
   tx: AppDatabase,
   request: RequestToDecide,
 ): Promise<readonly EarlierRound[]> {
