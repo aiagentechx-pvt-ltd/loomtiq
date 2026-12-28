@@ -14,6 +14,7 @@ import {
   type ChipTone,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { AssignDockAction } from './assign-dock-action';
 import type { GateApi } from './gate-api';
 import { isBranchToday } from './is-branch-today';
 
@@ -110,6 +111,10 @@ export interface OnSiteTableProps {
   visits: readonly GateVisit[];
   waitingByReceipt: ReadonlyMap<string, WaitingStatus>;
   canRecordGateOut: boolean;
+  /** The branch has dock doors, so the status says where a vehicle is. */
+  hasDoors: boolean;
+  /** Opens the choice of a door; without it the doors are only shown. */
+  onAssignDoor?: (visit: GateVisit) => void;
   /** The chosen vehicle's visit id, marked in the table. */
   selectedVisitId: string | null;
   onSelect: (visitId: string) => void;
@@ -207,12 +212,22 @@ function GateOutOfferRow({ gateOut, vehicleRef }: { gateOut: GateOut; vehicleRef
 }
 
 /** Where the vehicle is, its waiting figure, and the time it was held before it was let in. */
-function VisitStatus(props: { status: WaitingStatus | undefined; stop: GateVisit['stop'] }) {
-  const { status, stop } = props;
+function VisitStatus(props: {
+  status: WaitingStatus | undefined;
+  visit: Pick<GateVisit, 'dockDoor' | 'stop'>;
+  hasDoors: boolean;
+}) {
+  const { status, visit, hasDoors } = props;
+  const { dockDoor, stop } = visit;
   const t = useMessages();
+  const isWaitingForDoor = hasDoors && !dockDoor;
+  const isWaiting = status === undefined || status.phase === 'waiting';
   return (
     <>
-      <PhaseChip phase={status?.phase} />
+      {isWaitingForDoor ? <StatusChip tone="warning">{t('gate.dock.waiting')}</StatusChip> : null}
+      {/* "Waiting for a door" already says that the vehicle waits. */}
+      {isWaitingForDoor && isWaiting ? null : <PhaseChip phase={status?.phase} />}
+      {dockDoor ? <div>{t('gate.dock.at', { code: dockDoor.code })}</div> : null}
       <div className="lq-section-note">
         <WaitingCell status={status} />
         {stop ? (
@@ -223,25 +238,31 @@ function VisitStatus(props: { status: WaitingStatus | undefined; stop: GateVisit
   );
 }
 
+interface OnSiteRowProps {
+  api: GateApi;
+  visit: GateVisit;
+  status: WaitingStatus | undefined;
+  now: Date;
+  canRecordGateOut: boolean;
+  hasDoors: boolean;
+  onAssignDoor: ((visit: GateVisit) => void) | undefined;
+  isSelected: boolean;
+  onSelect: (visitId: string) => void;
+  onChanged: () => void;
+}
+
 function OnSiteRow({
   api,
   visit,
   status,
   now,
   canRecordGateOut,
+  hasDoors,
+  onAssignDoor,
   isSelected,
   onSelect,
   onChanged,
-}: {
-  api: GateApi;
-  visit: GateVisit;
-  status: WaitingStatus | undefined;
-  now: Date;
-  canRecordGateOut: boolean;
-  isSelected: boolean;
-  onSelect: (visitId: string) => void;
-  onChanged: () => void;
-}) {
+}: OnSiteRowProps) {
   const t = useMessages();
   const clock = useBranchClock();
   const gateOut = useGateOut({
@@ -266,10 +287,12 @@ function OnSiteRow({
           <time dateTime={visit.gateInAt}>{inAt}</time>
         </td>
         <td>
-          <VisitStatus status={status} stop={visit.stop} />
+          <VisitStatus status={status} visit={visit} hasDoors={hasDoors} />
+          {onAssignDoor ? <AssignDockAction visit={visit} onAssign={onAssignDoor} /> : null}
         </td>
         <td>
-          <StatusChip tone="neutral">{t('gate.gin.notConnected')}</StatusChip>
+          {/* Text and not a chip: it wraps, which leaves Gate out in view beside the dock. */}
+          <span className="lq-section-note">{t('gate.gin.notConnected')}</span>
         </td>
         <td>{canRecordGateOut ? <GateOutCell {...gateOut} /> : null}</td>
       </tr>
@@ -280,12 +303,14 @@ function OnSiteRow({
   );
 }
 
-/** Vehicles on site: vehicle (a button that selects the row), receipts, In at, status with waiting figures, GIN, Gate out. */
+/** Vehicles on site: vehicle (a button that selects the row), receipts, In at, status with waiting figures and the dock, GIN, Gate out. */
 export function OnSiteTable({
   api,
   visits,
   waitingByReceipt,
   canRecordGateOut,
+  hasDoors,
+  onAssignDoor,
   selectedVisitId,
   onSelect,
   onChanged,
@@ -320,6 +345,8 @@ export function OnSiteTable({
             status={statusOf(visit, waitingByReceipt)}
             now={now}
             canRecordGateOut={canRecordGateOut}
+            hasDoors={hasDoors}
+            onAssignDoor={onAssignDoor}
             isSelected={visit.id === selectedVisitId}
             onSelect={onSelect}
             onChanged={onChanged}

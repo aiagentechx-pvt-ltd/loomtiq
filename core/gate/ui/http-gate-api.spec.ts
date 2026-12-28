@@ -1,6 +1,7 @@
 import { ZodError } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  dockSlotErrors,
   gateCommandErrors,
   gateReadPaths,
   gateStopErrors,
@@ -10,6 +11,7 @@ import {
 } from '@loomtiq/contracts';
 import { CommandNotJudgedError, WriteErrorCode } from '@loomtiq/write/envelope';
 import {
+  createDockSlotSamples,
   createGateSample,
   createHeldStopSample,
   gateSampleDoors,
@@ -407,5 +409,84 @@ describe('http gate api', () => {
 
     await expect(api.assignDockDoor(doorAssign)).rejects.toThrow('Failed to fetch');
     await expect(api.assignDockDoor(doorAssign)).rejects.toBeInstanceOf(CommandNotJudgedError);
+  });
+
+  const slotBooking = {
+    commandId,
+    businessDate,
+    dockDoorId: gateSampleIds.dockDoorOther,
+    slotDate: businessDate,
+    startTime: '09:00',
+    endTime: '10:00',
+    expectedReceiptIds: [gateSampleIds.expectedReceipt],
+  };
+  const slotAt = { dockSlotId: gateSampleIds.bookedSlot, expectedVersion: 1 };
+  const slotResult = {
+    commandId,
+    dockSlotId: gateSampleIds.bookedSlot,
+    status: 'booked',
+    version: 1,
+  };
+
+  it('#2034 TC1 asks for the dock schedule of a date and gives the parsed one', async () => {
+    const schedule = { slotDate: businessDate, asOf: null, doors: [] };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({ ['data']: schedule }));
+
+    expect(await httpGateApi(fetchImpl).dockSchedule({ slotDate: businessDate })).toEqual(schedule);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/gate/dock-schedule?slotDate=${businessDate}`);
+  });
+
+  it('#2034 reads one slot, and null when the branch has none with that id', async () => {
+    const [slot] = createDockSlotSamples();
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: slot }))
+      .mockResolvedValueOnce(reply({}, 404));
+    const api = httpGateApi(fetchImpl);
+
+    expect(await api.dockSlot(gateSampleIds.bookedSlot)).toEqual(slot);
+    expect(await api.dockSlot(gateSampleIds.bookedSlot)).toBeNull();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`/v1/gate/dock-slots/${gateSampleIds.bookedSlot}`);
+  });
+
+  it('#2034 TC2 posts a booking, and gives the result or the refusal', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: slotResult }))
+      .mockResolvedValueOnce(reply(dockSlotErrors.dockSlotOverlap, 422));
+    const api = httpGateApi(fetchImpl);
+
+    expect(await api.bookDockSlot(slotBooking)).toEqual({ ok: true, slot: slotResult });
+    expect(await api.bookDockSlot(slotBooking)).toEqual({
+      ok: false,
+      failure: dockSlotErrors.dockSlotOverlap,
+    });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/gate/dock-slots');
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual(slotBooking);
+  });
+
+  it('#2034 posts a change and a cancel to the slot', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => reply({ ['data']: slotResult }));
+    const api = httpGateApi(fetchImpl);
+    await api.changeDockSlot({ ...slotBooking, ...slotAt });
+    await api.cancelDockSlot({ commandId, businessDate, ...slotAt });
+
+    const path = `/v1/gate/dock-slots/${gateSampleIds.bookedSlot}`;
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([`${path}/change`, `${path}/cancel`]);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toMatchObject(slotAt);
+  });
+
+  it('#2034 TC3 throws when the server did not judge a booking, so it can be sent again', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(reply({}, 503));
+    const api = httpGateApi(fetchImpl);
+
+    await expect(api.bookDockSlot(slotBooking)).rejects.toThrow('Failed to fetch');
+    await expect(api.bookDockSlot(slotBooking)).rejects.toBeInstanceOf(CommandNotJudgedError);
   });
 });
