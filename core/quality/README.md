@@ -64,7 +64,7 @@ A request without a source document (manual or import), or from production outpu
 
 ### The request for a further inspection
 
-A finished inspection is never opened again. `createFollowUpRequest` (`application/follow-up-request.ts`) makes a new request on the same stock instead, inside the transaction of the decision that asks for it: it keeps the kind, source document, item, variant, supplier, lot, stock keys, priority and due date, names the decided request in `previous_request_id`, and gets its own number and starting state. It keeps the source line, so the receipt's result, findings, releases and rejection cover it like any request of the receipt. The public create command refuses a source line together with a previous request, on `previousRequestId`: only this function sets both.
+A finished inspection is never opened again. `createFollowUpRequest` (`application/follow-up-request.ts`) makes a new request on the same stock instead, inside the transaction of the decision that asks for it: it keeps the kind, source document, item, variant, supplier, lot, stock keys, priority and due date, names the decided request in `previous_request_id`, and gets its own number and starting state. It keeps the source line, so the receipt's result, findings, releases and rejection cover it like any request of the receipt. The public create command refuses a source line together with a previous request, on `previousRequestId`: only this function sets both. It also refuses to follow a request that the branch does not have, that is not decided yet, or that was decided `inspect_more`: otherwise a request for other stock could become a further round of that lot.
 
 ### Starting a further inspection
 
