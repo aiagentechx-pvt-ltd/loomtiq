@@ -1,6 +1,7 @@
-import { and, between, eq } from 'drizzle-orm';
+import { and, between, eq, inArray, min } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { goodsReceipt } from './schema';
+import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
 export interface ConfirmedReceipt {
   readonly id: string;
@@ -40,4 +41,34 @@ export async function findReceiptsConfirmedBetween(
     }
     return { ...row, confirmedOn, confirmedAt };
   });
+}
+
+/** The first unloading start of each of these goods receipts. A receipt with no start is left out. */
+export async function findFirstUnloadingStartsOfReceipts(
+  tx: AppDatabase,
+  goodsReceiptIds: readonly string[],
+): Promise<Map<string, Date>> {
+  if (goodsReceiptIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      goodsReceiptId: goodsReceiptUnloadingEvent.goodsReceiptId,
+      firstStartAt: min(goodsReceiptUnloadingEvent.at),
+    })
+    .from(goodsReceiptUnloadingEvent)
+    .where(
+      and(
+        inArray(goodsReceiptUnloadingEvent.goodsReceiptId, [...goodsReceiptIds]),
+        eq(goodsReceiptUnloadingEvent.action, 'start'),
+      ),
+    )
+    .groupBy(goodsReceiptUnloadingEvent.goodsReceiptId);
+  const starts = new Map<string, Date>();
+  for (const { goodsReceiptId, firstStartAt } of rows) {
+    if (firstStartAt !== null) {
+      starts.set(goodsReceiptId, firstStartAt);
+    }
+  }
+  return starts;
 }

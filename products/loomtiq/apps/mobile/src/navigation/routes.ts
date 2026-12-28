@@ -1,9 +1,11 @@
 import type { ComponentType } from 'react';
 import type { ScanReference } from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
+import { DispenseScreen } from '../dispense/dispense-screen';
 import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
 import { LookupScreen } from '../lookup/lookup-screen';
+import { PackOutputScreen } from '../pack-output/pack-output-screen';
 import { PutawayScreen } from '../putaway/putaway-screen';
 import { DeliveryPicker } from '../receive/delivery-picker';
 import { ReceiveScreen } from '../receive/receive-screen';
@@ -22,6 +24,8 @@ export type AppRoute =
   | { name: 'lookup'; lotId: string; code: string; item: ScanItem }
   | { name: 'lookup'; variantId: string; code: string; item: ScanItem }
   | { name: 'lookup'; locationId: string; code: string }
+  | { name: 'dispense' }
+  | { name: 'packOutput' }
   | { name: 'putaway' }
   | { name: 'receive' }
   | { name: 'receiving'; goodsReceiptId: string };
@@ -37,8 +41,10 @@ export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
 
 /** The built screens. Each later screen task adds one line; a route that is not listed is not built. */
 const builtScreens: Record<BuiltRouteName, ComponentType<ScreenProps>> = {
+  dispense: DispenseScreen,
   home: Home,
   lookup: LookupScreen,
+  packOutput: PackOutputScreen,
   putaway: PutawayScreen,
   receive: DeliveryPicker,
   receiving: ReceiveScreen,
