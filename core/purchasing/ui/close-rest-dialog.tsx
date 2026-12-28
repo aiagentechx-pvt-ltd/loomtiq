@@ -93,7 +93,8 @@ function RestLineFields(props: RestLineFieldsProps) {
   );
 }
 
-interface CloseRestFormProps extends Omit<CloseRestDialogProps, 'expectedReceiptId'> {
+interface CloseRestFormProps extends Omit<CloseRestDialogProps, 'expectedReceiptId' | 'reasons'> {
+  reasons: RestReasons;
   expected: ExpectedReceiptDetail;
   onReload: () => void;
 }
@@ -154,14 +155,14 @@ function CloseRestForm({ api, expected, reasons, ...handlers }: CloseRestFormPro
 export interface CloseRestDialogProps {
   api: PurchasingRestApi & Pick<PurchasingReceivingApi, 'expectedReceipt'>;
   expectedReceiptId: string;
-  /** The edition's reasons for closing a rest. Without one the rest cannot be closed. */
-  reasons: RestReasons;
+  /** The edition's reasons for closing a rest, or null while the host reads them. Without one the rest cannot be closed. */
+  reasons: RestReasons | null;
   onClosed: (status: CloseExpectedReceiptRestResult['status']) => void;
   onCancel: () => void;
 }
 
 /** Closes everything that is still expected on one expected receipt, with a decision and a reason per line. */
-export function CloseRestDialog({ expectedReceiptId, ...props }: CloseRestDialogProps) {
+export function CloseRestDialog({ expectedReceiptId, reasons, ...props }: CloseRestDialogProps) {
   const t = useMessages();
   const { api, onCancel } = props;
   const [loadCount, setLoadCount] = useState(0);
@@ -174,11 +175,12 @@ export function CloseRestDialog({ expectedReceiptId, ...props }: CloseRestDialog
   }, [api, expectedReceiptId, loadCount]);
   const loaded = useLoaded(load);
   const reload = () => setLoadCount((count) => count + 1);
-  if (loaded.kind === 'ready') {
+  if (loaded.kind === 'ready' && reasons !== null) {
     return (
       <CloseRestForm
         key={loaded.value.loadCount}
         {...props}
+        reasons={reasons}
         expected={loaded.value.expected}
         onReload={reload}
       />
