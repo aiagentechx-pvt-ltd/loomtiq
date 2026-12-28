@@ -67,7 +67,7 @@ type GateInPorts = Pick<
   'findGatePass' | 'weightUnits' | 'weightUnitsFailed' | 'weightTolerance' | 'uploadPhoto' | 'letIn'
 >;
 
-export interface LetIn {
+interface LetIn {
   stop: GateStop;
   reasons: readonly GateStopReason[];
   onCancel: () => void;

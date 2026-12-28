@@ -450,6 +450,33 @@ describe('pack check', () => {
     });
   });
 
+  function stopReasonsOf(pack) {
+    copyRepositoryPack(pack);
+    return readCopiedJson('gate/stop-reasons.json').reasons;
+  }
+
+  [
+    { testCase: 'TC1', pack: 'apparel' },
+    { testCase: 'TC2', pack: 'paints' },
+  ].forEach(({ testCase, pack }) => {
+    it(`#1997 ${testCase} TC3 the ${pack} pack passes the check, with words for every stop reason`, () => {
+      const messageKeys = stopReasonsOf(pack).map(({ messageKey }) => messageKey);
+      const words = readCopiedJson('i18n/en.json');
+      assert.deepEqual(messageKeys.filter((key) => !words[key]), []);
+      assert.deepEqual(problems(), []);
+    });
+  });
+
+  it('#1997 TC4 only the reason "other" needs a note', () => {
+    const withNote = stopReasonsOf('apparel').filter(({ noteRequired }) => noteRequired);
+    assert.deepEqual(withNote.map(({ code }) => code), ['other']);
+  });
+
+  it('#1997 TC5 both packs list the same stop reasons in the same order', () => {
+    const codesOf = (pack) => stopReasonsOf(pack).map(({ code }) => code);
+    assert.deepEqual(codesOf('paints'), codesOf('apparel'));
+  });
+
   nearlyFullPacks.forEach(({ issue, pack }) => {
     it(`${issue} TC1 the ${pack} pack passes the check with its share for nearly full places`, () => {
       copyRepositoryPack(pack);
