@@ -31,8 +31,11 @@ function actionWhen(isAllowed: boolean, action: () => void): (() => void) | unde
   return isAllowed ? action : undefined;
 }
 
-/** The dialog with the reasons of the switched-on packs. When they cannot be read there are none to choose. */
-function CloseRest({ api, ...props }: Omit<CloseRestDialogProps, 'reasons'>) {
+/**
+ * The dialog with the reasons of the switched-on packs. A failed read counts as no reason (#2119 TC5):
+ * without one the rest cannot be closed, and opening the dialog again reads them again.
+ */
+function CloseRestWithPackReasons({ api, ...props }: Omit<CloseRestDialogProps, 'reasons'>) {
   const readReasons = useCallback(
     () =>
       api.restClosureReasons().then(
@@ -52,7 +55,7 @@ function CloseRest({ api, ...props }: Omit<CloseRestDialogProps, 'reasons'>) {
 }
 
 /** Where the board's actions go. */
-function useInboundAddresses() {
+function useInboundNavigation() {
   const navigate = useNavigate();
   const open = (address: string) => {
     void navigate(address);
@@ -79,7 +82,7 @@ function useInboundAddresses() {
 /** Route chunk. The inbound board loads with this page, not with the shell entry. */
 export default function InboundPage() {
   const session = useSession();
-  const { openGate, openPutAway, openNewExpectedReceipt, rowLinks } = useInboundAddresses();
+  const { openGate, openPutAway, openNewExpectedReceipt, rowLinks } = useInboundNavigation();
   const [api, setApi] = useState(() => httpPurchasingApi());
   const [closingReceiptId, setClosingReceiptId] = useState<string | null>(null);
   const [gateApi] = useState(() => httpGateApi());
@@ -127,7 +130,7 @@ export default function InboundPage() {
         onCloseRest={canCloseRest ? setClosingReceiptId : undefined}
       />
       {closingReceiptId === null ? null : (
-        <CloseRest
+        <CloseRestWithPackReasons
           api={api}
           expectedReceiptId={closingReceiptId}
           onClosed={showClosed}

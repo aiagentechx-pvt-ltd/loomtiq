@@ -239,6 +239,17 @@ describe('the dialog that closes a rest', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  it('#2118 TC7 cannot be cancelled while the closing is on its way', async () => {
+    const { closeExpectedReceiptRest, onCancel } = await openDialog();
+    closeExpectedReceiptRest.mockReturnValueOnce(new Promise(() => undefined));
+    await fillEveryLine();
+
+    fireEvent.click(closeButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
   it('#2118 TC8 says that no reason is set up, and cannot close', async () => {
     await openDialog({ reasons: [] });
 

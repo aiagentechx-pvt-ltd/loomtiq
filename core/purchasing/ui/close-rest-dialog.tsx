@@ -23,7 +23,8 @@ import type { RestLine } from './close-rest-logic';
 import { NamedSelect } from './named-select';
 import type { PurchasingReceivingApi, PurchasingRestApi } from './purchasing-read-api';
 import { decisionOptions } from './review-decision-row-views';
-import { isNoteTooLong, useCloseRest, type RestLineEntry } from './use-close-rest';
+import { isNoteTooLong } from './receipt-note';
+import { useCloseRest, type RestLineEntry } from './use-close-rest';
 
 type RestReasons = RestClosureReasons['rows'];
 
@@ -47,48 +48,50 @@ function RestLineFields(props: RestLineFieldsProps) {
   const { line, stillExpected } = rest;
   return (
     <div role="group" aria-labelledby={titleId}>
-      <strong id={titleId}>
-        {t('purchasing.closeRest.line', {
-          position,
-          code: line.item.code,
-          name: line.item.name,
-        })}
-      </strong>
-      <p>
-        {t('purchasing.closeRest.quantities', {
-          stillExpected: quantityText(stillExpected),
-          declared: quantityText(line.quantity),
-          order: textOrDash(line.purchaseOrder.number),
-        })}
-      </p>
-      <NamedSelect
-        labelKey="purchasing.closeRest.decision"
-        id={decisionId}
-        value={entry.decision}
-        placeholder={t('purchasing.closeRest.chooseDecision')}
-        options={decisionOptions(closeRestDecisions, t)}
-        onChange={(decision) => onChange({ ...entry, decision })}
-      />
-      <NamedSelect
-        labelKey="purchasing.closeRest.reason"
-        value={entry.reasonCode}
-        placeholder={t('purchasing.closeRest.chooseReason')}
-        options={props.reasons.map(({ code, label }) => ({ value: code, label }))}
-        onChange={(reasonCode) => onChange({ ...entry, reasonCode })}
-      />
-      <TextField
-        name={`closeRestNote-${line.lineId}`}
-        labelKey="purchasing.closeRest.note"
-        value={entry.note}
-        error={
-          isNoteTooLong(entry.note)
-            ? t('purchasing.review.noteTooLong', { max: inventoryCommandLimits.noteLength })
-            : undefined
-        }
-        onChange={(note) => onChange({ ...entry, note })}
-        optional
-        multiline
-      />
+      <Stack gap="small">
+        <strong id={titleId}>
+          {t('purchasing.closeRest.line', {
+            position,
+            code: line.item.code,
+            name: line.item.name,
+          })}
+        </strong>
+        <p>
+          {t('purchasing.closeRest.quantities', {
+            stillExpected: quantityText(stillExpected),
+            declared: quantityText(line.quantity),
+            order: textOrDash(line.purchaseOrder.number),
+          })}
+        </p>
+        <NamedSelect
+          labelKey="purchasing.closeRest.decision"
+          id={decisionId}
+          value={entry.decision}
+          placeholder={t('purchasing.closeRest.chooseDecision')}
+          options={decisionOptions(closeRestDecisions, t)}
+          onChange={(decision) => onChange({ ...entry, decision })}
+        />
+        <NamedSelect
+          labelKey="purchasing.closeRest.reason"
+          value={entry.reasonCode}
+          placeholder={t('purchasing.closeRest.chooseReason')}
+          options={props.reasons.map(({ code, label }) => ({ value: code, label }))}
+          onChange={(reasonCode) => onChange({ ...entry, reasonCode })}
+        />
+        <TextField
+          name={`closeRestNote-${line.lineId}`}
+          labelKey="purchasing.closeRest.note"
+          value={entry.note}
+          error={
+            isNoteTooLong(entry.note)
+              ? t('purchasing.review.noteTooLong', { max: inventoryCommandLimits.noteLength })
+              : undefined
+          }
+          onChange={(note) => onChange({ ...entry, note })}
+          optional
+          multiline
+        />
+      </Stack>
     </div>
   );
 }
@@ -103,15 +106,21 @@ function CloseRestForm({ api, expected, reasons, ...handlers }: CloseRestFormPro
   const t = useMessages();
   const closing = useCloseRest({ api, expected, onClosed: handlers.onClosed });
   const { problem } = closing;
+  // A closing on its way cannot be called back, so the dialog waits for its answer.
+  const cancelUnlessBusy = () => {
+    if (!closing.isBusy) handlers.onCancel();
+  };
   return (
     <FormDialog
       open
-      title={t('purchasing.closeRest.title', { number: expected.number ?? '' })}
+      title={t('purchasing.closeRest.title', {
+        number: expected.number ?? t('purchasing.row.unnumbered'),
+      })}
       confirmLabel={t('purchasing.row.action.closeRest')}
       confirmDisabled={!closing.canClose || reasons.length === 0}
       busy={closing.isBusy}
       onConfirm={() => void closing.close()}
-      onCancel={handlers.onCancel}
+      onCancel={cancelUnlessBusy}
     >
       <Stack>
         {problem ? (
@@ -171,6 +180,7 @@ export function CloseRestDialog({ expectedReceiptId, reasons, ...props }: CloseR
     if (!expected) {
       throw new Error(`Expected receipt ${expectedReceiptId} was not found.`);
     }
+    // The count comes back with the receipt: a higher one is a new reading, and the form starts over.
     return { expected, loadCount };
   }, [api, expectedReceiptId, loadCount]);
   const loaded = useLoaded(load);

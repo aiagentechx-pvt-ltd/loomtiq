@@ -112,7 +112,7 @@ export function StageCell({ row }: { row: InboundBoardRow }) {
 /** The packages and lines of a part received delivery that are still to come, and since when. */
 function stillExpectedText(row: InboundBoardRow, t: ReturnType<typeof useMessages>): string | null {
   const { stillExpectedLineCount: lineCount, stillExpectedPackageCount: packageCount } = row;
-  if (!lineCount || row.stillExpectedSince === null) {
+  if (!lineCount) {
     return null;
   }
   const lines =
@@ -123,10 +123,17 @@ function stillExpectedText(row: InboundBoardRow, t: ReturnType<typeof useMessage
     packageCount === 1
       ? t('purchasing.inbound.stillExpected.packages.one')
       : t('purchasing.inbound.stillExpected.packages.many', { count: packageCount });
-  const since = formatPlainDate(row.stillExpectedSince);
-  return packageCount === 0
-    ? t('purchasing.inbound.stillExpected.linesOnly', { lines, since })
-    : t('purchasing.inbound.stillExpected', { packages, lines, since });
+  const rest =
+    packageCount === 0
+      ? lines
+      : t('purchasing.inbound.stillExpected.packagesInLines', { packages, lines });
+  // The first part has no date when it was confirmed before its business date was kept.
+  return row.stillExpectedSince === null
+    ? t('purchasing.inbound.stillExpected.undated', { rest })
+    : t('purchasing.inbound.stillExpected', {
+        rest,
+        since: formatPlainDate(row.stillExpectedSince),
+      });
 }
 
 /** Why the vehicle did not come in, and when. A vehicle that was let in has nothing to explain. */
