@@ -1,6 +1,5 @@
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { WriteErrorCode } from '@loomtiq/write';
-import { asUser, useTestDatabase, type SeededTenant } from '@loomtiq/testing';
+import type { SeededTenant } from '@loomtiq/testing';
 import {
   readStillExpected,
   recomputeExpectedReceiptProgress,
@@ -9,44 +8,19 @@ import { findExpectedReceipt } from '../../infra/expected-receipt-repository';
 import { insertClosures } from '../../infra/line-closure-repository';
 import { findProgressOf } from '../../infra/line-progress-repository';
 import {
-  insertExpectedReceiptWithLines,
-  insertPart,
+  inTenant,
+  partOf,
+  receiptWithLines,
+  resetPartsDatabase,
+  tenantAt,
   type ExpectedReceiptWithLines,
-  type NewPart,
 } from './parts-fixture';
 import { insertExpectedReceipt, writerAt } from './purchasing-fixtures';
-
-const database = useTestDatabase();
 
 const FIRST_PART_AT = new Date('2026-12-02T10:00:00.000Z');
 const SECOND_PART_AT = new Date('2026-12-04T10:00:00.000Z');
 const CLOSED_AT = new Date('2026-12-05T09:00:00.000Z');
 const RECOMPUTE_AT = new Date('2026-12-06T08:00:00.000Z');
-
-function tenantAt(index: number): SeededTenant {
-  const tenant = database.fixture.tenants[index];
-  if (!tenant) {
-    throw new Error(`the line progress specs need seeded tenant ${index}`);
-  }
-  return tenant;
-}
-
-function inTenant<T>(tenant: SeededTenant, work: (tx: AppDatabase) => Promise<T>): Promise<T> {
-  return asUser(database, tenant.users.corporate, work);
-}
-
-function receiptWithLines(
-  tenant: SeededTenant,
-  declared: readonly string[],
-): Promise<ExpectedReceiptWithLines> {
-  return inTenant(tenant, (tx) =>
-    insertExpectedReceiptWithLines(tx, writerAt(tenant, 0), { supplierId: uuidv7(), declared }),
-  );
-}
-
-function partOf(tenant: SeededTenant, part: NewPart): Promise<string> {
-  return inTenant(tenant, (tx) => insertPart(tx, writerAt(tenant, 0), part));
-}
 
 function stampOf(tenant: SeededTenant) {
   return {
@@ -89,7 +63,7 @@ async function firstPartKeepingFour(
 
 describe('recompute of what is still expected', () => {
   beforeEach(async () => {
-    await database.reset();
+    await resetPartsDatabase();
   });
 
   it('#2092 TC1 stores the rest the first part kept open and leaves the receipt submitted', async () => {
@@ -266,6 +240,7 @@ describe('recompute of what is still expected', () => {
       lines: [
         expect.objectContaining({
           expectedReceiptLineId: confirmedBefore.lines[0]?.expectedLineId,
+          received: '82',
           stillExpected: '0',
         }),
       ],
