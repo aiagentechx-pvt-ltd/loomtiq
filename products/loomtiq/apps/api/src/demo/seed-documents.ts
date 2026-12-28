@@ -153,7 +153,7 @@ async function saveDemoWaitingTerms(input: {
 }
 
 async function saveDemoDockDoors(input: DocumentSeedInput): Promise<void> {
-  const command = saveDockDoorCommand({ branchId: input.branchId });
+  const command = saveDockDoorCommand({ branchId: input.branchId, ports: input.ports.gate });
   for (const door of demoDockDoors) {
     await executeCommand(input.caller, command, {
       commandId: uuidv7(),

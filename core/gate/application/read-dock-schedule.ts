@@ -8,10 +8,15 @@ import type { AppDatabase } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { slotLateness, type BranchClock } from '../domain/slot-lateness';
 import { findDockDoors, type DockDoorRow } from '../infra/dock-door-repository';
-import { findReceiptsOfSlots, findSlotsOfDate } from '../infra/dock-slot-repository';
+import {
+  findBookedSlotsOfDate,
+  findReceiptsOfSlots,
+  type SlotLinkRow,
+  type SlotRow,
+} from '../infra/dock-slot-repository';
 import { findReceiptLinks } from '../infra/gate-visit-repository';
-import { findVehiclesOnDoors } from '../infra/visit-door-repository';
-import type { GatePorts } from './ports';
+import { findVehiclesOnDoors, type VehicleOnDoorRow } from '../infra/visit-door-repository';
+import type { ExpectedReceiptRecord, GatePorts } from './ports';
 import { dockSlotOf } from './read-dock-slot';
 import type { GateReadCaller } from './read-gate-visit';
 import { parseReadQuery } from './read-query';
@@ -19,16 +24,27 @@ import { receiptRefOf } from './receipt-refs';
 
 const VOIDED = 'voided' satisfies (typeof expectedReceiptStatuses)[number];
 
+/** What the rows of the schedule are made of, for all its doors. */
+interface DoorActivity {
+  readonly vehicles: readonly VehicleOnDoorRow[];
+  readonly slots: readonly SlotRow[];
+  /** The expected receipts of the vehicles, by visit. */
+  readonly visitLinks: Awaited<ReturnType<typeof findReceiptLinks>>;
+  /** The expected receipts of the slots, by slot. */
+  readonly slotLinks: readonly SlotLinkRow[];
+  readonly receipts: ReadonlyMap<string, ExpectedReceiptRecord>;
+}
+
 /** What stands at these doors now and is booked at them on the date, with one port call for all receipts. */
-async function readAtDoors(
+async function readDoorActivity(
   tx: AppDatabase,
   ports: GatePorts,
   wanted: { branchId: string; slotDate: string; doors: readonly DockDoorRow[] },
-) {
+): Promise<DoorActivity> {
   const { branchId, slotDate, doors } = wanted;
   const dockDoorIds = doors.map((door) => door.id);
   const vehicles = await findVehiclesOnDoors(tx, dockDoorIds);
-  const slots = await findSlotsOfDate(tx, { branchId, slotDate, dockDoorIds });
+  const slots = await findBookedSlotsOfDate(tx, { branchId, slotDate, dockDoorIds });
   const visitLinks = await findReceiptLinks(
     tx,
     vehicles.map((vehicle) => vehicle.gateVisitId),
@@ -44,9 +60,7 @@ async function readAtDoors(
   return { vehicles, slots, visitLinks, slotLinks, receipts };
 }
 
-type AtDoors = Awaited<ReturnType<typeof readAtDoors>>;
-
-function vehicleOnDoorOf(door: DockDoorRow, { vehicles, visitLinks, receipts }: AtDoors) {
+function vehicleOnDoorOf(door: DockDoorRow, { vehicles, visitLinks, receipts }: DoorActivity) {
   const vehicle = vehicles.find((onDoor) => onDoor.dockDoorId === door.id);
   if (!vehicle) {
     return null;
@@ -62,8 +76,8 @@ function vehicleOnDoorOf(door: DockDoorRow, { vehicles, visitLinks, receipts }: 
 }
 
 /** The booked slots of the door. A slot whose every expected receipt is voided is left out: no vehicle will come. */
-function slotsOf(door: DockDoorRow, atDoors: AtDoors, clock: BranchClock | null) {
-  const { slots, slotLinks, receipts } = atDoors;
+function slotsOf(door: DockDoorRow, activity: DoorActivity, clock: BranchClock | null) {
+  const { slots, slotLinks, receipts } = activity;
   return slots
     .filter((slot) => slot.dockDoorId === door.id)
     .flatMap((slot) => {
@@ -92,14 +106,14 @@ export async function readDockSchedule(
   const asOf = clock === null ? null : (caller.now?.() ?? new Date()).toISOString();
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
     const doors = await findDockDoors(tx, { branchId, status: 'active', dockDoorId });
-    const atDoors = await readAtDoors(tx, caller.ports, { branchId, slotDate, doors });
+    const activity = await readDoorActivity(tx, caller.ports, { branchId, slotDate, doors });
     return dockScheduleSchema.parse({
       slotDate,
       asOf,
       doors: doors.map((door) => ({
         dockDoor: door,
-        vehicleOnDoor: vehicleOnDoorOf(door, atDoors),
-        slots: slotsOf(door, atDoors, clock),
+        vehicleOnDoor: vehicleOnDoorOf(door, activity),
+        slots: slotsOf(door, activity, clock),
       })),
     });
   });
