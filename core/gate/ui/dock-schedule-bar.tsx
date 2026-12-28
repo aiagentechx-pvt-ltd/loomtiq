@@ -58,7 +58,8 @@ function receiptNumbers(receipts: DockSlot['expectedReceipts']): string {
 function useSlotState({ late, lateMinutes }: SlotBar): string {
   const t = useMessages();
   if (!late) return t('gate.schedule.booked');
-  if (lateMinutes === null) return t('gate.schedule.late');
+  // In the first minute the server says 0, and "Late 0 min" says nothing more.
+  if (!lateMinutes) return t('gate.schedule.late');
   const hours = Math.floor(lateMinutes / MINUTES_PER_HOUR);
   const minutes = lateMinutes % MINUTES_PER_HOUR;
   if (hours === 0) return t('gate.schedule.lateMinutes', { minutes });

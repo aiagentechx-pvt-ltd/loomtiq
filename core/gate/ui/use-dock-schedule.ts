@@ -3,7 +3,7 @@ import type { DockSchedule } from '@loomtiq/contracts';
 import type { GateApi } from './gate-api';
 import { useRefreshWhileVisible } from './use-refresh-while-visible';
 
-export type DockScheduleState =
+type DockScheduleState =
   { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; schedule: DockSchedule };
 
 interface DockScheduleQuestion {

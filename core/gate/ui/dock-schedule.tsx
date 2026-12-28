@@ -37,6 +37,15 @@ const doorListStyle: CSSProperties = {
   listStyle: 'none',
 };
 
+const scrollerStyle: CSSProperties = {
+  overflowX: 'auto',
+  // The text for screen readers stays inside the scroller, so that it cannot widen the page.
+  position: 'relative',
+  // Leaves room for the focus ring of a bar at the edge.
+  padding: 4,
+  fontSize: BAR_FONT_SIZE,
+};
+
 export interface DockScheduleProps {
   api: Pick<GateApi, 'dockSchedule'>;
   /** The date shown, `YYYY-MM-DD` at the branch. */
@@ -64,6 +73,11 @@ function Legend() {
       ]}
     />
   );
+}
+
+/** When the server read the schedule, or now while that is not known. */
+function readAtOf(schedule: Schedule | null): Date {
+  return schedule?.asOf ? new Date(schedule.asOf) : new Date();
 }
 
 /** The bars of each door. The vehicle on a door is there now, so another date does not show it. */
@@ -128,7 +142,7 @@ interface ScheduleGridProps {
 function ScheduleGrid(props: ScheduleGridProps) {
   const { schedule, firstHour, unloadingReceiptIds, onOpenSlot, onBook } = props;
   const t = useMessages();
-  const readAt = new Date(schedule.asOf ?? Date.now());
+  const readAt = readAtOf(schedule);
   const rows = useDoorBars(schedule, readAt);
   const context: BarContext = { readAt, unloadingReceiptIds, onOpenSlot };
   const outside = rows.flatMap(({ door, bars }) =>
@@ -141,7 +155,7 @@ function ScheduleGrid(props: ScheduleGridProps) {
         aria-label={t('gate.schedule.doors')}
         // The grid scrolls sideways on a narrow page, so the keyboard must reach it.
         tabIndex={0}
-        style={{ overflowX: 'auto', fontSize: BAR_FONT_SIZE }}
+        style={scrollerStyle}
       >
         <div style={{ minWidth: GRID_MIN_WIDTH }}>
           <ScheduleHours firstHour={firstHour} />
@@ -180,7 +194,9 @@ export function DockSchedule({
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const { state, retry } = useDockSchedule({ api, slotDate, revision });
-  const isToday = branchPlainDate(new Date(), timeZone) === slotDate;
+  // The server's clock once it answered, as the vehicles are shown by that one too.
+  const readAt = readAtOf(state.kind === 'ready' ? state.schedule : null);
+  const isToday = branchPlainDate(readAt, timeZone) === slotDate;
   return (
     <SectionCard
       title={

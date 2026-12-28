@@ -26,9 +26,12 @@ function scheduleApi(): MemoryGateApi {
   });
 }
 
-function scheduleElement(props: Partial<DockScheduleProps> & Pick<DockScheduleProps, 'api'>) {
+function scheduleElement(
+  props: Partial<DockScheduleProps> & Pick<DockScheduleProps, 'api'>,
+  timeZone = 'UTC',
+) {
   return createElement(UiKitProvider, {
-    timeZone: 'UTC',
+    timeZone,
     children: createElement(DockSchedule, {
       slotDate: gateSampleScheduleDate,
       canBook: true,
@@ -91,6 +94,39 @@ describe('dock schedule', () => {
     expect(barPosition({ startTime, endTime }, 7)).toEqual({ startMinute, minutes });
   });
 
+  it('#2035 TC3 lays the bar out over its minutes', async () => {
+    const api = await answerWith((slots) =>
+      slots.map((entry) => ({
+        ...entry,
+        slot: { ...entry.slot, startTime: '09:00', endTime: '10:30' },
+      })),
+    );
+    render(scheduleElement({ api }));
+    const bar = within(await doorBars('DOCK-2 Dock 2')).getByRole('listitem');
+
+    expect(bar.style.gridColumn).toBe('121 / span 90');
+  });
+
+  it('#2035 starts the bar of a vehicle that came yesterday at midnight of the branch', async () => {
+    const schedule = await scheduleApi().dockSchedule({ slotDate: gateSampleScheduleDate });
+    const [firstDoor] = schedule.doors;
+    if (!firstDoor?.vehicleOnDoor) throw new Error('The sample has no vehicle on door 1.');
+    // 23:30 on 30 November and 02:00 on 1 December in Dhaka.
+    const vehicleOnDoor = { ...firstDoor.vehicleOnDoor, assignedAt: '2026-11-30T17:30:00.000Z' };
+    const answer = {
+      ...schedule,
+      asOf: '2026-11-30T20:00:00.000Z',
+      doors: [{ ...firstDoor, vehicleOnDoor }],
+    };
+    const api = { dockSchedule: async () => answer };
+    render(scheduleElement({ api, firstHour: 0 }, 'Asia/Dhaka'));
+    const bar = within(await doorBars('DOCK-1 Dock 1')).getByRole('listitem');
+
+    expect(bar.style.gridColumn).toBe('1 / span 120');
+    expect(bar.textContent).toContain('since 30 Nov 2026, 23:30');
+    expect(screen.getByRole('heading', { name: 'Dock schedule — today' })).not.toBeNull();
+  });
+
   it('#2035 TC4 lists a slot outside the ten hours after the grid', async () => {
     const api = await answerWith((slots) =>
       slots.map((entry) => ({
@@ -114,9 +150,12 @@ describe('dock schedule', () => {
     expect(await screen.findAllByText('Free')).toHaveLength(1);
   });
 
-  it('#2035 TC6 says only Late when it is not known how late', async () => {
+  it.each([
+    { name: 'it is not known how late', lateMinutes: null },
+    { name: 'its window started this minute', lateMinutes: 0 },
+  ])('#2035 TC6 says only Late when $name', async ({ lateMinutes }) => {
     const api = await answerWith((slots) =>
-      slots.map((entry) => ({ ...entry, late: true, lateMinutes: null })),
+      slots.map((entry) => ({ ...entry, late: true, lateMinutes })),
     );
     render(scheduleElement({ api }));
 
@@ -172,6 +211,23 @@ describe('dock schedule', () => {
 
     expect(dockSchedule).toHaveBeenCalledTimes(1);
     expect(await doorBars('DOCK-1 Dock 1')).not.toBeNull();
+  });
+
+  it('#2035 drops the answer for a date that is no longer shown', async () => {
+    const api = scheduleApi();
+    const firstAnswer = await api.dockSchedule({ slotDate: gateSampleScheduleDate });
+    let answerFirst: (schedule: Schedule) => void = () => undefined;
+    vi.spyOn(api, 'dockSchedule').mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerFirst = resolve;
+      }),
+    );
+    const { rerender } = render(scheduleElement({ api }));
+    rerender(scheduleElement({ api, slotDate: '2026-12-02' }));
+    await screen.findAllByText('Free');
+    await act(async () => answerFirst(firstAnswer));
+
+    expect(screen.getAllByText('Free')).toHaveLength(3);
   });
 
   it('#2035 shows no vehicle on another date, as it is on the door now', async () => {
