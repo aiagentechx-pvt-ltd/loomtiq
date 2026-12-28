@@ -233,6 +233,12 @@ describe('inbound table', () => {
       },
     );
 
+    it('#2117 TC3 leaves the date out when it was not kept', () => {
+      renderTable([{ ...partReceived, stillExpectedSince: null }]);
+
+      expect(stageText()).toBe('Part receivedStill expected: 4 packages in 2 lines');
+    });
+
     it('#2117 TC4 TC8 adds nothing to a delivery with nothing still expected', async () => {
       renderTable([rowOf(7, { stage: 'confirmed' })], {
         onGateIn: vi.fn(),
@@ -277,7 +283,7 @@ describe('inbound table', () => {
       expect(onGateIn).toHaveBeenCalledWith(partReceived.expectedReceiptId);
     });
 
-    it('#2117 TC6 TC7 offers neither without its handler', async () => {
+    it('#2117 TC6 TC7 offers no Close the rest and no Gate in when the page passes no handler', async () => {
       renderTable([partReceived], { onPrintLabels: vi.fn() });
 
       await openMenu();
