@@ -51,7 +51,7 @@ import {
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
-import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
+import type { SettingsDeps } from '@loomtiq/settings';
 import { holdReasonPorts } from './hold-reasons';
 import { itemLookup, lookupVariants } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
@@ -81,14 +81,10 @@ import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
 import { branchTodayInTransaction } from '../business-date';
 import type { FloorPushEvent } from '../push/floor-push';
 import { pushQuietly } from '../push/push-quietly';
-import { declaredGroups } from '../settings/groups';
-import { orgHierarchy } from '../settings/org-hierarchy';
+import { declaredSettings, type DeclaredSettings } from '../settings/declared-settings';
+import { tenantSamplingPort } from '../settings/sampling-numbers';
 import { shelfLifeRulesPort } from '../settings/shelf-life';
-import {
-  selectStandardsWithLimits,
-  tenantLimitsPort,
-  type StandardWithLimits,
-} from '../settings/standard-limits';
+import { tenantLimitsPort } from '../settings/standard-limits';
 
 export interface ModulePortsInput {
   readonly db: AppDatabase;
@@ -101,7 +97,7 @@ export interface ModulePortsInput {
   readonly labelling?: Omit<LabellingHostInput, 'edition'>;
 }
 
-export interface ModulePorts {
+export interface ModulePorts extends DeclaredSettings {
   readonly inventory: InventoryHttpPorts;
   readonly purchasing: PurchasingPorts;
   readonly gate: GatePorts;
@@ -111,8 +107,6 @@ export interface ModulePorts {
   readonly labelling: LabellingPorts;
   readonly itemListeners: ItemChangeListeners;
   readonly itemDefinitions: LoadedItemDefinitions;
-  readonly settings: SettingsDeps;
-  readonly standardsWithLimits: readonly StandardWithLimits[];
   /** The method keys of the loaded standards, each once. Empty when the pack has no standards. */
   readonly scoringMethodsInUse: readonly string[];
   readonly isActiveUnit: typeof isActiveUnit;
@@ -131,11 +125,8 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const scoringMethods = editionScoringMethods(edition);
   const qualityPack = loadQualityPack(scoringMethods, packRoot);
   const standards = qualityPack?.standards ?? [];
-  const standardsWithLimits = selectStandardsWithLimits(standards, scoringMethods);
-  const settings = {
-    registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
-    hierarchy: orgHierarchy,
-  };
+  const declared = declaredSettings(standards, scoringMethods);
+  const { settings } = declared;
   const inventory = inventoryPorts({
     stockStates,
     trackingDefinitions,
@@ -173,8 +164,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
     itemDefinitions: loadItemDefinitions(packRoot),
-    settings,
-    standardsWithLimits,
+    ...declared,
     scoringMethodsInUse: selectScoringMethodKeys(standards),
     isActiveUnit,
   };
@@ -361,6 +351,7 @@ function qualityPorts(
   return {
     scoringMethods,
     tenantLimits: tenantLimitsPort(settings),
+    tenantSampling: tenantSamplingPort(settings),
     ...(qualityPack && {
       standards: () => qualityPack.standards,
       defectCatalogue: () => qualityPack.defectCatalogue,

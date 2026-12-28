@@ -287,6 +287,7 @@ export class AppModule implements NestModule {
           resolver: scope.resolver,
           settings: modulePorts.settings,
           standardsWithLimits: modulePorts.standardsWithLimits,
+          standardsWithPlan: modulePorts.standardsWithPlan,
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
         SupportModule.register({

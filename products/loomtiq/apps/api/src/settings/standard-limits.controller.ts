@@ -31,6 +31,7 @@ import {
 } from '@loomtiq/settings';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { parseInput } from './parse-input';
+import { requireStandard } from './require-standard';
 import { readerOf, writerOf, type SettingsHost, type SettingsRequest } from './signed-in';
 import {
   LIMITS_ATTRIBUTE,
@@ -67,7 +68,7 @@ export class StandardLimitsController {
     @Req() request: SettingsRequest,
     @Param('standardCode') standardCode: string,
   ): Promise<{ ['data']: StandardLimits }> {
-    const chosen = this.requireStandard(standardCode);
+    const chosen = requireStandard(this.standards, standardCode);
     const effective = await readEffective(readerOf(this.host, request), this.host.settings, {
       group: STANDARD_LIMITS_GROUP,
       unitId: null,
@@ -95,7 +96,7 @@ export class StandardLimitsController {
     @Param('standardCode') standardCode: string,
     @Body() body: unknown,
   ): Promise<{ ['data']: TenantLimits }> {
-    const chosen = this.requireStandard(standardCode);
+    const chosen = requireStandard(this.standards, standardCode);
     const { limits, ...change } = parseInput(setStandardLimitsSchema, body);
     refuseUnknownLimits(chosen, limits);
     const caller = await writerOf(this.host, request);
@@ -115,7 +116,7 @@ export class StandardLimitsController {
     @Param('standardCode') standardCode: string,
     @Body() body: unknown,
   ): Promise<{ ['data']: TenantLimits }> {
-    this.requireStandard(standardCode);
+    requireStandard(this.standards, standardCode);
     const change = parseInput(clearStandardLimitsSchema, body);
     const caller = await writerOf(this.host, request);
     const record = await clearSetting(caller, this.writeFor(caller.auth.tenantId), {
@@ -123,14 +124,6 @@ export class StandardLimitsController {
       subject: standardCode,
     });
     return { ['data']: tenantLimitsOf(record) };
-  }
-
-  private requireStandard(standardCode: string): StandardWithLimits {
-    const chosen = this.standards.find(({ standard }) => standard.code === standardCode);
-    if (!chosen) {
-      throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
-    }
-    return chosen;
   }
 
   private writeFor(tenantId: string): SettingWrite {
