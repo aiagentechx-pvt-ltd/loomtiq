@@ -16,6 +16,7 @@ export {
   readExpectedReceiptsByIds,
   type ExpectedReceiptLookup,
 } from './application/expected-receipt-lookup';
+export { closeExpectedReceiptRestCommand } from './application/expected-receipt-close-rest';
 export { voidExpectedReceiptCommand } from './application/expected-receipt-void';
 export { confirmGoodsReceiptCommand } from './application/goods-receipt-confirm';
 export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-discard';
