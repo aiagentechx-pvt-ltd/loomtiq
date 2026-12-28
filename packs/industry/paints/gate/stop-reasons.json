@@ -1,0 +1,25 @@
+{
+  "reasons": [
+    {
+      "code": "papers_missing",
+      "messageKey": "pack.paints.gate.stopReason.papers_missing"
+    },
+    {
+      "code": "seal_broken",
+      "messageKey": "pack.paints.gate.stopReason.seal_broken"
+    },
+    {
+      "code": "not_expected",
+      "messageKey": "pack.paints.gate.stopReason.not_expected"
+    },
+    {
+      "code": "outside_hours",
+      "messageKey": "pack.paints.gate.stopReason.outside_hours"
+    },
+    {
+      "code": "other",
+      "messageKey": "pack.paints.gate.stopReason.other",
+      "noteRequired": true
+    }
+  ]
+}

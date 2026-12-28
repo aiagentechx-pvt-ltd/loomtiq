@@ -20,7 +20,7 @@ const PLACES_SEPARATOR = ', ';
 const KINDS = ['issue', 'put_away', 'count'] as const satisfies readonly NextUpKind[];
 
 interface NextUpActions {
-  /** Called by Start pick with the request; without it the row has a dash. */
+  /** Called by Start pick with the request; without it the button is off and the reason stands under the list. */
   onStartPick?: (materialRequestId: string) => void;
   /** Called by Open on put-away work; without it the row has a dash. */
   onOpenPutAway?: () => void;
@@ -54,7 +54,10 @@ type TaskOf<Kind extends NextUpKind> = Extract<NextUpTask, { kind: Kind }>;
 function issueCells(
   task: TaskOf<'issue'>,
   { t }: CellWords,
-  onStartPick: NextUpActions['onStartPick'],
+  {
+    onStartPick,
+    startPickReasonId,
+  }: Pick<NextUpActions, 'onStartPick'> & { startPickReasonId: string },
 ): TaskCells {
   const { materialRequestId, number, forDocument } = task;
   return {
@@ -64,16 +67,17 @@ function issueCells(
     // A request can hold stock at several places; its issue page lists them.
     from: textOrDash(null),
     quantity: t('inventory.home.nextUp.requestLines', { count: task.lineCount }),
-    action:
-      task.canPick && onStartPick ? (
-        <Button
-          size="small"
-          aria-label={t('inventory.home.nextUp.startPickOf', { number })}
-          onClick={() => onStartPick(materialRequestId)}
-        >
-          {t('inventory.home.nextUp.startPick')}
-        </Button>
-      ) : null,
+    action: task.canPick ? (
+      <Button
+        size="small"
+        disabled={onStartPick === undefined}
+        aria-label={t('inventory.home.nextUp.startPickOf', { number })}
+        aria-describedby={onStartPick === undefined ? startPickReasonId : undefined}
+        onClick={() => onStartPick?.(materialRequestId)}
+      >
+        {t('inventory.home.nextUp.startPick')}
+      </Button>
+    ) : null,
   };
 }
 
@@ -128,15 +132,41 @@ function countCells(
   };
 }
 
-function cellsOf(task: NextUpTask, words: CellWords, actions: NextUpActions): TaskCells {
+function cellsOf(
+  task: NextUpTask,
+  words: CellWords,
+  actions: NextUpActions & { startPickReasonId: string },
+): TaskCells {
   switch (task.kind) {
     case 'issue':
-      return issueCells(task, words, actions.onStartPick);
+      return issueCells(task, words, actions);
     case 'put_away':
       return putAwayCells(task, words, actions.onOpenPutAway);
     case 'count':
       return countCells(task, words, actions.onOpenCount);
   }
+}
+
+/** The two columns that can hold a dash point at the reason under the list. */
+function NextUpTableHead({ assignedReasonId }: { assignedReasonId: string }) {
+  const t = useMessages();
+  return (
+    <thead>
+      <tr>
+        <th scope="col">{t('inventory.home.nextUp.column.due')}</th>
+        <th scope="col">{t('inventory.home.nextUp.column.task')}</th>
+        <th scope="col">{t('inventory.home.nextUp.column.for')}</th>
+        <th scope="col">{t('inventory.home.nextUp.column.from')}</th>
+        <th scope="col">{t('inventory.home.nextUp.column.quantity')}</th>
+        <th scope="col" aria-describedby={assignedReasonId}>
+          {t('inventory.home.nextUp.column.assigned')}
+        </th>
+        <th scope="col" aria-describedby={assignedReasonId}>
+          {t('inventory.home.nextUp.column.action')}
+        </th>
+      </tr>
+    </thead>
+  );
 }
 
 function NextUpTable({
@@ -150,30 +180,21 @@ function NextUpTable({
 } & NextUpActions) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
-  const reasonId = useId();
+  const assignedReasonId = useId();
+  const startPickReasonId = useId();
+  const shownTasks = tasks.slice(0, TASKS_SHOWN);
   const more = tasks.length - TASKS_SHOWN;
+  const isPickOff =
+    actions.onStartPick === undefined &&
+    shownTasks.some((task) => task.kind === 'issue' && task.canPick);
   return (
     <>
       <PlanTableCard label={t('inventory.home.nextUp.table')} rows="compact">
         <table className="lq-plan-table" aria-label={t('inventory.home.nextUp.table')}>
-          <thead>
-            <tr>
-              <th scope="col">{t('inventory.home.nextUp.column.due')}</th>
-              <th scope="col">{t('inventory.home.nextUp.column.task')}</th>
-              <th scope="col">{t('inventory.home.nextUp.column.for')}</th>
-              <th scope="col">{t('inventory.home.nextUp.column.from')}</th>
-              <th scope="col">{t('inventory.home.nextUp.column.quantity')}</th>
-              <th scope="col" aria-describedby={reasonId}>
-                {t('inventory.home.nextUp.column.assigned')}
-              </th>
-              <th scope="col" aria-describedby={reasonId}>
-                {t('inventory.home.nextUp.column.action')}
-              </th>
-            </tr>
-          </thead>
+          <NextUpTableHead assignedReasonId={assignedReasonId} />
           <tbody>
-            {tasks.slice(0, TASKS_SHOWN).map((task) => {
-              const cells = cellsOf(task, { t, formatDateTime }, actions);
+            {shownTasks.map((task) => {
+              const cells = cellsOf(task, { t, formatDateTime }, { ...actions, startPickReasonId });
               return (
                 <tr key={cells.key}>
                   <td>{cells.due}</td>
@@ -194,7 +215,12 @@ function NextUpTable({
           {t('inventory.home.nextUp.more', { count: hasMoreCounts ? `${more}+` : more })}
         </p>
       )}
-      <p id={reasonId} className="lq-section-note">
+      {isPickOff && (
+        <p id={startPickReasonId} className="lq-section-note">
+          {t('inventory.home.nextUp.startPickReason')}
+        </p>
+      )}
+      <p id={assignedReasonId} className="lq-section-note">
         {t('inventory.home.nextUp.assignedReason')}
       </p>
     </>

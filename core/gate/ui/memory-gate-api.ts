@@ -3,18 +3,46 @@ import {
   onSiteVisitsQuerySchema,
   recordGateInSchema,
   recordGateOutSchema,
+  type AssignDockDoorInput,
+  type DockDoors,
+  type DockDoorsQuery,
+  type GateStop,
+  type GateStopReason,
+  type GateStops,
+  type GateStopsQuery,
   type GateVisit,
   type GateVisitResult,
+  type HoldVehicleInput,
   type OnSiteVisits,
   type OnSiteVisitsQuery,
   type Quantity,
   type RecordGateInInput,
   type RecordGateOutInput,
+  type SaveDockDoorInput,
+  type TurnHeldVehicleAwayInput,
+  type TurnVehicleAwayInput,
 } from '@loomtiq/contracts';
 import { fixedDecimal } from '@loomtiq/decimal';
 import { writeRefusal } from '@loomtiq/write/envelope';
-import type { ExpectedReceiptChoice, GateApi, GateWriteResult } from './gate-api';
-import { createGateSample, gateSamplePeople } from './gate-sample';
+import type {
+  AssignDoorWriteResult,
+  DockDoorWriteResult,
+  ExpectedReceiptChoice,
+  GateApi,
+  GateStopWriteResult,
+  GateWriteResult,
+} from './gate-api';
+import {
+  createGateSample,
+  createHeldStopSample,
+  gateSampleDoors,
+  gateSamplePeople,
+  gateSampleStopReasons,
+  heldReceiptChoice,
+} from './gate-sample';
+import { invalidCommand } from './memory-command-answers';
+import { MemoryDockDoors } from './memory-dock-doors';
+import { MemoryGateStops } from './memory-gate-stops';
 
 type StoredIn = { payloadKey: string; result: GateVisitResult };
 type StoredOut = { payloadKey: string; result: GateVisitResult };
@@ -43,33 +71,52 @@ function storedWeight(weight: Quantity | null): Quantity | null {
   };
 }
 
+function storedDetails(details: RecordGateInInput['details']): RecordGateInInput['details'] {
+  return {
+    ...details,
+    grossWeight: storedWeight(details.grossWeight),
+    invoiceGrossWeight: storedWeight(details.invoiceGrossWeight),
+  };
+}
+
 function payloadKeyOf(command: RecordGateInInput): string {
   return JSON.stringify({
     vehicleRef: command.vehicleRef,
     driverName: command.driverName,
     expectedReceiptIds: command.expectedReceiptIds,
     details: command.details,
+    gateStopId: command.gateStopId,
+    letInNote: command.letInNote,
+    dockDoorId: command.dockDoorId,
   });
 }
 
 export interface MemoryGateApiOptions {
   /** Seed with the sample on-site visit. */
   withSampleVisit?: boolean;
+  /** Seed with the sample held vehicle. */
+  withSampleStop?: boolean;
+  /** Seed with the three sample dock doors. */
+  withSampleDoors?: boolean;
   choices?: readonly ExpectedReceiptChoice[];
+  /** The clock that stamps every instant. The system clock when left out. */
+  now?: () => Date;
 }
 
-/** In-memory gate API for the screen: idempotent gate-in and gate-out. */
+/** In-memory gate API for the screen: idempotent gate-in, gate-out and stops. */
 export class MemoryGateApi implements GateApi {
   private readonly state: GateState;
+  private readonly gateStops: MemoryGateStops;
+  private readonly gateDoors: MemoryDockDoors;
+  private readonly now: () => Date;
 
-  constructor(options: MemoryGateApiOptions = {}, state?: GateState) {
-    if (state) {
-      this.state = state;
-      return;
-    }
+  constructor(options: MemoryGateApiOptions = {}) {
     const sample = createGateSample();
     const choices = new Map(
-      (options.choices ?? [sample.choice]).map((choice) => [choice.expectedReceiptId, choice]),
+      (options.choices ?? [sample.choice, heldReceiptChoice]).map((choice) => [
+        choice.expectedReceiptId,
+        choice,
+      ]),
     );
     const visits = new Map<string, GateVisit>();
     if (options.withSampleVisit) {
@@ -82,6 +129,23 @@ export class MemoryGateApi implements GateApi {
       seq: 1,
       choices,
     };
+    this.now = options.now ?? (() => new Date());
+    this.gateStops = new MemoryGateStops({
+      stops: options.withSampleStop ? [createHeldStopSample()] : [],
+      reasons: gateSampleStopReasons,
+      receiptNumber: (id) => choices.get(id)?.expectedReceiptNumber,
+      isOnSite: (id) => this.isOnSite(id),
+      now: this.now,
+    });
+    this.gateDoors = new MemoryDockDoors({
+      doors: options.withSampleDoors ? gateSampleDoors : [],
+      visits,
+      putOnDoor: (gateVisitId, dockDoor) => {
+        const visit = visits.get(gateVisitId);
+        if (visit) visits.set(gateVisitId, { ...visit, dockDoor });
+      },
+      now: this.now,
+    });
   }
 
   /** Newest gate-in first; the page token is the id of the last visit already read. */
@@ -113,11 +177,7 @@ export class MemoryGateApi implements GateApi {
   async recordGateIn(command: RecordGateInInput): Promise<GateWriteResult> {
     const parsed = recordGateInSchema.safeParse(command);
     if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return writeRefusal(
-        { code: 'WRITE-001', message: issue?.message ?? 'The request is not valid.' },
-        issue?.path.join('.'),
-      );
+      return invalidCommand(parsed.error);
     }
     const input = parsed.data;
     const replay = this.state.gateIns.get(input.commandId);
@@ -130,18 +190,11 @@ export class MemoryGateApi implements GateApi {
             message: 'This command id was used with another payload.',
           });
     }
-    for (const id of input.expectedReceiptIds) {
-      if (!this.state.choices.has(id)) {
-        return writeRefusal(gateCommandErrors.expectedReceiptNotFound, 'expectedReceiptIds');
-      }
-      for (const visit of this.state.visits.values()) {
-        if (visit.gateOutAt !== null) continue;
-        if (visit.expectedReceipts.some((receipt) => receipt.id === id)) {
-          return writeRefusal(gateCommandErrors.expectedReceiptOnSite, 'expectedReceiptIds');
-        }
-      }
+    const refusal = this.arrivalRefusal(input);
+    if (refusal) {
+      return refusal;
     }
-    const gateInAt = new Date().toISOString();
+    const gateInAt = this.now().toISOString();
     const gateVisitId = nextVisitId(this.state.seq++);
     const visit: GateVisit = {
       id: gateVisitId,
@@ -150,15 +203,18 @@ export class MemoryGateApi implements GateApi {
       gateInAt,
       gateOutAt: null,
       recordedBy: gateSamplePeople.guard,
-      details: {
-        ...input.details,
-        grossWeight: storedWeight(input.details.grossWeight),
-        invoiceGrossWeight: storedWeight(input.details.invoiceGrossWeight),
-      },
+      details: storedDetails(input.details),
       expectedReceipts: input.expectedReceiptIds.map((id) => {
         const choice = this.state.choices.get(id);
         return { id, number: choice?.expectedReceiptNumber ?? id };
       }),
+      stop: input.gateStopId
+        ? this.gateStops.letIn(input.gateStopId, {
+            note: input.letInNote ?? null,
+            decidedAt: gateInAt,
+          })
+        : null,
+      dockDoor: input.dockDoorId ? this.gateDoors.doorOfVisit(input.dockDoorId, gateInAt) : null,
     };
     const result: GateVisitResult = {
       commandId: input.commandId,
@@ -174,11 +230,7 @@ export class MemoryGateApi implements GateApi {
   async recordGateOut(command: RecordGateOutInput): Promise<GateWriteResult> {
     const parsed = recordGateOutSchema.safeParse(command);
     if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      return writeRefusal(
-        { code: 'WRITE-001', message: issue?.message ?? 'The request is not valid.' },
-        issue?.path.join('.'),
-      );
+      return invalidCommand(parsed.error);
     }
     const input = parsed.data;
     const replay = this.state.gateOuts.get(input.commandId);
@@ -198,7 +250,7 @@ export class MemoryGateApi implements GateApi {
     if (visit.gateOutAt !== null) {
       return writeRefusal(gateCommandErrors.gateVisitAlreadyOut, 'gateVisitId');
     }
-    const gateOutAt = new Date().toISOString();
+    const gateOutAt = this.now().toISOString();
     const updated: GateVisit = { ...visit, gateOutAt };
     this.state.visits.set(visit.id, updated);
     const result: GateVisitResult = {
@@ -209,5 +261,65 @@ export class MemoryGateApi implements GateApi {
     };
     this.state.gateOuts.set(input.commandId, { payloadKey: key, result });
     return { ok: true, visit: structuredClone(result) };
+  }
+
+  stops(query?: GateStopsQuery): Promise<GateStops> {
+    return Promise.resolve(this.gateStops.page(query));
+  }
+
+  stop(gateStopId: string): Promise<GateStop | null> {
+    return Promise.resolve(this.gateStops.stop(gateStopId));
+  }
+
+  stopReasons(): Promise<GateStopReason[]> {
+    return Promise.resolve([...gateSampleStopReasons]);
+  }
+
+  holdVehicle(command: HoldVehicleInput): Promise<GateStopWriteResult> {
+    return Promise.resolve(this.gateStops.hold(command));
+  }
+
+  turnVehicleAway(command: TurnVehicleAwayInput): Promise<GateStopWriteResult> {
+    return Promise.resolve(this.gateStops.turnAway(command));
+  }
+
+  turnHeldVehicleAway(command: TurnHeldVehicleAwayInput): Promise<GateStopWriteResult> {
+    return Promise.resolve(this.gateStops.turnHeldAway(command));
+  }
+
+  dockDoors(query?: DockDoorsQuery): Promise<DockDoors> {
+    return Promise.resolve(this.gateDoors.list(query));
+  }
+
+  saveDockDoor(command: SaveDockDoorInput): Promise<DockDoorWriteResult> {
+    return Promise.resolve(this.gateDoors.save(command));
+  }
+
+  assignDockDoor(command: AssignDockDoorInput): Promise<AssignDoorWriteResult> {
+    return Promise.resolve(this.gateDoors.assign(command));
+  }
+
+  private isOnSite(expectedReceiptId: string): boolean {
+    return [...this.state.visits.values()].some(
+      (visit) =>
+        visit.gateOutAt === null &&
+        visit.expectedReceipts.some((receipt) => receipt.id === expectedReceiptId),
+    );
+  }
+
+  /** Why these receipts may not come in, the named stop may not be let in, or the door is not free. */
+  private arrivalRefusal(input: RecordGateInInput) {
+    const { expectedReceiptIds, gateStopId, dockDoorId } = input;
+    if (expectedReceiptIds.some((id) => !this.state.choices.has(id))) {
+      return writeRefusal(gateCommandErrors.expectedReceiptNotFound, 'expectedReceiptIds');
+    }
+    if (expectedReceiptIds.some((id) => this.isOnSite(id))) {
+      return writeRefusal(gateCommandErrors.expectedReceiptOnSite, 'expectedReceiptIds');
+    }
+    return (
+      this.gateStops.heldReceiptRefusal(expectedReceiptIds, gateStopId) ??
+      (gateStopId ? this.gateStops.notHeldRefusal(gateStopId) : undefined) ??
+      (dockDoorId ? this.gateDoors.doorRefusal(dockDoorId) : undefined)
+    );
   }
 }

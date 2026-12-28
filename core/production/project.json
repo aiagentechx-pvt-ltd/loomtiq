@@ -54,6 +54,7 @@
     "test": {
       "inputs": [
         "...",
+        "{workspaceRoot}/core/production/ui/**/*",
         "{workspaceRoot}/core/inventory/**/*",
         "{workspaceRoot}/platform/db/project.json"
       ]
