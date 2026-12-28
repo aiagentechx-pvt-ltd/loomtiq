@@ -11,6 +11,7 @@ import {
 } from '@loomtiq/contracts';
 import { readCommandRefusal } from '@loomtiq/write/envelope';
 import type { InspectionOutcome, QualityInspectionApi } from './quality-inspection-api';
+import { uploadDefectPhoto } from './upload-defect-photo';
 
 const envelopeSchema = z.object({ ['data']: z.unknown() });
 
@@ -93,6 +94,7 @@ export function httpInspectionApi(fetchImpl: typeof fetch = fetch): QualityInspe
     finishUnit: (command) => capture(capturePaths.finishUnit, command),
     removeSampleUnit: (command) =>
       postToUnit(samplingPaths.removeUnit, command, removeSampleUnitResultSchema),
+    uploadPhoto: (file) => uploadDefectPhoto(fetchImpl, file),
     finishInspection: (command) =>
       postToRequest(capturePaths.finishInspection, command, startInspectionResultSchema),
   };
