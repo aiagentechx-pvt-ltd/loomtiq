@@ -208,11 +208,10 @@ function UnitWork({
   const canEdit = canCapture && !reading.isBusy && !commands.isBusy;
 
   async function finishAndScanNext() {
-    const { inspectionUnitId } = unit;
-    if (await commands.finishUnit(inspectionUnitId)) onUnitFinished(inspectionUnitId);
+    const isFinished = await commands.finishUnit(unit.inspectionUnitId);
+    if (isFinished) onUnitFinished(unit.inspectionUnitId);
   }
 
-  const alert = problem === null ? null : <InlineAlert tone="error" title={problem} />;
   const aside = (
     <UnitAside
       run={run}
@@ -227,7 +226,9 @@ function UnitWork({
   );
   const defects = (
     <DefectsPanel
-      {...{ api, unit, catalogue }}
+      api={api}
+      unit={unit}
+      catalogue={catalogue}
       alongUnit={lengthUnitOf(standard)}
       canEdit={canEdit}
       commands={commands}
@@ -242,7 +243,7 @@ function UnitWork({
       standard={standard}
       readings={{ canRecord: canEdit, onRecord: reading.record, onSelect, takeOut }}
       touch={touch}
-      alert={alert}
+      alert={problem === null ? null : <InlineAlert tone="error" title={problem} />}
       defects={defects}
       aside={aside}
     />
