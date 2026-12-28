@@ -49,13 +49,13 @@ function ReplacementLine({ run, replacementUnitId }: ReplacementLineProps) {
 }
 
 /** The run is read again when the dialog closes: before that, the unit it is about would leave the screen. */
-const readOnClose = () => Promise.resolve();
+const skipRefresh = () => Promise.resolve();
 
 /** Asks why a unit is taken out, then names the unit that joined in its place. A refusal shows here and the dialog stays open. */
 function TakeOutUnitDialog({ isOpen, api, run, unit, reasons, onClose }: TakeOutUnitDialogProps) {
   const t = useMessages();
   const ids = useIntentCommandId();
-  const { perform, isBusy } = useSend(readOnClose);
+  const { perform, isBusy } = useSend(skipRefresh);
   const [reasonCode, setReasonCode] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [removal, setRemoval] = useState<RemoveSampleUnitResult | null>(null);
@@ -72,6 +72,11 @@ function TakeOutUnitDialog({ isOpen, api, run, unit, reasons, onClose }: TakeOut
       return command && api.removeSampleUnit(command).then(keepResult);
     });
     setProblem(refusal?.sentence ?? null);
+  }
+
+  /** Until the answer comes the dialog stays: closed, it would tell nobody that the unit was taken out. */
+  function cancel() {
+    if (!isBusy) onClose(problem !== null);
   }
 
   function keepResult(outcome: RemovalOutcome) {
@@ -95,7 +100,7 @@ function TakeOutUnitDialog({ isOpen, api, run, unit, reasons, onClose }: TakeOut
       confirmDisabled={reasonCode === ''}
       busy={isBusy}
       onConfirm={() => void confirm()}
-      onCancel={() => onClose(problem !== null)}
+      onCancel={cancel}
     >
       {problem === null ? null : <InlineAlert tone="error" title={problem} />}
       <LookupSelect

@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import type { InspectionUnitView } from '@loomtiq/contracts';
 import { Button, InlineAlert, ScanField, SectionCard, Stack } from '@loomtiq/ui/form';
-import { SampleUnits, UnitStateChip, type SampleUnitsProps } from '@loomtiq/quality/ui';
+import {
+  SampleUnits,
+  UnitStateChip,
+  unitsToInspect,
+  type SampleUnitsProps,
+} from '@loomtiq/quality/ui';
 import { useMessages } from '@loomtiq/ui/shell';
 
 /** The unit whose label a scan or typed code names, or undefined. Case does not matter on a label. */
@@ -16,8 +21,14 @@ function unitWithLabel(
 /** A scanned or typed code that picked no unit. */
 export interface FailedScan {
   code: string;
-  /** The unit is of this run, and was taken out of its sample. */
-  isTakenOut: boolean;
+  reason: 'unknown' | 'takenOut' | 'judgedEarlier';
+}
+
+/** Why a scanned unit cannot be picked, or null when it can. */
+function scanRefusal(scanned: InspectionUnitView | undefined): FailedScan['reason'] | null {
+  if (scanned === undefined) return 'unknown';
+  if (scanned.removal !== null) return 'takenOut';
+  return scanned.earlierResult === null ? null : 'judgedEarlier';
 }
 
 /** The scan of a unit label, and the last code that picked no unit. */
@@ -29,12 +40,9 @@ export function useUnitScan(
 
   function pickScanned(code: string) {
     const scanned = unitWithLabel(units, code);
-    if (scanned === undefined || scanned.removal !== null) {
-      setFailedScan({ code, isTakenOut: scanned !== undefined });
-      return;
-    }
-    setFailedScan(null);
-    onSelect(scanned.inspectionUnitId);
+    const reason = scanRefusal(scanned);
+    setFailedScan(reason === null ? null : { code, reason });
+    if (scanned !== undefined && reason === null) onSelect(scanned.inspectionUnitId);
   }
 
   return { failedScan, pickScanned };
@@ -59,22 +67,25 @@ interface FailedScanAlertProps {
 export function FailedScanAlert({ unitLabel, scan }: FailedScanAlertProps) {
   const t = useMessages();
   if (scan === null) return null;
-  const words = scan.isTakenOut
-    ? 'inspection.capture.scan.takenOut'
-    : 'inspection.capture.scan.unknown';
-  return <InlineAlert tone="warning" title={t(words, { unitLabel, code: scan.code })} />;
+  const { code, reason } = scan;
+  return (
+    <InlineAlert
+      tone="warning"
+      title={t(`inspection.capture.scan.${reason}`, { unitLabel, code })}
+    />
+  );
 }
 
 /** What a list of the run's units needs, with or without a sample. */
 export type UnitListProps = Omit<SampleUnitsProps, 'children'>;
 
-/** One button for each unit of the run with its state chip; the caller places them. */
+/** One button for each unit to inspect with its state chip; the caller places them. */
 export function UnitList({
   run,
   selectedId,
   onSelect,
 }: Pick<UnitListProps, 'run' | 'selectedId' | 'onSelect'>) {
-  return run.units.map((unit) => (
+  return unitsToInspect(run).map((unit) => (
     <div key={unit.inspectionUnitId} className="lq-page-actions">
       <Button
         kind="tonal"

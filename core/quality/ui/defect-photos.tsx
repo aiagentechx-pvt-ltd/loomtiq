@@ -11,6 +11,12 @@ export interface DefectPhoto extends StoredPhoto {
   sizeBytes: number;
 }
 
+/** The last photo that was refused, and why in the server's words. */
+interface PhotoRefusal {
+  file: File;
+  words: string;
+}
+
 /** A picked photo that is not stored: on its way, or failed and waiting for Retry or Remove. */
 export type PendingPhoto = 'uploading' | 'failed';
 
@@ -35,8 +41,7 @@ function pendingPhoto({ uploading, failed }: UnstoredPhotos): PendingPhoto | nul
 interface PhotoStatusProps {
   storedCount: number;
   unstored: UnstoredPhotos;
-  /** Why the last photo was refused, in the server's words. */
-  refusal: string | null;
+  refusal: PhotoRefusal | null;
 }
 
 /**
@@ -55,7 +60,7 @@ function PhotoStatus({ storedCount, unstored, refusal }: PhotoStatusProps) {
       {failed > 0 ? (
         <p className="lq-sr-only">{t('quality.defect.photos.failed', { count: failed })}</p>
       ) : null}
-      {failed > 0 && refusal !== null ? <p>{refusal}</p> : null}
+      {failed > 0 && refusal !== null ? <p>{refusal.words}</p> : null}
       {storedCount > 0 ? (
         <p className="lq-sr-only">{t('quality.defect.photos.stored', { count: storedCount })}</p>
       ) : null}
@@ -76,7 +81,7 @@ export function DefectPhotos({
 }: DefectPhotosProps) {
   const t = useMessages();
   const [unstored, setUnstored] = useState(nothingUnstored);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<PhotoRefusal | null>(null);
   if (!uploadPhoto) {
     return (
       <DisabledReason reason={t('quality.defect.photos.noUpload')}>
@@ -94,10 +99,11 @@ export function DefectPhotos({
         maxCount={qualityLimits.defectPhotosMax}
         disabled={disabled}
         upload={async (file) => {
-          setRefusal(null);
+          // A new try of the refused photo; another photo leaves its reason on screen.
+          setRefusal((last) => (last?.file === file ? null : last));
           const outcome = await uploadPhoto(file);
           if (outcome.ok) return { ok: true, body: outcome.result };
-          setRefusal(refusalSentence(outcome.failure));
+          setRefusal({ file, words: refusalSentence(outcome.failure) });
           return { ok: false, step: 'complete', body: outcome.failure };
         }}
         toStored={(body, file) => ({ ...storedPhotoSchema.parse(body), sizeBytes: file.size })}

@@ -134,6 +134,8 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
         number: `${row.number}-2`,
         version: 1,
         state: 'ready',
+        previousRequestId: row.requestId,
+        round: (row.round ?? 1) + 1,
       },
     ]);
     return {

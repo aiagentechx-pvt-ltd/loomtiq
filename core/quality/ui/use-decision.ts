@@ -35,6 +35,7 @@ function useDecisionNotice() {
   const [holdRefusal, setHoldRefusal] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
+  /** Keeps `holdRefusal`: the person took part in this inspection, and no other try changes that. */
   function clearErrors() {
     setRemarksError(undefined);
     setFurtherUnitsError(undefined);

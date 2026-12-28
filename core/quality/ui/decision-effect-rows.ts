@@ -8,7 +8,7 @@ export interface AfterDecisionRow {
   status: 'applies' | 'notSetUp';
 }
 
-/** What follows a decision, in the order the page shows it. Only the stock change is real today. */
+/** What follows a decision on the stock, in the order the page shows it. Only the stock change is real today. */
 const afterStockDecision: readonly AfterDecisionRow[] = [
   { key: 'stock', labelKey: 'quality.effect.after.stock', status: 'applies' },
   { key: 'claim', labelKey: 'quality.effect.after.claim', status: 'notSetUp' },

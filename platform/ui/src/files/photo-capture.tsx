@@ -15,7 +15,7 @@ export interface PhotoCaptureProps<T> {
   toStored: (body: unknown, file: File) => T;
   storedMeta: (item: T) => { name: string; sizeBytes: number };
   disabled?: boolean;
-  /** Told when the number of picked photos that are not stored changes, so a form can wait for them. */
+  /** Told once at the start and when the number of picked photos that are not stored changes, so a form can wait for them. */
   onUnstoredChange?: (unstored: UnstoredPhotos) => void;
 }
 

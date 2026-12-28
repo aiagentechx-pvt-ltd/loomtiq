@@ -88,6 +88,16 @@ describe('photos of a defect', () => {
     expect(screen.queryByText(TOO_LARGE.message)).toBeNull();
   });
 
+  it('#2077 TC3 keeps the reason of a refused photo while another one is stored', async () => {
+    const upload = vi.fn(store).mockResolvedValueOnce({ ok: false, failure: TOO_LARGE });
+    const { pick, onPhotos } = showControl({ uploadPhoto: upload });
+    pick('hole.jpg');
+    await screen.findByText(TOO_LARGE.message);
+    pick('stain.jpg');
+    await waitFor(() => expect(onPhotos.mock.lastCall?.[0]).toHaveLength(1));
+    expect(screen.getByText(TOO_LARGE.message)).toBeVisible();
+  });
+
   it('#2077 TC3 is not pending any more once the refused photo is removed', async () => {
     const { pick, onPendingChange } = showControl({
       uploadPhoto: () => Promise.resolve({ ok: false, failure: TOO_LARGE }),

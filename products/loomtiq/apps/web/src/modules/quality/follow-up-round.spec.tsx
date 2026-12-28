@@ -30,14 +30,19 @@ const earlierRun: InspectionRun = {
 async function showWorklist({
   row = second,
   run = earlierRun,
-}: { row?: WorklistRow; run?: InspectionRun | null } = {}) {
+  isFirstUnreadable = false,
+}: { row?: WorklistRow; run?: InspectionRun | null; isFirstUnreadable?: boolean } = {}) {
   const inspectionApi = new MemoryInspectionApi();
+  const api = new MemoryQualityReadApi([first, row]);
+  if (isFirstUnreadable) {
+    vi.spyOn(api, 'request').mockRejectedValue(new Error('The server did not answer.'));
+  }
   const readRun = vi.spyOn(inspectionApi, 'run').mockResolvedValue(run);
   const start = vi.spyOn(inspectionApi, 'startInspection');
   render(
     <UiKitProvider timeZone="UTC">
       <InspectorWorklist
-        api={new MemoryQualityReadApi([first, row])}
+        api={api}
         onOpenRequest={vi.fn()}
         canInspect
         onOpenInspection={vi.fn()}
@@ -62,6 +67,13 @@ describe('a further round on the worklist', () => {
     const { card } = await showWorklist();
     expect(card.getByText('Round 2')).toBeVisible();
     expect(await card.findByText('Follows INSP-1')).toBeVisible();
+  });
+
+  it('#2076 TC1 names the round alone when the request it follows cannot be read', async () => {
+    const { card } = await showWorklist({ isFirstUnreadable: true });
+    expect(card.getByText('Round 2')).toBeVisible();
+    expect(card.queryByText(/^Follows/)).toBeNull();
+    expect(card.getByRole('button', { name: 'Start' })).toBeEnabled();
   });
 
   it.each([

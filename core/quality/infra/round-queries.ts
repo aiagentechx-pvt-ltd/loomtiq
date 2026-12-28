@@ -50,19 +50,21 @@ export async function countEarlierRounds(
   requestIds: readonly string[],
 ): Promise<ReadonlyMap<string, number>> {
   const counts = new Map<string, number>();
-  let roundOf = new Map(requestIds.map((id) => [id, id]));
-  while (roundOf.size > 0) {
-    const found = await selectRoundsBefore(tx, [...new Set(roundOf.values())]);
+  /** For each request, the round that the walk back has reached; a lot leaves it at its first round. */
+  let reachedRoundOf = new Map(requestIds.map((id) => [id, id]));
+  while (reachedRoundOf.size > 0) {
+    // Each pass goes one round back for every request at once.
+    const found = await selectRoundsBefore(tx, [...new Set(reachedRoundOf.values())]);
     const previousOf = new Map(found.map(({ id, previousId }) => [id, previousId]));
     const before = new Map<string, string>();
-    for (const [requestId, roundId] of roundOf) {
+    for (const [requestId, roundId] of reachedRoundOf) {
       const previousId = previousOf.get(roundId);
       if (previousId !== undefined) {
         before.set(requestId, previousId);
         counts.set(requestId, (counts.get(requestId) ?? 0) + 1);
       }
     }
-    roundOf = before;
+    reachedRoundOf = before;
   }
   return counts;
 }
