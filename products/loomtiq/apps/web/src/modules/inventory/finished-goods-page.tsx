@@ -1,26 +1,14 @@
 import { useState } from 'react';
-import { z } from 'zod';
-import { requestableItemPageSchema, requestableItemPaths } from '@loomtiq/contracts';
 import { AccessDenied, useBranchClock } from '@loomtiq/ui/shell';
 import { FinishedGoodsScreen, httpInventoryCommandApi } from '@loomtiq/inventory/ui';
 import { placeFinder } from './place-finder';
 import { useSession } from '../../session/session';
+import { findItems } from '../item-finder';
 import { allows } from '../registry';
 
 const PACKAGE_TYPE_KEY = 'carton';
 const GROUP_TYPE_KEY = 'pallet';
-const envelopeSchema = z.object({ ['data']: requestableItemPageSchema });
 const findStoragePlaces = placeFinder('storage');
-
-async function findItems(search: string) {
-  const query = new URLSearchParams({ search });
-  const path = `${requestableItemPaths.items}?${query.toString()}`;
-  const response = await fetch(path, { credentials: 'same-origin' });
-  if (!response.ok) {
-    throw new Error(`GET ${path} answered ${String(response.status)}`);
-  }
-  return envelopeSchema.parse(await response.json()).data.rows;
-}
 
 function Receipt() {
   const [api] = useState(() => httpInventoryCommandApi());
