@@ -67,8 +67,8 @@ export function firstUnloadingStart(
 }
 
 /**
- * Where a visit is: `unloaded` once every expected receipt of it has a confirmed goods receipt,
- * `unloading` once any unloading has started, `waiting` before that.
+ * Where a visit is: `unloaded` once every expected receipt of it has a goods receipt confirmed since
+ * its gate-in, `unloading` once any unloading has started since then, `waiting` before that.
  */
 export function waitingPhase(
   firstStartAt: Date | null,

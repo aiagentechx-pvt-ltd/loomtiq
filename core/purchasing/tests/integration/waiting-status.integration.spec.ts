@@ -17,7 +17,11 @@ import {
 } from './command-fixture';
 import { FakeGate } from './fake-gate';
 import { FakeInventory } from './fake-inventory';
-import { insertUnloadingEvent, insertWaitingTerms } from './purchasing-fixtures';
+import {
+  insertGoodsReceipt,
+  insertUnloadingEvent,
+  insertWaitingTerms,
+} from './purchasing-fixtures';
 import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
 import { selectsRunBy } from './select-count';
 
@@ -104,13 +108,59 @@ function completeUnloading(goodsReceiptId: string, time: string): Promise<string
   return timerEvent(goodsReceiptId, 'complete', time);
 }
 
+/** The gate gives every visit, so that the charge does not take the start of an earlier vehicle. */
 async function confirm(goodsReceiptId: string, gate: FakeGate): Promise<void> {
   const at = home();
+  const options = optionsFor(at, directory, { gate, inventory: new FakeInventory() });
   await executeCommand(
     await callerWith(at.user),
-    confirmGoodsReceiptCommand(optionsFor(at, directory, { gate, inventory: new FakeInventory() })),
+    confirmGoodsReceiptCommand({ ...options, ports: { ...options.ports, ...gate.visitsPorts() } }),
     { commandId: uuidv7(), businessDate: '2026-12-07', goodsReceiptId, expectedVersion: 1 },
   );
+}
+
+/** An expected receipt whose first vehicle came at 06:00 and was received by 07:00, and whose second came at 08:30. */
+async function expectedOnSecondVisit(gate: FakeGate): Promise<string> {
+  const lineIds = await placeOrder(directory, parties);
+  const expectedReceiptId = await submitExpected(directory, parties, {
+    lineIds,
+    arrival: '2026-12-07',
+  });
+  for (const gateIn of ['06:00', '08:30']) {
+    gate.addVisit({
+      gateVisitId: uuidv7(),
+      gateInAt: instant(gateIn),
+      gateOutAt: null,
+      expectedReceiptIds: [expectedReceiptId],
+    });
+  }
+  const firstPart = await receiptOf(expectedReceiptId, {
+    status: 'confirmed',
+    confirmedAt: instant('07:00'),
+    confirmedOn: '2026-12-07',
+  });
+  await startUnloading(firstPart, '06:20');
+  return expectedReceiptId;
+}
+
+/** A goods receipt of the expected receipt, written straight to its table to choose its instants. */
+function receiptOf(
+  expectedReceiptId: string,
+  overrides: Parameters<typeof insertGoodsReceipt>[2] = {},
+): Promise<string> {
+  const at = home();
+  return readAs(at.user, (tx) =>
+    insertGoodsReceipt(
+      tx,
+      { tenant: at.tenant, branchId: at.branch.id },
+      { supplierId: parties.supplierId, expectedReceiptId, ...overrides },
+    ),
+  );
+}
+
+async function statusRowOf(gate: FakeGate, expectedReceiptId: string) {
+  const { rows } = await statusOf(gate, [expectedReceiptId]);
+  return rows[0];
 }
 
 /** How many selects the status read runs in its transaction. */
@@ -286,6 +336,84 @@ describe('purchasing waiting charge and status reads', () => {
     expect((await statusOf(gate, [expectedId], stranger)).rows).toEqual([]);
     await expect(readGoodsReceipt(readerAt(gate, stranger), goodsReceiptId)).rejects.toMatchObject({
       code: 'WRITE-002',
+    });
+  });
+
+  it('#2111 TC1 TC4 waits for the second vehicle though the first one was received', async () => {
+    const expectedId = await expectedOnSecondVisit(gate);
+
+    expect(await statusRowOf(gate, expectedId)).toMatchObject({
+      gateInAt: instant('08:30').toISOString(),
+      phase: 'waiting',
+      waitingSeconds: 1800,
+    });
+  });
+
+  it('#2111 TC2 says the second vehicle is unloading, and its waiting ends at that start', async () => {
+    const expectedId = await expectedOnSecondVisit(gate);
+    await startUnloading(await receiptOf(expectedId), '08:40');
+
+    expect(await statusRowOf(gate, expectedId)).toMatchObject({
+      phase: 'unloading',
+      waitingSeconds: 600,
+    });
+  });
+
+  it('#2111 TC3 says the second vehicle is unloaded once its own part is confirmed', async () => {
+    const expectedId = await expectedOnSecondVisit(gate);
+    const secondPart = await receiptOf(expectedId, {
+      status: 'confirmed',
+      confirmedAt: instant('08:55'),
+      confirmedOn: '2026-12-07',
+    });
+    await startUnloading(secondPart, '08:40');
+
+    expect(await statusRowOf(gate, expectedId)).toMatchObject({
+      phase: 'unloaded',
+      waitingSeconds: 600,
+    });
+  });
+
+  it('#2111 TC5 says the only vehicle is unloaded once its receipt is confirmed', async () => {
+    const [expectedId = ''] = await expectedOnVisit(gate);
+    const onlyPart = await receiptOf(expectedId, {
+      status: 'confirmed',
+      confirmedAt: instant('08:50'),
+      confirmedOn: '2026-12-07',
+    });
+    await startUnloading(onlyPart, '08:30');
+
+    expect(await statusRowOf(gate, expectedId)).toMatchObject({
+      phase: 'unloaded',
+      waitingSeconds: 1800,
+    });
+  });
+
+  it('#2111 TC6 ignores an unloading start from before the gate-in', async () => {
+    const [expectedId = ''] = await expectedOnVisit(gate);
+    await startUnloading(await receiptOf(expectedId), '07:50');
+
+    expect(await statusRowOf(gate, expectedId)).toMatchObject({
+      phase: 'waiting',
+      waitingSeconds: 3600,
+    });
+  });
+
+  it('#2111 TC7 ends the waiting at the start that the confirm charges', async () => {
+    await saveTerms();
+    const expectedId = await expectedOnSecondVisit(gate);
+    const goodsReceiptId = await saveDraft(expectedId);
+    await startUnloading(goodsReceiptId, '08:40');
+    await completeUnloading(goodsReceiptId, '08:45');
+    const status = await statusRowOf(gate, expectedId);
+
+    await confirm(goodsReceiptId, gate);
+
+    const { waitingCharge } = await readGoodsReceipt(readerAt(gate), goodsReceiptId);
+    expect(waitingCharge).toMatchObject({
+      unloadingStartedAt: instant('08:40').toISOString(),
+      waitingSeconds: status?.waitingSeconds,
+      amount: status?.amount,
     });
   });
 });
