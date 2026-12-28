@@ -3,7 +3,7 @@ import type { InspectionRun, InspectionStandard, InspectionUnitView } from '@loo
 import { Button, FormDialog, quantityText, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { MeasurementsCard } from './measurements-card';
-import { UnitPicker } from './unit-picker';
+import { UnitPicker, type UnitListProps } from './unit-picker';
 import type { Reading } from './use-inspection-run';
 
 const BAR_GAP = 16;
@@ -93,6 +93,7 @@ interface UnitChipsProps {
   canRecord: boolean;
   onRecord: (reading: Reading) => Promise<boolean>;
   onSelect: (inspectionUnitId: string) => void;
+  takeOut: UnitListProps['takeOut'];
 }
 
 /** What has been measured on the unit, or that nothing has. */
@@ -110,6 +111,7 @@ export function UnitChips({
   canRecord,
   onRecord,
   onSelect,
+  takeOut,
 }: UnitChipsProps) {
   const t = useMessages();
   const [editing, setEditing] = useState<'unit' | 'readings' | null>(null);
@@ -135,9 +137,9 @@ export function UnitChips({
       ))}
       <FormDialog open={editing === 'unit'} title={pickerTitle} onCancel={close}>
         <UnitPicker
-          units={run.units}
+          run={run}
           selectedId={unit.inspectionUnitId}
-          unitLabel={unitLabel}
+          takeOut={takeOut}
           onSelect={(inspectionUnitId) => {
             onSelect(inspectionUnitId);
             close();

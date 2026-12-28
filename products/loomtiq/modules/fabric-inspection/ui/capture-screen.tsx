@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import type { InspectionRun, InspectionStandard, InspectionUnitView } from '@loomtiq/contracts';
 import {
   FinishLotButton,
+  shownUnit,
+  unitsToInspect,
   type FinishLotButtonProps,
   type QualityInspectionApi,
 } from '@loomtiq/quality/ui';
@@ -12,6 +14,7 @@ import { DefectsSoFarCard } from './defects-so-far-card';
 import { DefectsTable } from './defects-table';
 import { LotSoFarCard } from './lot-so-far-card';
 import { TabletDefectPad } from './tablet-defect-pad';
+import type { UnitListProps } from './unit-picker';
 import { UnitResultCard } from './unit-result-card';
 import { useCaptureCommands } from './use-capture-commands';
 import { useInspectionRun, useRecordReading, type DefectCatalogue } from './use-inspection-run';
@@ -44,13 +47,12 @@ function lengthUnitOf(standard: InspectionStandard | null): string | null {
   );
 }
 
-/** The unit after the one at `index` that is still open, going round the end of the list. */
-function nextOpenUnit(
-  units: readonly InspectionUnitView[],
-  index: number,
-): InspectionUnitView | undefined {
-  const following = [...units.slice(index + 1), ...units.slice(0, index)];
-  return following.find((candidate) => candidate.state !== 'finished');
+/** The unit to inspect after the one at `index` that is still open, going round the end of the list. */
+function nextOpenUnit(run: InspectionRun, index: number): InspectionUnitView | undefined {
+  const following = [...run.units.slice(index + 1), ...run.units.slice(0, index)];
+  return unitsToInspect({ ...run, units: following }).find(
+    (candidate) => candidate.state !== 'finished',
+  );
 }
 
 interface UnitAsideProps {
@@ -144,6 +146,8 @@ interface UnitWorkProps {
   index: number;
   standard: InspectionStandard | null;
   catalogue: DefectCatalogue;
+  /** Null when the user may not take a unit out of the sample. */
+  takeOut: UnitListProps['takeOut'];
   canCapture: boolean;
   refresh: () => Promise<void>;
   onSelect: (inspectionUnitId: string) => void;
@@ -159,6 +163,7 @@ function UnitWork({
   index,
   standard,
   catalogue,
+  takeOut,
   canCapture,
   refresh,
   onSelect,
@@ -172,7 +177,7 @@ function UnitWork({
 
   async function finishAndScanNext() {
     if (!(await commands.finishUnit(unit.inspectionUnitId))) return;
-    const next = nextOpenUnit(run.units, index);
+    const next = nextOpenUnit(run, index);
     if (next !== undefined) onSelect(next.inspectionUnitId);
   }
 
@@ -205,7 +210,7 @@ function UnitWork({
       unit={unit}
       index={index}
       standard={standard}
-      readings={{ canRecord: canEdit, onRecord: reading.record, onSelect }}
+      readings={{ canRecord: canEdit, onRecord: reading.record, onSelect, takeOut }}
       touch={touch}
       alert={alert}
       defects={defects}
@@ -219,6 +224,8 @@ interface CaptureBodyProps {
   run: InspectionRun;
   standard: InspectionStandard | null;
   catalogue: DefectCatalogue;
+  /** Null when the user may not take a unit out of the sample. */
+  takeOut: UnitListProps['takeOut'];
   canCapture: boolean;
   refresh: () => Promise<void>;
   onFinished: () => void;
@@ -227,14 +234,11 @@ interface CaptureBodyProps {
 
 function CaptureBody({ run, ...work }: CaptureBodyProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const index = Math.max(
-    0,
-    run.units.findIndex((candidate) => candidate.inspectionUnitId === selectedId),
-  );
-  const unit = run.units[index];
+  const unit = shownUnit(run, selectedId);
   if (unit === undefined) {
     return <EmptyState kind="nothing-yet" titleKey="inspection.capture.none" />;
   }
+  const index = run.units.indexOf(unit);
   const body = <UnitWork run={run} unit={unit} index={index} onSelect={setSelectedId} {...work} />;
   if (work.touch) return body;
   return (
@@ -274,6 +278,7 @@ function CaptureContent({
         run={state.run}
         standard={state.standard}
         catalogue={state.catalogue}
+        takeOut={canCapture ? { api, reasons: state.removalReasons, refresh } : null}
         canCapture={canCapture}
         refresh={refresh}
         onFinished={onFinished}

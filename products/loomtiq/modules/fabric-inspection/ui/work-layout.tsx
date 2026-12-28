@@ -9,7 +9,7 @@ interface WorkLayoutProps {
   unit: InspectionUnitView;
   index: number;
   standard: InspectionStandard | null;
-  readings: Pick<RollCardProps, 'canRecord' | 'onRecord' | 'onSelect'>;
+  readings: Pick<RollCardProps, 'canRecord' | 'onRecord' | 'onSelect' | 'takeOut'>;
   touch: boolean;
   alert: ReactNode;
   defects: ReactNode;
