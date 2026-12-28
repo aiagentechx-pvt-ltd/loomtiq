@@ -2,7 +2,8 @@ import { uuidv7 } from '@loomtiq/db';
 import { findExpectedReceiptForUpdate } from '../../infra/expected-receipt-repository';
 import { findDeclaredLinesOf } from '../../infra/line-progress-facts';
 import { home, readAs } from './command-fixture';
-import { confirmCount, declareDelivery, saveCount } from './parts-desk';
+import { insertExpectedReceiptWithLines, insertPart } from './parts-fixture';
+import { confirmCount, declareDelivery, parties, saveCount } from './parts-desk';
 
 /** The one reason these specs' edition gives for closing a rest. */
 export const REST_REASON = {
@@ -19,6 +20,24 @@ export async function partlyReceived(counted: string, keptOpen: string) {
   ]);
   await confirmCount(goodsReceiptId);
   return { ...delivery, orderLineId };
+}
+
+/** A delivery confirmed before parts were kept: a confirmed goods receipt and no progress. */
+export function confirmedBeforeParts(): Promise<string> {
+  const { tenant, branch, user } = home();
+  const writer = { tenant, branchId: branch.id };
+  return readAs(user, async (tx) => {
+    const expected = await insertExpectedReceiptWithLines(tx, writer, {
+      supplierId: parties.supplierId,
+      itemId: parties.itemId,
+      declared: ['86'],
+    });
+    await insertPart(tx, writer, {
+      expected,
+      lines: [{ line: expected.lines[0], counted: '82' }],
+    });
+    return expected.id;
+  });
 }
 
 /** The version and first line of an expected receipt, as a client reads them before it closes the rest. */

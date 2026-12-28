@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import type { SeededUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
+import { readInboundBoard } from '../../application/read-board';
 import { confirmGoodsReceiptCommand, saveGoodsReceiptDraftCommand } from '../../index';
 import { findProgressOf } from '../../infra/line-progress-repository';
 import { expectedReceipt } from '../../infra/schema';
@@ -13,6 +14,7 @@ import {
   HOST_BUSINESS_DATE,
   optionsFor,
   readAs,
+  readerFor,
 } from './command-fixture';
 import { countedLines, placeOrderOf, submitExpected, type Parties } from './receiving-fixture';
 
@@ -48,6 +50,17 @@ export const parties: Parties = {
 
 export function hostOptions(extras: HostExtras = {}) {
   return optionsFor(home(), directory, extras);
+}
+
+/** A reader at the home branch on the host's business date, who knows the supplier of these deliveries. */
+export function readerAtDesk() {
+  return readerFor(home().user, directory, () => Promise.resolve(HOST_BUSINESS_DATE));
+}
+
+/** The row of an expected receipt on the inbound board. */
+export async function boardRowOf(expectedReceiptId: string) {
+  const { rows } = await readInboundBoard(readerAtDesk(), {});
+  return rows.find((row) => row.expectedReceiptId === expectedReceiptId);
 }
 
 /** A submitted expected receipt with one line per quantity, in pieces, of an order for as much unless told otherwise. */

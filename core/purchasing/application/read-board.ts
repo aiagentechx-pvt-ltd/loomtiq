@@ -6,7 +6,7 @@ import {
   type InboundStage,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { newestReceipt, stageOf } from '../domain/inbound-stage';
+import { newestReceipt, stageOf, type StagedDelivery } from '../domain/inbound-stage';
 import {
   countDeclaredPackagesByType,
   countDiscrepanciesByReceipt,
@@ -16,6 +16,7 @@ import {
   pageBoardReceipts,
   type BoardFilter,
 } from '../infra/read-queries';
+import { findReceiptsWithRest } from '../infra/read-stage-queries';
 import { boundsOf, businessDateFor } from './arrival-window';
 import { gateStopsOf } from './gate-stop-summary';
 import {
@@ -59,29 +60,30 @@ function isLate(expectedArrivalDate: string, stage: InboundStage, businessDate: 
   return stage === 'expected' && expectedArrivalDate < businessDate;
 }
 
-/** The newest goods receipt, gate-in, gate stop and discrepancy count of each receipt, one query each. */
+type LiveReceipt = Awaited<ReturnType<typeof findLiveReceiptsOf>>[number];
+
+/** The goods receipts, gate-in, gate stop and discrepancy count of each expected receipt, one query each. */
 async function readReceivingFacts(
   caller: PurchasingReadCaller,
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
 ) {
   const live = await findLiveReceiptsOf(tx, expectedReceiptIds);
-  const newestByExpected = new Map(
-    expectedReceiptIds.map((id) => [
-      id,
-      newestReceipt(live.filter((entry) => entry.expectedReceiptId === id)),
-    ]),
-  );
+  const withRest = await findReceiptsWithRest(tx, expectedReceiptIds);
+  const deliveryOf = (id: string): StagedDelivery<LiveReceipt> => ({
+    receipts: live.filter((entry) => entry.expectedReceiptId === id),
+    hasRest: withRest.has(id),
+  });
   const arrivals = await caller.ports.findGateArrivals(tx, expectedReceiptIds);
   const gateStops = await gateStopsOf(caller.ports, tx, expectedReceiptIds);
   const discrepancyCounts = await countDiscrepanciesByReceipt(
     tx,
-    [...newestByExpected.values()].flatMap((goods) => goods?.id ?? []),
+    expectedReceiptIds.flatMap((id) => newestReceipt(deliveryOf(id))?.id ?? []),
   );
-  return { newestByExpected, arrivals, gateStops, discrepancyCounts };
+  return { deliveryOf, arrivals, gateStops, discrepancyCounts };
 }
 
-/** One row per submitted expected receipt, with the stage its newest goods receipt puts it in. */
+/** One row per submitted expected receipt, with the stage its goods receipts put it in. */
 export async function readInboundBoard(
   caller: PurchasingReadCaller,
   query: unknown,
@@ -107,8 +109,9 @@ export async function readInboundBoard(
     );
     return inboundBoardPageSchema.parse({
       rows: receipts.map((receipt) => {
-        const goods = facts.newestByExpected.get(receipt.id);
-        const stage = stageOf(goods);
+        const delivery = facts.deliveryOf(receipt.id);
+        const goods = newestReceipt(delivery);
+        const stage = stageOf(delivery);
         const counts = packageCounts.get(receipt.id) ?? [];
         return {
           expectedReceiptId: receipt.id,

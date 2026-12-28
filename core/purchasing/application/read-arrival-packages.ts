@@ -1,5 +1,5 @@
 import { arrivalPackagesSchema, type ArrivalPackages } from '@loomtiq/contracts';
-import { newestReceipt, stageOf } from '../domain/inbound-stage';
+import { stageOf } from '../domain/inbound-stage';
 import { findUnconfirmedReceipts } from '../infra/arrival-package-queries';
 import { countDeclaredPackagesByType, findLiveReceiptsOf } from '../infra/read-queries';
 import { activeBranchOf, businessDateFor, nextSevenDaysFrom } from './arrival-window';
@@ -55,7 +55,7 @@ export async function readArrivalPackages(caller: PurchasingReadCaller): Promise
     const packages = { expectedNextSevenDays: 0, atGateOrUnloading: 0, receiptOpen: 0 };
     for (const { id, expectedArrivalDate } of receipts) {
       const figure = figureOf({
-        stage: stageOf(newestReceipt(goodsReceipts.get(id) ?? [])),
+        stage: stageOf({ receipts: goodsReceipts.get(id) ?? [], hasRest: false }),
         isGatedIn: arrivals.has(id),
         isDueInNextSevenDays:
           expectedArrivalDate >= arrivalFrom && expectedArrivalDate <= arrivalTo,

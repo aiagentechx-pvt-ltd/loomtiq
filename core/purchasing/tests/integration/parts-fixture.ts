@@ -69,9 +69,9 @@ export interface ExpectedReceiptWithLines {
 export async function insertExpectedReceiptWithLines(
   tx: AppDatabase,
   writer: Writer,
-  expected: { supplierId: string; declared: readonly string[] },
+  expected: { supplierId: string; declared: readonly string[]; itemId?: string },
 ): Promise<ExpectedReceiptWithLines> {
-  const { supplierId, declared } = expected;
+  const { supplierId, declared, itemId } = expected;
   const id = await insertExpectedReceipt(tx, writer, { supplierId });
   const purchaseOrderId = await insertOrder(tx, writer, { supplierId });
   const lines: ExpectedReceiptLineRef[] = [];
@@ -80,6 +80,7 @@ export async function insertExpectedReceiptWithLines(
       purchaseOrderId,
       lineNumber: index + 1,
       orderedValue: quantityValue,
+      ...(itemId ? { itemId } : {}),
     });
     const expectedLineId = await insertExpectedLine(tx, writer, {
       expectedReceiptId: id,
