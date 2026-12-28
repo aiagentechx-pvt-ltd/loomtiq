@@ -13,6 +13,7 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
+import { useMovementTypeWords } from './use-movement-type-words';
 
 export interface MovementListProps {
   api: InventoryReadApi;
@@ -31,6 +32,7 @@ function MovementTable({
 }) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
+  const movementTypeWords = useMovementTypeWords();
   return (
     <table className="lq-plan-table" aria-label={t('inventory.movementList.title')}>
       <thead>
@@ -54,7 +56,7 @@ function MovementTable({
               </a>
             </td>
             <td>
-              <StatusChip tone="neutral">{row.movementType}</StatusChip>
+              <StatusChip tone="neutral">{movementTypeWords(row.movementType)}</StatusChip>
             </td>
             <td className="lq-qty">{row.lineCount}</td>
             <td>{textOrDash(row.sourceDocument?.code)}</td>

@@ -15,7 +15,10 @@ function shortDecimal(value: string): string {
   return value.includes('.') ? value.replace(TRAILING_ZEROS, '') : value;
 }
 
-/** A quantity as a person reads it: "90.8 m". The value stays a string; a unit the catalogue does not list shows its code. */
+/** A unit as a person reads it: "m". One the catalogue does not list shows its code. */
+export const unitText = (unit: string): string => unitSymbols.get(unit) ?? unit;
+
+/** A quantity as a person reads it: "90.8 m". The value stays a string. */
 export function quantityText({ value, unit }: { value: string; unit: string }): string {
-  return `${shortDecimal(value)} ${unitSymbols.get(unit) ?? unit}`;
+  return `${shortDecimal(value)} ${unitText(unit)}`;
 }

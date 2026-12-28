@@ -184,8 +184,13 @@ describe('gate visit details contract', () => {
       checks: [{ key: 'seal_intact', passed: true }],
       photoFileIds: [idAt(300)],
     };
-    expect(gateVisitSchema.parse(visit)).toEqual(visit);
-    expect(gateVisitSchema.parse({ ...visit, details: full })).toEqual({ ...visit, details: full });
+    expect(gateVisitSchema.parse(visit)).toEqual({ ...visit, stop: null, dockDoor: null });
+    expect(gateVisitSchema.parse({ ...visit, details: full })).toEqual({
+      ...visit,
+      details: full,
+      stop: null,
+      dockDoor: null,
+    });
   });
 
   it('#722 TC8 refuses a NUL character in any gate text', () => {
@@ -193,5 +198,53 @@ describe('gate visit details contract', () => {
     expect(failedPaths({ ...gateIn, vehicleRef: nul })).toContain('vehicleRef');
     expect(failedPaths({ ...gateIn, driverName: nul })).toContain('driverName');
     expect(messagesOf(withDetails({ sealRef: nul }))).toContain(gateMessages.textHasNul);
+  });
+});
+
+describe('a gate-in that lets a held vehicle in', () => {
+  it('#1993 TC4 keeps an old gate-in body free of the new fields', () => {
+    expect(Object.keys(recordGateInSchema.parse(gateIn))).toEqual([
+      ...Object.keys(gateIn),
+      'details',
+    ]);
+  });
+
+  it('#1993 TC5 keeps the stop and the note, and refuses a long note', () => {
+    const letIn = { ...gateIn, gateStopId: idAt(4), letInNote: 'Papers came by courier.' };
+    expect(recordGateInSchema.parse(letIn)).toMatchObject({
+      gateStopId: idAt(4),
+      letInNote: 'Papers came by courier.',
+    });
+    expect(failedPaths({ ...letIn, letInNote: 'n'.repeat(501) })).toEqual(['letInNote']);
+  });
+
+  it('#1993 TC8 reads a visit without a stop as null, and a stop only with its held time', () => {
+    const stop = {
+      id: idAt(4),
+      reasonCode: 'papers_missing',
+      stoppedAt: '2026-12-07T03:48:00.000Z',
+      heldSeconds: 2520,
+    };
+    expect(gateVisitSchema.parse(visit).stop).toBeNull();
+    expect(gateVisitSchema.parse({ ...visit, stop }).stop).toEqual(stop);
+    const { heldSeconds: _missing, ...withoutHeldTime } = stop;
+    expect(gateVisitSchema.safeParse({ ...visit, stop: withoutHeldTime }).success).toBe(false);
+  });
+});
+
+describe('the dock door of a visit', () => {
+  it('#2016 TC3 keeps an old gate-in body free of the door, and keeps a door that is named', () => {
+    expect(recordGateInSchema.parse(gateIn)).not.toHaveProperty('dockDoorId');
+    expect(recordGateInSchema.parse({ ...gateIn, dockDoorId: idAt(5) }).dockDoorId).toBe(idAt(5));
+  });
+
+  it('#2016 TC4 reads a visit without a door as null, and a door only with its instant', () => {
+    const dockDoor = { id: idAt(5), code: 'DOCK-1', name: 'Dock 1' };
+    const assignedAt = '2026-12-07T04:35:00.000Z';
+    expect(gateVisitSchema.parse(visit).dockDoor).toBeNull();
+    expect(gateVisitSchema.safeParse({ ...visit, dockDoor }).success).toBe(false);
+    expect(
+      gateVisitSchema.parse({ ...visit, dockDoor: { ...dockDoor, assignedAt } }).dockDoor,
+    ).toEqual({ ...dockDoor, assignedAt });
   });
 });
