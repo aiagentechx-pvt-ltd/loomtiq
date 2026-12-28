@@ -142,6 +142,10 @@ export function recordPackingListOnBoard(args: {
     discrepancyCount: 0,
     isLate: false,
     stage: 'expected',
+    stillExpectedLineCount: 0,
+    stillExpectedPackageCount: 0,
+    stillExpectedSince: null,
+    gateStop: null,
   };
   const index = args.boardRows.findIndex(
     (entry) => entry.expectedReceiptId === args.result.expectedReceiptId,

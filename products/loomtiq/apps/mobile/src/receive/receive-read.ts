@@ -2,11 +2,14 @@ import { useState } from 'react';
 import type { z } from 'zod';
 import {
   goodsReceiptDetailSchema,
+  packageIssuePaths,
+  packageIssueReasonsSchema,
   packageTypesSchema,
   packageWeightPaths,
   purchasingReadPaths,
   receivedPackagesSchema,
   type GoodsReceiptDetail,
+  type PackageIssueReasons,
   type ReceivedPackages,
 } from '@loomtiq/contracts';
 import { useRead, type ReadResult } from '../lookup/use-read';
@@ -40,6 +43,8 @@ export type DeliveryLoad =
       typeLabels: ReadonlyMap<string, string>;
       /** The pack's package types, with what each may hold. The screen draws without them. */
       packageTypes: PackageTypesLoad;
+      /** The pack's reasons for flagging a package. The screen draws without them. */
+      issueReasons: ReadResult<PackageIssueReasons>;
     };
 
 type Receipt =
@@ -70,16 +75,21 @@ function useReceipt(goodsReceiptId: string, receiptRound: number): Receipt {
 }
 
 /**
- * The pack's package types, read again with `round`. Once read they stay on show until a newer
- * answer arrives, so reading them again after a scan never turns recording off.
+ * A list of the pack, read again with `round`. Once read it stays on show until a newer answer
+ * arrives, so reading it again after a scan never turns off what needs it.
  */
+function usePackList<T>(path: string, round: number, schema: z.ZodType<T>): ReadResult<T> {
+  const result = useRead(path, round, schema);
+  const [shown, setShown] = useState<{ value: T }>();
+  if (result.kind === 'ready' && result.value !== shown?.value) setShown({ value: result.value });
+  if (result.kind === 'ready' || shown === undefined) return result;
+  return { kind: 'ready', value: shown.value };
+}
+
+/** The pack's package types. */
 function usePackageTypes(round: number): PackageTypesLoad {
-  const result = useRead(purchasingReadPaths.packageTypes, round, packageTypesSchema);
-  const [shown, setShown] = useState<readonly PackageTypeRow[]>();
-  if (result.kind === 'ready' && result.value.rows !== shown) setShown(result.value.rows);
-  if (result.kind === 'ready') return { kind: 'ready', rows: result.value.rows };
-  if (shown !== undefined) return { kind: 'ready', rows: shown };
-  return result.kind === 'failed' ? { kind: 'failed' } : { kind: 'loading' };
+  const types = usePackList(purchasingReadPaths.packageTypes, round, packageTypesSchema);
+  return types.kind === 'ready' ? { kind: 'ready', rows: types.value.rows } : { kind: types.kind };
 }
 
 type PackagesLoad =
@@ -105,13 +115,14 @@ function useDeclaredPackages(goodsReceiptId: string, round: number): PackagesLoa
 }
 
 /**
- * One delivery's three reads, all read again with `round`: after a failure, a pause or resume, or a
+ * One delivery's four reads, all read again with `round`: after a failure, a pause or resume, or a
  * send the server answered.
  */
 export function useDelivery(goodsReceiptId: string, round: number): DeliveryLoad {
   const receipt = useReceipt(goodsReceiptId, round);
   const packages = useDeclaredPackages(goodsReceiptId, round);
   const packageTypes = usePackageTypes(round);
+  const issueReasons = usePackList(packageIssuePaths.reasons, round, packageIssueReasonsSchema);
   if (receipt.kind === 'failed') return { kind: 'failed', error: receipt.error, read: 'receipt' };
   if (packages.kind === 'failed')
     return { kind: 'failed', error: packages.error, read: 'packages' };
@@ -128,6 +139,7 @@ export function useDelivery(goodsReceiptId: string, round: number): DeliveryLoad
         ]),
       ),
       packageTypes,
+      issueReasons,
     };
   }
   return { kind: 'loading' };

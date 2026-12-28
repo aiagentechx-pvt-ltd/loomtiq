@@ -3,6 +3,7 @@ import {
   documentNumberErrors,
   productionFloorErrors,
   productionOrderErrors,
+  qualityStockKeyErrors,
   recipeErrors,
   shelfLifeErrors,
 } from '@loomtiq/contracts';
@@ -27,6 +28,7 @@ export type ProductionError =
   | (typeof productionOrderErrors)[keyof typeof productionOrderErrors]
   | (typeof productionFloorErrors)[keyof typeof productionFloorErrors]
   | typeof documentNumberErrors.numberTaken
+  | typeof qualityStockKeyErrors.underInspection
   | typeof shelfLifeErrors.stockExpired
   | (typeof setupErrors)[keyof typeof setupErrors];
 
@@ -72,6 +74,7 @@ const STATUS_CODE: Record<ProductionError['code'], WriteErrorCode> = {
   order_posting_mismatch: WriteErrorCode.invalid,
   order_output_under_inspection: WriteErrorCode.conflict,
   number_taken: WriteErrorCode.conflict,
+  stock_key_under_inspection: WriteErrorCode.invalid,
   port_not_wired: WriteErrorCode.conflict,
 };
 
