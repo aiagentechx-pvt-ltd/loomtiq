@@ -31,9 +31,9 @@ export function rejectActions(
   return stockKeyIds.map((stockKeyId) => ({ stockKeyId, action: 'reject' }));
 }
 
-/** One intent per choice and per set of rejected units, so a changed selection never reuses a command id. */
-export function decisionIntentKey(choice: string, stockKeyIds: readonly string[]): string {
-  return [choice, ...stockKeyIds].join('|');
+/** One intent per choice and what goes with it, the rejected units or the number of further units, so a changed decision never reuses a command id. */
+export function decisionIntentKey(choice: string, details: readonly string[]): string {
+  return [choice, ...details].join('|');
 }
 
 /** The units the user ticked on top of the locked failed ones, and the rejected set that results. */

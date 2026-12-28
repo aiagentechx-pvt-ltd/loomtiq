@@ -80,6 +80,37 @@ describe('the sample on the decision page', () => {
     expect(within(resultRows()[0] ?? document.body).getByText('Fail')).toBeVisible();
   });
 
+  it('#2074 TC3 counts the units of the earlier round while the further one is still open', async () => {
+    await showDecision({
+      ...sampledRunSample,
+      state: 'open',
+      round: 2,
+      furtherUnits: 4,
+      lotResult: null,
+      units: changeUnits(sampledRunSample, (index) =>
+        index < 12
+          ? { score: null, earlierResult: { round: 1, verdict: 'pass' } }
+          : { state: index < 14 ? 'finished' : 'open' },
+      ),
+    });
+    expect(screen.getByText('14 of 40')).toBeVisible();
+  });
+
+  it('#2074 an open unit whose readings would fail has no result yet', async () => {
+    await showDecision({
+      ...sampledRunSample,
+      state: 'open',
+      lotResult: null,
+      units: changeUnits(sampledRunSample, () => ({
+        state: 'open',
+        score: failed,
+        scoreIsLive: true,
+      })),
+    });
+    expect(screen.getByText('0 of 40')).toBeVisible();
+    expect(screen.queryByText('Fail', { selector: 'td *' })).toBeNull();
+  });
+
   it('#2074 TC4 lists the units with a result, and counts the others', async () => {
     await showDecision(sampledRunSample);
     expect(resultRows()).toHaveLength(12);

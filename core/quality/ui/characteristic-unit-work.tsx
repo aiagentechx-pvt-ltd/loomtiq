@@ -6,7 +6,7 @@ import { CharacteristicResultCard } from './characteristic-result-card';
 import { CharacteristicRow, type ReadingDraft } from './characteristic-row';
 import { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 import type { QualityInspectionApi } from './quality-inspection-api';
-import { SampleUnits, type SampleUnitsProps } from './sample-units';
+import { SampleUnits, unitsToInspect, type SampleUnitsProps } from './sample-units';
 import { UnitStateChip } from './unit-state-chip';
 import {
   useCharacteristicCommands,
@@ -15,7 +15,7 @@ import {
 
 type UnitPickerProps = Omit<SampleUnitsProps, 'children'>;
 
-/** One button for each unit of the run with its state; the sample first when the run has one. */
+/** One button for each unit to inspect with its state; the sample first when the run has one. */
 function UnitPicker(picker: UnitPickerProps) {
   const t = useMessages();
   const { run, selectedId, isLocked, onSelect } = picker;
@@ -23,7 +23,7 @@ function UnitPicker(picker: UnitPickerProps) {
   return (
     <SectionCard title={t('inspection.capture.picker.title', { unitLabel })}>
       <SampleUnits {...picker}>
-        {run.units.map(({ inspectionUnitId, label, state }) => (
+        {unitsToInspect(run).map(({ inspectionUnitId, label, state }) => (
           <div key={inspectionUnitId} className="lq-page-actions">
             <Button
               kind={inspectionUnitId === selectedId ? 'tonal' : undefined}
