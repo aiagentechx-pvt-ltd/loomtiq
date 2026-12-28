@@ -55,12 +55,11 @@ interface SubmitButtonProps {
   choice: DecidableChoice | null;
   /** Why the button is turned off, or null. */
   blockedWords: string | null;
-  isBusy: boolean;
-  onSubmit: () => void;
+  decision: Pick<Decision, 'isBusy' | 'submit'>;
 }
 
 /** The one primary button: Release or Confirm reject, turned off with its reason when the result forbids it. */
-function SubmitButton({ choice, blockedWords, isBusy, onSubmit }: SubmitButtonProps) {
+function SubmitButton({ choice, blockedWords, decision }: SubmitButtonProps) {
   const t = useMessages();
   if (choice === null) {
     return (
@@ -77,7 +76,7 @@ function SubmitButton({ choice, blockedWords, isBusy, onSubmit }: SubmitButtonPr
     );
   }
   return (
-    <Button primary onClick={onSubmit} disabled={isBusy}>
+    <Button primary onClick={() => void decision.submit(choice)} disabled={decision.isBusy}>
       {t(submitWords[choice])}
     </Button>
   );
@@ -258,9 +257,20 @@ export function DecisionForm({
   const facts = outcomeFacts(row, units, rejectedStockKeys.length);
   return (
     <SectionCard title={t('quality.disposition.card')}>
-      <ChoiceList {...{ choice, onChoiceChange, facts, blocked, decision }} />
+      <ChoiceList
+        choice={choice}
+        onChoiceChange={onChoiceChange}
+        facts={facts}
+        blocked={blocked}
+        decision={decision}
+      />
       <ChoiceDetails
-        {...{ choice, units, rejectedStockKeys, onRejectToggle, inspectMore, decision }}
+        choice={choice}
+        units={units}
+        rejectedStockKeys={rejectedStockKeys}
+        onRejectToggle={onRejectToggle}
+        inspectMore={inspectMore}
+        decision={decision}
       />
       <RemarksField
         decision={decision}
@@ -272,10 +282,7 @@ export function DecisionForm({
         <SubmitButton
           choice={choice}
           blockedWords={blockedWordsOf(choice, blocked)}
-          isBusy={decision.isBusy}
-          onSubmit={() => {
-            if (choice !== null) void decision.submit(choice);
-          }}
+          decision={decision}
         />
       </div>
     </SectionCard>

@@ -3,7 +3,7 @@ import type { InspectionRun, InspectionUnitView } from '@loomtiq/contracts';
 import { Button } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { SampleChip } from './sample-chip';
-import { sampleProgressLine, sampleSummaryLine } from './sample-summary';
+import { roundLine, sampleProgressLine, sampleSummaryLine } from './sample-summary';
 import { TakeOutUnitButton, type TakeOutUnitButtonProps } from './take-out-unit-dialog';
 import { UnitStateChip } from './unit-state-chip';
 
@@ -19,12 +19,16 @@ const rowStyle: CSSProperties = {
 
 const isInSample = (unit: InspectionUnitView) => unit.sampleOrigin !== null;
 
+/** In a further round, a unit that an earlier one judged is not inspected again. */
+const isJudgedEarlier = (unit: InspectionUnitView) => unit.earlierResult !== null;
+
 /** The units to work on: those of the sample, or every unit of an inspection without one. */
 export function unitsToInspect({
   sample,
   units,
 }: Pick<InspectionRun, 'sample' | 'units'>): InspectionUnitView[] {
-  return sample === null || sample.skipped ? units : units.filter(isInSample);
+  const open = units.filter((unit) => !isJudgedEarlier(unit));
+  return sample === null || sample.skipped ? open : open.filter(isInSample);
 }
 
 /** The chosen unit, or the first to work on when none is chosen or the chosen one was taken out. */
@@ -32,7 +36,7 @@ export function shownUnit(
   run: InspectionRun,
   selectedId: string | null,
 ): InspectionUnitView | undefined {
-  const selectable = run.units.filter((unit) => unit.removal === null);
+  const selectable = run.units.filter((unit) => unit.removal === null && !isJudgedEarlier(unit));
   return (
     selectable.find((unit) => unit.inspectionUnitId === selectedId) ??
     unitsToInspect(run)[0] ??
@@ -92,6 +96,20 @@ function SampleUnitRow({
   );
 }
 
+/** In a further round: how many units it was asked for, and those that an earlier round judged. */
+function RoundLines({ run }: Pick<SampleUnitsProps, 'run'>) {
+  const t = useMessages();
+  const asked = roundLine(run, t);
+  if (asked === null) return null;
+  const labels = run.units.filter(isJudgedEarlier).map((unit) => unit.label);
+  return (
+    <>
+      <p>{asked}</p>
+      <p>{t('quality.sample.judgedEarlier', { labels: labels.join(', ') })}</p>
+    </>
+  );
+}
+
 /**
  * The units of an inspection with a sample: the sample and its progress first, and the other units
  * behind a button, except the chosen one. Without a sample it shows its children.
@@ -101,18 +119,27 @@ export function SampleUnits({ children, ...row }: SampleUnitsProps) {
   const { run, selectedId } = row;
   const { sample, standard, units } = run;
   const [areOthersOpen, setAreOthersOpen] = useState(false);
-  if (sample === null) return children;
+  const roundLines = <RoundLines run={run} />;
+  if (sample === null) {
+    return (
+      <>
+        {roundLines}
+        {children}
+      </>
+    );
+  }
   const summary = <p>{sampleSummaryLine(sample, standard, t)}</p>;
   if (sample.skipped) {
     return (
       <>
         {summary}
+        {roundLines}
         {children}
       </>
     );
   }
   const isListedFirst = (unit: InspectionUnitView) => isInSample(unit) || unit.removal !== null;
-  const others = units.filter((unit) => !isListedFirst(unit));
+  const others = units.filter((unit) => !isListedFirst(unit) && !isJudgedEarlier(unit));
   const shownOthers = areOthersOpen
     ? others
     : others.filter((unit) => unit.inspectionUnitId === selectedId);
@@ -121,6 +148,7 @@ export function SampleUnits({ children, ...row }: SampleUnitsProps) {
   return (
     <>
       {summary}
+      {roundLines}
       <p>{sampleProgressLine(sample, t)}</p>
       {rowsOf(units.filter(isListedFirst))}
       {others.length === 0 ? null : (
