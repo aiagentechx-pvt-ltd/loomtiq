@@ -971,6 +971,45 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(JSON.stringify(onSite.body.payload)).toContain(gateVisitId);
   });
 
+  it('#2033 TC6 the receiving clerk books a slot and reads the dock schedule by the clock of the branch', async () => {
+    const { seeded, branch } = await startShift();
+    const clerk = await makeUser('CLERK-DOCK', demoRoleKeys('receiving-clerk'), branch);
+    const bearer = await clerk.token();
+    const doors = await call({ method: 'GET', path: '/v1/gate/dock-doors', bearer, branch });
+    const [door] = (doors.body.payload as { rows: { id: string }[] }).rows;
+
+    const booked = await call({
+      method: 'POST',
+      path: '/v1/gate/dock-slots',
+      bearer,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        dockDoorId: door?.id,
+        slotDate: seeded.businessDate,
+        startTime: '00:00',
+        endTime: '23:59',
+        expectedReceiptIds: [seeded.expectedReceiptIds[0]],
+      },
+    });
+    expect(booked.status).toBe(200);
+
+    const schedule = await call({
+      method: 'GET',
+      path: `/v1/gate/dock-schedule?slotDate=${seeded.businessDate}`,
+      bearer,
+      branch,
+    });
+    expect(schedule.status).toBe(200);
+    const { asOf, doors: scheduled } = schedule.body.payload as {
+      asOf: string | null;
+      doors: { slots: { late: boolean }[] }[];
+    };
+    expect(asOf).not.toBeNull();
+    expect(scheduled.map((entry) => entry.slots.map((slot) => slot.late))).toEqual([[true], [], []]);
+  });
+
   it('PUR-T37 TC3: gate-in, an unloading start and a confirm leave one zero-charge row for the visit', async () => {
     const shift = await startShift();
     const { seeded, branch } = shift;
