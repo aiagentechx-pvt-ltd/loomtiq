@@ -80,7 +80,7 @@ describe('closing a rest', () => {
     ).toBeNull();
   });
 
-  it('#2112 TC9 finds no rest on a delivery that nothing was received of', () => {
+  it('#2112 TC9 finds no rest on a delivery read from a server that does not keep one', () => {
     expect(restLinesOf(createPurchasingReceivingSample().expectedReceipt)).toEqual([]);
   });
 });
