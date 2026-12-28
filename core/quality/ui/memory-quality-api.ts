@@ -1,8 +1,10 @@
 import {
   dispositionMessages,
+  inspectMoreAction,
   receiptFailVerdict,
   qualityDecisionErrors,
   type DecideDispositionInput,
+  type InspectMoreDecisionInput,
   type ReceivingFindings,
   type RecordReceiptResultInput,
   type RejectReceiptInput,
@@ -19,6 +21,7 @@ import {
   readyRequestSample,
 } from './quality-decision-sample';
 import type {
+  DecisionCommand,
   DecisionFailure,
   DecisionOutcome,
   QualityDecisionApi,
@@ -95,7 +98,7 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     return Promise.resolve(outcome);
   }
 
-  decide(command: DecideDispositionInput): Promise<DecisionOutcome> {
+  decide(command: DecisionCommand): Promise<DecisionOutcome> {
     const stored = this.decisions.get(command.commandId);
     if (stored) {
       return Promise.resolve(stored);
@@ -107,7 +110,7 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     return Promise.resolve(outcome);
   }
 
-  private decideOnce(command: DecideDispositionInput): DecisionOutcome {
+  private decideOnce(command: DecisionCommand): DecisionOutcome {
     const row = this.findRow(command.requestId);
     if (!row) {
       return { ok: false, failure: NOT_FOUND };
@@ -118,6 +121,39 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     if (row.state !== 'ready' && row.state !== 'awaiting_decision') {
       return { ok: false, failure: qualityDecisionErrors.requestNotReady };
     }
+    return command.action === inspectMoreAction
+      ? this.inspectMore(command, row)
+      : this.decideOnStock(command, row);
+  }
+
+  /** Decides the request and makes the one that follows it, for the same lot. */
+  private inspectMore(command: InspectMoreDecisionInput, row: WorklistRow): DecisionOutcome {
+    const followUpRequestId = newCommandId();
+    this.replaceRow({ ...row, state: 'decided', version: row.version + 1 });
+    this.setRows([
+      ...this.listRows(),
+      {
+        ...row,
+        requestId: followUpRequestId,
+        number: `${row.number}-2`,
+        version: 1,
+        state: 'ready',
+      },
+    ]);
+    return {
+      ok: true,
+      result: {
+        commandId: command.commandId,
+        dispositionId: newCommandId(),
+        version: 1,
+        state: 'recorded',
+        movementId: null,
+        followUpRequestId,
+      },
+    };
+  }
+
+  private decideOnStock(command: DecideDispositionInput, row: WorklistRow): DecisionOutcome {
     if (command.action === 'release' && receiptFailed(row)) {
       return receiptRefusal(
         qualityDecisionErrors.receiptResultFailed,

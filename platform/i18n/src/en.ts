@@ -3790,8 +3790,21 @@ export const en = {
   'quality.disposition.confirmPartial': 'Confirm partial release',
   'quality.disposition.partiallyReleased': 'Partly released',
   'quality.disposition.option.hold': 'Hold and inspect more',
-  'quality.disposition.option.hold.reason':
-    'Not available yet: the sampling plan cannot be raised here.',
+  'quality.disposition.option.hold.effect':
+    'Nothing moves. A new request asks for further units of the lot.',
+  'quality.disposition.inspectMore.blocked.notFinished':
+    'Finish the inspection before asking for more units.',
+  'quality.disposition.inspectMore.blocked.allInspected':
+    'Every unit of the lot already has a result.',
+  'quality.disposition.inspectMore.blocked.secondPerson':
+    'Ask a quality lead who took no part in the inspection.',
+  'quality.disposition.inspectMore.furtherUnits': 'Further units',
+  'quality.disposition.inspectMore.hint': 'At most {maximum}: the units without a result.',
+  'quality.disposition.inspectMore.invalid': 'Enter a whole number from 1 to {maximum}.',
+  'quality.disposition.inspectMore.confirm': 'Ask for more units',
+  'quality.disposition.inspectMore.done':
+    'On hold. A new inspection request asks for the further units.',
+  'quality.disposition.inspectMore.open': 'Open the new request',
   'quality.disposition.option.reject': 'Reject the lot',
   'quality.disposition.option.reject.effect':
     '{quantity} becomes blocked as rejected. Give a reason.',
@@ -3812,6 +3825,10 @@ export const en = {
   'quality.effect.heading': 'What this changes',
   'quality.effect.release': 'If released, {quantity} becomes available.',
   'quality.effect.reject': 'If rejected, {quantity} becomes blocked as rejected.',
+  'quality.effect.hold': 'Nothing moves: {quantity} stays on hold.',
+  'quality.effect.hold.units': '{count} further units are asked for.',
+  'quality.effect.hold.units.one': '1 further unit is asked for.',
+  'quality.effect.hold.request': 'A new inspection request follows this one.',
   'quality.effect.stockNote': 'Stock moves only when the lot has a stock record.',
   'quality.effect.meter.release': 'Available: {quantity}',
   'quality.effect.meter.reject': 'Blocked as rejected: {quantity}',
@@ -3824,6 +3841,7 @@ export const en = {
     'No approval step is set up. The decision applies when it is submitted.',
   'quality.effect.after': 'After the decision',
   'quality.effect.after.stock': 'Stock status changes in inventory',
+  'quality.effect.after.request': 'New inspection request',
   'quality.effect.after.claim': 'Supplier claim',
   'quality.effect.after.connected': 'Connected system',
   'quality.effect.after.scorecard': 'Supplier scorecard',

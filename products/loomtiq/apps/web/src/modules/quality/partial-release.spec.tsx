@@ -163,12 +163,14 @@ describe('partial release on the decision screen', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm partial release' }));
     expect(await screen.findByText('Partly released')).toBeInTheDocument();
     const [sent] = decide.mock.calls[0] ?? [];
-    expect(sent?.action).toBe('release');
-    expect(sent?.unitActions).toEqual([
-      { stockKeyId: '0199b2a0-7c31-7abc-8def-0c0000000002', action: 'reject' },
-      { stockKeyId: '0199b2a0-7c31-7abc-8def-0c0000000003', action: 'reject' },
-      { stockKeyId: '0199b2a0-7c31-7abc-8def-0c0000000004', action: 'reject' },
-    ]);
+    expect(sent).toMatchObject({
+      action: 'release',
+      unitActions: [
+        { stockKeyId: '0199b2a0-7c31-7abc-8def-0c0000000002', action: 'reject' },
+        { stockKeyId: '0199b2a0-7c31-7abc-8def-0c0000000003', action: 'reject' },
+        { stockKeyId: '0199b2a0-7c31-7abc-8def-0c0000000004', action: 'reject' },
+      ],
+    });
   });
 
   it('#958 TC3 requires Remarks once a unit is rejected and names the field', async () => {

@@ -1,11 +1,4 @@
-import { useState } from 'react';
-import {
-  decideDispositionSchema,
-  type DecideDispositionInput,
-  type DispositionResult,
-  type InspectionUnitView,
-  type WorklistRow,
-} from '@loomtiq/contracts';
+import type { InspectionUnitView, WorklistRow } from '@loomtiq/contracts';
 import {
   Button,
   ChoiceTiles,
@@ -14,15 +7,10 @@ import {
   quantityText,
   SectionCard,
   TextField,
-  useHeldCommand,
-  useIntentCommandId,
   type ChoiceTileItem,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { refusalSentence } from '@loomtiq/write/envelope';
-import { cataloguedReceiptRefusalWords } from './receipt-refusal-words';
 import {
-  actionOf,
   dispositionOptions,
   isDecidable,
   optionOutcome,
@@ -30,13 +18,12 @@ import {
   type DecidableChoice,
   type DispositionChoice,
 } from './disposition-options';
-import { decisionIntentKey, rejectActions } from './partial-release';
-import type { DecisionFailure, QualityDecisionApi } from './quality-read-api';
+import { inspectMoreBlockWords } from './inspect-more';
+import { InspectMoreField } from './inspect-more-field';
 import { UnitActionsTable } from './unit-actions-table';
+import { useDecision, type DecisionInput } from './use-decision';
 
-export interface DecisionFormProps {
-  api: QualityDecisionApi;
-  row: WorklistRow;
+export interface DecisionFormProps extends DecisionInput {
   /** What the inspector chose; null until they choose, when the one the result allows is not picked for them. */
   choice: DecidableChoice | null;
   onChoiceChange: (choice: DecidableChoice) => void;
@@ -44,132 +31,23 @@ export interface DecisionFormProps {
   releaseBlockedWords: string | null;
   /** Why Partial release is turned off, or null when it may be chosen. */
   partialBlockedWords: string | null;
-  /** The sample units, with the stock keys now rejected (failed units included). */
   units: readonly InspectionUnitView[];
-  rejectedStockKeys: readonly string[];
   onRejectToggle: (stockKeyId: string, isRejected: boolean) => void;
-  onDecided: (result: DispositionResult) => void;
-}
-
-/** The remarks box: the contract names it `reason`. */
-const REASON_FIELD = 'reason';
-
-/** What the last decision left to say: at the remarks when the reason is wrong, else above the button. */
-function useDecisionNotice() {
-  const t = useMessages();
-  const [remarksError, setRemarksError] = useState<string | undefined>(undefined);
-  const [failure, setFailure] = useState<string | null>(null);
-
-  function clearErrors() {
-    setRemarksError(undefined);
-    setFailure(null);
-  }
-
-  function showRefusal(refusal: DecisionFailure) {
-    const words = cataloguedReceiptRefusalWords(refusal, t) ?? refusalSentence(refusal);
-    if (refusal.fields?.[0]?.field === REASON_FIELD) {
-      setRemarksError(words);
-    } else {
-      setFailure(words);
-    }
-  }
-
-  return { remarksError, setRemarksError, failure, setFailure, clearErrors, showRefusal };
-}
-
-interface DecisionDraftInput {
-  commandId: string;
-  row: WorklistRow;
-  choice: DecidableChoice;
-  remarks: string;
-  rejectedStockKeys: readonly string[];
-}
-
-/** The decide body for what the inspector chose, before the contract checks it. */
-function decisionDraft({ commandId, row, choice, remarks, rejectedStockKeys }: DecisionDraftInput) {
-  return {
-    commandId,
-    requestId: row.requestId,
-    expectedRequestVersion: row.version,
-    action: actionOf(choice),
-    reason: remarks.trim() === '' ? null : remarks,
-    unitActions: choice === 'partial' ? rejectActions(rejectedStockKeys) : [],
-  };
-}
-
-/** Sends one decision. The command is kept until the server judges it; a refusal frees its id. */
-function useDecision({
-  api,
-  row,
-  onDecided,
-  rejectedStockKeys,
-}: Pick<DecisionFormProps, 'api' | 'row' | 'onDecided' | 'rejectedStockKeys'>) {
-  const [remarks, setRemarks] = useState('');
-  const notice = useDecisionNotice();
-  const [decidedChoice, setDecidedChoice] = useState<DecidableChoice | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
-  const intent = useIntentCommandId();
-  const { held, send, notJudgedWords } = useHeldCommand<DecideDispositionInput>();
-
-  async function submit(choice: DecidableChoice) {
-    if (held !== null) {
-      await decide(held, choice);
-      return;
-    }
-    notice.clearErrors();
-    // A changed choice or a changed set of rejected units is a new intent.
-    const commandId = intent.commandIdFor(decisionIntentKey(choice, rejectedStockKeys));
-    const command = decideDispositionSchema.safeParse(
-      decisionDraft({ commandId, row, choice, remarks, rejectedStockKeys }),
-    );
-    if (!command.success) {
-      notice.setRemarksError(command.error.issues[0]?.message);
-      return;
-    }
-    await decide(command.data, choice);
-  }
-
-  async function decide(command: DecideDispositionInput, choice: DecidableChoice) {
-    notice.clearErrors();
-    setIsBusy(true);
-    try {
-      const outcome = await send(command, (sent) => api.decide(sent));
-      intent.finish();
-      if (outcome.ok) {
-        setDecidedChoice(choice);
-        onDecided(outcome.result);
-      } else {
-        notice.showRefusal(outcome.failure);
-      }
-    } catch (error) {
-      notice.setFailure(notJudgedWords(error));
-    } finally {
-      setIsBusy(false);
-    }
-  }
-
-  return {
-    remarks,
-    setRemarks,
-    remarksError: notice.remarksError,
-    clearErrors: notice.clearErrors,
-    failure: notice.failure,
-    decidedChoice,
-    isBusy,
-    isLocked: isBusy || held !== null,
-    submit,
-  };
+  /** Opens the request that a decision to inspect more made. */
+  onFollowUp?: ((requestId: string) => void) | undefined;
 }
 
 const submitWords = {
   release: 'quality.disposition.release',
   partial: 'quality.disposition.confirmPartial',
+  hold: 'quality.disposition.inspectMore.confirm',
   reject: 'quality.disposition.confirmReject',
 } as const satisfies Record<DecidableChoice, MessageKey>;
 
 const decidedWords = {
   release: 'quality.disposition.released',
   partial: 'quality.disposition.partiallyReleased',
+  hold: 'quality.disposition.inspectMore.done',
   reject: 'quality.disposition.rejected',
 } as const satisfies Record<DecidableChoice, MessageKey>;
 
@@ -205,24 +83,25 @@ function SubmitButton({ choice, blockedWords, isBusy, onSubmit }: SubmitButtonPr
   );
 }
 
+/** Why each choice is turned off, or null. */
+type BlockedWords = Readonly<Record<Exclude<DecidableChoice, 'reject'>, string | null>>;
+
+function blockedWordsOf(choice: DispositionChoice | null, blocked: BlockedWords): string | null {
+  return choice === null || choice === 'reject' || choice === 'concession' ? null : blocked[choice];
+}
+
 interface ChoiceItemsInput extends OutcomeFacts {
   t: ReturnType<typeof useMessages>;
-  releaseBlockedWords: string | null;
-  partialBlockedWords: string | null;
+  blocked: BlockedWords;
   isLocked: boolean;
 }
 
-/** The five rows. A blocked Release says why in place of what it would do. */
-function blockedWordsOf(choice: DispositionChoice, input: ChoiceItemsInput): string | null {
-  if (choice === 'release') return input.releaseBlockedWords;
-  return choice === 'partial' ? input.partialBlockedWords : null;
-}
-
+/** The five rows. A blocked choice says why beside what it would do. */
 function choiceItems(input: ChoiceItemsInput) {
   return dispositionOptions.map((option): ChoiceTileItem<DispositionChoice> => {
-    const words = blockedWordsOf(option.choice, input);
-    // A blocked Release can still be looked at; a blocked Partial release cannot be chosen.
-    const isBlocked = option.choice === 'partial' && words !== null;
+    const words = blockedWordsOf(option.choice, input.blocked);
+    // A blocked Release can still be looked at; the other blocked choices cannot be chosen.
+    const isBlocked = option.choice !== 'release' && words !== null;
     const outcome = optionOutcome(option, input);
     // A choice that cannot be made yet has no sentence of what it does, only its reason.
     const sentence = isDecidable(option.choice) ? input.t(outcome.key, outcome.values) : null;
@@ -255,16 +134,16 @@ function isReasonNeeded(choice: DecidableChoice | null, rejectedCount: number): 
   return choice === 'reject' || (choice === 'partial' && rejectedCount > 0);
 }
 
+type Decision = ReturnType<typeof useDecision>;
+
 interface RemarksFieldProps {
-  decision: Pick<
-    ReturnType<typeof useDecision>,
-    'remarks' | 'setRemarks' | 'remarksError' | 'isLocked'
-  >;
+  decision: Pick<Decision, 'remarks' | 'setRemarks' | 'notice' | 'isLocked'>;
   isRejecting: boolean;
   needsReason: boolean;
 }
 
 function RemarksField({ decision, isRejecting, needsReason }: RemarksFieldProps) {
+  const { remarksError } = decision.notice;
   return (
     <TextField
       name="remarks"
@@ -272,7 +151,7 @@ function RemarksField({ decision, isRejecting, needsReason }: RemarksFieldProps)
       value={decision.remarks}
       disabled={decision.isLocked}
       onChange={decision.setRemarks}
-      {...(decision.remarksError === undefined ? {} : { error: decision.remarksError })}
+      {...(remarksError === undefined ? {} : { error: remarksError })}
       multiline
       required={needsReason}
       optional={!needsReason}
@@ -280,14 +159,75 @@ function RemarksField({ decision, isRejecting, needsReason }: RemarksFieldProps)
   );
 }
 
-/** Why the button is turned off for the chosen Release or Partial release, or null. */
-function submitBlockedWordsOf(
-  choice: DecidableChoice | null,
-  releaseBlockedWords: string | null,
-  partialBlockedWords: string | null,
-): string | null {
-  if (choice === 'release') return releaseBlockedWords;
-  return choice === 'partial' ? partialBlockedWords : null;
+interface DecidedNoteProps {
+  decided: NonNullable<Decision['decided']>;
+  onFollowUp: DecisionFormProps['onFollowUp'];
+}
+
+/** What was decided, and the way to the request that a decision to inspect more made. */
+function DecidedNote({ decided, onFollowUp }: DecidedNoteProps) {
+  const t = useMessages();
+  const { choice, followUpRequestId } = decided;
+  return (
+    <div>
+      <p role="status">{t(decidedWords[choice])}</p>
+      {followUpRequestId === null || onFollowUp === undefined ? null : (
+        <Button onClick={() => onFollowUp(followUpRequestId)}>
+          {t('quality.disposition.inspectMore.open')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+type ChoiceDetailsProps = Pick<
+  DecisionFormProps,
+  'choice' | 'units' | 'rejectedStockKeys' | 'onRejectToggle' | 'inspectMore'
+> & { decision: Decision };
+
+/** What the chosen decision needs besides the remarks: the units to reject, or how many more to inspect. */
+function ChoiceDetails({ choice, decision, ...details }: ChoiceDetailsProps) {
+  if (choice === 'partial') {
+    return (
+      <UnitActionsTable
+        units={details.units}
+        rejected={details.rejectedStockKeys}
+        disabled={decision.isLocked}
+        onToggle={details.onRejectToggle}
+      />
+    );
+  }
+  return choice === 'hold' ? (
+    <InspectMoreField
+      inspectMore={details.inspectMore}
+      error={decision.notice.furtherUnitsError}
+      disabled={decision.isLocked}
+    />
+  ) : null;
+}
+
+interface ChoiceListProps extends Pick<DecisionFormProps, 'choice' | 'onChoiceChange'> {
+  facts: OutcomeFacts;
+  blocked: BlockedWords;
+  decision: Decision;
+}
+
+function ChoiceList({ choice, onChoiceChange, facts, blocked, decision }: ChoiceListProps) {
+  const t = useMessages();
+  return (
+    <ChoiceTiles
+      aria-label={t('quality.disposition.card')}
+      items={choiceItems({ t, ...facts, blocked, isLocked: decision.isLocked })}
+      size="rows"
+      value={choice}
+      onChange={(next) => {
+        // A choice changed while a decision is on its way would label a result it did not send.
+        if (decision.isBusy || !isDecidable(next)) return;
+        decision.notice.clearErrors();
+        onChoiceChange(next);
+      }}
+    />
+  );
 }
 
 /** The Disposition card: the choice, the remarks, and one button that carries the choice out. */
@@ -298,52 +238,40 @@ export function DecisionForm({
   partialBlockedWords,
   units,
   onRejectToggle,
+  onFollowUp,
   ...decisionProps
 }: DecisionFormProps) {
   const t = useMessages();
   const decision = useDecision(decisionProps);
-  const facts = outcomeFacts(decisionProps.row, units, decisionProps.rejectedStockKeys.length);
+  const { row, rejectedStockKeys, inspectMore } = decisionProps;
+  const { block } = inspectMore;
+  const { failure, holdRefusal } = decision.notice;
 
-  if (decision.decidedChoice !== null) {
-    return <p role="status">{t(decidedWords[decision.decidedChoice])}</p>;
+  if (decision.decided !== null) {
+    return <DecidedNote decided={decision.decided} onFollowUp={onFollowUp} />;
   }
-  const isRejecting = choice === 'reject';
-  const needsReason = isReasonNeeded(choice, decisionProps.rejectedStockKeys.length);
-  const submitBlockedWords = submitBlockedWordsOf(choice, releaseBlockedWords, partialBlockedWords);
+  const blocked: BlockedWords = {
+    release: releaseBlockedWords,
+    partial: partialBlockedWords,
+    hold: block === null ? holdRefusal : t(inspectMoreBlockWords[block]),
+  };
+  const facts = outcomeFacts(row, units, rejectedStockKeys.length);
   return (
     <SectionCard title={t('quality.disposition.card')}>
-      <ChoiceTiles
-        aria-label={t('quality.disposition.card')}
-        items={choiceItems({
-          t,
-          ...facts,
-          releaseBlockedWords,
-          partialBlockedWords,
-          isLocked: decision.isLocked,
-        })}
-        size="rows"
-        value={choice}
-        onChange={(next) => {
-          // A choice changed while a decision is on its way would label a result it did not send.
-          if (decision.isBusy || !isDecidable(next)) return;
-          decision.clearErrors();
-          onChoiceChange(next);
-        }}
+      <ChoiceList {...{ choice, onChoiceChange, facts, blocked, decision }} />
+      <ChoiceDetails
+        {...{ choice, units, rejectedStockKeys, onRejectToggle, inspectMore, decision }}
       />
-      {choice === 'partial' ? (
-        <UnitActionsTable
-          units={units}
-          rejected={decisionProps.rejectedStockKeys}
-          disabled={decision.isLocked}
-          onToggle={onRejectToggle}
-        />
-      ) : null}
-      <RemarksField decision={decision} isRejecting={isRejecting} needsReason={needsReason} />
-      {decision.failure ? <InlineAlert tone="error" title={decision.failure} /> : null}
+      <RemarksField
+        decision={decision}
+        isRejecting={choice === 'reject'}
+        needsReason={isReasonNeeded(choice, rejectedStockKeys.length)}
+      />
+      {failure ? <InlineAlert tone="error" title={failure} /> : null}
       <div className="lq-sticky-actions">
         <SubmitButton
           choice={choice}
-          blockedWords={submitBlockedWords}
+          blockedWords={blockedWordsOf(choice, blocked)}
           isBusy={decision.isBusy}
           onSubmit={() => {
             if (choice !== null) void decision.submit(choice);

@@ -282,3 +282,14 @@ export const Sampled: Story = {
     />
   ),
 };
+
+/** Hold and inspect more is chosen: five further units are asked for, and nothing moves. */
+export const InspectMoreChosen: Story = {
+  ...Sampled,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Units inspected');
+    await userEvent.click(canvas.getByRole('radio', { name: 'Hold and inspect more' }));
+    await userEvent.type(canvas.getByRole('spinbutton', { name: /^Further units/ }), '5');
+  },
+};
