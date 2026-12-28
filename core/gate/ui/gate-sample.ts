@@ -1,5 +1,6 @@
 import type {
   DockDoor,
+  DockSlot,
   GatePassSheet,
   GateStop,
   GateStopReason,
@@ -22,6 +23,8 @@ export const gateSampleIds = {
   dockDoor: sampleId(32, 1),
   dockDoorOther: sampleId(32, 2),
   dockDoorThird: sampleId(32, 3),
+  bookedSlot: sampleId(33, 1),
+  lateSlot: sampleId(33, 2),
 } as const;
 
 export const gateSamplePeople = {
@@ -45,6 +48,64 @@ export const gateSampleDoors: readonly Omit<DockDoor, 'vehicleOnDoor'>[] = [
   { id: gateSampleIds.dockDoorOther, code: 'DOCK-2', name: 'Dock 2', status: 'active', version: 1 },
   { id: gateSampleIds.dockDoorThird, code: 'DOCK-3', name: 'Dock 3', status: 'active', version: 1 },
 ];
+
+/** The date of the sample dock schedule. */
+export const gateSampleScheduleDate = '2026-12-01';
+
+/** The expected receipts of the two sample slots. */
+export const slotReceiptChoices = [
+  {
+    expectedReceiptId: sampleId(21, 3),
+    expectedReceiptNumber: 'ER-7703',
+    supplier: { code: 'SUP-001', name: 'First Supplier' },
+  },
+  {
+    expectedReceiptId: sampleId(21, 4),
+    expectedReceiptNumber: 'ER-7704',
+    supplier: { code: 'SUP-002', name: 'Second Supplier' },
+  },
+] as const;
+
+/** A slot at 13:00 on door 2, and one at 09:00 on door 3 that is late from then on. */
+export function createDockSlotSamples(): DockSlot[] {
+  const [, secondDoor, thirdDoor] = gateSampleDoors.map(({ id, code, name }) => ({
+    id,
+    code,
+    name,
+  }));
+  const [bookedReceipt, lateReceipt] = slotReceiptChoices.map((choice) => ({
+    id: choice.expectedReceiptId,
+    number: choice.expectedReceiptNumber,
+  }));
+  if (!secondDoor || !thirdDoor || !bookedReceipt || !lateReceipt) {
+    throw new Error('The sample schedule needs three doors and two receipts.');
+  }
+  const booking = {
+    slotDate: gateSampleScheduleDate,
+    status: 'booked',
+    version: 1,
+    bookedBy: gateSamplePeople.guard,
+    bookedAt: '2026-11-30T10:00:00.000Z',
+  } as const;
+  return [
+    {
+      ...booking,
+      id: gateSampleIds.bookedSlot,
+      dockDoor: secondDoor,
+      startTime: '13:00',
+      endTime: '14:30',
+      expectedReceipts: [bookedReceipt],
+    },
+    {
+      ...booking,
+      id: gateSampleIds.lateSlot,
+      dockDoor: thirdDoor,
+      startTime: '09:00',
+      endTime: '10:00',
+      expectedReceipts: [lateReceipt],
+    },
+  ];
+}
 
 /** The expected receipt of the sample held vehicle. */
 export const heldReceiptChoice = {
