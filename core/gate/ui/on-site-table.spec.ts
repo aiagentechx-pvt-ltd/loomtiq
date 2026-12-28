@@ -1,4 +1,4 @@
-import { isGateInToday } from './on-site-table';
+import { isBranchToday } from './is-branch-today';
 
 const BRANCH_ZONE = 'Asia/Dhaka';
 
@@ -7,14 +7,14 @@ describe('on-site table In at', () => {
   const now = new Date('2026-12-18T18:30:00.000Z');
 
   it('#725 TC5 reads a gate-in after branch midnight as today', () => {
-    expect(isGateInToday('2026-12-18T18:01:00.000Z', now, BRANCH_ZONE)).toBe(true);
+    expect(isBranchToday('2026-12-18T18:01:00.000Z', now, BRANCH_ZONE)).toBe(true);
   });
 
   it('#725 TC5 reads a gate-in just before branch midnight as an earlier day', () => {
-    expect(isGateInToday('2026-12-18T17:59:00.000Z', now, BRANCH_ZONE)).toBe(false);
+    expect(isBranchToday('2026-12-18T17:59:00.000Z', now, BRANCH_ZONE)).toBe(false);
   });
 
   it('#725 TC5 reads a gate-in on the same UTC day but the previous branch day as earlier', () => {
-    expect(isGateInToday('2026-12-18T02:00:00.000Z', now, BRANCH_ZONE)).toBe(false);
+    expect(isBranchToday('2026-12-18T02:00:00.000Z', now, BRANCH_ZONE)).toBe(false);
   });
 });
