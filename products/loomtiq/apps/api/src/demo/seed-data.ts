@@ -4,6 +4,7 @@
  */
 
 import { supplierRoleKeys } from '@loomtiq/purchasing';
+import { demoGateRoles } from './seed-gate-data';
 
 export const demoOrganisation = {
   code: 'LOOM-DEMO',
@@ -340,6 +341,8 @@ const clerkPermissionKeys = [
   'quality.request.view',
   // Confirming a receipt opens its inspection request as a nested command, under the clerk's own rights.
   'quality.request.save',
+  // The expected receipts show the door a vehicle stands on.
+  'gate.dock-door.view',
 ];
 
 /** The five working roles of the receiving flow: only the keys each step needs. */
@@ -411,21 +414,7 @@ export const demoRoles = [
       'inventory.place-rule.view',
     ],
   },
-  {
-    code: 'gate-guard',
-    name: 'Gate guard',
-    // The expected-receipt view feeds the arrival lookup and the waiting figures on the gate page.
-    // Gate-out ships the dispatch's stock as a nested command, under the guard's own rights.
-    permissionKeys: [
-      'gate.visit.view',
-      'gate.visit.save',
-      'gate.visit.edit',
-      'purchasing.expected-receipt.view',
-      'shipping.gate-out.save',
-      'shipping.dispatch.view',
-      'inventory.ship.save',
-    ],
-  },
+  ...demoGateRoles,
   {
     code: 'finishing-supervisor',
     name: 'Finishing supervisor',

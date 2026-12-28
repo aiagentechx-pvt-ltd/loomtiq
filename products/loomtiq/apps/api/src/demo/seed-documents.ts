@@ -1,4 +1,5 @@
 import { uuidv7 } from '@loomtiq/db';
+import { saveDockDoorCommand } from '@loomtiq/gate';
 import { saveSeries } from '@loomtiq/numbering';
 import { addDaysToBusinessDate } from '@loomtiq/periods';
 import {
@@ -24,6 +25,7 @@ import {
   demoWaitingTerms,
 } from './seed-data';
 import type { SeedActor } from './seed-context';
+import { demoDockDoors } from './seed-gate-data';
 import { quantityOf } from './seed-issue';
 
 type AnnouncedOrder = (typeof demoPurchaseOrders)[number] | typeof demoReceivedRollOrder;
@@ -111,6 +113,7 @@ export async function seedOrdersAndReceipts(
     supplierIds: input.supplierIds,
     today: input.today,
   });
+  await saveDemoDockDoors(input);
   const placed: PlacedOrder[] = [];
   for (const order of demoPurchaseOrders) {
     placed.push(await placeConfirmedOrder({ ...input, purchasing, order }));
@@ -147,6 +150,19 @@ async function saveDemoWaitingTerms(input: {
     freeMinutes: demoWaitingTerms.freeMinutes,
     ratePerHour: demoWaitingTerms.ratePerHour,
   });
+}
+
+async function saveDemoDockDoors(input: DocumentSeedInput): Promise<void> {
+  const command = saveDockDoorCommand({ branchId: input.branchId });
+  for (const door of demoDockDoors) {
+    await executeCommand(input.caller, command, {
+      commandId: uuidv7(),
+      businessDate: input.today,
+      expectedVersion: null,
+      ...door,
+      status: 'active',
+    });
+  }
 }
 
 export type PlacedOrder = { purchaseOrderId: string; lineIds: string[] };

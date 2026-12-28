@@ -292,6 +292,39 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(seeded.expectedReceiptIds).toHaveLength(4);
   });
 
+  it('#2022 TC4 TC5 the seed makes three active doors, and a refused second run adds none', async () => {
+    const owner = await makeOwner();
+    const seedInput = {
+      db: database.app,
+      resolver: scope,
+      tenantId: owner.tenantId,
+      userId: owner.id,
+      granted: new Set(registeredPermissions.map(permissionKey)),
+    };
+    const { branchId } = await seedDemo(seedInput);
+    await expect(seedDemo(seedInput)).rejects.toThrow(/already has items/);
+
+    const doors = await adminRows<{
+      code: string;
+      name: string;
+      status: string;
+      branch_id: string;
+    }>(
+      'select code, name, status, branch_id from gate.gate_dock_door where tenant_id = $1 order by code',
+      [owner.tenantId],
+    );
+    expect(doors).toEqual([
+      { code: 'DOCK-1', name: 'Dock 1', status: 'active', branch_id: branchId },
+      { code: 'DOCK-2', name: 'Dock 2', status: 'active', branch_id: branchId },
+      { code: 'DOCK-3', name: 'Dock 3', status: 'active', branch_id: branchId },
+    ]);
+    const roles = await adminRows<{ code: string }>(
+      "select code from access.role where tenant_id = $1 and code like 'gate-%' order by code",
+      [owner.tenantId],
+    );
+    expect(roles.map((role) => role.code)).toEqual(['gate-guard', 'gate-supervisor']);
+  });
+
   it('DEMO-T02 TC1, TC2, TC5: the seed makes the demo roles, active, with their keys and no users', async () => {
     const owner = await makeOwner();
     const usersBefore = await adminRows<{ n: string }>(
