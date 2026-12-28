@@ -15,6 +15,16 @@ export interface EarlierRound {
   readonly samplingSnapshot: string | null;
 }
 
+/** Whether a request was decided `inspect_more`: the request that follows it is a further round of its lot. */
+export async function asksForFurtherUnits(tx: AppDatabase, requestId: string): Promise<boolean> {
+  const found = await tx
+    .select({ id: disposition.id })
+    .from(disposition)
+    .where(and(eq(disposition.requestId, requestId), eq(disposition.action, inspectMoreAction)))
+    .limit(1);
+  return found.length > 0;
+}
+
 /** The request before this one when its decision asked for more units; null when it did not. */
 async function findRoundBefore(tx: AppDatabase, requestId: string) {
   const followed = tx

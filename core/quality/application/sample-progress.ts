@@ -112,6 +112,7 @@ export function missingFromSample(
     return { error, named: unfinishedLabels(sample) };
   }
   const finished = sample.filter(isFinished);
+  // A further round has one target for all lots, so its units are not counted lot by lot.
   if (round > FIRST_ROUND) {
     const target = lots.reduce((total, lot) => total + lot.targetSize, 0);
     const isShort = finished.length < target;
