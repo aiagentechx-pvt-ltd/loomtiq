@@ -205,7 +205,7 @@ export function findBookedSlotsOverlapping(
 }
 
 /** The booked slots of these doors of the branch on one date, earliest first. */
-export function findSlotsOfDate(
+export function findBookedSlotsOfDate(
   tx: AppDatabase,
   wanted: { branchId: string; slotDate: string; dockDoorIds: readonly string[] },
 ): Promise<SlotRow[]> {
