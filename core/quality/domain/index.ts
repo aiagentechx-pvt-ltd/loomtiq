@@ -3,9 +3,11 @@ export {
   checkQualityPack,
   defectsPackSchema,
   qualityPackTopics,
+  samplingTablesPackSchema,
   standardsPackSchema,
   type DefectsPack,
   type QualityPackProblem,
+  type SamplingTablesPack,
   type StandardsPack,
 } from './pack';
 export {
