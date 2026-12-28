@@ -353,6 +353,11 @@ export const demoRoles = [
       ...clerkPermissionKeys,
       // The expected receipts show the door a vehicle stands on.
       'gate.dock-door.view',
+      // Receiving staff plan the unloading: they book a slot, change it and cancel it.
+      'gate.dock-slot.view',
+      'gate.dock-slot.save',
+      'gate.dock-slot.edit',
+      'gate.dock-slot.cancel',
     ],
   },
   {

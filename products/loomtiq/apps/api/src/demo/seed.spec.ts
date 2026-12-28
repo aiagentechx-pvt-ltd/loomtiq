@@ -273,6 +273,14 @@ describe('HOST-2 demo seed contracts and grants', () => {
   });
 
   it('#2033 TC4 only the receiving clerk books slots, and the gate sees them', () => {
+    const slotRoles = demoRoles.filter((role) =>
+      role.permissionKeys.some((key) => key.startsWith('gate.dock-slot.')),
+    );
+    expect(slotRoles.map((role) => role.code)).toEqual([
+      'receiving-clerk',
+      'gate-guard',
+      'gate-supervisor',
+    ]);
     const slotKeysOf = (code: string) =>
       demoRoles
         .find((role) => role.code === code)
