@@ -4,7 +4,7 @@ import { goodsReceiptDiscrepancy } from '../../infra/schema';
 import { ALL_KEYS, createSeries, home, readAs } from './command-fixture';
 import { FakeInventory } from './fake-inventory';
 import { confirmCount, declareDelivery, saveCount, type CountedLine } from './parts-desk';
-import { storedReceipt } from './receiving-fixture';
+import { linkSecondDraft, storedReceipt } from './receiving-fixture';
 
 const withoutApprove = ALL_KEYS.filter((key) => !key.endsWith('goods-receipt.approve'));
 
@@ -155,5 +155,23 @@ describe('the tolerance of a part', () => {
       ],
     });
     expect(inventory.receiveCalls).toEqual([]);
+  });
+
+  it('#2095 TC10 refuses to confirm an old second draft of a received delivery', async () => {
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+    const whole = [{ orderLineId: orderLineIds[0] ?? '', counted: '86' }];
+    const secondDraft = await saveCount(null, whole);
+    await confirmAsClerk(await saveCount(expectedReceiptId, whole));
+    await linkSecondDraft(secondDraft, expectedReceiptId);
+
+    await expect(confirmAsClerk(secondDraft)).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'expectedReceiptId',
+          message: purchasingCommandErrors.nothingStillExpected.message,
+        },
+      ],
+    });
+    expect(postedQuantities()).toEqual(['86']);
   });
 });
