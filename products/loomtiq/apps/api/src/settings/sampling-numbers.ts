@@ -111,6 +111,8 @@ function refusalsOf(
       message,
     }));
   }
+  // A problem with the plan has the contract's name, which the typed route shows at its own field.
+  // The general settings route therefore gets `fixedCount` for a stored `fixed_count`.
   return settableSamplingNumbers
     .problemsWith(chosen.plan, numbersFrom(stored.data))
     .map(({ number, message }) => ({ field: `${NUMBERS_ATTRIBUTE}.${number}`, message }));

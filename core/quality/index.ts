@@ -87,6 +87,7 @@ export {
   samplingTablesPackSchema,
   settableSamplingNumbers,
   standardsPackSchema,
+  tableClassCodes,
   UnknownScoringMethodError,
   UnlistedClassError,
   withTableRow,

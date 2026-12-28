@@ -4,6 +4,7 @@ export {
   defectsPackSchema,
   qualityPackTopics,
   samplingTablesPackSchema,
+  tableClassCodes,
   standardsPackSchema,
   type DefectsPack,
   type QualityPackProblem,

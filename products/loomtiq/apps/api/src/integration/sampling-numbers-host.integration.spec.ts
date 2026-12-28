@@ -6,7 +6,9 @@ import type {
   TenantSamplingNumbers,
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import { orgScopeResolver } from '@loomtiq/org';
 import { addDaysToBusinessDate } from '@loomtiq/periods';
+import { withScopedTransaction } from '@loomtiq/tenancy';
 import { useTestDatabase } from '@loomtiq/testing';
 import {
   apparelEditionAt,
@@ -14,6 +16,7 @@ import {
   PERCENTAGE_PLAN,
   withSamplingPlan,
 } from '../modules/edited-pack-support';
+import { buildModulePorts } from '../modules/ports';
 import { receiveMarkedCartons, THREAD_CODE } from './carton-announcement-support';
 import { hostUsers } from './host-support';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
@@ -29,12 +32,18 @@ const PACK_NUMBERS = {
   flaggedUnitsJoin: true,
 };
 
+/** Midday UTC is the same date at the demo branch. */
+function middayOf(date: string): Date {
+  return new Date(`${date}T12:00:00Z`);
+}
+
 describe('#2067 the sampling numbers a tenant sets for a standard', () => {
   const packRoot = editedApparelPack([withSamplingPlan(PERCENTAGE_PLAN)]);
   afterAll(() => {
     rmSync(packRoot, { recursive: true, force: true });
   });
-  const host = useInspectionHost(database, { edition: apparelEditionAt(packRoot) });
+  const edition = apparelEditionAt(packRoot);
+  const host = useInspectionHost(database, { edition });
   const { attempt, step, startShift } = host;
   const { rollRequest, startInspection } = rollInspectionSteps(host);
 
@@ -62,6 +71,24 @@ describe('#2067 the sampling numbers a tenant sets for a standard', () => {
 
   function readNumbers(shift: InspectionShift): Promise<StandardSamplingNumbers> {
     return step(shift, { method: 'GET', path: NUMBERS_PATH, bearer: shift.owner });
+  }
+
+  /** The numbers quality gets for a start at this instant. */
+  function numbersAtStart({ branchId, ownerIdentity }: InspectionShift, at: Date) {
+    const resolver = orgScopeResolver(database.app);
+    const { tenantSampling } = buildModulePorts({ db: database.app, resolver, edition }).quality;
+    if (!tenantSampling) {
+      throw new Error('The host gives quality no sampling numbers.');
+    }
+    const auth = { ...ownerIdentity, assignment: { level: 'corporate' as const } };
+    return withScopedTransaction(database.app, auth, resolver, (tx) =>
+      tenantSampling(tx, {
+        tenantId: ownerIdentity.tenantId,
+        branchId,
+        standardCode: STANDARD_CODE,
+        at,
+      }),
+    );
   }
 
   /** Forty units arrive as one lot, and the inspector starts on them. */
@@ -185,6 +212,25 @@ describe('#2067 the sampling numbers a tenant sets for a standard', () => {
     ]);
   });
 
+  it('#2067 TC4 are closed to a user of one branch who holds the quality permission', async () => {
+    const shift = await startShift();
+
+    const save = await attempt(shift, { ...saveRequest(shift, {}), bearer: shift.approver });
+
+    expect(save).toMatchObject({ status: 403, body: { code: 'AUTH-006' } });
+  });
+
+  it('#2067 TC5 reach a start from their first day, and not on the day before', async () => {
+    const shift = await startShift();
+    const { asOf } = await readNumbers(shift);
+    const dayBefore = addDaysToBusinessDate(asOf, 1);
+    const validFrom = addDaysToBusinessDate(asOf, 2);
+    await saveNumbers(shift, { validFrom });
+
+    expect(await numbersAtStart(shift, middayOf(dayBefore))).toEqual({});
+    expect(await numbersAtStart(shift, middayOf(validFrom))).toEqual({ percentage: '15' });
+  });
+
   it('#2067 TC5 TC6 decide the sample of the next start, and leave a started one as it was', async () => {
     const shift = await startShift();
     const saved = await saveNumbers(shift, { numbers: { percentage: '30' } });
@@ -208,6 +254,8 @@ describe('#2067 the sampling numbers a tenant sets for a standard', () => {
       path: `/v1/settings/inspection_sampling_numbers/effective?subject=${STANDARD_CODE}`,
       bearer: shift.owner,
     });
-    expect(JSON.stringify(values)).toContain('"flagged_units":"0"');
+    expect(values).toMatchObject({
+      attributes: [{ key: 'numbers', value: { flagged_units: '0' } }],
+    });
   });
 });
