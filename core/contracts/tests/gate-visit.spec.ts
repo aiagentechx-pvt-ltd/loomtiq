@@ -184,11 +184,12 @@ describe('gate visit details contract', () => {
       checks: [{ key: 'seal_intact', passed: true }],
       photoFileIds: [idAt(300)],
     };
-    expect(gateVisitSchema.parse(visit)).toEqual({ ...visit, stop: null });
+    expect(gateVisitSchema.parse(visit)).toEqual({ ...visit, stop: null, dockDoor: null });
     expect(gateVisitSchema.parse({ ...visit, details: full })).toEqual({
       ...visit,
       details: full,
       stop: null,
+      dockDoor: null,
     });
   });
 
@@ -228,5 +229,22 @@ describe('a gate-in that lets a held vehicle in', () => {
     expect(gateVisitSchema.parse({ ...visit, stop }).stop).toEqual(stop);
     const { heldSeconds: _missing, ...withoutHeldTime } = stop;
     expect(gateVisitSchema.safeParse({ ...visit, stop: withoutHeldTime }).success).toBe(false);
+  });
+});
+
+describe('the dock door of a visit', () => {
+  it('#2016 TC3 keeps an old gate-in body free of the door, and keeps a door that is named', () => {
+    expect(recordGateInSchema.parse(gateIn)).not.toHaveProperty('dockDoorId');
+    expect(recordGateInSchema.parse({ ...gateIn, dockDoorId: idAt(5) }).dockDoorId).toBe(idAt(5));
+  });
+
+  it('#2016 TC4 reads a visit without a door as null, and a door only with its instant', () => {
+    const dockDoor = { id: idAt(5), code: 'DOCK-1', name: 'Dock 1' };
+    const assignedAt = '2026-12-07T04:35:00.000Z';
+    expect(gateVisitSchema.parse(visit).dockDoor).toBeNull();
+    expect(gateVisitSchema.safeParse({ ...visit, dockDoor }).success).toBe(false);
+    expect(
+      gateVisitSchema.parse({ ...visit, dockDoor: { ...dockDoor, assignedAt } }).dockDoor,
+    ).toEqual({ ...dockDoor, assignedAt });
   });
 });
