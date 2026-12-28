@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, notExists, type SQL } from 'drizzle-orm';
 import type { expectedReceiptStatuses, submitterKinds } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { liveReceiptStatuses } from './check-sql';
 import { confirmedReceiptsOf } from './open-line-queries';
 import { expectedReceipt, expectedReceiptLine } from './schema';
 
@@ -196,7 +197,7 @@ function isSupplierDocument(document: SupplierDocumentKey) {
   );
 }
 
-/** A live (draft or submitted) expected receipt of this supplier that already carries this document. */
+/** A live (not voided) expected receipt of this supplier that already carries this document. */
 export function findLiveReceiptBySupplierDocument(
   tx: AppDatabase,
   document: SupplierDocumentKey,
@@ -205,9 +206,8 @@ export function findLiveReceiptBySupplierDocument(
 }
 
 /**
- * A live expected receipt with this document number of any year whose goods have not come yet. A
- * received delivery keeps the status submitted, so without the last condition its number could
- * never be used again.
+ * A live expected receipt with this document number of any year whose goods have not come yet.
+ * Without the last condition the number of a delivery that came could never be used again.
  */
 export function findAwaitedReceiptOfAnyYear(
   tx: AppDatabase,
@@ -236,7 +236,7 @@ async function findNewestLiveReceipt(
       branchId: expectedReceipt.branchId,
     })
     .from(expectedReceipt)
-    .where(and(condition, inArray(expectedReceipt.status, ['draft', 'submitted'])))
+    .where(and(condition, inArray(expectedReceipt.status, liveReceiptStatuses)))
     .orderBy(desc(expectedReceipt.id))
     .limit(1);
   return rows[0] ?? null;

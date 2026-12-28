@@ -33,6 +33,8 @@ function standardOf(code: string, scoringMethodKey: string): InspectionStandard 
     characteristics: [{ code: 'length', label: 'Length', unit: 'MTR', required: true }],
     measures: [{ code: 'score', label: 'Score', decimals: 1 }],
     scoringMethodKey,
+    sampling: null,
+    samplingTable: null,
   };
 }
 
