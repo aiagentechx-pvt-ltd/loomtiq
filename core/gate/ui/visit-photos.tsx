@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { z } from 'zod';
-import { gateLimits } from '@loomtiq/contracts';
 import { DisabledReason, PhotoCapture } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
@@ -23,6 +22,7 @@ const storedPhotoSchema = z.object({ id: z.uuid(), name: z.string() });
 
 export interface VisitPhotosProps {
   photos: readonly VisitPhoto[];
+  maxCount: number;
   /** Without it the control is off and says why. */
   uploadPhoto?: GatePhotoUpload;
   onChange: (photos: readonly VisitPhoto[]) => void;
@@ -64,8 +64,14 @@ function useLiveReports(
   return { photosRef, startUpload, endUpload, change };
 }
 
-/** Up to the gate's photo limit of the seal and the vehicle, with the kit's own count. */
-export function VisitPhotos({ photos, uploadPhoto, onChange, onPendingChange }: VisitPhotosProps) {
+/** Photos of the seal and the vehicle, up to the limit, with the kit's own count. */
+export function VisitPhotos({
+  photos,
+  maxCount,
+  uploadPhoto,
+  onChange,
+  onPendingChange,
+}: VisitPhotosProps) {
   const t = useMessages();
   const live = useLiveReports(photos, onChange, onPendingChange);
   return (
@@ -76,7 +82,7 @@ export function VisitPhotos({ photos, uploadPhoto, onChange, onPendingChange }: 
           value={photos}
           onChange={live.change}
           minCount={0}
-          maxCount={gateLimits.photosPerVisitMax}
+          maxCount={maxCount}
           upload={async (file) => {
             live.startUpload();
             try {

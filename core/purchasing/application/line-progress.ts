@@ -26,7 +26,7 @@ const RECEIPT_ENTITY = 'expected_receipt';
 const SUBMITTED = 'submitted';
 const RECEIVED = 'received';
 
-export interface StillExpectedLine {
+interface StillExpectedLine {
   readonly expectedReceiptLineId: string;
   readonly declared: string;
   readonly received: string;
@@ -239,13 +239,27 @@ function declaredRead(lines: readonly DeclaredLine[]): StillExpectedRead {
   };
 }
 
-function beforeChangeRead(lines: readonly DeclaredLine[]): StillExpectedRead {
+function countedOf(line: DeclaredLine, parts: readonly ConfirmedPart[]): string {
+  let counted = parseDecimal('0');
+  for (const part of parts) {
+    const quantity = part.byOrderLine.get(line.purchaseOrderLineId);
+    if (quantity) {
+      counted = counted.plus(parseDecimal(quantity.countedValue));
+    }
+  }
+  return plainString(counted);
+}
+
+function beforeChangeRead(
+  lines: readonly DeclaredLine[],
+  parts: readonly ConfirmedPart[],
+): StillExpectedRead {
   return {
     beforeThisChange: true,
     lines: lines.map((line) => ({
       expectedReceiptLineId: line.id,
       declared: quantityText(line.quantityValue),
-      received: quantityText(line.quantityValue),
+      received: countedOf(line, parts),
       closed: '0',
       stillExpected: '0',
       unit: line.quantityUnit,
@@ -283,7 +297,7 @@ export async function readStillExpected(
   }
   const parts = await findConfirmedPartsOf(tx, expectedReceiptId);
   if (parts.length > 0) {
-    return beforeChangeRead(declared);
+    return beforeChangeRead(declared, parts);
   }
   return declaredRead(declared);
 }
@@ -321,8 +335,9 @@ async function writeStatusIfNeeded(
 
 /**
  * Rebuilds the progress of an expected receipt from its confirmed parts and line closures, and
- * sets the status to `received` when nothing is still expected. Call it in the buyer's command,
- * never in a supplier read: a supplier session cannot see kept-open discrepancies.
+ * sets the status to `received` when nothing is still expected. Parts confirmed at the same
+ * instant are ordered by goods receipt id. Call it in the buyer's command, never in a supplier
+ * read: a supplier session cannot see kept-open discrepancies.
  */
 export async function recomputeExpectedReceiptProgress(
   tx: AppDatabase,
