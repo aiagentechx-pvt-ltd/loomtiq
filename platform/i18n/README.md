@@ -2,6 +2,8 @@
 
 Platform library `@loomtiq/i18n` (`runtime:universal`). The shared English catalogue and `translate` / `formatMessage` live in `src/`. `availableLocales` lists the languages that have a catalogue, with their own names: English, বাংলা, हिन्दी, தமிழ் and සිංහල. `translate(key, values, localeCode)` reads a message in a language and falls back to English for a key that language lacks or a language with no catalogue. `@loomtiq/ui` and `@loomtiq/ui/shell` re-export them.
 
+The web app is in English, so its alias of `@loomtiq/i18n` (`products/loomtiq/apps/web/alias.ts`) points to `src/english.ts`, which leaves the other languages out: the browser downloads the catalogue before it shows the sign-in page. The field app and the API load `src/index.ts`. What the web app needs from `@loomtiq/i18n` is exported from both files. If the web app gets languages, it loads each one on demand.
+
 ```bash
 pnpm exec nx test platform-i18n
 ```
