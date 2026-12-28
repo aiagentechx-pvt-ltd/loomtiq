@@ -32,7 +32,7 @@ import {
 } from './stock-filters';
 import { StockLinePanel } from './stock-line-panel';
 import { StockTable } from './stock-table';
-import { useKnownLocations } from './use-known-locations';
+import { useKnownLocations, type KnownLocation } from './use-known-locations';
 import { useHoldReasons } from './use-hold-reasons';
 import type { PlaceFinder } from './use-place-search';
 import { useStockChange, type StockChanger } from './use-stock-change';
@@ -54,10 +54,18 @@ export interface StockChangeSetup
   findPlaces: PlaceFinder;
 }
 
-export interface StockExplorerProps {
-  api: InventoryReadApi;
+/** What the filters start on; the person can change them afterwards. */
+interface InitialFilters {
   /** Seeds the State filter once. A key with no state label is ignored. */
   initialStateKey?: string;
+  /** Seeds the search field once. */
+  initialSearch?: string;
+  /** Seeds the Location filter once. */
+  initialLocation?: KnownLocation;
+}
+
+export interface StockExplorerProps extends InitialFilters {
+  api: InventoryReadApi;
   /** Shows an Allocate button under the table that opens the allocation board. */
   onOpenAllocation?: () => void;
   /** Lets the person move, hold and release the chosen stock; without it those actions are off. */
@@ -188,23 +196,21 @@ function AvailabilityFootnote({
   );
 }
 
-interface StockExplorerBodyProps {
-  api: InventoryReadApi;
+interface StockExplorerBodyProps extends StockExplorerProps {
   states: readonly StockStateLabel[];
-  initialStateKey: string | undefined;
-  onOpenAllocation: (() => void) | undefined;
-  changes: StockChangeSetup | undefined;
-  printAction: StockLabelPrintAction | undefined;
 }
 
 function seedFilters(
   states: readonly StockStateLabel[],
-  initialStateKey: string | undefined,
+  { initialStateKey, initialSearch, initialLocation }: InitialFilters,
 ): StockFilterValues {
-  const isKnownState = states.some((label) => label.key === initialStateKey);
-  return isKnownState && initialStateKey !== undefined
-    ? { ...noStockFilters, stateKey: initialStateKey }
-    : noStockFilters;
+  const knownState = states.find((label) => label.key === initialStateKey);
+  return {
+    ...noStockFilters,
+    search: initialSearch ?? '',
+    locationId: initialLocation?.id ?? '',
+    stateKey: knownState?.key ?? '',
+  };
 }
 
 /** The search text once typing has paused; the other filters need no wait. */
@@ -302,19 +308,17 @@ function useChosenStock(changes: StockChangeSetup | undefined, readPagesAgain: (
 function StockExplorerBody({
   api,
   states,
-  initialStateKey,
   onOpenAllocation,
   changes,
   printAction,
+  ...initial
 }: StockExplorerBodyProps) {
-  const [filters, setFilters] = useState<StockFilterValues>(() =>
-    seedFilters(states, initialStateKey),
-  );
+  const [filters, setFilters] = useState<StockFilterValues>(() => seedFilters(states, initial));
   const pages = useStockPages(api, filters);
   const { state, retry } = pages;
   const { openStockKeyId, setOpenStockKeyId, cardReads, changer } = useChosenStock(changes, retry);
   const holdReasons = useHoldReasons(api);
-  const locations = useKnownLocations(state);
+  const locations = useKnownLocations(state, initial.initialLocation);
   const labels = useStateLabels(states);
 
   return (
@@ -360,13 +364,8 @@ function StockExplorerBody({
   );
 }
 
-function StockExplorerContent({
-  api,
-  initialStateKey,
-  onOpenAllocation,
-  changes,
-  printAction,
-}: StockExplorerProps) {
+function StockExplorerContent(props: StockExplorerProps) {
+  const { api } = props;
   const loadStateLabels = useCallback(() => api.stockStateLabels(), [api]);
   const stateLabels = useLoaded(loadStateLabels);
 
@@ -376,16 +375,7 @@ function StockExplorerContent({
   if (stateLabels.kind === 'loading') {
     return <LoadingState />;
   }
-  return (
-    <StockExplorerBody
-      api={api}
-      states={stateLabels.value.states}
-      initialStateKey={initialStateKey}
-      onOpenAllocation={onOpenAllocation}
-      changes={changes}
-      printAction={printAction}
-    />
-  );
+  return <StockExplorerBody {...props} states={stateLabels.value.states} />;
 }
 
 /** Find stock lines, open one for its detail and history, and move, hold or release its stock. */
