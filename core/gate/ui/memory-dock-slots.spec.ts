@@ -195,6 +195,21 @@ describe('dock slots of the memory gate api', () => {
     expect(await switchOff()).toMatchObject({ ok: true });
   });
 
+  it('#2034 shows a renamed door by its new name on its slot', async () => {
+    const api = apiAt('08:00');
+    await api.saveDockDoor({
+      ...envelope(),
+      dockDoorId: dockDoorOther,
+      expectedVersion: 1,
+      code: 'DOCK-2',
+      name: 'North dock',
+      status: 'active',
+    });
+
+    expect((await api.dockSlot(bookedSlot))?.dockDoor.name).toBe('North dock');
+    expect((await slotsOf(api, dockDoorOther))[0]?.slot.dockDoor.name).toBe('North dock');
+  });
+
   it('#2034 knows no slot by another id', async () => {
     expect(await apiAt('08:00').dockSlot(visit)).toBeNull();
   });

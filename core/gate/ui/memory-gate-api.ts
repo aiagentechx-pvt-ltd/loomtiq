@@ -134,7 +134,7 @@ export class MemoryGateApi implements GateApi {
       ),
     );
     const visits = new Map<string, GateVisit>();
-    if (options.withSampleVisit || withSampleSchedule) {
+    if (options.withSampleVisit) {
       visits.set(sample.visit.id, structuredClone(sample.visit));
     }
     this.state = {
@@ -335,9 +335,9 @@ export class MemoryGateApi implements GateApi {
     return {
       slotDate,
       asOf: this.now().toISOString(),
-      doors: doors.map(({ id, code, name }) => ({
+      doors: doors.map(({ id, code, name, vehicleOnDoor }) => ({
         dockDoor: { id, code, name },
-        vehicleOnDoor: this.vehicleOnSchedule(id),
+        vehicleOnDoor: this.vehicleOnSchedule(vehicleOnDoor?.gateVisitId),
         slots: this.gateSlots.scheduled(id, slotDate),
       })),
     };
@@ -359,18 +359,17 @@ export class MemoryGateApi implements GateApi {
     return Promise.resolve(this.gateSlots.cancel(command));
   }
 
-  private vehicleOnSchedule(dockDoorId: string): DockSchedule['doors'][number]['vehicleOnDoor'] {
-    for (const visit of this.state.visits.values()) {
-      if (visit.gateOutAt === null && visit.dockDoor?.id === dockDoorId) {
-        return {
-          gateVisitId: visit.id,
-          vehicleRef: visit.vehicleRef,
-          expectedReceipts: structuredClone(visit.expectedReceipts),
-          assignedAt: visit.dockDoor.assignedAt,
-        };
-      }
-    }
-    return null;
+  private vehicleOnSchedule(
+    gateVisitId: string | undefined,
+  ): DockSchedule['doors'][number]['vehicleOnDoor'] {
+    const visit = gateVisitId === undefined ? undefined : this.state.visits.get(gateVisitId);
+    if (!visit?.dockDoor) return null;
+    return {
+      gateVisitId: visit.id,
+      vehicleRef: visit.vehicleRef,
+      expectedReceipts: structuredClone(visit.expectedReceipts),
+      assignedAt: visit.dockDoor.assignedAt,
+    };
   }
 
   private isOnSite(expectedReceiptId: string): boolean {

@@ -74,7 +74,7 @@ export interface GateApi {
   dockDoors(query?: DockDoorsQuery): Promise<DockDoors>;
   saveDockDoor(command: SaveDockDoorInput): Promise<DockDoorWriteResult>;
   assignDockDoor(command: AssignDockDoorInput): Promise<AssignDoorWriteResult>;
-  /** The doors in use, each with the vehicle on it now and its booked slots of the date. */
+  /** The active doors, each with the vehicle on it now and its booked slots of the date. */
   dockSchedule(query: DockScheduleQuery): Promise<DockSchedule>;
   dockSlot(dockSlotId: string): Promise<DockSlot | null>;
   bookDockSlot(command: BookDockSlotInput): Promise<DockSlotWriteResult>;

@@ -63,7 +63,7 @@ export class MemoryDockSlots {
 
   slot(dockSlotId: string): DockSlot | null {
     const slot = this.slots.get(dockSlotId);
-    return slot ? structuredClone(slot) : null;
+    return slot ? this.asNamedNow(slot) : null;
   }
 
   hasBookedSlot(dockDoorId: string): boolean {
@@ -76,7 +76,7 @@ export class MemoryDockSlots {
       .filter((slot) => slot.dockDoor.id === dockDoorId && slot.slotDate === slotDate)
       .sort((a, b) => a.startTime.localeCompare(b.startTime))
       .map((slot) => ({
-        slot: { ...structuredClone(slot), dockDoor: this.options.doorNames(dockDoorId) },
+        slot: this.asNamedNow(slot),
         ...this.lateness(slot),
       }));
   }
@@ -112,6 +112,11 @@ export class MemoryDockSlots {
         this.slots.set(slot.id, { ...slot, status: 'arrived', version: slot.version + 1 });
       }
     }
+  }
+
+  /** The slot with its door as the door is named now. */
+  private asNamedNow(slot: DockSlot): DockSlot {
+    return { ...structuredClone(slot), dockDoor: this.options.doorNames(slot.dockDoor.id) };
   }
 
   private booked(): DockSlot[] {

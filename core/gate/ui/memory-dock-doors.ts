@@ -78,7 +78,7 @@ export class MemoryDockDoors {
     return isRefusal(outcome) ? outcome : { ok: true, assigned: outcome };
   }
 
-  /** Why this door is not one in use. */
+  /** Why this door is not an active one. */
   notActiveRefusal(dockDoorId: string): Refusal | undefined {
     const door = this.doors.get(dockDoorId);
     if (!door) {
