@@ -3700,6 +3700,9 @@ export const en = {
   'quality.sample.skipped': 'No sample: this request has no handling units',
   'quality.sample.progress.units': '{finished} of {size} finished',
   'quality.sample.progress.pieces': '{checked} of {size} pieces checked',
+  'quality.sample.round': 'Round {round}: {count} further units asked for',
+  'quality.sample.round.one': 'Round {round}: 1 further unit asked for',
+  'quality.sample.judgedEarlier': 'Inspected in an earlier round: {labels}',
   'quality.sample.others.show': 'Show other units ({count})',
   'quality.sample.others.hide': 'Hide other units ({count})',
   'quality.sample.takeOut': 'Take out',
@@ -4622,6 +4625,8 @@ export const en = {
   'inspection.capture.scan.label': 'Scan the label',
   'inspection.capture.scan.hint': 'Scan the label, or type it and press Enter.',
   'inspection.capture.scan.takenOut': '{unitLabel} {code} was taken out of the sample.',
+  'inspection.capture.scan.judgedEarlier':
+    '{unitLabel} {code} was inspected in an earlier round, so it is not inspected again.',
   'inspection.capture.scan.unknown': 'No {unitLabel} in this inspection has the label {code}.',
   'inspection.capture.state.open': 'Open',
   'inspection.capture.state.finished': 'Finished',

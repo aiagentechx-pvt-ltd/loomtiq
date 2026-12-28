@@ -186,4 +186,78 @@ describe('the sample in the unit picker', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Finish roll and scan next' }));
     expect(await screen.findByText('Roll R-0066 · 6 of 6')).toBeVisible();
   });
+
+  it('#2072 goes on to the roll that joined the sample because the finished one failed', async () => {
+    const api = sampledApi();
+    changeFirstUnit(api, { missingCharacteristics: [] });
+    const finishUnit = api.finishUnit.bind(api);
+    vi.spyOn(api, 'finishUnit').mockImplementation(async (command) => {
+      const answer = await finishUnit(command);
+      api.replaceRun((run) => ({
+        ...run,
+        units: run.units.map((unit) =>
+          unit.label === 'R-0061'
+            ? { ...unit, sampleOrigin: 'failed_unit' }
+            : { ...unit, sampleOrigin: unit.state === 'finished' ? 'plan' : null },
+        ),
+      }));
+      return answer;
+    });
+    renderScreen(api);
+    await userEvent.click(await screen.findByRole('button', { name: 'Finish roll and scan next' }));
+    expect(await screen.findByText('Roll R-0061 · 4 of 6')).toBeVisible();
+  });
+
+  it('#2072 counts the rolls still to go in the sample, not in the lot', async () => {
+    renderScreen(sampledApi());
+    expect(await screen.findByText('3 to go')).toBeVisible();
+  });
+});
+
+describe('a further round', () => {
+  /** Round 2 of a lot whose first two rolls an earlier round judged. */
+  function furtherRoundApi(plan: typeof sampleOfThree | null) {
+    const api = new SampleCaptureApi('Roll', plan);
+    api.replaceRun((run) => ({
+      ...run,
+      round: 2,
+      furtherUnits: 3,
+      units: run.units.map((unit, index) =>
+        index < 2 ? { ...unit, earlierResult: { round: 1, verdict: 'pass' } } : unit,
+      ),
+    }));
+    return api;
+  }
+
+  it('#2072 opens on a roll that no earlier round judged, and says how many were asked for', async () => {
+    renderScreen(furtherRoundApi(null));
+    expect(await screen.findByText('Roll R-0058 · 3 of 6')).toBeVisible();
+    expect(screen.getByText('Round 2: 3 further units asked for')).toBeVisible();
+    expect(screen.getByText('Inspected in an earlier round: R-0051, R-0054')).toBeVisible();
+    expect(listedRolls()).toEqual(['R-0058', 'R-0061', 'R-0063', 'R-0066']);
+    expect(screen.getByText('4 to go')).toBeVisible();
+  });
+
+  it('#2072 a scan does not pick a roll that an earlier round judged', async () => {
+    renderScreen(furtherRoundApi(null));
+    await scan('R-0051');
+    expect(
+      await screen.findByText(
+        'Roll R-0051 was inspected in an earlier round, so it is not inspected again.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('Roll R-0058 · 3 of 6')).toBeVisible();
+  });
+
+  it('#2072 leaves the judged rolls out of the sample and of the other rolls', async () => {
+    const api = furtherRoundApi(sampleOfThree);
+    api.replaceRun((run) => ({
+      ...run,
+      units: run.units.map((unit) => ({ ...unit, sampleOrigin: null })),
+    }));
+    renderScreen(api);
+    expect(await screen.findByText('Roll R-0058 · 3 of 6')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Show other units (4)' })).toBeVisible();
+    expect(listedRolls()).toEqual(['R-0058']);
+  });
 });
