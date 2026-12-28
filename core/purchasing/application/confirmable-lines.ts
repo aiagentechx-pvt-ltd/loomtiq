@@ -28,7 +28,10 @@ export function assertConfirmable(
   basis: { orderLines: readonly OrderLineRecord[]; stillExpected: StillExpectedByOrderLine },
   approval: Approval,
 ): void {
-  assertKeptOpenFits(lines.map(({ line, discrepancies }) => ({ ...line, discrepancies })));
+  assertKeptOpenFits(
+    lines.map(({ line, discrepancies }) => ({ ...line, discrepancies })),
+    basis.stillExpected,
+  );
   lines.forEach(({ line, discrepancies }, index) => {
     const field = `lines.${index}`;
     const orderLine = basis.orderLines.find(
