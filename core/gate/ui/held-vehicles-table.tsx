@@ -28,7 +28,7 @@ import {
   stopReasonPayload,
 } from './stop-reason-fields';
 import type { HeldStopsState } from './use-held-stops';
-import { useStopCommand } from './use-stop-command';
+import { useGateCommand } from './use-gate-command';
 
 export interface HeldVehiclesProps {
   api: GateApi;
@@ -54,7 +54,7 @@ function TurnAwayDialog(props: {
   const t = useMessages();
   const [reason, setReason] = useState(emptyStopReason);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const sending = useStopCommand<TurnHeldVehicleAwayInput>({
+  const sending = useGateCommand<TurnHeldVehicleAwayInput>({
     post: (command) => api.turnHeldVehicleAway(command),
     onSaved: () => {
       onClose();

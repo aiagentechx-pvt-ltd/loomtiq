@@ -27,7 +27,7 @@ import {
   stopReasonPayload,
 } from './stop-reason-fields';
 import { useHeldReceiptWords } from './use-held-receipt-words';
-import { useStopCommand } from './use-stop-command';
+import { useGateCommand } from './use-gate-command';
 import { useVisitPhotos } from './use-visit-photos';
 import { VisitPhotos, type GatePhotoUpload } from './visit-photos';
 
@@ -109,7 +109,7 @@ function useStopSubmit(
   const t = useMessages();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<PressedStop | null>(null);
-  const sending = useStopCommand<PressedStop>({
+  const sending = useGateCommand<PressedStop>({
     place: { place: 'gate.stop', schema: pressedStopSchema },
     post: ({ action, command }) =>
       action === 'hold' ? api.holdVehicle(command) : api.turnVehicleAway(command),
