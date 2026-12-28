@@ -1,7 +1,20 @@
 import { ZodError } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
-import { gateCommandErrors, gateReadPaths, recordGateInSchema } from '@loomtiq/contracts';
-import { createGateSample, gateSampleIds } from './gate-sample';
+import {
+  gateCommandErrors,
+  gateReadPaths,
+  gateStopErrors,
+  gateStopReadPaths,
+  holdVehicleSchema,
+  recordGateInSchema,
+} from '@loomtiq/contracts';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
+import {
+  createGateSample,
+  createHeldStopSample,
+  gateSampleIds,
+  gateSampleStopReasons,
+} from './gate-sample';
 import { httpGateApi } from './http-gate-api';
 import { MemoryGateApi } from './memory-gate-api';
 
@@ -224,5 +237,101 @@ describe('http gate api', () => {
     const body: unknown = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body));
     expect(body).toMatchObject({ details: { checks, photoFileIds } });
     expect(visit?.details).toMatchObject({ checks, photoFileIds });
+  });
+
+  const hold = holdVehicleSchema.parse({
+    commandId,
+    businessDate,
+    vehicleRef: 'TRK-5120',
+    driverName: 'Imran S',
+    expectedReceiptIds: [],
+    reasonCode: 'papers_missing',
+  });
+  const heldResult = {
+    commandId,
+    gateStopId: gateSampleIds.stop,
+    status: 'held',
+    stoppedAt: '2026-12-01T07:18:00.000Z',
+    decidedAt: null,
+  };
+
+  it('#2010 TC1 asks for the held vehicles and gives the parsed page', async () => {
+    const page = { rows: [createHeldStopSample()], nextPageToken: null, total: 1 };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({ ['data']: page }));
+
+    const stops = await httpGateApi(fetchImpl).stops({ status: 'held' });
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/gate/stops?status=held');
+    expect(stops).toEqual(page);
+  });
+
+  it('#2010 TC1 reads one stop and the reasons, and gives null for a stop that is not found', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: createHeldStopSample() }))
+      .mockResolvedValueOnce(reply({}, 404))
+      .mockResolvedValueOnce(reply({ ['data']: gateSampleStopReasons }));
+    const api = httpGateApi(fetchImpl);
+
+    expect(await api.stop(gateSampleIds.stop)).toEqual(createHeldStopSample());
+    expect(await api.stop(gateSampleIds.stop)).toBeNull();
+    expect(await api.stopReasons()).toEqual(gateSampleStopReasons);
+    expect(fetchImpl.mock.calls.map(([path]) => path)).toEqual([
+      `/v1/gate/stops/${gateSampleIds.stop}`,
+      `/v1/gate/stops/${gateSampleIds.stop}`,
+      gateStopReadPaths.reasons,
+    ]);
+  });
+
+  it('#2010 TC2 posts a hold and gives the stop, or the refusal with its code', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: heldResult }))
+      .mockResolvedValueOnce(reply(gateStopErrors.expectedReceiptHeld, 422));
+    const api = httpGateApi(fetchImpl);
+
+    expect(await api.holdVehicle(hold)).toEqual({ ok: true, stop: heldResult });
+    expect(await api.holdVehicle(hold)).toEqual({
+      ok: false,
+      failure: gateStopErrors.expectedReceiptHeld,
+    });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/gate/stops');
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual(hold);
+  });
+
+  it('#2010 TC2 posts each way of turning a vehicle away to its own path', async () => {
+    const turnedAway = {
+      ...heldResult,
+      status: 'turned_away',
+      decidedAt: '2026-12-01T07:30:00.000Z',
+    };
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(reply({ ['data']: turnedAway })));
+    const api = httpGateApi(fetchImpl);
+
+    await api.turnVehicleAway(hold);
+    await api.turnHeldVehicleAway({
+      commandId,
+      businessDate,
+      gateStopId: gateSampleIds.stop,
+      reasonCode: 'papers_missing',
+    });
+
+    expect(fetchImpl.mock.calls.map(([path]) => path)).toEqual([
+      '/v1/gate/stops/turn-away',
+      `/v1/gate/stops/${gateSampleIds.stop}/turn-away`,
+    ]);
+  });
+
+  it('#2010 TC3 throws when the server did not judge a hold, so it can be sent again', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(reply({}, 503));
+    const api = httpGateApi(fetchImpl);
+
+    await expect(api.holdVehicle(hold)).rejects.toThrow('Failed to fetch');
+    await expect(api.holdVehicle(hold)).rejects.toBeInstanceOf(CommandNotJudgedError);
   });
 });
