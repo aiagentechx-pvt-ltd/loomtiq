@@ -27,7 +27,10 @@ function canAllow(kind: DiscrepancyKind): boolean {
   return !unpostedDiscrepancyKinds.some((unposted) => unposted === kind);
 }
 
-/** Whether a discrepancy of this kind may take this decision. */
+/**
+ * Whether a discrepancy of this kind may take this decision. A line does not know whether its goods
+ * receipt has an expected receipt, so `decisionsFor` leaves "Keep open" out when there is none.
+ */
 function kindTakes(kind: DiscrepancyKind, disposition: DiscrepancyDisposition): boolean {
   if (disposition === 'accept') return canAllow(kind);
   return disposition !== keepOpenDisposition || kind === 'short';

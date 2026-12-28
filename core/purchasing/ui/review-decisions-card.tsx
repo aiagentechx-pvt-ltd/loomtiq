@@ -154,7 +154,7 @@ export function ReviewDecisionsCard({ session, draft, packages }: ReviewDecision
         hasDiscrepancy ? (
           <ReviewApplyBar
             disposition={bulk.disposition}
-            // A short row is offered every decision.
+            // A shortage may take every decision that any kind may. Apply skips the rows that may not.
             choices={decisionsFor({ kind: 'short', hasExpectedReceipt })}
             onDisposition={bulk.setDisposition}
             locked={locked}
