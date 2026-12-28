@@ -27,6 +27,9 @@ const baseRow: InboundBoardRow = {
   discrepancyCount: 0,
   isLate: false,
   stage: 'expected',
+  stillExpectedLineCount: 0,
+  stillExpectedPackageCount: 0,
+  stillExpectedSince: null,
   gateStop: null,
 };
 

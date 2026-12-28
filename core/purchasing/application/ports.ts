@@ -10,7 +10,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { ResolvedScope, VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { CommandSession } from '@loomtiq/write';
 import type { z } from 'zod';
-import type { PackageWeightRules, WordedReason } from '../domain';
+import type { PackageWeightRules, RestClosureReasons, WordedReason } from '../domain';
 import type { ReceiptReleases } from '../domain/dock-to-stock';
 
 /** What another module's lookup returns for one id. */
@@ -82,6 +82,9 @@ export interface GateArrival {
   readonly expectedReceiptIds: readonly string[];
 }
 
+/** One of the visits that name an expected receipt. Same fields as the newest visit. */
+export type GateVisit = GateArrival;
+
 /** The host wires each port to the module that owns the data. Purchasing imports no peer module. */
 export interface PurchasingPorts {
   readonly lookupItems: Lookup<NamedRecord>;
@@ -140,6 +143,8 @@ export interface PurchasingPorts {
   readonly packageWeightRules?: () => PackageWeightRules;
   /** The edition's reasons to flag a package while receiving. Absent means "none: a package cannot be flagged". */
   readonly packageIssueReasons?: () => readonly WordedReason[];
+  /** The edition's reasons to close what is still expected. Absent means "none: a rest cannot be closed". */
+  readonly restClosureReasons?: () => RestClosureReasons;
   /**
    * What quality decided on the lots of these goods receipts. A receipt with no inspection request is
    * left out. Absent means "not known": no dock-to-stock time is given, because stock may be on hold.
@@ -148,4 +153,12 @@ export interface PurchasingPorts {
     tx: AppDatabase,
     asked: { branchId: string; goodsReceiptIds: readonly string[] },
   ) => Promise<ReadonlyMap<string, ReceiptReleases>>;
+  /**
+   * Every visit of each expected receipt id, oldest gate-in first. An expected receipt with no visit
+   * is left out. Absent means "use the newest visit only", as `findGateArrivals` reports it.
+   */
+  readonly findGateVisitsOfReceipts?: (
+    tx: AppDatabase,
+    expectedReceiptIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, readonly GateVisit[]>>;
 }

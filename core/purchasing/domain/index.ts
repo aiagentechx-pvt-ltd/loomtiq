@@ -1,8 +1,16 @@
 export { moduleName, postgresSchema } from './name';
 export { acceptedQuantity, type DiscrepancyLine } from './accepted-quantity';
 export { differenceNeedsDiscrepancy } from './line-difference';
+export { foldLineProgress, type LineProgressEvent } from './line-progress';
 export { needsInspectionHold } from './inspection-hold';
-export { checkTolerance, receiptTolerance, type ToleranceCheck } from './receipt-tolerance';
+export {
+  checkReceiptTolerance,
+  checkRestClosureTolerance,
+  checkTolerance,
+  receiptTolerance,
+  type ReceiptToleranceInput,
+  type ToleranceCheck,
+} from './receipt-tolerance';
 export {
   checkPackageWeight,
   type PackageWeightCheck,
@@ -15,5 +23,11 @@ export {
   type PackageWeightRules,
 } from './package-weight-pack';
 export { packageIssueReasonsPackSchema } from './package-issue-pack';
+export {
+  restClosurePackSchema,
+  type RestClosurePack,
+  type RestClosureReasons,
+} from './rest-closure-pack';
 export type { WordedReason } from './pack-reasons';
 export { purchasingPackTopics } from './pack-topics';
+export { visitOfReceipt, type VisitInstant } from './visit-of-receipt';
