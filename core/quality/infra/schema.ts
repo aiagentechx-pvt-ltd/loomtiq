@@ -199,7 +199,7 @@ export const inspection = quality.table(
     methodVersion: integer('method_version').notNull(),
     minimumUnits: integer('minimum_units').notNull(),
     paramsSnapshot: text('params_snapshot').notNull(),
-    /** Canonical text of the sampling plan it was started with; null for a standard with no plan. */
+    /** Canonical text of the sampling plan it was started with; null in a first round with no plan. */
     samplingSnapshot: text('sampling_snapshot'),
     state: text('state').notNull(),
     startedByName: text('started_by_name').notNull(),

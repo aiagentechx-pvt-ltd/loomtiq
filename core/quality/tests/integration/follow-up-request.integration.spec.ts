@@ -184,15 +184,17 @@ describe('the request that follows a decided one', () => {
         },
       ],
     });
-    const withoutLine = requestBody({
-      source: 'manual',
-      sourceDocument: null,
-      stockKeyId: uuidv7(),
-      previousRequestId,
-    });
-    expect((await create(clerk(), withoutLine)).data.state).toBe('ready');
+    const withoutLine = (previous: string | null) =>
+      requestBody({
+        source: 'manual',
+        sourceDocument: null,
+        stockKeyId: uuidv7(),
+        previousRequestId: previous,
+      });
+    const { data: other } = await create(clerk(), withoutLine(null));
+    expect((await create(clerk(), withoutLine(other.requestId))).data.state).toBe('ready');
     const stored = await asUser(database, clerk(), (tx) => tx.select().from(inspectionRequest));
-    expect(stored).toHaveLength(2);
+    expect(stored).toHaveLength(3);
   });
 
   it('#2058 TC12 keeps the receipt open until it is released', async () => {
