@@ -149,6 +149,24 @@ export async function lockDockSlot(
   return slot;
 }
 
+/** The booked slots that name one of these expected receipts, held until the transaction ends. In id order, so two gate-ins never wait for each other. */
+export function lockBookedSlotsOfReceipts(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<SlotRow[]> {
+  const link = gateDockSlotExpectedReceipt;
+  const slotIds = tx
+    .select({ id: link.gateDockSlotId })
+    .from(link)
+    .where(and(inArray(link.expectedReceiptId, [...expectedReceiptIds]), link.open));
+  return tx
+    .select()
+    .from(gateDockSlot)
+    .where(and(inArray(gateDockSlot.id, slotIds), eq(gateDockSlot.status, 'booked')))
+    .orderBy(asc(gateDockSlot.id))
+    .for('update');
+}
+
 /** The booked slots of a door, earliest first. */
 export function findBookedSlotsOfDoor(tx: AppDatabase, dockDoorId: string): Promise<SlotRow[]> {
   return tx

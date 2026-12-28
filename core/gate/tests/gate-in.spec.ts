@@ -11,6 +11,10 @@ vi.mock('../infra/gate-visit-repository', () => ({
   findOnSiteReceiptLinksOfVehicle: vi.fn(() => Promise.resolve([])),
 }));
 
+vi.mock('../infra/dock-slot-repository', () => ({
+  lockBookedSlotsOfReceipts: vi.fn(() => Promise.resolve([])),
+}));
+
 vi.mock('../infra/gate-stop-repository', () => ({
   findOpenStopLinks: vi.fn(() => Promise.resolve([])),
 }));
