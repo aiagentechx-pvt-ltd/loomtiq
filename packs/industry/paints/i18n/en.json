@@ -81,5 +81,8 @@
   "pack.paints.gate.stopReason.seal_broken": "Seal broken",
   "pack.paints.gate.stopReason.not_expected": "Not expected",
   "pack.paints.gate.stopReason.outside_hours": "Outside receiving hours",
-  "pack.paints.gate.stopReason.other": "Other"
+  "pack.paints.gate.stopReason.other": "Other",
+  "pack.paints.restReason.supplier_will_not_deliver": "The supplier will not deliver the rest",
+  "pack.paints.restReason.buyer_cancelled": "The buyer cancelled the rest",
+  "pack.paints.restReason.delivered_elsewhere": "Delivered another way"
 }

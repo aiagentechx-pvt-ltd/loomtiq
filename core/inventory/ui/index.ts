@@ -1,4 +1,4 @@
-export { StockExplorer, type StockExplorerProps, type StockMoveSetup } from './stock-explorer';
+export { StockExplorer, type StockExplorerProps, type StockChangeSetup } from './stock-explorer';
 export type { StockLabelPrintAction, StockLabelPrintJob } from './stock-label-print-job';
 export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
 export type { PlaceFinder } from './use-place-search';

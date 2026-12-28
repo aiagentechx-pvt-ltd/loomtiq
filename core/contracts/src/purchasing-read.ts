@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { gateStopMessages, gateStopReasonCode, gateStopStatuses } from './gate-stop';
+import { gateStopSummarySchema } from './gate-stop';
 import { code, positiveQuantity, reference } from './inventory-commands';
 import {
   inventoryReadLimits,
@@ -33,6 +33,7 @@ export const purchasingReadPaths = {
   openOrderLines: '/v1/purchasing/open-order-lines',
   packageTypes: '/v1/purchasing/package-types',
   packageLabels: '/v1/purchasing/expected-receipts/{expectedReceiptId}/package-labels',
+  restClosureReasons: '/v1/purchasing/rest-closure-reasons',
 } as const;
 
 export const purchasingMessages = {
@@ -44,6 +45,9 @@ export const purchasingMessages = {
   supplierValuesOnly: 'A declared unit takes supplier values only.',
   measuredValuesOnly: 'A received unit takes measured values only.',
   unpostedCannotBeAccepted: 'Damaged or wrong goods are not posted, so they cannot be accepted.',
+  keepOpenOnlyForShort: 'Only a missing quantity can be kept open.',
+  keepOpenNeedsExpectedReceipt:
+    'A quantity can be kept open only when the goods receipt has an expected receipt.',
   datesReversed: 'The "from" date must not be after the "to" date.',
   stageAndStages: 'Give one stage or a list of stages, not both.',
   stagesRepeated: 'A stage appears twice.',
@@ -70,7 +74,14 @@ export const purchaseOrderEventKinds = ['confirmed', 'amended', 'cancelled', 'cl
 export const expectedReceiptStatuses = ['draft', 'submitted', 'voided', 'received'] as const;
 export const submitterKinds = ['buyer', 'supplier'] as const;
 /** The gate and put-away stages join when the gate module and put-away tracking feed them. */
-export const inboundStages = ['expected', 'unloading', 'in_review', 'confirmed'] as const;
+export const inboundStages = [
+  'expected',
+  'unloading',
+  'in_review',
+  /** A goods receipt is confirmed, something is still expected, and no draft is open. */
+  'part_received',
+  'confirmed',
+] as const;
 /** Windows are relative to the branch's business date, which the server resolves. */
 export const inboundArrivalWindows = ['overdue', 'today', 'next_7_days'] as const;
 
@@ -245,22 +256,6 @@ export const inboundBoardQuerySchema = z
     { message: purchasingMessages.windowAndDates, path: ['arrivalWindow'] },
   );
 
-/** The newest stop of an expected receipt at the gate, until a newer visit exists. */
-export const gateStopSummarySchema = z
-  .object({
-    gateStopId: id,
-    status: z.enum(gateStopStatuses),
-    reasonCode: gateStopReasonCode,
-    /** The pack's words. Null when the host has none for the code. */
-    reasonLabel: z.string().nullable(),
-    stoppedAt: z.iso.datetime(),
-    decidedAt: z.iso.datetime().nullable(),
-  })
-  .refine((stop) => (stop.status === 'held') === (stop.decidedAt === null), {
-    message: gateStopMessages.heldHasNoDecision,
-    path: ['decidedAt'],
-  });
-
 /** Rows come from expected receipts. A goods receipt made with no expected receipt has a null expectedReceiptId. */
 export const inboundBoardRowSchema = z
   .object({
@@ -291,6 +286,11 @@ export const inboundBoardRowSchema = z
     /** Decided by the server from the branch business date; a screen never computes it. */
     isLate: z.boolean(),
     stage: z.enum(inboundStages),
+    /** Lines and declared packages still expected after a part was confirmed. 0 before any part. */
+    stillExpectedLineCount: count.default(0),
+    stillExpectedPackageCount: count.default(0),
+    /** A business date: when the first part that left something open was confirmed. Null when nothing was kept open. */
+    stillExpectedSince: date.nullable().default(null),
     /** Null when no vehicle was stopped, or a newer visit exists. The stage does not change with a stop. */
     gateStop: gateStopSummarySchema.nullable().default(null),
   })
@@ -407,6 +407,12 @@ export type OpenOrderLine = z.infer<typeof openOrderLineSchema>;
 export type OpenOrderLinePage = z.infer<typeof openOrderLinePageSchema>;
 export type OpenOrderSuppliers = z.infer<typeof openOrderSuppliersSchema>;
 
+/** What is left of a line after the parts that arrived. */
+export const lineProgressSchema = z.object({
+  declared: quantitySchema,
+  stillExpected: quantitySchema,
+});
+
 export const expectedReceiptLineSchema = z.object({
   lineId: id,
   purchaseOrder: z.object({ id, number: z.string().nullable() }),
@@ -418,6 +424,8 @@ export const expectedReceiptLineSchema = z.object({
   /** The item's stock is kept by lot, so its receipt needs a lot and may carry the lot's dates. False when the server does not say, so the screen asks for no dates. */
   trackedByLot: z.boolean().default(false),
   units: z.array(z.object({ unitId: id, ...declaredUnitShape })),
+  /** Null when the server does not say. */
+  progress: lineProgressSchema.nullable().default(null),
 });
 
 export const expectedReceiptDetailSchema = z.object({
@@ -465,10 +473,12 @@ export type PurchaseOrderLine = z.infer<typeof purchaseOrderLineSchema>;
 export type PurchaseOrderDetail = z.infer<typeof purchaseOrderDetailSchema>;
 export type InboundStage = (typeof inboundStages)[number];
 export type InboundBoardQuery = z.infer<typeof inboundBoardQuerySchema>;
-export type GateStopSummary = z.infer<typeof gateStopSummarySchema>;
 export type InboundBoardRow = z.infer<typeof inboundBoardRowSchema>;
 export type InboundBoardPage = z.infer<typeof inboundBoardPageSchema>;
 export type InboundSummary = z.infer<typeof inboundSummarySchema>;
+export type LineProgress = z.infer<typeof lineProgressSchema>;
 export type ExpectedReceiptDetail = z.infer<typeof expectedReceiptDetailSchema>;
 export type PackageLabel = z.infer<typeof packageLabelSchema>;
 export type PackageLabels = z.infer<typeof packageLabelsSchema>;
+
+export { gateStopSummarySchema, type GateStopSummary } from './gate-stop';

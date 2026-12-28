@@ -20,6 +20,7 @@ import { recordPackageWeightCommand } from '../application/package-weighing';
 import { readGatePassByCode, readGatePassSheet } from '../application/read-gate-pass';
 import { readPackageIssueReasons } from '../application/read-package-issue-reasons';
 import { readPackageWeightReasons } from '../application/read-package-weight-reasons';
+import { readRestClosureReasons } from '../application/read-rest-closure-reasons';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readReceivedPackages } from '../application/read-received-packages';
 import { recordReceivedUnitCommand } from '../application/received-unit-record';
@@ -132,6 +133,12 @@ export class ReceivingDepthController {
   @RequirePermission(permissionKey(goodsReceiptView))
   packageIssueReasons() {
     return { ['data']: readPackageIssueReasons(this.deps.ports) };
+  }
+
+  @Get('rest-closure-reasons')
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  restClosureReasons() {
+    return { ['data']: readRestClosureReasons(this.deps.ports) };
   }
 
   private async run<TInput, TResult>(

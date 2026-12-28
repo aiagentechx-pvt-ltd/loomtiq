@@ -70,6 +70,7 @@ function detailLineOf(line: SaveLine): ExpectedReceiptDetail['lines'][number] {
     variant: null,
     trackedByLot: false,
     units: line.units.map((unit) => ({ unitId: crypto.randomUUID(), ...unit })),
+    progress: null,
   };
 }
 
