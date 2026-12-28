@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { InspectionRun } from '@loomtiq/contracts';
+import type { InspectionRun, InspectionUnitView } from '@loomtiq/contracts';
+import { unitsToInspect } from '@loomtiq/quality/ui';
 import { SectionCard, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import {
@@ -29,23 +30,12 @@ interface ScoredUnit {
   grade: string | null;
 }
 
-/** The units whose figure the server has made: a unit still missing a reading has none. */
-function scoredUnits(run: InspectionRun): ScoredUnit[] {
-  return run.units.flatMap((unit) => {
-    const figure = measureOf(unit.score, measureCodes.figure);
-    if (unit.score === null || figure === undefined || unit.missingCharacteristics.length > 0) {
-      return [];
-    }
-    return [
-      {
-        inspectionUnitId: unit.inspectionUnitId,
-        label: unit.label,
-        figure,
-        look: verdictLook[unit.score.verdict],
-        grade: unit.score.grade,
-      },
-    ];
-  });
+/** A unit whose figure the server has made; null for one that still misses a reading. */
+function scoredUnit(unit: InspectionUnitView): ScoredUnit | null {
+  const { inspectionUnitId, label, score, missingCharacteristics } = unit;
+  const figure = measureOf(score, measureCodes.figure);
+  if (score === null || figure === undefined || missingCharacteristics.length > 0) return null;
+  return { inspectionUnitId, label, figure, look: verdictLook[score.verdict], grade: score.grade };
 }
 
 /** The lot figure with its limit and the lot's verdict, once the server has made it; until then, when it will show. */
@@ -77,8 +67,8 @@ function LotAverage({ run }: { run: InspectionRun }) {
 /** The units scored so far, how many are still to go, and the lot figure once the server has made it. */
 export function LotSoFarCard({ run, layout }: { run: InspectionRun; layout?: 'tablet' }) {
   const t = useMessages();
-  const scored = scoredUnits(run);
-  const toGo = run.units.length - scored.length;
+  const scored = run.units.flatMap((unit) => scoredUnit(unit) ?? []);
+  const toGo = unitsToInspect(run).filter((unit) => scoredUnit(unit) === null).length;
   return (
     <SectionCard title={t('inspection.capture.lot.title')}>
       {scored.map(({ inspectionUnitId, label, figure, look, grade }) => (
