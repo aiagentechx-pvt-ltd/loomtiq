@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   closeRestErrors,
-  inventoryCommandLimits,
   purchasingCommandErrors,
   type CloseExpectedReceiptRestInput,
   type CloseExpectedReceiptRestResult,
@@ -14,6 +13,7 @@ import { WriteErrorCode, type WriteFailureBody } from '@loomtiq/write/envelope';
 import { closeRestBody, startRestClosing, type RestChoice } from './close-rest-logic';
 import { refusalText } from './purchasing-error-messages';
 import type { PurchasingRestApi } from './purchasing-read-api';
+import { isNoteTooLong } from './receipt-note';
 
 /** What is filled in so far for one line of the rest. */
 export interface RestLineEntry {
@@ -31,27 +31,23 @@ interface ClosingProblem {
 }
 
 /** Refusals that say more here than in the catalogue, which every purchasing command shares. */
-const closingWords = new Map<string, MessageKey>([
+const closingRefusalKeys = new Map<string, MessageKey>([
   [purchasingCommandErrors.approvalRequired.code, 'purchasing.closeRest.needsSecondPerson'],
   [purchasingCommandErrors.samePersonApproval.code, 'purchasing.closeRest.samePerson'],
 ]);
 
-const changedCodes: readonly string[] = [
+const restChangedCodes: readonly string[] = [
   closeRestErrors.restDoesNotMatch.code,
   purchasingCommandErrors.nothingStillExpected.code,
   WriteErrorCode.conflict,
 ];
 
 function problemOf(failure: WriteFailureBody, t: ReturnType<typeof useMessages>): ClosingProblem {
-  if (changedCodes.includes(failure.code)) {
+  if (restChangedCodes.includes(failure.code)) {
     return { words: t('purchasing.closeRest.changed'), canReload: true };
   }
-  const key = closingWords.get(failure.code);
+  const key = closingRefusalKeys.get(failure.code);
   return { words: key ? t(key) : refusalText(failure, t), canReload: false };
-}
-
-export function isNoteTooLong(note: string): boolean {
-  return note.trim().length > inventoryCommandLimits.noteLength;
 }
 
 function choiceOf({ decision, reasonCode, note }: RestLineEntry): RestChoice | null {
