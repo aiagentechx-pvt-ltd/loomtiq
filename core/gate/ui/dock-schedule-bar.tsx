@@ -44,7 +44,9 @@ export interface BarContext {
   /** When the schedule was read. */
   readAt: Date;
   unloadingReceiptIds: readonly string[];
-  onOpenSlot: (slot: DockSlot) => void;
+  /** The doors of the schedule come along, as a slot may be moved to another one. */
+  onOpenSlot: (slot: DockSlot, doors: readonly DoorNames[]) => void;
+  doors: readonly DoorNames[];
 }
 
 export function doorName({ code, name }: DoorNames): string {
@@ -131,7 +133,7 @@ export function ScheduleBar({ door, bar, context }: ScheduleBarProps) {
     <button
       type="button"
       style={{ ...style, cursor: 'pointer' }}
-      onClick={() => context.onOpenSlot(bar.slot)}
+      onClick={() => context.onOpenSlot(bar.slot, context.doors)}
     >
       {doorWords} <SlotWords bar={bar} />
     </button>

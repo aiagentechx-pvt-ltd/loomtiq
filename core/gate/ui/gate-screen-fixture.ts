@@ -14,12 +14,17 @@ class NoResizeObserver {
   disconnect() {}
 }
 
+/** Lets the kit's selects open in jsdom. */
+export function stubResizeObserver() {
+  vi.stubGlobal('ResizeObserver', NoResizeObserver);
+}
+
 /** The gate screen of a person who may hold, turn away and see the held vehicles. */
 export function renderGateStops(
   props: Partial<GateScreenProps> & Pick<GateScreenProps, 'api'>,
   colorScheme: 'light' | 'dark' = 'light',
 ): HTMLElement {
-  vi.stubGlobal('ResizeObserver', NoResizeObserver);
+  stubResizeObserver();
   const view = render(
     createElement(UiKitProvider, {
       timeZone: 'UTC',

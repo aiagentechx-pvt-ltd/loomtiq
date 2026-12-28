@@ -60,7 +60,7 @@ function DoorTrack({ door, bars, firstHour, context }: DoorTrackProps) {
 
 interface DockScheduleRowProps extends DoorTrackProps {
   /** Without it no slot can be booked. */
-  onBook?: (door: DoorNames) => void;
+  onBook?: () => void;
 }
 
 /** A door with its bars over the hours. A bar outside the hours is not here; the card lists it. */
@@ -75,7 +75,7 @@ export function DockScheduleRow({ door, bars, firstHour, context, onBook }: Dock
             <Button
               kind="link"
               aria-label={t('gate.schedule.bookOn', { door: doorName(door) })}
-              onClick={() => onBook(door)}
+              onClick={onBook}
             >
               {t('gate.schedule.book')}
             </Button>

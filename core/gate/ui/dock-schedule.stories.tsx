@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { newCommandId } from '@loomtiq/ui/form';
-import { DockSchedule } from './dock-schedule';
-import { gateSampleIds, gateSampleScheduleDate, heldReceiptChoice } from './gate-sample';
+import { userEvent, within } from 'storybook/test';
+import { DockScheduleCard } from './dock-schedule-card';
+import {
+  gateSampleIds,
+  gateSampleScheduleDate,
+  heldReceiptChoice,
+  slotReceiptChoices,
+} from './gate-sample';
 import { MemoryGateApi } from './memory-gate-api';
 
 /** The sample schedule at 10:00, with one more booking on door 1. */
@@ -24,19 +30,20 @@ async function scheduleApi() {
 
 const meta = {
   title: 'Purchasing/Dock schedule',
-  component: DockSchedule,
+  component: DockScheduleCard,
   parameters: { uiKit: { timeZone: 'UTC' } },
   loaders: [scheduleApi],
-  render: (args, { loaded }) => <DockSchedule {...args} api={loaded.api} />,
+  render: (args, { loaded }) => <DockScheduleCard {...args} api={loaded.api} />,
   args: {
     api: new MemoryGateApi(),
     slotDate: gateSampleScheduleDate,
     canBook: true,
-    onBook: () => undefined,
-    onOpenSlot: () => undefined,
+    canEdit: true,
+    canCancel: true,
+    receiptChoices: [heldReceiptChoice, ...slotReceiptChoices],
     unloadingReceiptIds: [gateSampleIds.expectedReceipt],
   },
-} satisfies Meta<typeof DockSchedule>;
+} satisfies Meta<typeof DockScheduleCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -44,7 +51,16 @@ type Story = StoryObj<typeof meta>;
 export const Schedule: Story = {};
 
 /** A person who may only look: no Book on a door. */
-export const ReadOnly: Story = { args: { canBook: false } };
+export const ReadOnly: Story = { args: { canBook: false, canEdit: false, canCancel: false } };
 
 /** The page starts later, so a slot of the morning is listed after the grid. */
 export const OutsideHours: Story = { args: { firstHour: 12 } };
+
+/** The drawer of a booked slot, with Change and Cancel slot. */
+export const OpenSlot: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', { name: /^DOCK-2 Dock 2: Booked/ }),
+    );
+  },
+};
