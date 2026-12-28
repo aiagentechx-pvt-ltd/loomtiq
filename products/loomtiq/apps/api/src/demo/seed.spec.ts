@@ -144,7 +144,9 @@ describe('HOST-2 demo seed contracts and grants', () => {
   it('HOST-2 TC3: a grant set missing one needed key is refused by name and writes nothing', async () => {
     const almost = new Set<string>(NEEDED_SEED_KEYS);
     almost.delete('purchasing.expected-receipt.edit');
-    expect(() => assertNeededGrants(almost)).toThrow(/purchasing\.expected-receipt\.edit/);
+    expect(() => assertNeededGrants(almost, NEEDED_SEED_KEYS)).toThrow(
+      /purchasing\.expected-receipt\.edit/,
+    );
     await expect(
       seedDemo({
         db: unusedDatabase,
@@ -153,7 +155,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
         granted: almost,
       }),
     ).rejects.toThrow(/purchasing\.expected-receipt\.edit/);
-    expect(() => assertNeededGrants(new Set(NEEDED_SEED_KEYS))).not.toThrow();
+    expect(() => assertNeededGrants(new Set(NEEDED_SEED_KEYS), NEEDED_SEED_KEYS)).not.toThrow();
   });
 
   it('DEMO-T02 TC7: a seeding user without the key that saves roles is stopped, naming it', async () => {
@@ -719,14 +721,24 @@ describe('#1446 the demo seed runs for its own industry only', () => {
   });
 
   it('#1446 TC3 the command refuses another industry without asking for a confirmation', async () => {
+    // No pack folder of a third industry exists, so the setting alone cannot name one.
+    vi.doMock('../modules/edition', async (original) => ({
+      ...(await original<typeof import('../modules/edition')>()),
+      startingEdition: () => ({ edition: otherEdition }),
+    }));
+    vi.resetModules();
+    const command = await import('./seed-cli');
+    vi.doUnmock('../modules/edition');
     const ask = vi.fn(() => Promise.resolve('yes'));
     const terminal = { isTTY: true, log: () => undefined, ask };
-    const env = { EDITION: 'paints', DATABASE_URL: 'postgresql://unused@127.0.0.1:1/unused' };
-    await expect(runSeedCli([], env, terminal)).rejects.toThrow(/demo seed is for apparel.*paints/);
+    const env = { DATABASE_URL: 'postgresql://unused@127.0.0.1:1/unused' };
+    await expect(command.runSeedCli([], env, terminal)).rejects.toThrow(
+      /no demo seed for industry_a, only for apparel and paints/,
+    );
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, 'apparel'])(
+  it.each([undefined, 'apparel', 'paints'])(
     '#1446 TC1 the command goes on to its confirmation when EDITION is %j',
     async (setting) => {
       const ask = vi.fn(() => Promise.resolve('no'));

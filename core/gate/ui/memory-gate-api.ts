@@ -192,6 +192,7 @@ export class MemoryGateApi implements GateApi {
             decidedAt: gateInAt,
           })
         : null,
+      dockDoor: null,
     };
     const result: GateVisitResult = {
       commandId: input.commandId,

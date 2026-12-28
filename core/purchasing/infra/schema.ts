@@ -13,7 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
-  discrepancyDispositions,
+  discrepancyDecisions,
   discrepancyKinds,
   expectedReceiptStatuses,
   goodsReceiptStatuses,
@@ -326,7 +326,7 @@ export const goodsReceiptDiscrepancy = purchasing.table(
     ),
     check(
       'goods_receipt_discrepancy_disposition_chk',
-      checkInList(sql`${table.disposition}`, discrepancyDispositions),
+      checkInList(sql`${table.disposition}`, discrepancyDecisions),
     ),
   ],
 );
