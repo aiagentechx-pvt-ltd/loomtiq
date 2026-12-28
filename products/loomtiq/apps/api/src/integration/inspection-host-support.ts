@@ -7,6 +7,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { orgScopeResolver } from '@loomtiq/org';
 import { seedDemo } from '../demo/seed';
 import { demoRoles } from '../demo/seed-data';
+import type { FileStorage } from '../files/storage';
 import type { Edition } from '../modules/edition';
 import { registeredPermissions } from '../permissions';
 import { hostUsers, receiptLinesFor, startHostApiOn } from './host-support';
@@ -181,6 +182,7 @@ export function useInspectionHost(
     poolMax?: number;
     integrationFileRoot?: string;
     edition?: Edition;
+    fileStorage?: FileStorage;
   } = {},
 ) {
   let app: INestApplication;

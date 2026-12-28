@@ -4,6 +4,7 @@
  */
 
 import { supplierRoleKeys } from '@loomtiq/purchasing';
+import { demoQualityLead } from './seed-quality-data';
 
 export const demoOrganisation = {
   code: 'LOOM-DEMO',
@@ -342,7 +343,7 @@ const clerkPermissionKeys = [
   'quality.request.save',
 ];
 
-/** The five working roles of the receiving flow: only the keys each step needs. */
+/** The working roles of the demo: only the keys each step needs. */
 export const demoRoles = [
   { code: 'receiving-clerk', name: 'Receiving clerk', permissionKeys: clerkPermissionKeys },
   {
@@ -359,6 +360,7 @@ export const demoRoles = [
       'inventory.status-change.save',
     ],
   },
+  demoQualityLead,
   {
     code: 'storekeeper',
     name: 'Storekeeper',
