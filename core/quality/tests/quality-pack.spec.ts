@@ -3,6 +3,7 @@ import {
   createScoringRegistry,
   defectsPackSchema,
   qualityPackTopics,
+  samplingTablesPackSchema,
   standardsPackSchema,
 } from '../domain';
 
@@ -168,9 +169,10 @@ describe('quality pack topics', () => {
     expect(() => createScoringRegistry().get(standard.scoringMethodKey)).toThrow(/method_a/);
   });
 
-  it('#943 TC5 lists both topics by their file names and accepts sound content', () => {
+  it('#943 TC5 lists its topics by their file names and accepts sound content', () => {
     expect(qualityPackTopics.standards).toBe(standardsPackSchema);
     expect(qualityPackTopics.defects).toBe(defectsPackSchema);
+    expect(qualityPackTopics['sampling-tables']).toBe(samplingTablesPackSchema);
     expect(checkQualityPack(validStandards, validDefects)).toEqual([]);
   });
 

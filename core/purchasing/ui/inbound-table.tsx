@@ -8,9 +8,9 @@ import {
   ReceiptCell,
   SlotColumnHeader,
   SlotReasons,
+  StageCell,
 } from './inbound-cells';
 import { InboundRowAction, type InboundRowHandlers } from './inbound-row-action';
-import { StageChip } from './stage-chip';
 
 export type InboundTableProps = InboundRowHandlers & {
   rows: readonly InboundBoardRow[];
@@ -71,7 +71,7 @@ function InboundRow({ row, handlers }: { row: InboundBoardRow; handlers: Inbound
         <ArrivalCell row={row} />
       </td>
       <td>
-        <StageChip stage={row.stage} discrepancyCount={row.discrepancyCount} />
+        <StageCell row={row} />
       </td>
       <td>{textOrDash(null)}</td>
       <td>{textOrDash(null)}</td>
