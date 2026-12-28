@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gateStopReasonCode } from './gate-stop';
 import { moneySchema } from './money';
 import { count, id } from './purchasing-refs';
 
@@ -28,6 +29,17 @@ export const waitingChargeSchema = z.object({
   amount: moneySchema,
 });
 
+/** The stop the visit was let in from. Time held is never charged. */
+export const heldStopSchema = z.object({
+  gateStopId: id,
+  reasonCode: gateStopReasonCode,
+  /** The pack's words. Null when the host has none for the code. */
+  reasonLabel: z.string().nullable(),
+  stoppedAt: z.iso.datetime(),
+  /** Whole seconds from the stop to the gate-in. */
+  heldSeconds: count,
+});
+
 /** The waiting so far of one visit, as of `asOf`. */
 export const waitingStatusSchema = z.object({
   expectedReceiptId: id,
@@ -42,6 +54,8 @@ export const waitingStatusSchema = z.object({
   chargeableMinutes: count,
   /** Null without terms. */
   amount: moneySchema.nullable(),
+  /** Null for a vehicle that was let in at once. */
+  heldStop: heldStopSchema.nullable().default(null),
 });
 
 /** `id1,id2` in a query string, or an array. */
@@ -72,6 +86,7 @@ export const waitingStatusPageSchema = z.object({ rows: z.array(waitingStatusSch
 
 export type WaitingTerms = z.infer<typeof waitingTermsSchema>;
 export type WaitingCharge = z.infer<typeof waitingChargeSchema>;
+export type HeldStop = z.infer<typeof heldStopSchema>;
 export type WaitingStatus = z.infer<typeof waitingStatusSchema>;
 export type WaitingStatusQuery = z.infer<typeof waitingStatusQuerySchema>;
 export type WaitingStatusPage = z.infer<typeof waitingStatusPageSchema>;

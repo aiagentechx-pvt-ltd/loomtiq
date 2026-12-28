@@ -1,5 +1,6 @@
 import type {
   CreateInspectionRequestInput,
+  GateStopStatus,
   InspectionRequestResult,
   packageTypesSchema,
   ReceiveCommand,
@@ -10,7 +11,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { ResolvedScope, VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { CommandSession } from '@loomtiq/write';
 import type { z } from 'zod';
-import type { PackageWeightRules, WordedReason } from '../domain';
+import type { PackageWeightRules, RestClosureReasons, WordedReason } from '../domain';
 import type { ReceiptReleases } from '../domain/dock-to-stock';
 
 /** What another module's lookup returns for one id. */
@@ -72,6 +73,13 @@ export interface PackageAttributeProblem {
   readonly problem: 'missing' | 'invalid';
 }
 
+/** The stop at the gate that a visit was let in from, as the gate module reports it. */
+export interface LetInStop {
+  readonly gateStopId: string;
+  readonly reasonCode: string;
+  readonly stoppedAt: Date;
+}
+
 /** The newest gate visit that names an expected receipt, as the gate module reports it. */
 export interface GateArrival {
   readonly gateVisitId: string;
@@ -80,7 +88,22 @@ export interface GateArrival {
   readonly gateOutAt: Date | null;
   /** Every expected receipt of the visit, the asked one included. */
   readonly expectedReceiptIds: readonly string[];
+  /** The stop the vehicle was let in from. Null or absent when it was let in at once. */
+  readonly letInFromStop?: LetInStop | null;
 }
+
+/** The newest stop at the gate that names an expected receipt, as the gate module reports it. */
+export interface NewestGateStop {
+  readonly gateStopId: string;
+  readonly status: GateStopStatus;
+  readonly reasonCode: string;
+  readonly stoppedAt: Date;
+  /** Null while the vehicle is held. */
+  readonly decidedAt: Date | null;
+}
+
+/** One of the visits that name an expected receipt. Same fields as the newest visit. */
+export type GateVisit = GateArrival;
 
 /** The host wires each port to the module that owns the data. Purchasing imports no peer module. */
 export interface PurchasingPorts {
@@ -116,6 +139,16 @@ export interface PurchasingPorts {
     expectedReceiptIds: readonly string[],
   ) => Promise<ReadonlyMap<string, GateArrival>>;
   /**
+   * The newest stop at the gate of each expected receipt id, while no newer visit exists. One with
+   * no such stop is left out. Absent means "not known": the board shows no stop.
+   */
+  readonly findNewestGateStops?: (
+    tx: AppDatabase,
+    expectedReceiptIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, NewestGateStop>>;
+  /** The edition's words for each stop reason code. Absent means "no words": the code stands alone. */
+  readonly gateStopReasonLabels?: ReadonlyMap<string, string>;
+  /**
    * For each item id asked, whether it is tracked by lot. Inventory refuses a tracked item
    * without a lot and any other item with one, so it is required: a host cannot leave it out unnoticed.
    */
@@ -140,6 +173,8 @@ export interface PurchasingPorts {
   readonly packageWeightRules?: () => PackageWeightRules;
   /** The edition's reasons to flag a package while receiving. Absent means "none: a package cannot be flagged". */
   readonly packageIssueReasons?: () => readonly WordedReason[];
+  /** The edition's reasons to close what is still expected. Absent means "none: a rest cannot be closed". */
+  readonly restClosureReasons?: () => RestClosureReasons;
   /**
    * What quality decided on the lots of these goods receipts. A receipt with no inspection request is
    * left out. Absent means "not known": no dock-to-stock time is given, because stock may be on hold.
@@ -148,4 +183,12 @@ export interface PurchasingPorts {
     tx: AppDatabase,
     asked: { branchId: string; goodsReceiptIds: readonly string[] },
   ) => Promise<ReadonlyMap<string, ReceiptReleases>>;
+  /**
+   * Every visit of each expected receipt id, oldest gate-in first. An expected receipt with no visit
+   * is left out. Absent means "use the newest visit only", as `findGateArrivals` reports it.
+   */
+  readonly findGateVisitsOfReceipts?: (
+    tx: AppDatabase,
+    expectedReceiptIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, readonly GateVisit[]>>;
 }
