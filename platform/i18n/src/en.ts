@@ -3748,8 +3748,6 @@ export const en = {
   'quality.disposition.figure.lotFigure.pending': 'Shown when the inspection is finished',
   'quality.disposition.results.open': 'Open',
   'quality.disposition.results.moreInspected': '+ {count} more inspected',
-  'quality.disposition.sample.round': 'Round {round}: {count} further units asked for',
-  'quality.disposition.sample.round.one': 'Round {round}: 1 further unit asked for',
   'quality.disposition.sample.notInspected': '{count} units not inspected',
   'quality.disposition.sample.notInspected.one': '1 unit not inspected',
   'quality.disposition.results.column.unit': 'Unit',
