@@ -1,51 +1,42 @@
 import { useId, useState } from 'react';
 import type { InspectionRun, InspectionStandard, InspectionUnitView } from '@loomtiq/contracts';
-import { Button, InlineAlert, MainAside, SectionCard, Stack, StatusChip } from '@loomtiq/ui/form';
+import { Button, InlineAlert, MainAside, SectionCard, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { CharacteristicResultCard } from './characteristic-result-card';
 import { CharacteristicRow, type ReadingDraft } from './characteristic-row';
 import { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 import type { QualityInspectionApi } from './quality-inspection-api';
+import { SampleUnits, type SampleUnitsProps } from './sample-units';
+import { UnitStateChip } from './unit-state-chip';
 import {
   useCharacteristicCommands,
   type CharacteristicCommands,
 } from './use-characteristic-commands';
 
-interface UnitPickerProps {
-  run: InspectionRun;
-  selectedId: string;
-  /** A command is running: its answer belongs to the unit on screen. */
-  isLocked: boolean;
-  onSelect: (inspectionUnitId: string) => void;
-}
+type UnitPickerProps = Omit<SampleUnitsProps, 'children'>;
 
-/** One button for each unit of the run, with its state. */
-function UnitPicker({ run, selectedId, isLocked, onSelect }: UnitPickerProps) {
+/** One button for each unit of the run with its state; the sample first when the run has one. */
+function UnitPicker(picker: UnitPickerProps) {
   const t = useMessages();
+  const { run, selectedId, isLocked, onSelect } = picker;
   const unitLabel = run.standard.unitLabel.toLowerCase();
   return (
     <SectionCard title={t('inspection.capture.picker.title', { unitLabel })}>
-      {run.units.map(({ inspectionUnitId, label, state }) => (
-        <div key={inspectionUnitId} className="lq-page-actions">
-          <Button
-            kind={inspectionUnitId === selectedId ? 'tonal' : undefined}
-            aria-current={inspectionUnitId === selectedId}
-            disabled={isLocked}
-            onClick={() => onSelect(inspectionUnitId)}
-          >
-            {label}
-          </Button>
-          {state === 'finished' ? (
-            <StatusChip tone="success" shape="circle">
-              {t('inspection.capture.state.finished')}
-            </StatusChip>
-          ) : (
-            <StatusChip tone="neutral" shape="dashed">
-              {t('inspection.capture.state.open')}
-            </StatusChip>
-          )}
-        </div>
-      ))}
+      <SampleUnits {...picker}>
+        {run.units.map(({ inspectionUnitId, label, state }) => (
+          <div key={inspectionUnitId} className="lq-page-actions">
+            <Button
+              kind={inspectionUnitId === selectedId ? 'tonal' : undefined}
+              aria-current={inspectionUnitId === selectedId}
+              disabled={isLocked}
+              onClick={() => onSelect(inspectionUnitId)}
+            >
+              {label}
+            </Button>
+            <UnitStateChip state={state} />
+          </div>
+        ))}
+      </SampleUnits>
     </SectionCard>
   );
 }
@@ -55,6 +46,8 @@ export interface CaptureWorkProps {
   run: InspectionRun;
   standard: InspectionStandard;
   canCapture: boolean;
+  /** Null when the user may not take a unit out of the sample. */
+  takeOut: SampleUnitsProps['takeOut'];
   refresh: () => Promise<void>;
   /** Runs once the server has finished the lot. */
   onFinished: () => void;
@@ -204,15 +197,14 @@ function UnitReadings({ run, unit, rows, canEdit, commands, onDraft }: UnitReadi
 
 /** The picked unit: a row for each characteristic, and beside them its result and Finish. */
 export function CharacteristicUnitWork({
-  api,
-  run,
   standard,
   canCapture,
-  refresh,
-  onFinished,
+  takeOut,
   unit,
   onSelect,
+  ...lot
 }: CharacteristicUnitWorkProps) {
+  const { api, run, refresh } = lot;
   const commands = useCharacteristicCommands(api, refresh);
   const { rowsOf, unsaved, changeDraft } = useUnitRows(run, standard);
   const [finishProblem, setFinishProblem] = useState<string | null>(null);
@@ -231,6 +223,7 @@ export function CharacteristicUnitWork({
             run={run}
             selectedId={unit.inspectionUnitId}
             isLocked={commands.isBusy}
+            takeOut={takeOut}
             onSelect={(nextUnitId) => {
               setFinishProblem(null);
               onSelect(nextUnitId);
@@ -259,7 +252,7 @@ export function CharacteristicUnitWork({
           problem={finishProblem}
           canSend={canCapture && !commands.isBusy}
           onFinish={() => void finish()}
-          lot={{ api, run, refresh, onFinished }}
+          lot={lot}
         />
       }
     />
