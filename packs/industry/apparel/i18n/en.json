@@ -83,5 +83,8 @@
   "pack.apparel.gate.stopReason.seal_broken": "Seal broken",
   "pack.apparel.gate.stopReason.not_expected": "Not expected",
   "pack.apparel.gate.stopReason.outside_hours": "Outside receiving hours",
-  "pack.apparel.gate.stopReason.other": "Other"
+  "pack.apparel.gate.stopReason.other": "Other",
+  "pack.apparel.restReason.supplier_will_not_deliver": "The supplier will not deliver the rest",
+  "pack.apparel.restReason.buyer_cancelled": "The buyer cancelled the rest",
+  "pack.apparel.restReason.delivered_elsewhere": "Delivered another way"
 }
