@@ -2918,6 +2918,26 @@ export const en = {
   'purchasing.row.action.view': 'View',
   'purchasing.row.action.receiveRest': 'Receive the rest',
   'purchasing.row.action.closeRest': 'Close the rest',
+  'purchasing.closeRest.title': 'Close the rest of {number}',
+  'purchasing.closeRest.intro':
+    'The quantities below will no longer be expected. Say for each line how it is settled, and why.',
+  'purchasing.closeRest.line': '{position}. {code} {name}',
+  'purchasing.closeRest.quantities':
+    'Still expected: {stillExpected} of {declared} declared, {order}',
+  'purchasing.closeRest.decision': 'Decision',
+  'purchasing.closeRest.reason': 'Reason',
+  'purchasing.closeRest.note': 'Note',
+  'purchasing.closeRest.chooseDecision': 'Choose a decision',
+  'purchasing.closeRest.chooseReason': 'Choose a reason',
+  'purchasing.closeRest.loadFailed': 'This expected receipt could not be loaded',
+  'purchasing.closeRest.noReasons':
+    'No reason to close a rest is set up, so it cannot be closed here.',
+  'purchasing.closeRest.needsSecondPerson':
+    'The shortage is beyond the tolerance. A second person with the approval right must close the rest.',
+  'purchasing.closeRest.samePerson':
+    'A person who saved or confirmed a part of this delivery cannot close its rest. Someone else with the approval right must close it.',
+  'purchasing.closeRest.changed': 'What is still expected has changed since this was opened.',
+  'purchasing.closeRest.reload': 'Reload',
   'purchasing.inbound.stillExpected': 'Still expected: {packages} in {lines}, since {since}',
   'purchasing.inbound.stillExpected.linesOnly': 'Still expected: {lines}, since {since}',
   'purchasing.inbound.stillExpected.packages.one': '1 package',

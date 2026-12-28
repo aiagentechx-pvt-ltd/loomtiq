@@ -50,7 +50,10 @@ function varianceText(variance: Quantity): string {
   return `${sign}${quantityText({ value: magnitude, unit: variance.unit })}`;
 }
 
-export function decisionOptions(choices: readonly DiscrepancyDisposition[], t: Translate) {
+export function decisionOptions<Decision extends DiscrepancyDisposition>(
+  choices: readonly Decision[],
+  t: Translate,
+) {
   return choices.map((value) => ({ value, label: decisionText(value, t) }));
 }
 
