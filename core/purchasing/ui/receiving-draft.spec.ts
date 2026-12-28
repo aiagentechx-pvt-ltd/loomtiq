@@ -173,8 +173,8 @@ describe('a draft for the next part', () => {
         purchaseOrderLineId: receivingSampleIds.purchaseOrderLine,
         toLocationId: receivingSampleIds.location,
         countedQuantity: { value: '3', unit: 'PCS' },
-        lot: null,
-        units: expect.any(Array),
+        lot: { code: 'LOT-SUP-1', attributes: [], manufactureDate: null, expiryDate: null },
+        units: [],
         discrepancies: [],
       },
     ]);
