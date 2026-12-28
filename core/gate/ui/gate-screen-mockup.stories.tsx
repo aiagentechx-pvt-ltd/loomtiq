@@ -1,7 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
+import { recordGateInSchema } from '@loomtiq/contracts';
 import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
-import { createGatePassSheet, createGateSample, gateSamplePassCode } from './gate-sample';
+import {
+  createGatePassSheet,
+  createGateSample,
+  gateSampleIds,
+  gateSamplePassCode,
+  gateSampleStopReasons,
+  heldReceiptChoice,
+} from './gate-sample';
 import { GateScreen } from './gate-screen';
 import { MemoryGateApi } from './memory-gate-api';
 
@@ -167,6 +175,87 @@ export const FullScreenGateOut: Story = {
     await DetailsAndVariance.play?.(context);
     await userEvent.click(
       await within(context.canvasElement).findByRole('button', { name: WEIGHED_VEHICLE }),
+    );
+  },
+};
+
+const heldArgs = () => ({
+  api: new MemoryGateApi({
+    withSampleVisit: true,
+    withSampleStop: true,
+    now: () => new Date('2026-12-01T08:00:00.000Z'),
+  }),
+  expectedReceiptChoices: [sample.choice, heldReceiptChoice],
+  stopReasons: gateSampleStopReasons,
+  canViewStops: true,
+  canHold: true,
+  canTurnAway: true,
+});
+
+/** A person who may hold and turn away: the Hold vehicle card, and one vehicle held for 42 minutes. */
+export const HeldVehicles: Story = { args: heldArgs() };
+
+/** Let in pressed on the held vehicle; another receipt says that its vehicle was turned away. */
+export const LetInHeldVehicle: Story = {
+  args: {
+    ...heldArgs(),
+    expectedReceiptChoices: [
+      {
+        ...sample.choice,
+        newestStop: {
+          gateStopId: gateSampleIds.stop,
+          status: 'turned_away',
+          reasonCode: 'seal_broken',
+          reasonLabel: 'Seal broken',
+          stoppedAt: '2026-12-01T03:40:00.000Z',
+          decidedAt: '2026-12-01T04:10:00.000Z',
+        },
+      },
+      heldReceiptChoice,
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', { name: 'Let in TRK-5120' }),
+    );
+  },
+};
+
+/** A fresh api with three doors: one vehicle on Dock 1, and the sample vehicle waiting for a door. */
+async function newApiWithDoors() {
+  const api = new MemoryGateApi({ withSampleVisit: true, withSampleDoors: true });
+  const command = recordGateInSchema.parse({
+    commandId: newCommandId(),
+    businessDate: '2026-12-19',
+    vehicleRef: WEIGHED_VEHICLE,
+    driverName: 'Asha',
+    expectedReceiptIds: [heldReceiptChoice.expectedReceiptId],
+    dockDoorId: gateSampleIds.dockDoor,
+  });
+  await api.recordGateIn(command);
+  return { api, dockDoors: (await api.dockDoors({ status: 'active' })).rows };
+}
+
+/** The doors of the branch: one vehicle on a door, one that waits, and a free door for the next. */
+export const DockDoors: Story = {
+  loaders: [newApiWithDoors],
+  render: (args, { loaded }) => (
+    <GateScreen
+      {...args}
+      api={loaded.api}
+      dockDoors={loaded.dockDoors}
+      expectedReceiptChoices={[sample.choice, heldReceiptChoice]}
+      canAssignDoor
+    />
+  ),
+};
+
+/** Assign dock pressed on the vehicle that waits: the dialog offers the free doors. */
+export const AssignDock: Story = {
+  ...DockDoors,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', { name: 'Assign dock to TRK-4471' }),
     );
   },
 };

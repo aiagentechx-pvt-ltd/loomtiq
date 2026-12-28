@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en, type MessageKey } from '../src/en';
+import { translate as translateEnglish } from '../src/english';
 import { translate, translatedCatalogues } from '../src/translate';
 
 const isMessageKey = (key: string): key is MessageKey => key in en;
@@ -53,5 +54,12 @@ describe('translate', () => {
 
   it('I18N-floor TC3 with no language the message reads in English', () => {
     expect(translate('scan.label')).toBe(en['scan.label']);
+  });
+
+  it('#2228 TC2 the English entry gives the same words as the full one', () => {
+    expect(translateEnglish('scan.label')).toBe(translate('scan.label'));
+    expect(translateEnglish('floor.status.unit', { unit: 'P03' })).toBe(
+      translate('floor.status.unit', { unit: 'P03' }),
+    );
   });
 });

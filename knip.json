@@ -6,6 +6,7 @@
     "platform/iam/src/main.ts",
     "{platform,core,products,tools}/**/src/index.ts",
     "{platform,core,products,tools}/**/src/index.tsx",
+    "platform/i18n/src/english.ts",
     "platform/ui/src/form/entry.ts",
     "platform/ui/src/shell/entry.ts",
     "platform/ui/src/grid/index.ts",
