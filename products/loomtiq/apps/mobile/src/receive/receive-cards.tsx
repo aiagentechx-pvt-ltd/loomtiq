@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import type { ReceivedPackages } from '@loomtiq/contracts';
+import type { GoodsReceiptDetail, ReceivedPackages } from '@loomtiq/contracts';
 import {
   DataText,
   FieldCard,
@@ -103,6 +103,36 @@ export function NotOnDeliveryCard({ code }: { code: string }) {
   return (
     <FieldCard tone="error">
       <MessageText messageKey="floor.receive.notOnDelivery" values={{ code }} />
+    </FieldCard>
+  );
+}
+
+/** The packages flagged on this delivery with the reason of each, the newest first. */
+export function FlaggedPackagesCard({ issues }: { issues: GoodsReceiptDetail['packageIssues'] }) {
+  if (issues.length === 0) return null;
+  // The contract lists the issues oldest first.
+  const newestFirst = [...issues].reverse();
+  return (
+    <FieldCard tone="warning">
+      {newestFirst.map(({ issueId, packageCode, reason, photoFileIds }) => (
+        <SplitRow
+          key={issueId}
+          left={
+            <>
+              <DataText text={packageCode} />
+              <DataText text={reason.label} size="small" />
+              {photoFileIds.length > 0 && (
+                <MessageText
+                  messageKey="floor.receive.flag.photoCount"
+                  values={{ count: photoFileIds.length }}
+                  variant="support"
+                />
+              )}
+            </>
+          }
+          right={<StatusTag tone="amber" labelKey="floor.receive.flagged" />}
+        />
+      ))}
     </FieldCard>
   );
 }

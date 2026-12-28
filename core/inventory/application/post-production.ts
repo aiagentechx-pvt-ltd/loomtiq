@@ -34,7 +34,9 @@ import {
 } from './move-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
+import { namedByLot, refuseExpiredIntoProduction } from './refuse-expired-stock';
 import {
+  PRODUCED_FIELD,
   namedUnitIds,
   refuseProducedIntoUnitsElsewhereOrFull,
   refuseTooPreciseProduction,
@@ -227,6 +229,10 @@ async function prepareProductionLines(
       unit: lineUnitOf(places.units, commandIndex),
     }),
   );
+  await refuseExpiredIntoProduction(session, context, {
+    lookups,
+    drafts: namedByLot(produced, PRODUCED_FIELD),
+  });
   return { consumed, produced };
 }
 

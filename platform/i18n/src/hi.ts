@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { hiProduction } from './hi-production';
 
 /** Hindi, machine-drafted. Needs native review before go-live. */
 export const hi: Catalogue = {
@@ -151,6 +152,7 @@ export const hi: Catalogue = {
   'floor.lookup.hint': 'यूनिट या बिन स्कैन करें',
   'floor.lookup.status.available': 'उपलब्ध',
   'floor.lookup.status.quality_hold': 'गुणवत्ता होल्ड',
+  'floor.lookup.status.on_hold': 'होल्ड पर',
   'floor.lookup.status.blocked': 'अवरुद्ध',
   'floor.lookup.status.damaged': 'क्षतिग्रस्त',
   'floor.lookup.lot': 'लॉट',
@@ -160,8 +162,44 @@ export const hi: Catalogue = {
   'floor.lookup.printLabel': 'लेबल प्रिंट करें',
   'floor.lookup.reportIssue': 'समस्या बताएँ',
   'floor.lookup.history': 'इतिहास',
-  'floor.lookup.off.moveToBin': 'स्टॉक को बिन में ले जाना अभी बना नहीं है',
-  'floor.lookup.off.putOnHold': 'स्टॉक को होल्ड पर रखना अभी बना नहीं है',
+  'floor.lookup.move.from': 'कहाँ से',
+  'floor.lookup.move.to': 'कहाँ',
+  'floor.lookup.move.scanBin': 'जिस बिन में ले जा रहे हैं उसे स्कैन करें',
+  'floor.lookup.move.confirm': 'ले जाना पक्का करें',
+  'floor.lookup.move.done': 'ले जाया गया',
+  'floor.lookup.move.samePlace': 'यह पहले से {place} में है। दूसरा बिन स्कैन करें।',
+  'floor.lookup.move.zoneRefused': '{place} का ज़ोन यह स्टॉक नहीं लेता। दूसरा बिन स्कैन करें।',
+  'floor.lookup.move.routeRefused': 'यह यूनिट {place} में नहीं जा सकती। दूसरा बिन स्कैन करें।',
+  'floor.lookup.move.unknown':
+    'ले जाने का नतीजा पता नहीं है। दोबारा पक्का करें: दोबारा भेजना सुरक्षित है।',
+  'floor.lookup.move.forbidden': 'आप स्टॉक नहीं ले जा सकते',
+  'floor.lookup.move.leavesParent': 'यह {parent} पर है। ले जाने से यह उससे हट जाएगी।',
+  'floor.lookup.move.off.sending': 'ले जाना भेजा जा रहा है: जवाब का इंतज़ार करें',
+  'floor.lookup.move.off.noPlace': 'यह यूनिट खाली है, इसलिए इसका कोई स्थान नहीं है',
+  'floor.lookup.move.off.quality':
+    'यह गुणवत्ता विभाग के इंतज़ार में है। जाँच का फ़ैसला होने के बाद इसे ले जाया जा सकता है',
+  'floor.lookup.move.off.noBranchDate':
+    'आपकी ब्रांच की तारीख तय नहीं है, इसलिए कुछ ले जाया नहीं जा सकता',
+  'floor.lookup.hold.reason': 'कारण',
+  'floor.lookup.hold.chooseReason': 'चुनें कि इसे होल्ड पर क्यों रखा जा रहा है',
+  'floor.lookup.hold.confirm': 'होल्ड पक्का करें',
+  'floor.lookup.hold.done': 'होल्ड पर रखा गया',
+  'floor.lookup.hold.heldFor': 'होल्ड का कारण',
+  'floor.lookup.hold.unknown':
+    'होल्ड का नतीजा पता नहीं है। दोबारा पक्का करें: दोबारा भेजना सुरक्षित है।',
+  'floor.lookup.hold.forbidden': 'आप स्टॉक को होल्ड पर नहीं रख सकते',
+  'floor.lookup.hold.off.sending': 'होल्ड भेजा जा रहा है: जवाब का इंतज़ार करें',
+  'floor.lookup.hold.off.noBranchDate':
+    'आपकी ब्रांच की तारीख तय नहीं है, इसलिए कुछ होल्ड पर नहीं रखा जा सकता',
+  'floor.lookup.hold.off.empty': 'इस यूनिट में कुछ नहीं है, इसलिए होल्ड पर रखने को कुछ नहीं है',
+  'floor.lookup.hold.off.quality': 'यह गुणवत्ता विभाग के फ़ैसले का इंतज़ार कर रही है',
+  'floor.lookup.hold.off.held': 'यह पहले से होल्ड पर है',
+  'floor.lookup.hold.off.notAvailable':
+    'इसमें कुछ भी उपलब्ध नहीं है, इसलिए होल्ड पर रखने को कुछ नहीं है',
+  'floor.lookup.hold.off.reasonsLoading': 'होल्ड के कारण पढ़े जा रहे हैं',
+  'floor.lookup.hold.off.reasonsFailed':
+    'होल्ड के कारण पढ़े नहीं जा सके। यूनिट को दोबारा स्कैन करें',
+  'floor.lookup.hold.off.noReasons': 'होल्ड का कोई कारण तय नहीं है',
   'floor.lookup.off.printLabel': 'लेबल प्रिंट करना अभी बना नहीं है',
   'floor.lookup.off.reportIssue': 'समस्या बताना अभी बना नहीं है',
   'floor.lookup.holdsUnits': 'इस यूनिट में {count} यूनिट हैं',
@@ -304,7 +342,36 @@ export const hi: Catalogue = {
   'floor.receive.closeYes': 'बंद करें',
   'floor.receive.keepOpen': 'खुला रखें',
   'floor.receive.palletClosed': 'पैलेट {pallet} {count} यूनिट के साथ बंद हो गया',
-  'floor.receive.off.flag': 'यूनिट को चिह्नित करना अभी बना नहीं है',
+  'floor.receive.flag.about': '{code} का चिह्न',
+  'floor.receive.flag.why': '{code} में क्या समस्या है?',
+  'floor.receive.flag.keep': 'चिह्नित न करें',
+  'floor.receive.flag.sendAgain': 'चिह्न फिर से भेजें',
+  'floor.receive.flag.forbidden': 'आप पैकेज चिह्नित नहीं कर सकते',
+  'floor.receive.flag.off.noReasons':
+    'चिह्नित करने के कारण तय नहीं हैं, इसलिए कुछ चिह्नित नहीं हो सकता',
+  'floor.receive.flag.off.noPackage': 'पहले पैकेज स्कैन करें',
+  'floor.receive.flag.off.reasonsLoading': 'चिह्नित करने के कारण पढ़े जा रहे हैं',
+  'floor.receive.flag.off.reasonsFailed': 'चिह्नित करने के कारण पढ़े नहीं जा सके',
+  'floor.receive.flag.off.unanswered': 'एक चिह्न का जवाब अभी नहीं मिला है। पहले उसे फिर से भेजें।',
+  'floor.receive.flag.send': 'चिह्न भेजें',
+  'floor.receive.flag.sending': 'भेजा जा रहा है। पूरा होने तक इसी स्क्रीन पर रहें।',
+  'floor.receive.flag.photo': 'फ़ोटो {number}',
+  'floor.receive.flag.photoCount': 'फ़ोटो: {count}',
+  'floor.receive.flag.photoAdd': 'फ़ोटो जोड़ें',
+  'floor.receive.flag.photoTake': 'फ़ोटो लें',
+  'floor.receive.flag.photoClose': 'कैमरा बंद करें',
+  'floor.receive.flag.photoRemove': 'हटाने के लिए दबाएँ',
+  'floor.receive.flag.photoRefused':
+    'ऐप कैमरा इस्तेमाल नहीं कर सकता। आप बिना फ़ोटो के चिह्न भेज सकते हैं।',
+  'floor.receive.flag.photoNotTaken': 'फ़ोटो नहीं ली जा सकी। फिर से कोशिश करें।',
+  'floor.receive.flag.photoFailed':
+    'फ़ोटो {number} भेजी नहीं जा सकी, इसलिए अभी कुछ चिह्नित नहीं हुआ। चिह्न फिर से भेजें, या पहले फ़ोटो हटाएँ।',
+  'floor.receive.flag.photoTooLarge':
+    'फ़ोटो {number} बहुत बड़ी है, इसलिए अभी कुछ चिह्नित नहीं हुआ। इसे हटाकर दूसरी लें।',
+  'floor.receive.flag.off.started': 'पहले खुला चिह्न भेजें या छोड़ दें',
+  'floor.receive.flag.off.photosFull': 'इस चिह्न में और फ़ोटो नहीं जुड़ सकतीं',
+  'floor.receive.flag.off.cameraStarting': 'कैमरा शुरू हो रहा है',
+  'floor.receive.flag.off.taking': 'फ़ोटो ली जा रही है',
   'floor.receive.off.noPalletInHand': 'हाथ में कोई पैलेट नहीं है',
   'floor.receive.off.palletEmpty': 'खाली पैलेट बंद नहीं किया जा सकता',
   'floor.receive.off.hostSilent': 'इस जगह पैलेट अभी तैयार नहीं हैं, इसलिए कुछ दर्ज नहीं हो सकता',
@@ -322,4 +389,5 @@ export const hi: Catalogue = {
   'floor.step.done': 'हो गया',
   'floor.step.current': 'अभी',
   'floor.step.waiting': 'प्रतीक्षा में',
+  ...hiProduction,
 };

@@ -272,6 +272,8 @@ describe('receiving screen', () => {
       receivedPackages: () => Promise.reject(new Error('unused')),
       packageWeightReasons: () => Promise.reject(new Error('unused')),
       recordPackageWeight: () => Promise.reject(new Error('unused')),
+      packageIssueReasons: () => Promise.reject(new Error('unused')),
+      flagPackageIssue: () => Promise.reject(new Error('unused')),
     };
     renderReceiving(throwing);
     expect(
