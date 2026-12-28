@@ -51,6 +51,10 @@ describe('quality routes check their own action', () => {
     expect(permissionOf('inspectionRun')).toBe('quality.inspection.view');
   });
 
+  it('#2065 TC5 defectPhoto requires quality.inspection.view', () => {
+    expect(permissionOf('defectPhoto')).toBe('quality.inspection.view');
+  });
+
   it('#1274 TC6 the measures are read behind the request view permission', () => {
     expect(Object.getOwnPropertyNames(MeasuresController.prototype)).toEqual([
       'constructor',
@@ -82,6 +86,7 @@ describe('quality routes check their own action', () => {
     );
     expect(handlers.sort()).toEqual([
       'decide',
+      'defectPhoto',
       'findings',
       'finishInspection',
       'finishUnit',
