@@ -24,6 +24,49 @@ export async function asksForFurtherUnits(tx: AppDatabase, requestId: string): P
   return found.length > 0;
 }
 
+/** Requests of a lot's further rounds, each with the request of the round before it. */
+function selectRoundsBefore(tx: AppDatabase, requestIds: readonly string[]) {
+  return tx
+    .select({ id: inspectionRequest.id, previousId: disposition.requestId })
+    .from(inspectionRequest)
+    .innerJoin(
+      disposition,
+      and(
+        eq(disposition.tenantId, inspectionRequest.tenantId),
+        eq(disposition.branchId, inspectionRequest.branchId),
+        eq(disposition.requestId, inspectionRequest.previousRequestId),
+        eq(disposition.action, inspectMoreAction),
+      ),
+    )
+    .where(inArray(inspectionRequest.id, [...requestIds]));
+}
+
+/**
+ * The number of earlier rounds of each request; a first inspection has no entry. One statement for
+ * each round of the lot that has most of them, whatever the number of requests.
+ */
+export async function countEarlierRounds(
+  tx: AppDatabase,
+  requestIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  const counts = new Map<string, number>();
+  let roundOf = new Map(requestIds.map((id) => [id, id]));
+  while (roundOf.size > 0) {
+    const found = await selectRoundsBefore(tx, [...new Set(roundOf.values())]);
+    const previousOf = new Map(found.map(({ id, previousId }) => [id, previousId]));
+    const before = new Map<string, string>();
+    for (const [requestId, roundId] of roundOf) {
+      const previousId = previousOf.get(roundId);
+      if (previousId !== undefined) {
+        before.set(requestId, previousId);
+        counts.set(requestId, (counts.get(requestId) ?? 0) + 1);
+      }
+    }
+    roundOf = before;
+  }
+  return counts;
+}
+
 /** The request before this one when its decision asked for more units; null when it did not. */
 async function findRoundBefore(tx: AppDatabase, requestId: string) {
   const followed = tx

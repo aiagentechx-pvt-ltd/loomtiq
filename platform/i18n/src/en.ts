@@ -3871,6 +3871,10 @@ export const en = {
   'quality.start.continue': 'Continue',
   'quality.start.error.invalid': 'Choose the standard to inspect against.',
   'quality.start.error.load': 'The standards could not be loaded.',
+  'quality.worklist.round.chip': 'Round {round}',
+  'quality.worklist.round.follows': 'Follows {number}',
+  'quality.worklist.round.standard': 'Standard: {label}, as in the earlier round',
+  'quality.worklist.round.standardError': 'The standard of the earlier round could not be loaded.',
   'quality.card.inspected': 'Inspected {finished} of {total}',
 
   'barcode.error.title': 'This value cannot be drawn as a barcode.',

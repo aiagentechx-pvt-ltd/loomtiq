@@ -77,6 +77,10 @@ export class MemoryQualityReadApi implements QualityReadApi {
     this.#rows = [...rows];
   }
 
+  request(requestId: string): Promise<WorklistRow | null> {
+    return Promise.resolve(this.findRow(requestId) ?? null);
+  }
+
   worklist(query: WorklistQuery): Promise<WorklistPage> {
     if (hasIncompleteReceiptFilter(query)) {
       return Promise.reject(new Error(qualityMessages.receiptFilterIncomplete));

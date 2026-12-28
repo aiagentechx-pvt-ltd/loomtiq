@@ -27,7 +27,7 @@ export interface InspectorWorklistProps {
   /** Opens the capture screen of an inspection that is under way. */
   onOpenInspection?: (row: WorklistRow) => void;
   /** Reads the standards and starts inspections. */
-  inspectionApi?: Pick<QualityInspectionApi, 'setup' | 'startInspection'>;
+  inspectionApi?: Pick<QualityInspectionApi, 'setup' | 'run' | 'startInspection'>;
   /** The quality places of the branch. The host loads them, as the read contract has no location list. */
   inspectionPlaces?: readonly SelectOption<string>[];
 }
@@ -81,7 +81,7 @@ function useBoardFilters(setCounts: (counts: CountsByState) => void) {
 interface DialogSlotProps {
   cardDialog: ReturnType<typeof useCardDialog>;
   api: QualityReadApi;
-  inspectionApi?: Pick<QualityInspectionApi, 'setup' | 'startInspection'>;
+  inspectionApi?: Pick<QualityInspectionApi, 'setup' | 'run' | 'startInspection'>;
   inspectionPlaces: readonly SelectOption<string>[];
 }
 

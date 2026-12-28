@@ -66,6 +66,7 @@ export function WorklistColumn({
       {state.kind === 'ready'
         ? state.rows.map((row) => (
             <WorklistCard
+              api={api}
               key={row.requestId}
               row={row}
               onOpenRequest={onOpenRequest}

@@ -20,6 +20,8 @@ import type { WriteFailureBody } from '@loomtiq/write/envelope';
 /** The inspector worklist and the dashboard talk to this port. The HTTP client and the sample store both fit. */
 export interface QualityReadApi {
   worklist(query: WorklistQuery): Promise<WorklistPage>;
+  /** Null when the request is unknown. A failed read throws. */
+  request(requestId: string): Promise<WorklistRow | null>;
   /** The branch's first-pass yield, beside the period before. A failed read throws. */
   measures(query: ReportPeriodQuery): Promise<QualityMeasures>;
   /** A refusal comes back as a failure with the server's message. A send that was not judged throws. */
@@ -46,8 +48,6 @@ export type ReceiptRejectOutcome =
 
 /** The disposition screen talks to this port: one request, and the release or reject decision. */
 export interface QualityDecisionApi extends QualityReadApi {
-  /** Null when the request is unknown. A failed read throws. */
-  request(requestId: string): Promise<WorklistRow | null>;
   /** The packages of the lot that weighed outside tolerance at receiving. A failed read throws. */
   findings(requestId: string): Promise<ReceivingFindings>;
   /** A refusal comes back as a failure. A send that was not judged throws. */
