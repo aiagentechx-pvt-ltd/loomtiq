@@ -278,4 +278,19 @@ export function createPurchasingReceivingSample(): PurchasingReceivingSample {
   };
 }
 
+/** The same delivery after a first part: 82 of the 86 declared arrived and 4 are still expected. */
+export function createPartReceivedSample(): PurchasingReceivingSample {
+  const sample = createPurchasingReceivingSample();
+  const pieces = (value: string) => ({ value, unit: openQuantity.unit });
+  for (const line of sample.expectedReceipt.lines) {
+    line.quantity = pieces('86');
+    line.progress = { declared: pieces('86'), stillExpected: pieces('4') };
+  }
+  for (const line of sample.purchaseOrder.lines) {
+    line.receivedQuantity = pieces('82');
+    line.openQuantity = pieces('18');
+  }
+  return sample;
+}
+
 export const purchasingReceivingSample = createPurchasingReceivingSample();

@@ -5,33 +5,34 @@ import {
   type PurchaseOrderDetail,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import { parseDecimal } from '@loomtiq/decimal';
+import { compareDecimal, parseDecimal } from '@loomtiq/decimal';
 import { nullIfBlank } from './new-expected-receipt-logic';
 import type { ReceiptNote } from './receipt-note';
 import type { ReceivingLineState } from './receiving-line';
-import { toleranceResult } from './receiving-tolerance';
+import { partToleranceResult, stillExpectedOf } from './receiving-tolerance';
 
+/** The lines of a new draft: each line that still expects something, counted as all of it at first. */
 export function linesFromExpected(
   expected: ExpectedReceiptDetail,
   orders: Map<string, PurchaseOrderDetail>,
   defaultLocationId: string,
 ): ReceivingLineState[] {
-  return expected.lines.map((line) => {
+  return expected.lines.flatMap((line) => {
+    const expectedQuantity = stillExpectedOf(line);
+    if (compareDecimal(expectedQuantity.value, '0') === 0) return [];
     const orderLine = orders
       .get(line.purchaseOrder.id)
       ?.lines.find((row) => row.lineId === line.purchaseOrderLineId);
-    const openQuantity = orderLine?.openQuantity ?? line.quantity;
-    const result = toleranceResult(openQuantity, line.quantity.value);
-    return {
+    return withTolerance({
       purchaseOrderLineId: line.purchaseOrderLineId,
       purchaseOrderNumber: line.purchaseOrder.number,
       lineNumber: orderLine?.lineNumber ?? null,
       variantLabel: line.variant?.label ?? null,
       lineId: null,
       item: { code: line.item.code, name: line.item.name },
-      expectedQuantity: line.quantity,
-      openQuantity,
-      countedValue: line.quantity.value,
+      expectedQuantity,
+      openQuantity: orderLine?.openQuantity ?? line.quantity,
+      countedValue: expectedQuantity.value,
       lotCode: line.supplierLotCode ?? '',
       trackedByLot: line.trackedByLot,
       manufactureDate: null,
@@ -39,9 +40,9 @@ export function linesFromExpected(
       toLocationId: defaultLocationId,
       declaredUnits: line.units,
       discrepancies: [],
-      toleranceResult: result,
-      needsApproval: result !== 'within',
-    };
+      toleranceResult: 'within',
+      needsApproval: false,
+    });
   });
 }
 
@@ -121,8 +122,12 @@ export function progressPercent(expectedValue: string, countedValue: string): nu
 }
 
 export function withTolerance(next: ReceivingLineState): ReceivingLineState {
-  const counted = next.countedValue.trim() || '0';
-  const result = toleranceResult(next.openQuantity, counted);
+  const result = partToleranceResult({
+    orderLineOpen: next.openQuantity,
+    stillExpected: next.expectedQuantity,
+    countedValue: next.countedValue.trim() || '0',
+    discrepancies: next.discrepancies,
+  });
   return { ...next, toleranceResult: result, needsApproval: result !== 'within' };
 }
 

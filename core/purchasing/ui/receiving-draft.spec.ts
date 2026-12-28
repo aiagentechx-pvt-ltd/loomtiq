@@ -9,6 +9,7 @@ import {
 } from './receiving-draft';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import {
+  createPartReceivedSample,
   createPurchasingReceivingSample,
   receivingSampleIds,
   receivingSamplePeople,
@@ -125,6 +126,38 @@ function changeFirstLine(
 ): ReceivingLineState[] {
   return lines.map((line, index) => (index === 0 ? { ...line, ...change } : line));
 }
+
+describe('a draft for the next part', () => {
+  const nextPart = () => {
+    const sample = createPartReceivedSample();
+    const orders = new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]);
+    return linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location);
+  };
+
+  it('#2113 TC5 keeps the quantity an open draft was saved with', async () => {
+    const { saved } = await savedScreen();
+
+    expect(applyDraft(nextPart(), saved)).toMatchObject([{ countedValue: '100.000' }]);
+  });
+
+  it('#2113 TC11 sends the counted quantity and no declared quantity', () => {
+    const command = buildDraftCommand({
+      lines: changeFirstLine(nextPart(), { countedValue: '3' }),
+      expected: createPartReceivedSample().expectedReceipt,
+      goodsReceiptId: null,
+      version: null,
+      commandId: '0199b2a0-7c31-7abc-8def-0a0000000004',
+      invalidQuantity: 'Enter a valid counted quantity.',
+      expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
+      photoFileIds: [],
+      note: { text: '', error: null },
+    });
+
+    if ('error' in command) throw new Error(command.error);
+    expect(command.lines).toMatchObject([{ countedQuantity: { value: '3', unit: 'PCS' } }]);
+    expect(JSON.stringify(command)).not.toContain('86');
+  });
+});
 
 describe('unsaved changes on the receiving screen', () => {
   it('#1744 TC1 sees a note that differs from the stored one, but not the space around it', async () => {
