@@ -243,7 +243,7 @@ async function assertReleasable(
   }
   await refuseAdjustedStock(tx, request, {
     stockKeyIds: released.map((line) => line.stockKeyId),
-    lotResultId: verdicts.lotResultId,
+    firstLotResultId: verdicts.firstLotResultId,
   });
 }
 

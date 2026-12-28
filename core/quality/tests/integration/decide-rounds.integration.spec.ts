@@ -27,7 +27,7 @@ import {
   outputBody,
   stampFor,
 } from './request-fixtures';
-import { askForRound, fourPass, oneOfFourFails, runRounds } from './round-fixtures';
+import { askForRound, fourPass, oneOfFourFails, runRounds, startAndJudge } from './round-fixtures';
 import { resetForSampling } from './start-sample-fixtures';
 
 const REASON = 'Torn edge';
@@ -166,5 +166,27 @@ describe('deciding a lot over the rounds of its inspection', () => {
     await decide(made.requestId, { action: 'reject', reason: REASON });
     expect(await storedDispositions(made.requestId)).toMatchObject([{ action: 'reject' }]);
     expect(await failedKeysOf(made.requestId)).toEqual([]);
+  });
+
+  it('#2061 TC8 releases nothing on rounds that began before the lot was adjusted', async () => {
+    const order = { module: 'production', type: 'production_order', id: 'MO-1' };
+    const [first = ''] = await runRounds([fourPass], {
+      request: {
+        source: 'production_output',
+        sourceDocument: { ...order, lineId: 'L-3' },
+        supplierId: null,
+      },
+    });
+    const sameLot = outputBody({
+      stockKeyId: uuidv7(),
+      sourceDocument: { ...order, lineId: 'L-4' },
+      lot: { lotCode: 'LOT-A', quantity: { value: '1', unit: 'MTR' }, units: [] },
+    });
+    const { data: other } = await create(clerk(), sameLot);
+    await decide(other.requestId, { action: 'adjust' });
+    const second = await askForRound(first, 4);
+    await startAndJudge(second, fourPass);
+    expect(await refusalBody(decide(second))).toMatchObject({ fields: [{ field: 'action' }] });
+    expect(await storedDispositions(second)).toEqual([]);
   });
 });

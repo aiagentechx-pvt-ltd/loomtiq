@@ -124,7 +124,7 @@ Not covered: held stock that a plain inventory transfer moved to a key no reques
 
 ### Releasing an adjusted lot
 
-After an `adjust`, a request on the lot or its stock key is released only when its own lot result was stored after that adjustment (`awaitsRetest`).
+After an `adjust`, a request on the lot or its stock key is released only when its own lot result was stored after that adjustment (`awaitsRetest`). Over several rounds the first round's result counts, because every later one also rests on the units judged before.
 
 - The lot is matched by item, variant and lot code. A request that names no variant may be for any of them.
 - The wait of the lot ends when a request of production output for the same variant releases it. The wait of a stock key ends with any release of that key.
