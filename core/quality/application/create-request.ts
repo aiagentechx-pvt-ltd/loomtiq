@@ -27,6 +27,7 @@ import { findOpenRequestNumberOnKeys } from '../infra/disposition-repository';
 import {
   INSPECTION_REQUEST_NUMBER_INDEX,
   INSPECTION_REQUEST_SOURCE_LINE_INDEX,
+  findRequestToFollow,
   insertInspectionRequest,
   type NewInspectionRequest,
 } from '../infra/request-repository';
@@ -40,6 +41,7 @@ import { DecisionRefusal } from './decision-refusal';
 import { NumberTakenRefusal } from './number-taken-refusal';
 import type { NamedRecord, QualityPorts } from './ports';
 
+export const DECIDED_STATE = 'decided';
 export const INSPECTION_REQUEST_NUMBER_TYPE = 'inspection_request';
 const QUALITY_LOCATION_TYPE = 'quality';
 const VARIANT_NOT_FOUND_MESSAGE = 'The item has no such variant.';
@@ -47,6 +49,8 @@ const VARIANT_INACTIVE_MESSAGE = 'The variant is inactive. Choose an active one.
 const REQUEST_EXISTS_MESSAGE = 'An inspection request already exists for this document line.';
 const FURTHER_ROUND_MESSAGE =
   'Only the decision to inspect more units makes the request that follows it.';
+const PREVIOUS_NOT_FOUND_MESSAGE = 'The branch has no such request to follow.';
+const PREVIOUS_NOT_DECIDED_MESSAGE = 'Only a decided request can be followed.';
 const LINE_WITH_PREVIOUS_MESSAGE = 'A request with a source line cannot name a request it follows.';
 
 /** Where a new request is stored, and what the host wires for it. */
@@ -175,11 +179,23 @@ function refuseLineWithPrevious({
 }
 
 /**
- * Refuses to follow a request that was decided `inspect_more`: such a follow-up is judged together
- * with the lot before it, so only the decision itself makes it, for the same stock.
+ * Refuses to follow a request that the branch does not have or that is not decided yet: its decision
+ * may still ask for further units, and that would turn this request into a further round of it.
+ * Refuses one decided `inspect_more` too: such a follow-up is judged together with the lot before
+ * it, so only the decision itself makes it, for the same stock.
  */
-async function refuseFurtherRound(tx: AppDatabase, previousRequestId: string | null) {
-  if (previousRequestId !== null && (await asksForFurtherUnits(tx, previousRequestId))) {
+async function refuseUnfollowable(
+  tx: AppDatabase,
+  { requestId, branchId }: { requestId: string; branchId: string },
+) {
+  const previous = await findRequestToFollow(tx, { requestId, branchId });
+  if (!previous) {
+    refuse([{ field: 'previousRequestId', message: PREVIOUS_NOT_FOUND_MESSAGE }]);
+  }
+  if (previous.state !== DECIDED_STATE) {
+    refuse([{ field: 'previousRequestId', message: PREVIOUS_NOT_DECIDED_MESSAGE }]);
+  }
+  if (await asksForFurtherUnits(tx, requestId)) {
     refuse([{ field: 'previousRequestId', message: FURTHER_ROUND_MESSAGE }]);
   }
 }
@@ -367,7 +383,10 @@ export function createInspectionRequestCommand(
         throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
       }
       refuseLineWithPrevious(input);
-      await refuseFurtherRound(session.tx, input.previousRequestId);
+      if (input.previousRequestId !== null) {
+        const previous = { requestId: input.previousRequestId, branchId: factory.branchId };
+        await refuseUnfollowable(session.tx, previous);
+      }
       await checkReferences(session, factory.ports);
       checkStockKeysAddUp(input);
       const { requestId, state, auditedRow } = await storeNewRequest(session, factory, {
