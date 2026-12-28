@@ -42,6 +42,7 @@ import {
   loadPlaceZones,
   loadTrackingDefinitions,
 } from './pack-source';
+import { loadRestClosureReasons } from './rest-closure-pack-source';
 import { buildModulePorts } from './ports';
 import { readEntryDecimalsOrUnitList } from './unit-ports';
 import type { FloorPushEvent } from '../push/floor-push';
@@ -970,5 +971,65 @@ describe('#1754 package issue reasons', () => {
     );
 
     expect(() => reasonsOf(apparelEditionAt(packRoot))).toThrow(messageKey);
+  });
+});
+
+describe('#2100 rest closure reasons', () => {
+  const packRoots: string[] = [];
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  afterAll(() => {
+    packRoots.forEach((packRoot) => rmSync(packRoot, { recursive: true, force: true }));
+  });
+
+  /** A copy of the apparel pack, with its rest-closure file replaced, or removed when no text is given. */
+  function apparelPackWithRestClosureFile(text: string | undefined): string {
+    const packRoot = mkdtempSync(join(tmpdir(), 'rest-closure-pack-'));
+    packRoots.push(packRoot);
+    cpSync(DEFAULT_EDITION.industry.root, packRoot, { recursive: true });
+    const filePath = join(packRoot, 'purchasing', 'rest-closure.json');
+    if (text === undefined) {
+      rmSync(filePath);
+    } else {
+      writeFileSync(filePath, text);
+    }
+    return packRoot;
+  }
+
+  it('#2100 TC1 the apparel pack loads three rest closure reasons with their English words', () => {
+    expect(loadRestClosureReasons(DEFAULT_EDITION.industry.root)).toEqual([
+      { code: 'supplier_will_not_deliver', label: 'The supplier will not deliver the rest' },
+      { code: 'buyer_cancelled', label: 'The buyer cancelled the rest' },
+      { code: 'delivered_elsewhere', label: 'Delivered another way' },
+    ]);
+  });
+
+  it('#2100 TC2 a pack without the file gives none, and the port gives an empty list', () => {
+    const packRoot = apparelPackWithRestClosureFile(undefined);
+    const edition = apparelEditionAt(packRoot);
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, edition });
+    expect(loadRestClosureReasons(packRoot)).toBeUndefined();
+    expect(ports.purchasing.restClosureReasons?.() ?? []).toEqual([]);
+  });
+
+  it('#2100 TC3 a reason with no English text stops the load, naming the key', () => {
+    const packRoot = apparelPackWithRestClosureFile(
+      JSON.stringify({
+        reasons: [{ code: 'reason_a', messageKey: 'pack.apparel.restReason.reason_a' }],
+      }),
+    );
+    expect(() => loadRestClosureReasons(packRoot)).toThrow(/pack\.apparel\.restReason\.reason_a/);
+  });
+
+  it('#2100 TC4 a file that does not match the topic schema stops the load, naming the field', () => {
+    const packRoot = apparelPackWithRestClosureFile(JSON.stringify({ reasons: [] }));
+    expect(() => loadRestClosureReasons(packRoot)).toThrow(/rest-closure\.json.*reasons/);
+  });
+
+  it('#2100 TC5 the wired ports answer the loaded rest closure reasons', () => {
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    expect(ports.purchasing.restClosureReasons?.()).toEqual(
+      loadRestClosureReasons(DEFAULT_EDITION.industry.root),
+    );
   });
 });
