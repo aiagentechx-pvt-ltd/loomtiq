@@ -1,0 +1,137 @@
+import { and, asc, eq, inArray, sum } from 'drizzle-orm';
+import { keepOpenDisposition } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
+import {
+  expectedReceiptLine,
+  goodsReceipt,
+  goodsReceiptDiscrepancy,
+  goodsReceiptLine,
+} from './schema';
+
+interface DeclaredLine {
+  id: string;
+  purchaseOrderLineId: string;
+  quantityValue: string;
+  quantityUnit: string;
+}
+
+/** What one part counted and kept open for an order line, over all its goods receipt lines. */
+interface PartQuantity {
+  countedValue: string;
+  keptOpenValue: string;
+}
+
+/** A confirmed goods receipt of an expected receipt. */
+export interface ConfirmedPart {
+  goodsReceiptId: string;
+  confirmedAt: Date;
+  /** The branch's business date; null on receipts confirmed before it was kept. */
+  confirmedOn: string | null;
+  confirmedBy: string;
+  lastSavedBy: string;
+  byOrderLine: ReadonlyMap<string, PartQuantity>;
+}
+
+/** The lines of an expected receipt as they were declared, in the order they were written. */
+export function findDeclaredLinesOf(
+  tx: AppDatabase,
+  expectedReceiptId: string,
+): Promise<DeclaredLine[]> {
+  return tx
+    .select({
+      id: expectedReceiptLine.id,
+      purchaseOrderLineId: expectedReceiptLine.purchaseOrderLineId,
+      quantityValue: expectedReceiptLine.quantityValue,
+      quantityUnit: expectedReceiptLine.quantityUnit,
+    })
+    .from(expectedReceiptLine)
+    .where(eq(expectedReceiptLine.expectedReceiptId, expectedReceiptId))
+    .orderBy(asc(expectedReceiptLine.id));
+}
+
+/**
+ * The parts of an expected receipt, in the order they were confirmed. A discarded goods receipt is
+ * never a part. `updated_by` of a confirmed goods receipt is the person who confirmed it, because
+ * the row is not updated again.
+ */
+export async function findConfirmedPartsOf(
+  tx: AppDatabase,
+  expectedReceiptId: string,
+): Promise<ConfirmedPart[]> {
+  const receipts = await tx
+    .select({
+      id: goodsReceipt.id,
+      confirmedAt: goodsReceipt.confirmedAt,
+      confirmedOn: goodsReceipt.confirmedOn,
+      confirmedBy: goodsReceipt.updatedBy,
+      lastSavedBy: goodsReceipt.lastSavedBy,
+    })
+    .from(goodsReceipt)
+    .where(
+      and(
+        eq(goodsReceipt.expectedReceiptId, expectedReceiptId),
+        eq(goodsReceipt.status, 'confirmed'),
+      ),
+    )
+    .orderBy(asc(goodsReceipt.confirmedAt), asc(goodsReceipt.id));
+  if (receipts.length === 0) {
+    return [];
+  }
+  const quantities = await findPartQuantities(
+    tx,
+    receipts.map(({ id }) => id),
+  );
+  return receipts.map(({ id, confirmedAt, ...confirmation }) => {
+    if (confirmedAt === null) {
+      throw new Error(`Goods receipt ${id} is confirmed and has no confirm time.`);
+    }
+    return {
+      goodsReceiptId: id,
+      confirmedAt,
+      ...confirmation,
+      byOrderLine: quantities.get(id) ?? new Map<string, PartQuantity>(),
+    };
+  });
+}
+
+/** Two queries, because a line's discrepancies would repeat its counted quantity in one. */
+async function findPartQuantities(
+  tx: AppDatabase,
+  goodsReceiptIds: readonly string[],
+): Promise<Map<string, Map<string, PartQuantity>>> {
+  const linesOfTheParts = inArray(goodsReceiptLine.goodsReceiptId, [...goodsReceiptIds]);
+  const orderLineOfPart = [goodsReceiptLine.goodsReceiptId, goodsReceiptLine.purchaseOrderLineId];
+  const counted = await tx
+    .select({
+      goodsReceiptId: goodsReceiptLine.goodsReceiptId,
+      orderLineId: goodsReceiptLine.purchaseOrderLineId,
+      value: sum(goodsReceiptLine.countedValue),
+    })
+    .from(goodsReceiptLine)
+    .where(linesOfTheParts)
+    .groupBy(...orderLineOfPart);
+  const keptOpen = await tx
+    .select({
+      goodsReceiptId: goodsReceiptLine.goodsReceiptId,
+      orderLineId: goodsReceiptLine.purchaseOrderLineId,
+      value: sum(goodsReceiptDiscrepancy.quantityValue),
+    })
+    .from(goodsReceiptDiscrepancy)
+    .innerJoin(
+      goodsReceiptLine,
+      eq(goodsReceiptLine.id, goodsReceiptDiscrepancy.goodsReceiptLineId),
+    )
+    .where(and(linesOfTheParts, eq(goodsReceiptDiscrepancy.disposition, keepOpenDisposition)))
+    .groupBy(...orderLineOfPart);
+  const keptOpenByLine = new Map(
+    keptOpen.map((row) => [`${row.goodsReceiptId}:${row.orderLineId}`, row.value]),
+  );
+  const quantities = new Map<string, Map<string, PartQuantity>>();
+  for (const { goodsReceiptId, orderLineId, value } of counted) {
+    const ofPart = quantities.get(goodsReceiptId) ?? new Map<string, PartQuantity>();
+    const keptOpenValue = keptOpenByLine.get(`${goodsReceiptId}:${orderLineId}`) ?? '0';
+    ofPart.set(orderLineId, { countedValue: value ?? '0', keptOpenValue });
+    quantities.set(goodsReceiptId, ofPart);
+  }
+  return quantities;
+}

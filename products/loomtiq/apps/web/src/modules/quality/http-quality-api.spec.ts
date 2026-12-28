@@ -75,7 +75,10 @@ describe('http quality api', () => {
       ),
     );
     const api = httpQualityApi(fetchImpl);
-    expect(await api.decide(decision)).toEqual({ ok: true, result });
+    expect(await api.decide(decision)).toEqual({
+      ok: true,
+      result: { ...result, followUpRequestId: null },
+    });
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       `/v1/quality/requests/${readyRequestSample.requestId}/disposition`,
     );

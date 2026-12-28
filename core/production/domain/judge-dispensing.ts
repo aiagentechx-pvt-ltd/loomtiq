@@ -63,10 +63,12 @@ const HUNDRED = '100';
 const quantityText = ({ value, unit }: Quantity) => `${value} ${unit}`;
 
 /**
- * The limits in force: an accepted one, else the line's own percentages. Its own are cut inwards to
- * the item's decimals, so a limit is never wider than the recipe allows. Null on a linked line.
+ * The limits by the line's own percentages, cut inwards to the item's decimals, so a limit is never
+ * wider than the recipe allows. Null on a linked line.
  */
-export function lineLimits(line: Omit<JudgedLine, 'dispensed' | 'lineNumber'>): LineLimits | null {
+function recipeLimits(
+  line: Pick<JudgedLine, 'rounded' | 'baseDecimals' | 'underPercent' | 'overPercent'>,
+): LineLimits | null {
   const { rounded, baseDecimals } = line;
   if (rounded === null) {
     return null;
@@ -75,15 +77,25 @@ export function lineLimits(line: Omit<JudgedLine, 'dispensed' | 'lineNumber'>): 
   const onePercent = parseDecimal(rounded.value).dividedBy(HUNDRED);
   const lowest = onePercent.times(parseDecimal(HUNDRED).minus(line.underPercent));
   const highest = onePercent.times(parseDecimal(HUNDRED).plus(line.overPercent));
-  const own = {
-    lower: lowest.toDecimalPlaces(baseDecimals, ExactDecimal.ROUND_UP),
-    upper: highest.toDecimalPlaces(baseDecimals, ExactDecimal.ROUND_DOWN),
+  const lower = lowest.toDecimalPlaces(baseDecimals, ExactDecimal.ROUND_UP);
+  const upper = highest.toDecimalPlaces(baseDecimals, ExactDecimal.ROUND_DOWN);
+  return {
+    lower: { value: toFixedString(lower, baseDecimals), unit },
+    upper: { value: toFixedString(upper, baseDecimals), unit },
   };
+}
+
+/** The limits in force: an accepted one, else the recipe's. Null on a linked line. */
+export function lineLimits(line: Omit<JudgedLine, 'dispensed' | 'lineNumber'>): LineLimits | null {
+  const limits = recipeLimits(line);
+  if (limits === null) {
+    return null;
+  }
   const accepted = (side: Deviation['side']) =>
     line.deviations.find((limit) => limit.side === side)?.quantity;
   return {
-    lower: accepted('lower') ?? { value: toFixedString(own.lower, baseDecimals), unit },
-    upper: accepted('upper') ?? { value: toFixedString(own.upper, baseDecimals), unit },
+    lower: accepted('lower') ?? limits.lower,
+    upper: accepted('upper') ?? limits.upper,
   };
 }
 
@@ -130,16 +142,32 @@ export function judgeDispensing(dispensing: Dispensing): DispensingRefusal | nul
   return null;
 }
 
-/** Why the line may not be marked as finished yet, or null. */
-export function judgeFinish(line: JudgedLine): DispensingRefusal | null {
-  const limits = lineLimits(line);
-  if (limits === null || compareQuantity(line.dispensed, limits.lower) >= 0) {
+/**
+ * Why this person may not mark the line as finished yet, or null. A total below the recipe's lower
+ * limit uses the accepted one, and the person who accepted a deviation does not use it (#1899).
+ */
+export function judgeFinish(line: JudgedLine, finishedById: string): DispensingRefusal | null {
+  const inForce = lineLimits(line);
+  const ofRecipe = recipeLimits(line);
+  if (inForce === null || ofRecipe === null) {
     return null;
   }
-  return {
-    refusal: productionFloorErrors.belowLowerLimit,
-    detail: `line ${line.lineNumber}: ${quantityText(line.dispensed)} against ${quantityText(limits.lower)}`,
-  };
+  const againstLimit = ({ lower }: LineLimits) =>
+    `line ${line.lineNumber}: ${quantityText(line.dispensed)} against ${quantityText(lower)}`;
+  if (compareQuantity(line.dispensed, inForce.lower) < 0) {
+    return {
+      refusal: productionFloorErrors.belowLowerLimit,
+      detail: againstLimit(inForce),
+    };
+  }
+  const acceptedById = line.deviations.find(({ side }) => side === 'lower')?.acceptedById;
+  if (acceptedById === finishedById && compareQuantity(line.dispensed, ofRecipe.lower) < 0) {
+    return {
+      refusal: productionFloorErrors.deviationAcceptedBySelf,
+      detail: againstLimit(ofRecipe),
+    };
+  }
+  return null;
 }
 
 type NewLimitVerdict =

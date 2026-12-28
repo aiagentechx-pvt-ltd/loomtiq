@@ -18,7 +18,7 @@ const fullPage = 100;
 async function sampleRowCount() {
   const page = await new MemoryPurchasingReadApi().inboundBoard({
     pageSize: fullPage,
-    stages: ['expected', 'unloading', 'in_review'],
+    stages: ['expected', 'unloading', 'in_review', 'part_received'],
   });
   return page.rows.length;
 }
@@ -523,7 +523,7 @@ describe('inbound board', () => {
     const nextWeekRows = (
       await api.inboundBoard({
         pageSize: fullPage,
-        stages: ['expected', 'unloading', 'in_review'],
+        stages: ['expected', 'unloading', 'in_review', 'part_received'],
         arrivalWindow: 'next_7_days',
       })
     ).rows;
@@ -582,7 +582,7 @@ describe('inbound board', () => {
 
     await waitFor(() => {
       const last = spy.mock.calls.at(-1)?.[0];
-      expect(last?.stages).toEqual(['expected', 'unloading', 'in_review']);
+      expect(last?.stages).toEqual(['expected', 'unloading', 'in_review', 'part_received']);
       expect(last?.supplierId).toBe(supplierId);
     });
     expect(screen.getByRole('combobox', { name: 'Stage' })).not.toHaveTextContent('Unloading');
@@ -785,7 +785,7 @@ describe('inbound board', () => {
     await waitFor(() => {
       const last = board.mock.calls.at(-1)?.[0];
       expect(last?.arrivalWindow).toBe('next_7_days');
-      expect(last?.stages).toEqual(['expected', 'unloading', 'in_review']);
+      expect(last?.stages).toEqual(['expected', 'unloading', 'in_review', 'part_received']);
       expect(last?.search).toBe('ER');
     });
     expect(screen.getByRole('combobox', { name: 'Stage' })).not.toHaveTextContent('Unloading');
