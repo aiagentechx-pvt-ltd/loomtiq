@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { GateStop, GateStopReason, WaitingStatus } from '@loomtiq/contracts';
+import type { DockDoor, GateStop, GateStopReason, WaitingStatus } from '@loomtiq/contracts';
 import {
   ColumnPair,
   ErrorState,
@@ -13,6 +13,8 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { FindGatePass } from './arrival-scan';
+import type { GateDoors } from './dock-door-cell';
+import { freeDoorsOf } from './dock-door-select';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
 import { GateOutCard } from './gate-out-card';
@@ -54,6 +56,12 @@ export interface GateScreenProps {
   canHold?: boolean;
   /** May decide a stop: turn a vehicle away, at once or after it was held, or let a held one in. */
   canTurnAway?: boolean;
+  /** The active dock doors of the branch; without any the door parts are off and say so. */
+  dockDoors?: readonly DockDoor[];
+  /** May give a vehicle on site a door, or change it. */
+  canAssignDoor?: boolean;
+  /** A vehicle took or left a door, or a door was refused: the host reads `dockDoors` again. */
+  onDoorsChanged?: () => void;
   /** Gate-ins that did not post to the connected system; the host passes none yet. */
   postingIssues?: readonly PostingIssue[];
   onRetryPosting?: (issue: PostingIssue) => void;
@@ -81,6 +89,7 @@ function OnSiteSection(props: {
   load: LoadState;
   waitingByReceipt: ReadonlyMap<string, WaitingStatus>;
   canRecordGateOut: boolean;
+  doors: GateDoors | undefined;
   selectedVisitId: string | null;
   onSelect: (visitId: string) => void;
   /** Drawn under the table, inside the card. */
@@ -122,6 +131,7 @@ function OnSiteSection(props: {
             visits={visits}
             waitingByReceipt={props.waitingByReceipt}
             canRecordGateOut={props.canRecordGateOut}
+            doors={props.doors}
             selectedVisitId={props.selectedVisitId}
             onSelect={props.onSelect}
             onChanged={props.onRefresh}
@@ -139,6 +149,14 @@ function useVehicleSelection(load: LoadState) {
   const selectedVisit =
     load.kind === 'ready' ? load.visits.find((visit) => visit.id === selectedVisitId) : undefined;
   return { selectedVisitId, selectedVisit, select: setSelectedVisitId };
+}
+
+/** The doors with what is free now, or none when the branch has no doors. */
+function gateDoorsOf(props: GateScreenProps, load: LoadState): GateDoors | undefined {
+  const { dockDoors = [], canAssignDoor = false } = props;
+  if (dockDoors.length === 0) return undefined;
+  const visits = load.kind === 'ready' ? load.visits : [];
+  return { all: dockDoors, free: freeDoorsOf(dockDoors, visits), canAssign: canAssignDoor };
 }
 
 type StopSlotProps = GateScreenProps & { heldStops: ReturnType<typeof useHeldStops> };
@@ -172,7 +190,11 @@ function useLettingIn(onStart: () => void): LettingIn {
   };
 }
 
-type GateInSlotProps = StopSlotProps & { lettingIn: LettingIn; onRecorded: () => void };
+type GateInSlotProps = StopSlotProps & {
+  lettingIn: LettingIn;
+  doors: GateDoors | undefined;
+  onRecorded: () => void;
+};
 
 /** New gate-in. It opens afresh for each held vehicle, so nothing typed for another one is mixed in. */
 function GateInSlot({ heldStops, lettingIn, ...props }: GateInSlotProps) {
@@ -182,7 +204,11 @@ function GateInSlot({ heldStops, lettingIn, ...props }: GateInSlotProps) {
       key={stop?.id}
       letIn={stop ? { stop, reasons: props.stopReasons ?? [], onCancel: end } : undefined}
       heldStops={heldRowsOf(heldStops)}
-      onRefused={heldStops.refresh}
+      doors={props.doors}
+      onRefused={() => {
+        heldStops.refresh();
+        props.onDoorsChanged?.();
+      }}
       onLockedChange={lettingIn.setFormLocked}
       api={props.api}
       choices={props.expectedReceiptChoices}
@@ -290,9 +316,12 @@ export function GateScreen(props: GateScreenProps) {
   const refreshAll = () => {
     refresh();
     heldStops.refresh();
+    props.onDoorsChanged?.();
   };
+  const doors = gateDoorsOf(props, load);
   const [direction, setDirection] = useState<Direction>('in');
   const lettingIn = useLettingIn(() => setDirection('in'));
+  const slotProps = { ...props, heldStops, lettingIn, doors };
   const { selectedVisitId, selectedVisit, select } = useVehicleSelection(load);
   const gateOutCard = <GateOutCard visit={selectedVisit} inset={direction === 'in'} />;
 
@@ -310,12 +339,7 @@ export function GateScreen(props: GateScreenProps) {
             <>
               {/* Hidden, not unmounted, so a half-typed gate-in and a running upload survive a look at Gate out. */}
               <div hidden={direction === 'out'}>
-                <ArrivalCards
-                  {...props}
-                  heldStops={heldStops}
-                  lettingIn={lettingIn}
-                  onRecorded={refreshAll}
-                />
+                <ArrivalCards {...slotProps} onRecorded={refreshAll} />
               </div>
               {direction === 'out' ? gateOutCard : null}
             </>
@@ -327,6 +351,7 @@ export function GateScreen(props: GateScreenProps) {
                 load={load}
                 waitingByReceipt={waitingByReceipt}
                 canRecordGateOut={props.canRecordGateOut}
+                doors={doors}
                 selectedVisitId={selectedVisitId}
                 onSelect={select}
                 below={direction === 'in' ? gateOutCard : undefined}
@@ -334,7 +359,7 @@ export function GateScreen(props: GateScreenProps) {
                 onRetry={() => void loadAll('full')}
                 onLoadMore={() => void loadMore()}
               />
-              <HeldVehiclesSlot {...props} heldStops={heldStops} lettingIn={lettingIn} />
+              <HeldVehiclesSlot {...slotProps} />
             </Stack>
           }
         />

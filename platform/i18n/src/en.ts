@@ -3527,6 +3527,17 @@ export const en = {
   'gate.dockDoor.changed':
     'Somebody else changed {code} {name} meanwhile, so nothing was saved. The list shows it as it is now.',
   'gate.dock.label': 'Assign dock',
+  'gate.dock.column': 'Dock',
+  'gate.dock.free': '{code} {name} (free)',
+  'gate.dock.later': 'No dock yet',
+  'gate.dock.waiting': 'Waiting for a door',
+  'gate.dock.assignTo': 'Assign dock to {vehicle}',
+  'gate.dock.change': 'Change dock',
+  'gate.dock.changeFor': 'Change dock of {vehicle}',
+  'gate.dock.needed': 'Choose a dock.',
+  'gate.dock.noneFree': 'No dock is free now.',
+  'gate.dock.taken':
+    'Dock {code} was given to another vehicle meanwhile, so nothing was saved. Choose another dock.',
   'gate.dock.none': 'No docks set up',
   'gate.dock.reason': 'Docks are not set up yet, so none can be assigned.',
   'gate.scan.noPass': 'No gate pass {code} in this branch',

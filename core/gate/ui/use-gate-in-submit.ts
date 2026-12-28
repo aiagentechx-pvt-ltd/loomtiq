@@ -17,6 +17,8 @@ export interface GateInDraft {
   photos: readonly VisitPhoto[];
   defaultWeightUnit: string;
   letInNote: string;
+  /** Null while the vehicle waits for a door. */
+  dockDoorId: string | null;
 }
 
 /** The `details` of the command: what was typed, the answers of the checklist and the photo ids. */
@@ -34,6 +36,7 @@ function gateInBody(draft: GateInDraft, letInStopId: string | undefined) {
   return {
     ...(letInStopId === undefined ? {} : { gateStopId: letInStopId }),
     ...(letInNote === '' ? {} : { letInNote }),
+    ...(draft.dockDoorId === null ? {} : { dockDoorId: draft.dockDoorId }),
     vehicleRef: draft.vehicleRef,
     driverName: draft.driverName,
     expectedReceiptIds: [...draft.selected],
@@ -46,6 +49,7 @@ export interface GateInRefusal {
   code: string | null;
   message: string;
   sentReceiptIds: readonly string[];
+  sentDockDoorId?: string;
 }
 
 /** Makes the command of what was typed, and says which fields stop it. */
@@ -107,7 +111,11 @@ export function useGateInSubmit(
     try {
       const result = await send(command, (sent) => args.api.recordGateIn(sent));
       if (!result.ok) {
-        setRefusal({ ...result.failure, sentReceiptIds: command.expectedReceiptIds });
+        setRefusal({
+          ...result.failure,
+          sentReceiptIds: command.expectedReceiptIds,
+          sentDockDoorId: command.dockDoorId,
+        });
         args.onRefused?.();
         return;
       }
