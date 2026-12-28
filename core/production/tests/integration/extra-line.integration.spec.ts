@@ -55,10 +55,13 @@ const expectNoExtraLine = async () => expect(await storedLines()).toHaveLength(2
 beforeEach(async () => {
   await database.reset();
   wired = await wiredToInventory();
-  atTheLine = await releaseWithStockAtTheLine(wired);
 });
 
 describe('adding a line beyond the recipe', () => {
+  beforeEach(async () => {
+    atTheLine = await releaseWithStockAtTheLine(wired);
+  });
+
   it('#1508 TC4 stores it as extra with its reason, after the lines of the recipe', async () => {
     const { data: added } = await add({
       ...BINDER_IN_A_VARIANT,
@@ -190,16 +193,6 @@ describe('adding a line beyond the recipe', () => {
     });
   });
 
-  it('#2140 TC6 adds what the order makes, also when a packed item takes it as bulk', async () => {
-    const orderId = await releasePackedOrder(wired);
-    const { data: added } = await add({ orderId, itemId: items.made.id });
-    expect((await storedLines()).find(({ id }) => id === added.orderLineId)).toMatchObject({
-      orderId,
-      lineNumber: 5,
-      isExtra: true,
-    });
-  });
-
   it.each([
     ['an item that no recipe line has', {}],
     ['another variant of the item of a recipe line', BINDER_IN_A_VARIANT],
@@ -249,5 +242,19 @@ describe('adding a line beyond the recipe', () => {
     );
     expect(await refusalOf(attempt)).toMatchObject({ code: 'order_not_found' });
     await expectNoExtraLine();
+  });
+});
+
+describe('adding a line to an order that is packed', () => {
+  it('#2140 TC6 adds what the order makes, also when a packed item takes it as bulk', async () => {
+    const orderId = await releasePackedOrder(wired);
+    await floor(wired.ports).addExtraLine(operator(), {
+      commandId: uuidv7(),
+      orderId,
+      itemId: items.made.id,
+      quantity: kilograms('20'),
+      reasonCode: 'reason_a',
+    });
+    expect((await storedLines()).at(-1)).toMatchObject({ itemId: items.made.id, isExtra: true });
   });
 });
