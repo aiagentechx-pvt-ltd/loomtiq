@@ -1,67 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { waitingLimits } from '@loomtiq/contracts';
 import { LoadingState } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
-import { GateScreen, httpGateApi, type ExpectedReceiptChoice } from '@loomtiq/gate/ui';
+import { GateScreen, httpGateApi } from '@loomtiq/gate/ui';
 import { httpPurchasingApi } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { usePostingState } from '../integration/posting-state';
 import { allows, allowsScreen } from '../registry';
 import { useWeightUnits } from '../weight-units';
+import { useExpectedReceiptChoices } from './use-expected-receipt-choices';
 import { useStopReasons } from './use-stop-reasons';
-
-const EXPECTED_PAGE_SIZE = 50;
-
-function useExpectedReceiptChoices() {
-  const [choices, setChoices] = useState<readonly ExpectedReceiptChoice[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const api = httpPurchasingApi();
-    void api
-      .inboundBoard({ pageSize: EXPECTED_PAGE_SIZE, stage: 'expected' })
-      .then((page) => {
-        if (cancelled) return;
-        setChoices(
-          page.rows
-            .filter(
-              (
-                row,
-              ): row is typeof row & { expectedReceiptId: string; expectedReceiptNumber: string } =>
-                row.expectedReceiptId !== null &&
-                row.expectedReceiptNumber !== null &&
-                row.expectedReceiptNumber !== '',
-            )
-            .map((row) => ({
-              expectedReceiptId: row.expectedReceiptId,
-              expectedReceiptNumber: row.expectedReceiptNumber,
-              supplier: { code: row.supplier.code, name: row.supplier.name },
-              ...(row.gateStop && { newestStop: row.gateStop }),
-            })),
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setChoices([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return choices;
-}
 
 /** Route chunk. Gate loads with this page, not with the shell entry. */
 export default function GatePage() {
   const session = useSession();
   const [api] = useState(() => httpGateApi());
   const [purchasing] = useState(() => httpPurchasingApi());
-  const choices = useExpectedReceiptChoices();
+  const choices = useExpectedReceiptChoices(purchasing);
   const { load: weightUnitsLoad, retry: retryWeightUnits } = useWeightUnits();
   const menu = session.menu;
   const { postings, onOpenPostings } = usePostingState(menu);
   const canViewStops = allows(menu, 'gate.stop.view');
-  const stopReasons = useStopReasons(canViewStops);
+  const stopReasons = useStopReasons(api, canViewStops);
 
   const loadWaiting = useCallback(
     async (expectedReceiptIds: readonly string[]) => {
