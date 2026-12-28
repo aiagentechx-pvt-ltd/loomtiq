@@ -1,7 +1,7 @@
 import type { InspectionUnitView } from '@loomtiq/contracts';
 import { Checkbox, quantityText, SectionCard } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { isFailedUnit } from './partial-release';
+import { isFailedUnit } from './decision-header-facts';
 import { UnitTableHead, UnitVerdict } from './test-results-card';
 
 export interface UnitActionsTableProps {

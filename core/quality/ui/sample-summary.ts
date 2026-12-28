@@ -34,20 +34,29 @@ function raisedWords({ onUnitFail }: SamplingPlan, unitLabel: string, t: Transla
     : t('quality.sample.raised.percentage', { percentage: onUnitFail.raisedPercentage, unitLabel });
 }
 
+/** The plan's numbers, and whether a failed unit made the sample larger. */
+export function samplePlanLine(
+  { plan, raised }: InspectionSample,
+  standard: { unitLabel: string },
+  t: Translate,
+): string {
+  const words = planWords(plan, t);
+  const unitLabel = standard.unitLabel.toLowerCase();
+  return raised ? [words, raisedWords(plan, unitLabel, t)].join(SEPARATOR) : words;
+}
+
 /** The size of the sample, the plan it comes from, and whether a failed unit made it larger, in one line. */
 export function sampleSummaryLine(
   sample: InspectionSample,
   standard: { unitLabel: string },
   t: Translate,
 ): string {
-  const { basis, lotSize, plan, raised, skipped } = sample;
+  const { basis, lotSize, skipped } = sample;
   if (skipped) {
     return t('quality.sample.skipped');
   }
-  const unitLabel = standard.unitLabel.toLowerCase();
   const size = t(`quality.sample.size.${basis}`, { size: sampleSize(sample), lotSize });
-  const parts = [size, planWords(plan, t)];
-  return (raised ? [...parts, raisedWords(plan, unitLabel, t)] : parts).join(SEPARATOR);
+  return [size, samplePlanLine(sample, standard, t)].join(SEPARATOR);
 }
 
 /** How far the sample has got: units finished, or pieces checked for a plan on pieces. */

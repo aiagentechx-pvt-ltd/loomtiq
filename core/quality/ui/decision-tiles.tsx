@@ -2,12 +2,31 @@ import { KpiTile, KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { failedUnits, limitText, measureText, unitsInspected } from './decision-header-facts';
 import type { InspectionView } from './inspection-view';
+import { samplePlanLine } from './sample-summary';
 
 export interface DecisionTilesProps {
   /** Null while there is no inspection: every figure then says why it has none. */
   view: InspectionView | null;
   /** How many handling units the lot has; the "of N" is left out when it is not known. */
   unitCount: number | undefined;
+}
+
+type Translate = ReturnType<typeof useMessages>;
+
+/** Why this many units: the plan the inspection was started with, or the least the standard takes. */
+function planWords({ run: { sample, standard } }: InspectionView, t: Translate): string {
+  if (sample === null) {
+    return t('quality.disposition.figure.unitsInspected.minimum', { count: standard.minimumUnits });
+  }
+  return sample.skipped ? t('quality.sample.skipped') : samplePlanLine(sample, standard, t);
+}
+
+/** What a further round was asked for; nothing for the first round. */
+function roundWords({ run: { round, furtherUnits } }: InspectionView, t: Translate): string[] {
+  if (furtherUnits === null) return [];
+  return furtherUnits === 1
+    ? [t('quality.disposition.sample.round.one', { round })]
+    : [t('quality.disposition.sample.round', { round, count: furtherUnits })];
 }
 
 function UnitsInspectedTile({ view, unitCount }: DecisionTilesProps & { view: InspectionView }) {
@@ -24,9 +43,7 @@ function UnitsInspectedTile({ view, unitCount }: DecisionTilesProps & { view: In
               total: String(unitCount),
             })
       }
-      detail={t('quality.disposition.figure.unitsInspected.minimum', {
-        count: view.run.standard.minimumUnits,
-      })}
+      detail={[planWords(view, t), ...roundWords(view, t)].join(' · ')}
     />
   );
 }

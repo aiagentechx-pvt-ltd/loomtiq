@@ -44,9 +44,26 @@ export function decisionStateKey(state: WorklistRow['state']): MessageKey {
 /** Language of the digit grouping until the branch language is available to screens. */
 const DISPLAY_LOCALE = 'en';
 
+/** The verdict on a unit: of this round, or of the earlier round that judged it. Null while it has none. */
+export function unitVerdict(
+  unit: Pick<InspectionUnitView, 'score' | 'earlierResult'>,
+): Score['verdict'] | null {
+  return (unit.score ?? unit.earlierResult)?.verdict ?? null;
+}
+
+export function isFailedUnit(unit: InspectionUnitView): boolean {
+  return unitVerdict(unit) === 'fail';
+}
+
 /** The units whose own result is a fail. */
 export function failedUnits(run: InspectionRun): InspectionUnitView[] {
-  return run.units.filter((unit) => unit.score?.verdict === 'fail');
+  return run.units.filter(isFailedUnit);
+}
+
+/** The units the results table lists: every unit, or under a plan only those with a result, because the rest was not asked for. */
+export function listedUnits({ sample, round, units }: InspectionRun): InspectionUnitView[] {
+  const isEveryUnitAsked = (sample === null || sample.skipped) && round === 1;
+  return isEveryUnitAsked ? units : units.filter((unit) => unitVerdict(unit) !== null);
 }
 
 /** How many units have a finished result: the lot result's count once it exists. */

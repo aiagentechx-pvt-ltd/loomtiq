@@ -37,6 +37,7 @@ export {
   passedReceiptRequestSample,
   readyRequestFindingsSample,
   readyRequestSample,
+  sampledRunSample,
   siblingRequestSample,
 } from './quality-decision-sample';
 export type {
