@@ -245,6 +245,30 @@ describe('dock slot drawer', () => {
     expect((await api.dockSlot(bookedSlot))?.status).toBe('booked');
   });
 
+  it('#2036 TC6 drops what an earlier refusal said when the slot is shown as it is now', async () => {
+    const api = scheduleApi();
+    await api.bookDockSlot({
+      ...envelope(),
+      dockDoorId: gateSampleIds.dockDoorOther,
+      slotDate: gateSampleScheduleDate,
+      startTime: '09:00',
+      endTime: '10:00',
+      expectedReceiptIds: [heldReceiptChoice.expectedReceiptId],
+    });
+    renderCard(api);
+    const drawer = await openDrawer(/^DOCK-2 Dock 2: Booked.*13:00/);
+    typeTimes(drawer, '09:00', '10:00');
+    press(drawer, 'Change');
+    await within(drawer).findByText(/is already booked in the time/);
+    await moveMeanwhile(api);
+    press(await askToCancel(drawer), 'Cancel slot');
+
+    await within(drawer).findByText(/^The slot changed after you opened it/);
+    await waitFor(() =>
+      expect(within(drawer).queryByText(/is already booked in the time/)).toBeNull(),
+    );
+  });
+
   it('#2036 TC7 sends the same booking again after its answer was lost', async () => {
     const api = scheduleApi();
     const bookDockSlot = vi.spyOn(api, 'bookDockSlot').mockRejectedValueOnce(new Error('offline'));
@@ -255,6 +279,27 @@ describe('dock slot drawer', () => {
     await waitFor(() => expect(bookDockSlot).toHaveBeenCalledTimes(2));
 
     const [first, second] = bookDockSlot.mock.calls;
+    expect(second).toEqual(first);
+  });
+
+  it('#2036 TC7 sends the same change again after its answer was lost, and offers no cancel', async () => {
+    const api = scheduleApi();
+    const changeDockSlot = vi
+      .spyOn(api, 'changeDockSlot')
+      .mockRejectedValueOnce(new Error('offline'));
+    renderCard(api);
+    const drawer = await openDrawer(slotOnDoor2);
+    typeTimes(drawer, '11:00', '12:00');
+    press(drawer, 'Change');
+    await within(drawer).findByText(/result is not known/);
+    const cancelSlot = within(drawer).getByRole<HTMLButtonElement>('button', {
+      name: 'Cancel slot',
+    });
+    expect(cancelSlot.disabled).toBe(true);
+
+    press(drawer, 'Change');
+    await waitFor(() => expect(changeDockSlot).toHaveBeenCalledTimes(2));
+    const [first, second] = changeDockSlot.mock.calls;
     expect(second).toEqual(first);
   });
 
@@ -322,6 +367,12 @@ describe('dock slot drawer', () => {
 
     expect(await within(drawer).findByText(/^A slot takes up to 10 receipts/)).not.toBeNull();
     expect(within(drawer).getAllByRole('button', { name: /^Remove ER-/ })).toHaveLength(10);
+
+    // The limit is no longer the message once the ten are sent.
+    press(drawer, 'Book');
+    await waitFor(() =>
+      expect(within(drawer).queryByText(/^A slot takes up to 10 receipts/)).toBeNull(),
+    );
   });
 
   it('#2036 TC10 gives the focus back to the schedule when the drawer closes', async () => {

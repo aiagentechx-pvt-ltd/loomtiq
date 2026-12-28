@@ -1,11 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
-import type { DockSlot } from '@loomtiq/contracts';
+import { dockSlotLimits, type DockSlot } from '@loomtiq/contracts';
 import {
   Button,
   ConfirmDialog,
   EntityDrawer,
   formatPlainDate,
   InlineAlert,
+  Stack,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { doorName, type DoorNames } from './dock-schedule-bar';
@@ -68,20 +69,27 @@ function shownAtFirst(opened: OpenedSlot): ShownSlot {
 function useSlotForm(props: DockSlotDrawerProps) {
   const { api, onSaved } = props;
   const [shown, setShown] = useState(() => shownAtFirst(props.opened));
+  /** The person chose one receipt more than a slot takes, and it was left out. */
+  const [isOverLimit, setIsOverLimit] = useState(false);
+  const [isReadingAgain, setIsReadingAgain] = useState(false);
   const { slot } = shown;
   const doors = doorsToChoose(props.doors, slot);
   const receipts = receiptsToChoose(props.receiptChoices, slot);
 
   async function readAgain() {
     if (!slot) return;
+    setIsReadingAgain(true);
     try {
       const slotNow = await api.dockSlot(slot.id);
       if (!slotNow) return;
-      saving.clearFailure();
+      saving.clearRefusal();
       cancelling.clearFailure();
+      setIsOverLimit(false);
       setShown({ slot: slotNow, draft: draftOfSlot(slotNow), hasChanged: true });
     } catch {
       // The refusal stays on the drawer, and the next press is refused and reads again.
+    } finally {
+      setIsReadingAgain(false);
     }
   }
 
@@ -90,10 +98,39 @@ function useSlotForm(props: DockSlotDrawerProps) {
   const cancelling = useCancelSlot(options);
 
   function change(changes: Partial<SlotDraft>) {
-    setShown((current) => ({ ...current, draft: { ...current.draft, ...changes } }));
+    const { expectedReceiptIds } = changes;
+    const kept = expectedReceiptIds?.slice(0, dockSlotLimits.expectedReceiptsPerSlotMax);
+    if (expectedReceiptIds && kept) setIsOverLimit(expectedReceiptIds.length > kept.length);
+    const changed = kept ? { ...changes, expectedReceiptIds: kept } : changes;
+    setShown((current) => ({ ...current, draft: { ...current.draft, ...changed } }));
   }
 
-  return { ...shown, doors, receipts, saving, cancelling, change };
+  function save() {
+    setIsOverLimit(false);
+    cancelling.clearFailure();
+    saving.save(shown.draft);
+  }
+
+  async function cancel() {
+    saving.clearRefusal();
+    await cancelling.cancel();
+  }
+
+  const isBusy = saving.isBusy || cancelling.isBusy || isReadingAgain;
+  const isLocked = isBusy || saving.isLocked || cancelling.isLocked;
+  return {
+    ...shown,
+    doors,
+    receipts,
+    saving,
+    cancelling,
+    isOverLimit,
+    isBusy,
+    isLocked,
+    change,
+    save,
+    cancel,
+  };
 }
 
 type SlotForm = ReturnType<typeof useSlotForm>;
@@ -119,18 +156,18 @@ function SlotNotices({ slot, hasChanged, saving, cancelling }: SlotForm) {
 
 /** Asks once before a slot is cancelled, as it never opens again. */
 function CancelSlot({ slot, form }: { slot: DockSlot; form: SlotForm }) {
-  const { cancelling, saving } = form;
+  const { cancelling, saving, isBusy } = form;
   const t = useMessages();
   const [isAsking, setIsAsking] = useState(false);
 
   async function confirm() {
-    await cancelling.cancel();
+    await form.cancel();
     setIsAsking(false);
   }
 
   return (
     <>
-      <Button danger disabled={saving.isLocked} onClick={() => setIsAsking(true)}>
+      <Button danger disabled={isBusy || saving.isLocked} onClick={() => setIsAsking(true)}>
         {t('gate.slot.cancel')}
       </Button>
       <ConfirmDialog
@@ -161,15 +198,15 @@ export function DockSlotDrawer(props: DockSlotDrawerProps) {
   const t = useMessages();
   const formId = useId();
   const form = useSlotForm(props);
-  const { slot, draft, saving, cancelling } = form;
+  const { slot, saving, cancelling, isBusy } = form;
+  const max = dockSlotLimits.expectedReceiptsPerSlotMax;
   const isOpen = slot?.status === 'booked';
   // While it is not known whether the slot was cancelled, only that can be sent again.
   const isReadOnly = slot !== null && (!isOpen || !canEdit || cancelling.held !== null);
-  const isBusy = saving.isBusy || cancelling.isBusy;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!isReadOnly) saving.save(draft);
+    if (!isReadOnly) form.save();
   }
 
   return (
@@ -189,22 +226,27 @@ export function DockSlotDrawer(props: DockSlotDrawerProps) {
         if (!isBusy) onClose();
       }}
     >
-      <div className="lq-drawer-form">
-        <form id={formId} onSubmit={submit} noValidate>
-          <SlotNotices {...form} />
-          <DockSlotFields
-            // Another version of the slot starts with no message of the one before.
-            key={slot?.version}
-            draft={draft}
-            errors={saving.errors}
-            doors={form.doors}
-            receipts={form.receipts}
-            isLocked={isReadOnly || saving.isLocked || cancelling.isLocked}
-            onChange={form.change}
-          />
-        </form>
-      </div>
-      {isOpen && canCancel ? <CancelSlot slot={slot} form={form} /> : null}
+      <Stack>
+        <div className="lq-drawer-form">
+          <form id={formId} onSubmit={submit} noValidate>
+            <SlotNotices {...form} />
+            <DockSlotFields
+              draft={form.draft}
+              errors={{
+                ...saving.errors,
+                ...(form.isOverLimit
+                  ? { expectedReceiptIds: t('gate.slot.tooManyReceipts', { max }) }
+                  : {}),
+              }}
+              doors={form.doors}
+              receipts={form.receipts}
+              isLocked={isReadOnly || form.isLocked}
+              onChange={form.change}
+            />
+          </form>
+        </div>
+        {isOpen && canCancel ? <CancelSlot slot={slot} form={form} /> : null}
+      </Stack>
     </EntityDrawer>
   );
 }

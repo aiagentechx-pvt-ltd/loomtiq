@@ -101,7 +101,12 @@ export function useSaveSlot(options: DockSlotCommandsOptions) {
     if (parsed.success) void sending.submit(parsed.data);
   }
 
-  return { ...sending, errors, save };
+  function clearRefusal() {
+    sending.clearFailure();
+    setErrors({});
+  }
+
+  return { ...sending, errors, save, clearRefusal };
 }
 
 /** Cancels the slot shown. */

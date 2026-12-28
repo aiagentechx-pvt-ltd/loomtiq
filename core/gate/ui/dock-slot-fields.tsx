@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { dockSlotLimits, type DockSlot } from '@loomtiq/contracts';
 import { LookupSelect, MultiLookupSelect, PlainDateField, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -66,7 +65,6 @@ type ReceiptsFieldProps = Pick<
 function ReceiptsField({ draft, errors, receipts, isLocked, onChange }: ReceiptsFieldProps) {
   const t = useMessages();
   const max = dockSlotLimits.expectedReceiptsPerSlotMax;
-  const [isOverLimit, setIsOverLimit] = useState(false);
   return (
     <MultiLookupSelect
       name="expectedReceiptIds"
@@ -78,12 +76,9 @@ function ReceiptsField({ draft, errors, receipts, isLocked, onChange }: Receipts
         value: receipt.expectedReceiptId,
         label: receiptLabel(receipt),
       }))}
-      error={isOverLimit ? t('gate.slot.tooManyReceipts', { max }) : errors.expectedReceiptIds}
+      error={errors.expectedReceiptIds}
       disabled={isLocked}
-      onChange={(ids) => {
-        setIsOverLimit(ids.length > max);
-        onChange({ expectedReceiptIds: ids.slice(0, max) });
-      }}
+      onChange={(expectedReceiptIds) => onChange({ expectedReceiptIds })}
     />
   );
 }
