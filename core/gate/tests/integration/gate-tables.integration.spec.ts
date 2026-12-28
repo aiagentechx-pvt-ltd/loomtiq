@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { pgSchema, text, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
+import { pgSchema, text } from 'drizzle-orm/pg-core';
 import { gateVisitDetailsSchema } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
@@ -16,14 +16,13 @@ import {
   gateVisitPhoto,
 } from '../../infra/schema';
 import { database, home, insertVisitIn, storeGateOut, storeVisit } from './gate-fixture';
+import { isolationSubject } from './gate-isolation';
 
 /** PostgreSQL's own list of indexes, each with the statement that creates it. */
 const indexCatalogue = pgSchema('pg_catalog').table('pg_indexes', {
   name: text('indexname').notNull(),
   definition: text('indexdef').notNull(),
 });
-
-type IdentifiedTable = PgTable & { id: PgColumn; updatedBy: PgColumn };
 
 /** A visit with one link, one check and one photo at the tenant's first branch. Gives the visit id. */
 function insertVisitFor(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
@@ -38,55 +37,35 @@ function insertVisitFor(tx: AppDatabase, tenant: SeededTenant): Promise<string> 
   });
 }
 
-function isolationSubject(
-  table: IdentifiedTable,
+function visitSubject(
+  table: Parameters<typeof isolationSubject>[0],
   name: string,
   pickId: (tx: AppDatabase, gateVisitId: string) => Promise<string>,
 ): TenantIsolationSubject {
-  return {
-    name: `gate.${name}`,
-    schema: 'gate',
-    table: name,
-    ownership: 'branch',
-    insertOwn: async (tx, tenant) => pickId(tx, await insertVisitFor(tx, tenant)),
-    readById: async (tx, id) => (await tx.select().from(table).where(eq(table.id, id)))[0] ?? null,
-    updateById: async (tx, id) =>
-      (
-        await tx
-          .update(table)
-          .set({ updatedBy: home().user.id })
-          .where(eq(table.id, id))
-          .returning({ id: table.id })
-      ).length,
-    insertForeign: async (tx, _actor, victim) => {
-      await insertVisitFor(tx, victim);
-    },
-  };
+  return isolationSubject(table, name, async (tx, tenant) =>
+    pickId(tx, await insertVisitFor(tx, tenant)),
+  );
 }
 
 defineTenantIsolation(
-  isolationSubject(gateVisit, 'gate_visit', (_tx, gateVisitId) => Promise.resolve(gateVisitId)),
+  visitSubject(gateVisit, 'gate_visit', (_tx, gateVisitId) => Promise.resolve(gateVisitId)),
 );
 defineTenantIsolation(
-  isolationSubject(
-    gateVisitExpectedReceipt,
-    'gate_visit_expected_receipt',
-    async (tx, gateVisitId) => {
-      const [link] = await tx
-        .select({ id: gateVisitExpectedReceipt.id })
-        .from(gateVisitExpectedReceipt)
-        .where(eq(gateVisitExpectedReceipt.gateVisitId, gateVisitId));
-      if (!link) {
-        throw new Error(`visit ${gateVisitId} has no link`);
-      }
-      return link.id;
-    },
-  ),
+  visitSubject(gateVisitExpectedReceipt, 'gate_visit_expected_receipt', async (tx, gateVisitId) => {
+    const [link] = await tx
+      .select({ id: gateVisitExpectedReceipt.id })
+      .from(gateVisitExpectedReceipt)
+      .where(eq(gateVisitExpectedReceipt.gateVisitId, gateVisitId));
+    if (!link) {
+      throw new Error(`visit ${gateVisitId} has no link`);
+    }
+    return link.id;
+  }),
 );
 
 // #724 TC4: two-tenant isolation
 defineTenantIsolation(
-  isolationSubject(gateVisitCheck, 'gate_visit_check', async (tx, gateVisitId) => {
+  visitSubject(gateVisitCheck, 'gate_visit_check', async (tx, gateVisitId) => {
     const [row] = await tx
       .select({ id: gateVisitCheck.id })
       .from(gateVisitCheck)
@@ -99,7 +78,7 @@ defineTenantIsolation(
 );
 // #724 TC4: two-tenant isolation
 defineTenantIsolation(
-  isolationSubject(gateVisitPhoto, 'gate_visit_photo', async (tx, gateVisitId) => {
+  visitSubject(gateVisitPhoto, 'gate_visit_photo', async (tx, gateVisitId) => {
     const [row] = await tx
       .select({ id: gateVisitPhoto.id })
       .from(gateVisitPhoto)

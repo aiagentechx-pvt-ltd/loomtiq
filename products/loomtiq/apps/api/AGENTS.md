@@ -74,6 +74,14 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 `shelf-life.ts` declares what a tenant requires of a lot's life (ADR-0038 D4): warn or refuse at receipt, and the least life at dispatch, where an amount of 0 means none. `shelfLifeRulesPort` answers inventory's port and shipping's `dispatchMinimumLife` from it. Inventory's `branchToday` port is `branchTodayInTransaction` (`src/business-date.ts`), which reads in the command's own transaction: never wire `businessDateAtBranch` there, because it opens a second connection.
 
+## Production over inventory
+
+`src/modules/production-ports.ts` wires the commands of inventory and quality that production nests.
+
+- Only `raiseMaterialRequest` skips inventory's check of decimals (`quantitiesAlreadyChecked`): its quantities are worked out from the recipe. A person types the others, so inventory checks them.
+- Only production may cancel the material request of an order. `cancelMaterialRequest` passes `ownDocumentType`; inventory's own route passes none and refuses it.
+- End each nested inventory command with `.catch(rethrowWithInventoryCode)`, or its refusal reaches production's routes as a plain `WRITE-001`.
+
 ## Measured values from quality to inventory
 
 `src/modules/measured-attributes.ts` wires quality's `recordMeasuredAttributes` to `recordAttributesCommand` with reason code `quality_result`. A value goes to the handling unit when the stock key has one and its type takes the attribute, otherwise to the lot when the attribute applies to lots, otherwise nowhere. It is converted to the unit of the attribute's definition.

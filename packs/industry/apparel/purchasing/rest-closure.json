@@ -1,0 +1,16 @@
+{
+  "reasons": [
+    {
+      "code": "supplier_will_not_deliver",
+      "messageKey": "pack.apparel.restReason.supplier_will_not_deliver"
+    },
+    {
+      "code": "buyer_cancelled",
+      "messageKey": "pack.apparel.restReason.buyer_cancelled"
+    },
+    {
+      "code": "delivered_elsewhere",
+      "messageKey": "pack.apparel.restReason.delivered_elsewhere"
+    }
+  ]
+}
