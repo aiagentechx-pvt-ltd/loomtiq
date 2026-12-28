@@ -1,6 +1,7 @@
 export type {
   AssignDoorWriteResult,
   DockDoorWriteResult,
+  DockSlotWriteResult,
   ExpectedReceiptChoice,
   GateApi,
   GateStopWriteResult,

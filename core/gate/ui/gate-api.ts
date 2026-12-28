@@ -1,9 +1,16 @@
 import type {
   AssignDockDoorInput,
   AssignDockDoorResult,
+  BookDockSlotInput,
+  CancelDockSlotInput,
+  ChangeDockSlotInput,
   DockDoorResult,
   DockDoors,
   DockDoorsQuery,
+  DockSchedule,
+  DockScheduleQuery,
+  DockSlot,
+  DockSlotResult,
   GateStop,
   GateStopReason,
   GateStopResult,
@@ -35,6 +42,9 @@ export type DockDoorWriteResult =
 export type AssignDoorWriteResult =
   { ok: true; assigned: AssignDockDoorResult } | { ok: false; failure: WriteFailureBody };
 
+export type DockSlotWriteResult =
+  { ok: true; slot: DockSlotResult } | { ok: false; failure: WriteFailureBody };
+
 /** Expected receipts the guard may attach to a new gate-in. The host loads them. */
 export interface ExpectedReceiptChoice {
   expectedReceiptId: string;
@@ -64,4 +74,10 @@ export interface GateApi {
   dockDoors(query?: DockDoorsQuery): Promise<DockDoors>;
   saveDockDoor(command: SaveDockDoorInput): Promise<DockDoorWriteResult>;
   assignDockDoor(command: AssignDockDoorInput): Promise<AssignDoorWriteResult>;
+  /** The doors in use, each with the vehicle on it now and its booked slots of the date. */
+  dockSchedule(query: DockScheduleQuery): Promise<DockSchedule>;
+  dockSlot(dockSlotId: string): Promise<DockSlot | null>;
+  bookDockSlot(command: BookDockSlotInput): Promise<DockSlotWriteResult>;
+  changeDockSlot(command: ChangeDockSlotInput): Promise<DockSlotWriteResult>;
+  cancelDockSlot(command: CancelDockSlotInput): Promise<DockSlotWriteResult>;
 }

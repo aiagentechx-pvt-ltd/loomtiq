@@ -14,9 +14,15 @@ import {
   type SaveDockDoorInput,
   type VisitDockDoor,
 } from '@loomtiq/contracts';
-import { WriteErrorCode, writeErrorMessage, writeRefusal } from '@loomtiq/write/envelope';
+import { writeRefusal } from '@loomtiq/write/envelope';
 import type { AssignDoorWriteResult, DockDoorWriteResult } from './gate-api';
-import { CommandAnswers, invalidCommand, isRefusal, type Refusal } from './memory-command-answers';
+import {
+  CommandAnswers,
+  invalidCommand,
+  isRefusal,
+  versionConflict,
+  type Refusal,
+} from './memory-command-answers';
 
 type StoredDoor = Omit<DockDoor, 'vehicleOnDoor'>;
 
@@ -25,6 +31,8 @@ export interface MemoryDockDoorsOptions {
   /** The visits of the in-memory gate. A visit on site keeps its door taken. */
   visits: ReadonlyMap<string, GateVisit>;
   putOnDoor: (gateVisitId: string, dockDoor: VisitDockDoor) => void;
+  /** A door with a booked slot stays in use. */
+  hasBookedSlot: (dockDoorId: string) => boolean;
   now: () => Date;
 }
 
@@ -70,27 +78,40 @@ export class MemoryDockDoors {
     return isRefusal(outcome) ? outcome : { ok: true, assigned: outcome };
   }
 
-  /** Why a vehicle may not be given this door. */
-  doorRefusal(dockDoorId: string): Refusal | undefined {
+  /** Why this door is not one in use. */
+  notActiveRefusal(dockDoorId: string): Refusal | undefined {
     const door = this.doors.get(dockDoorId);
     if (!door) {
       return writeRefusal(dockDoorErrors.dockDoorNotFound, 'dockDoorId');
     }
-    if (door.status === 'inactive') {
-      return writeRefusal(dockDoorErrors.dockDoorInactive, 'dockDoorId');
+    return door.status === 'inactive'
+      ? writeRefusal(dockDoorErrors.dockDoorInactive, 'dockDoorId')
+      : undefined;
+  }
+
+  /** Why a vehicle may not be given this door. */
+  doorRefusal(dockDoorId: string): Refusal | undefined {
+    const notActive = this.notActiveRefusal(dockDoorId);
+    if (notActive) {
+      return notActive;
     }
     return this.vehicleOn(dockDoorId)
       ? writeRefusal(dockDoorErrors.dockDoorOccupied, 'dockDoorId')
       : undefined;
   }
 
-  /** The door as a visit names it, from the instant the vehicle was given it. */
-  doorOfVisit(dockDoorId: string, assignedAt: string): VisitDockDoor {
+  /** The door as it is named now. */
+  names(dockDoorId: string): Pick<StoredDoor, 'id' | 'code' | 'name'> {
     const door = this.doors.get(dockDoorId);
     if (!door) {
-      throw new Error(`The dock door ${dockDoorId} was not checked before it was given.`);
+      throw new Error(`The dock door ${dockDoorId} was not checked before it was used.`);
     }
-    return { id: door.id, code: door.code, name: door.name, assignedAt };
+    return { id: door.id, code: door.code, name: door.name };
+  }
+
+  /** The door as a visit names it, from the instant the vehicle was given it. */
+  doorOfVisit(dockDoorId: string, assignedAt: string): VisitDockDoor {
+    return { ...this.names(dockDoorId), assignedAt };
   }
 
   private vehicleOn(dockDoorId: string): DockDoor['vehicleOnDoor'] {
@@ -134,10 +155,7 @@ export class MemoryDockDoors {
       return writeRefusal(dockDoorErrors.dockDoorNotFound, 'dockDoorId');
     }
     if (current && current.version !== expectedVersion) {
-      return writeRefusal({
-        code: WriteErrorCode.conflict,
-        message: writeErrorMessage(WriteErrorCode.conflict),
-      });
+      return versionConflict();
     }
     const isCodeTaken = [...this.doors.values()].some(
       (door) => door.id !== dockDoorId && door.code.toLowerCase() === code.toLowerCase(),
@@ -145,7 +163,10 @@ export class MemoryDockDoors {
     if (isCodeTaken) {
       return writeRefusal(dockDoorErrors.dockDoorCodeTaken, 'code');
     }
-    return status === 'inactive' && current && this.vehicleOn(current.id)
+    const isInUse =
+      current !== undefined &&
+      (this.vehicleOn(current.id) !== null || this.options.hasBookedSlot(current.id));
+    return status === 'inactive' && isInUse
       ? writeRefusal(dockDoorErrors.dockDoorInUse, 'status')
       : undefined;
   }
