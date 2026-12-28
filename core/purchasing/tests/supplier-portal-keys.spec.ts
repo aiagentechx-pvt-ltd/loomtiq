@@ -24,7 +24,7 @@ describe('the supplier portal key lists', () => {
     }
   });
 
-  it('#1999 TC10 gives a supplier no right at the gate', () => {
+  it('#1999 TC10 #2018 TC9 gives a supplier no right at the gate', () => {
     expect(supplierRoleKeys.filter((key) => key.startsWith('gate.'))).toEqual([]);
   });
 });
