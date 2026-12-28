@@ -69,7 +69,6 @@ export function assignDockDoorCommand(
       await putVehicleOnDoor(tx, door, {
         branchId,
         gateVisitId,
-        dockDoorId,
         assignedBy: { id: actor.id, name: actor.label },
         stamp,
       });
