@@ -103,25 +103,30 @@ describe('the sample in the unit picker', () => {
     expect(screen.getByText('Roll R-0054 · 2 of 6')).toBeVisible();
   });
 
-  it.each<[string, Partial<InspectionUnitView>, string]>([
-    ['finished', { state: 'finished' }, sampleErrors.unitHasResult.message],
-    ['flagged at receiving', { sampleOrigin: 'flag' }, sampleErrors.unitJoinedByRule.message],
-    [
-      'added after a failure',
-      { sampleOrigin: 'failed_unit' },
-      sampleErrors.unitJoinedByRule.message,
-    ],
-  ])(
-    '#2072 TC5 a roll that is %s cannot be taken out, and the screen says why',
-    async (_name, change, words) => {
-      const api = sampledApi();
-      changeFirstUnit(api, change);
-      renderScreen(api);
-      const takeOut = await screen.findByRole('button', { name: 'Take out' });
-      expect(takeOut).toBeDisabled();
-      expect(takeOut).toHaveAccessibleDescription(words);
+  it.each([
+    {
+      why: 'finished',
+      change: { state: 'finished' as const },
+      refusal: sampleErrors.unitHasResult,
     },
-  );
+    {
+      why: 'flagged at receiving',
+      change: { sampleOrigin: 'flag' as const },
+      refusal: sampleErrors.unitJoinedByRule,
+    },
+    {
+      why: 'added after a failed roll',
+      change: { sampleOrigin: 'failed_unit' as const },
+      refusal: sampleErrors.unitJoinedByRule,
+    },
+  ])('#2072 TC5 says why a roll that is $why cannot be taken out', async ({ change, refusal }) => {
+    const api = sampledApi();
+    changeFirstUnit(api, change);
+    renderScreen(api);
+    const takeOut = await screen.findByRole('button', { name: 'Take out' });
+    expect(takeOut).toBeDisabled();
+    expect(takeOut).toHaveAccessibleDescription(refusal.message);
+  });
 
   it('#2072 TC5 a roll with a reading cannot be taken out', async () => {
     renderScreen(sampledApi());
