@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { WaitingCharge, WaitingStatus } from '@loomtiq/contracts';
+import type { HeldStop, WaitingCharge, WaitingStatus } from '@loomtiq/contracts';
 import { formatMoney, type Money } from '@loomtiq/money';
-import { FormSection, formatHoursMinutes, InlineAlert, ReadOnlyField } from '@loomtiq/ui/form';
+import {
+  durationText,
+  FormSection,
+  formatHoursMinutes,
+  InlineAlert,
+  ReadOnlyField,
+} from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 
@@ -12,10 +18,18 @@ export type WaitingFigures =
   | { kind: 'none' }
   | { kind: 'failed' }
   | { kind: 'status'; status: WaitingStatus }
-  | { kind: 'charge'; charge: WaitingCharge };
+  | { kind: 'charge'; charge: WaitingCharge; heldStop: HeldStop | null };
 
 function money(value: Money): string {
   return formatMoney(value, DISPLAY_LOCALE);
+}
+
+async function readStatus(
+  api: PurchasingReceivingApi,
+  expectedReceiptId: string,
+): Promise<WaitingStatus | undefined> {
+  const page = await api.waitingStatus([expectedReceiptId]);
+  return page.rows.find((row) => row.expectedReceiptId === expectedReceiptId);
 }
 
 async function readFigures(args: {
@@ -24,13 +38,20 @@ async function readFigures(args: {
   confirmedReceiptId: string | null;
 }): Promise<WaitingFigures> {
   if (args.confirmedReceiptId !== null) {
-    const receipt = await args.api.goodsReceipt(args.confirmedReceiptId);
-    return receipt?.waitingCharge
-      ? { kind: 'charge', charge: receipt.waitingCharge }
-      : { kind: 'none' };
+    const [receipt, status] = await Promise.all([
+      args.api.goodsReceipt(args.confirmedReceiptId),
+      // Read only for the time held. The recorded charge stands without it.
+      readStatus(args.api, args.expectedReceiptId).catch(() => undefined),
+    ]);
+    const charge = receipt?.waitingCharge;
+    if (!charge) {
+      return { kind: 'none' };
+    }
+    // The status is of the newest visit, which may be a later vehicle than the one charged.
+    const isSameVisit = status?.gateVisitId === charge.gateVisitId;
+    return { kind: 'charge', charge, heldStop: isSameVisit ? status.heldStop : null };
   }
-  const page = await args.api.waitingStatus([args.expectedReceiptId]);
-  const status = page.rows.find((row) => row.expectedReceiptId === args.expectedReceiptId);
+  const status = await readStatus(args.api, args.expectedReceiptId);
   return status ? { kind: 'status', status } : { kind: 'none' };
 }
 
@@ -69,6 +90,20 @@ function GateIn({ at }: { at: string }) {
   return (
     <p>
       {t('purchasing.waiting.gateIn')} <time dateTime={at}>{clock.formatDateTime(at)}</time>
+    </p>
+  );
+}
+
+/** The time held before the vehicle was let in. It is no part of the waiting time or the charge. */
+function HeldLine({ stop }: { stop: HeldStop | null }) {
+  const t = useMessages();
+  if (stop === null) return null;
+  return (
+    <p>
+      {t('purchasing.waiting.held', {
+        time: durationText(t, stop.heldSeconds),
+        reason: stop.reasonLabel ?? stop.reasonCode,
+      })}
     </p>
   );
 }
@@ -138,8 +173,18 @@ export function WaitingPanel({ figures }: WaitingPanelProps) {
       {figures.kind === 'failed' ? (
         <InlineAlert tone="error" title={t('purchasing.waiting.failed')} />
       ) : null}
-      {figures.kind === 'status' ? <StatusFigures status={figures.status} /> : null}
-      {figures.kind === 'charge' ? <ChargeFigures charge={figures.charge} /> : null}
+      {figures.kind === 'status' ? (
+        <>
+          <StatusFigures status={figures.status} />
+          <HeldLine stop={figures.status.heldStop} />
+        </>
+      ) : null}
+      {figures.kind === 'charge' ? (
+        <>
+          <ChargeFigures charge={figures.charge} />
+          <HeldLine stop={figures.heldStop} />
+        </>
+      ) : null}
     </FormSection>
   );
 }

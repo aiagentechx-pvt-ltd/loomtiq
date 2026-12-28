@@ -5,6 +5,7 @@ import {
   branchPlainDate,
   Button,
   EmptyState,
+  durationText,
   formatHoursMinutes,
   HeldCommandNotice,
   StatusChip,
@@ -14,6 +15,7 @@ import {
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { GateApi } from './gate-api';
+import { isBranchToday } from './is-branch-today';
 
 const DISPLAY_LOCALE = 'en';
 const SECONDS_PER_MINUTE = 60;
@@ -86,11 +88,6 @@ function PhaseChip({ phase }: { phase: WaitingStatus['phase'] | undefined }) {
       {t(phaseWord[phase])}
     </StatusChip>
   );
-}
-
-/** Whether a gate-in happened on the branch's calendar day of `now`. */
-export function isGateInToday(gateInAt: string, now: Date, timeZone: string): boolean {
-  return branchPlainDate(gateInAt, timeZone) === branchPlainDate(now, timeZone);
 }
 
 function receiptNumbers(visit: GateVisit): string {
@@ -209,6 +206,23 @@ function GateOutOfferRow({ gateOut, vehicleRef }: { gateOut: GateOut; vehicleRef
   );
 }
 
+/** Where the vehicle is, its waiting figure, and the time it was held before it was let in. */
+function VisitStatus(props: { status: WaitingStatus | undefined; stop: GateVisit['stop'] }) {
+  const { status, stop } = props;
+  const t = useMessages();
+  return (
+    <>
+      <PhaseChip phase={status?.phase} />
+      <div className="lq-section-note">
+        <WaitingCell status={status} />
+        {stop ? (
+          <div>{t('gate.stop.heldFor', { time: durationText(t, stop.heldSeconds) })}</div>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
 function OnSiteRow({
   api,
   visit,
@@ -236,7 +250,7 @@ function OnSiteRow({
     canRecord: canRecordGateOut,
     onChanged,
   });
-  const inAt = isGateInToday(visit.gateInAt, now, clock.timeZone)
+  const inAt = isBranchToday(visit.gateInAt, now, clock.timeZone)
     ? clock.formatTime(visit.gateInAt)
     : clock.formatDateTime(visit.gateInAt);
   return (
@@ -252,10 +266,7 @@ function OnSiteRow({
           <time dateTime={visit.gateInAt}>{inAt}</time>
         </td>
         <td>
-          <PhaseChip phase={status?.phase} />
-          <div className="lq-section-note">
-            <WaitingCell status={status} />
-          </div>
+          <VisitStatus status={status} stop={visit.stop} />
         </td>
         <td>
           <StatusChip tone="neutral">{t('gate.gin.notConnected')}</StatusChip>

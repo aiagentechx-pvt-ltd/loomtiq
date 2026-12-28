@@ -30,6 +30,24 @@ function NoGateVisitReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
   return <ReceivingScreen api={api} {...props} />;
 }
 
+/** The vehicle was held for 42 minutes before it was let in. */
+function HeldVehicleReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(() => {
+    const sample = createPurchasingReceivingSample();
+    if (sample.waitingStatus) {
+      sample.waitingStatus.heldStop = {
+        gateStopId: '0199b2a0-7c31-7abc-8def-310000000001',
+        reasonCode: 'papers_missing',
+        reasonLabel: 'Papers missing',
+        stoppedAt: '2026-12-01T06:18:00.000Z',
+        heldSeconds: 2520,
+      };
+    }
+    return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  });
+  return <ReceivingScreen api={api} {...props} />;
+}
+
 /** The delivered item is tracked by lot. */
 function LotTrackedReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
   const [api] = useState(() => {
@@ -83,6 +101,11 @@ type Story = StoryObj<typeof meta>;
 /** A submitted expected receipt with one line, counted at its open quantity. */
 export const Ready: Story = {};
 
+/** The Waiting section says how long the vehicle was held at the gate, and why. */
+export const HeldAtGate: Story = {
+  render: (args) => <HeldVehicleReceivingScreen {...args} />,
+};
+
 /** No gate visit: Gate in waits and the Waiting section is not shown. */
 export const NoGateVisit: Story = {
   render: (args) => <NoGateVisitReceivingScreen {...args} />,
@@ -94,6 +117,24 @@ export const PackageWeights: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Save draft' }));
     await canvas.findByRole('table', { name: 'Packages' });
+  },
+};
+
+/** A flagged package shows its reason and how many photos it has, beside "Flag issue". */
+export const FlaggedPackage: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save draft' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Flag issue on PKG-000002' }));
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('combobox', { name: 'Reason' }));
+    await userEvent.click(await within(document.body).findByTitle('Torn'));
+    await userEvent.upload(dialog.getByLabelText('Photos of the issue'), [
+      new File(['side'], 'side.png', { type: 'image/png' }),
+      new File(['top'], 'top.png', { type: 'image/png' }),
+    ]);
+    await userEvent.click(dialog.getByRole('button', { name: 'Flag issue' }));
+    await canvas.findByText('2 photos');
   },
 };
 
@@ -223,6 +264,16 @@ export const ReviewDecisions: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Add' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
     await canvas.findByRole('combobox', { name: /^Decision, / });
+  },
+};
+
+/** A flagged package is a finding on the review: its reason, its photos and "No decision needed". */
+export const ReviewFlaggedPackage: Story = {
+  play: async (context) => {
+    await FlaggedPackage.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByText('Flagged: Torn');
   },
 };
 
