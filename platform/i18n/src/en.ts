@@ -3533,6 +3533,7 @@ export const en = {
   'gate.dock.free': '{code} {name} (free)',
   'gate.dock.later': 'No dock yet',
   'gate.dock.waiting': 'Waiting for a door',
+  'gate.dock.at': 'Dock {code}',
   'gate.dock.assignTo': 'Assign dock to {vehicle}',
   'gate.dock.change': 'Change dock',
   'gate.dock.changeFor': 'Change dock of {vehicle}',
