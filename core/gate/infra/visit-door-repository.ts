@@ -55,7 +55,7 @@ export interface DoorOfVisitRow {
   onDoor: boolean;
 }
 
-/** Every door these visits were given, the newest first. One query. */
+/** Every door these visits were given: the one the vehicle is on, then the newest. One query. */
 export function findDoorsOfVisits(
   tx: AppDatabase,
   gateVisitIds: readonly string[],
@@ -78,7 +78,7 @@ export function findDoorsOfVisits(
       ),
     )
     .where(inArray(gateVisitDoor.gateVisitId, [...gateVisitIds]))
-    .orderBy(desc(gateVisitDoor.assignedAt), desc(gateVisitDoor.id));
+    .orderBy(desc(gateVisitDoor.onDoor), desc(gateVisitDoor.assignedAt), desc(gateVisitDoor.id));
 }
 
 export interface VehicleOnDoorRow {

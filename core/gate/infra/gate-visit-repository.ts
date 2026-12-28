@@ -11,6 +11,7 @@ import {
   gateVisitExpectedReceipt,
   gateVisitPhoto,
 } from './schema';
+import { clearDoorOfVisits } from './visit-door-repository';
 
 export interface NewGateVisit {
   branchId: string;
@@ -342,9 +343,9 @@ export function findVisitPhotos(
 }
 
 /**
- * Sets the gate-out of the visits of this branch that are still on site, and frees their expected
- * receipts for a new visit. The state is the guard: returns only the visits that left now, each
- * with its gate-in.
+ * Sets the gate-out of the visits of this branch that are still on site, and frees their doors, and
+ * their expected receipts for a new visit. The state is the guard: returns only the visits that left
+ * now, each with its gate-in.
  */
 export async function recordVisitsGateOut(
   tx: AppDatabase,
@@ -374,5 +375,9 @@ export async function recordVisitsGateOut(
         left.map((visit) => visit.gateVisitId),
       ),
     );
+  await clearDoorOfVisits(tx, {
+    gateVisitIds: left.map((visit) => visit.gateVisitId),
+    stamp: target.stamp,
+  });
   return left;
 }
