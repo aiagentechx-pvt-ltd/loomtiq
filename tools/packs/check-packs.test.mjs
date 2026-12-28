@@ -43,6 +43,8 @@ const itemClasses = {
   classes: [{ code: 'class_a', messageKey: 'pack.sample.class_a', requiredAttributes: ['attr_a'] }],
 };
 const stockAttribute = { ...itemAttribute, appliesTo: ['lot'], sources: ['supplier'] };
+const stopReason = { code: 'reason_a', messageKey: 'pack.sample.reason_a' };
+const stopReasonWords = { [stopReason.messageKey]: 'Reason A' };
 const catalogue = { 'pack.sample.on_hold': 'On hold' };
 /** The packs of this repository that say when a place counts as nearly full. */
 const nearlyFullPacks = [
@@ -406,6 +408,29 @@ describe('pack check', () => {
     ]);
   });
 
+  it('#1995 TC1 accepts the stop reasons of a pack', () => {
+    freshPack({ topics: { 'gate/stop-reasons.json': { reasons: [stopReason] } }, i18n: stopReasonWords });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1995 TC2 names a stop reason listed twice', () => {
+    freshPack({
+      topics: { 'gate/stop-reasons.json': { reasons: [stopReason, stopReason] } },
+      i18n: stopReasonWords,
+    });
+    assertProblem(['gate/stop-reasons.json', 'reasons.1', '"reason_a"']);
+  });
+
+  it('#1995 TC3 names a gate file that is no topic of gate', () => {
+    freshPack({ topics: { 'gate/unknown-topic.json': {} }, i18n: {} });
+    assertProblem(['gate/unknown-topic.json', 'module "gate" has no topic "unknown-topic"']);
+  });
+
+  it('#1995 TC4 names a stop reason that has no words', () => {
+    freshPack({ topics: { 'gate/stop-reasons.json': { reasons: [stopReason] } }, i18n: {} });
+    assertProblem(['i18n/en.json', '"pack.sample.reason_a"', 'missing']);
+  });
+
   holdReasonPacks.forEach(({ issue, pack, key }) => {
     it(`${issue} TC1 the ${pack} pack passes the check with its hold reasons`, () => {
       copyRepositoryPack(pack);
@@ -442,7 +467,7 @@ describe('pack check', () => {
     });
   });
 
-  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 #1747 TC1 #1748 TC1 accepts every pack of the repository', () => {
+  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 #1747 TC1 #1748 TC1 #1995 TC5 accepts every pack of the repository', () => {
     const repository = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const found = checkPacks({
       packsRoot: join(repository, 'packs'),
