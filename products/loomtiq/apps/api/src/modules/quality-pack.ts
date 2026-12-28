@@ -3,6 +3,7 @@ import type { InspectionSetup, InspectionStandard, SamplingTable } from '@loomti
 import {
   checkQualityPack,
   qualityPackTopics,
+  tableClassCodes,
   UnknownScoringMethodError,
   UnlistedClassError,
   withTableRow,
@@ -137,6 +138,7 @@ function parameterProblems(
     if (error instanceof UnlistedClassError) {
       return [{ path: ['parameters', 'classes'], message: error.message }];
     }
+    // `withTableRow` parses the parameters itself, and throws when they do not fit a table.
     if (error instanceof z.ZodError) {
       return underParameters(error.issues);
     }
@@ -146,12 +148,12 @@ function parameterProblems(
 
 type Words = (messageKey: string) => string;
 
-function resolveTable({ code, labelKey, bands }: PackTable, words: Words): SamplingTable {
+function resolveTable(table: PackTable, words: Words): SamplingTable {
   return {
-    code,
-    label: words(labelKey),
-    classCodes: Object.keys(bands[0]?.classes ?? {}),
-    bands: bands.map(resolveBand),
+    code: table.code,
+    label: words(table.labelKey),
+    classCodes: tableClassCodes(table),
+    bands: table.bands.map(resolveBand),
   };
 }
 
