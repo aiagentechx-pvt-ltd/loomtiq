@@ -22,7 +22,12 @@ import {
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
-import { findGateArrivals, findNewestGateStops, type GatePorts } from '@loomtiq/gate';
+import {
+  findGateArrivals,
+  findGateVisitsOfReceipts,
+  findNewestGateStops,
+  type GatePorts,
+} from '@loomtiq/gate';
 import {
   ItemChangeListeners,
   readItemsByCodes,
@@ -286,6 +291,7 @@ function purchasingPorts(
       return (await readBranch(caller, branchId)).companyId;
     },
     findGateArrivals,
+    findGateVisitsOfReceipts,
     findNewestGateStops,
     gateStopReasonLabels: wired.gateStopReasonLabels,
     findReceiptReleases: readReceiptReleases,

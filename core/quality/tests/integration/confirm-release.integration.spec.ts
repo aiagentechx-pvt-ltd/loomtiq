@@ -1,9 +1,10 @@
+import { AuthErrorCode } from '@loomtiq/auth';
 import { executeCommand, WriteErrorCode } from '@loomtiq/write';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { confirmRelease } from '../../application/confirm-release';
 import { decideDispositionCommand } from '../../application/decide-disposition';
-import { decideWith, decisionBodyAt } from './decide-fixtures';
+import { decideWith, decisionBodyAt, storedDispositions } from './decide-fixtures';
 import { clerk } from './capture-fixtures';
 import {
   branchOf,
@@ -124,6 +125,33 @@ describe('confirm release', () => {
       executeCommand(await callerOf(clerk()), command, decisionBody(requestId)),
     ).rejects.toMatchObject({ code: WriteErrorCode.notFound });
     expect(status.calls).toHaveLength(0);
+  });
+
+  it('#2181 TC1 refuses a release or a reject when the factory branch is outside the caller scope', async () => {
+    const { requestId } = await threeKeysRequest();
+    const otherBranchUser = home().users.branch[1];
+    if (!otherBranchUser) {
+      throw new Error('the fixture needs a user on branch 1');
+    }
+    const factory = branchOf(home(), 0);
+    const command = decideDispositionCommand({
+      branchId: factory.id,
+      companyId: factory.companyId,
+      ports: status,
+    });
+    const caller = await callerOf(otherBranchUser);
+    await expect(executeCommand(caller, command, decisionBody(requestId))).rejects.toMatchObject({
+      code: AuthErrorCode.outsideScope,
+    });
+    await expect(
+      executeCommand(
+        caller,
+        command,
+        decisionBody(requestId, { action: 'reject', reason: REASON }),
+      ),
+    ).rejects.toMatchObject({ code: AuthErrorCode.outsideScope });
+    expect(status.calls).toHaveLength(0);
+    expect(await storedDispositions(requestId)).toEqual([]);
   });
 
   it('#990 confirms keys stored in upper case when asked in lower case, and returns them as asked', async () => {

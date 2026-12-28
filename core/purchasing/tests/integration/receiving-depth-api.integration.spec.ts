@@ -16,7 +16,7 @@ import { ReceivingDepthController } from '../../api/receiving-depth.controller';
 import type { PurchasingDeps } from '../../api/deps';
 import type { PurchasingRequest } from '../../api/request';
 import { httpWriteFailure } from '../../api/write-error.filter';
-import { permissions, type PackageWeightRules } from '../../index';
+import { permissions, type PackageWeightRules, type WordedReason } from '../../index';
 import {
   ALL_KEYS,
   createSeries,
@@ -50,14 +50,24 @@ const rules: PackageWeightRules = {
   reasons: [{ code: 'moisture', label: 'Moisture' }],
 };
 
-function controllers() {
+const restReasons: readonly WordedReason[] = [
+  { code: 'supplier_will_not_deliver', label: 'The supplier will not deliver the rest' },
+  { code: 'buyer_cancelled', label: 'The buyer cancelled the rest' },
+  { code: 'delivered_elsewhere', label: 'Delivered another way' },
+];
+
+function controllers(wired: { restClosureReasons?: () => readonly WordedReason[] } = {}) {
   const at = home();
   const units = new UnitList();
   units.add('GRM', 6);
   const options = optionsFor(at, directory, { inventory: new FakeInventory(), units });
   const deps: PurchasingDeps = {
     ...hostDeps(),
-    ports: { ...options.ports, packageWeightRules: () => rules },
+    ports: {
+      ...options.ports,
+      packageWeightRules: () => rules,
+      ...(wired.restClosureReasons ? { restClosureReasons: wired.restClosureReasons } : {}),
+    },
   };
   return {
     depth: new ReceivingDepthController(deps),
@@ -423,5 +433,17 @@ describe('receiving depth routes through the controller', () => {
     const answer = await answerOf(depth.gatePassLookup(request(), `gp-${randomUUID()}`));
 
     expect(answer.status).toBe(404);
+  });
+
+  it('#2098 TC4 lists the rest closure reasons in the pack order through the route', () => {
+    const { depth } = controllers({ restClosureReasons: () => restReasons });
+
+    expect(depth.restClosureReasons().data.rows).toEqual(restReasons);
+  });
+
+  it('#2098 TC5 lists no rest closure reasons when the host wires none', () => {
+    const { depth } = controllers();
+
+    expect(depth.restClosureReasons().data.rows).toEqual([]);
   });
 });
