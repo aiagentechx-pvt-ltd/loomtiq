@@ -8,20 +8,21 @@ import { UiKitProvider } from '@loomtiq/ui/shell';
 import { sessionGrants } from '../../test/session-grants';
 import InboundPage from './inbound-page';
 
-const host = vi.hoisted(
-  (): { gate: MemoryGateApi | null; purchasing: MemoryPurchasingReadApi | null } => ({
-    gate: null,
-    purchasing: null,
+/** What the page's clients answer from. */
+const memoryApis = vi.hoisted(
+  (): { ofPurchasing: MemoryPurchasingReadApi | null; ofGate: MemoryGateApi | null } => ({
+    ofPurchasing: null,
+    ofGate: null,
   }),
 );
 
 vi.mock('@loomtiq/gate/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/gate/ui')>()),
-  httpGateApi: () => host.gate,
+  httpGateApi: () => memoryApis.ofGate,
 }));
 vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
-  httpPurchasingApi: () => host.purchasing,
+  httpPurchasingApi: () => memoryApis.ofPurchasing,
 }));
 vi.mock('../../session/session', async () => {
   const { sessionModule } = await import('../../test/session-grants');
@@ -79,9 +80,9 @@ async function openPage(
     now: () => now,
   });
   prepare(gate);
-  host.gate = gate;
-  host.purchasing = new MemoryPurchasingReadApi(rows);
-  const readBoard = vi.spyOn(host.purchasing, 'inboundBoard');
+  memoryApis.ofGate = gate;
+  memoryApis.ofPurchasing = new MemoryPurchasingReadApi(rows);
+  const readBoard = vi.spyOn(memoryApis.ofPurchasing, 'inboundBoard');
   const readSchedule = vi.spyOn(gate, 'dockSchedule');
   render(
     <UiKitProvider timeZone="UTC">
