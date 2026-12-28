@@ -7,8 +7,8 @@ import { httpPurchasingApi, InboundBoard, NO_ACCESS } from '@loomtiq/purchasing/
 import { useSession } from '../../session/session';
 import { usePostingState } from '../integration/posting-state';
 import { allows, allowsScreen } from '../registry';
-import { InboundDockSchedule } from './dock-schedule-card';
 import { canEnterExpectedReceipt, canReplaceExpectedReceipt } from './expected-receipt-access';
+import { InboundDockSchedule } from './inbound-dock-schedule';
 import { receivingAddress } from './receiving-address';
 
 const GATE_PATH = '/purchasing/gate';

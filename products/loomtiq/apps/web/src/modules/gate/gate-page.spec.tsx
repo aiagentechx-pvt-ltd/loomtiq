@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createGateSample, gateSampleDoors, MemoryGateApi } from '@loomtiq/gate/ui';
@@ -79,6 +79,7 @@ const guardWithDoors = [
 ];
 
 describe('gate page', () => {
+  // #2026 TC6 (the new route has its menu key) is covered by registry.parity.spec.ts.
   // #730 TC3 (the existing cases still pass) is covered by #123 TC7, RCV-T20 TC3 and PICK-09 TC5 below.
   it('#123 TC7 shows AccessDenied without gate.visit.view', async () => {
     session.grants = [{ module: 'purchasing', menu: 'expected-receipt', actions: ['view'] }];
@@ -152,13 +153,12 @@ describe('gate page', () => {
     const gate = new MemoryGateApi({ withSampleDoors: true });
     gateApi.current = gate;
     renderPage();
-    const select = await screen.findByRole('combobox', { name: 'Assign dock' });
+    await screen.findByRole('combobox', { name: 'Assign dock' });
     const readDoors = vi.spyOn(gate, 'dockDoors').mockRejectedValue(new Error('down'));
 
-    fireEvent(document, new Event('visibilitychange'));
-    await waitFor(() => expect(readDoors).toHaveBeenCalled());
-    await expect(readDoors.mock.results[0]?.value).rejects.toThrow('down');
-    expect(select).toBeEnabled();
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(readDoors).toHaveBeenCalled();
+    expect(screen.getByRole('combobox', { name: 'Assign dock' })).toBeEnabled();
   });
 
   it('#2026 does not ask for the doors without gate.dock-door.view', async () => {

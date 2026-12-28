@@ -40,12 +40,12 @@ export default function GatePage() {
   const [api] = useState(() => httpGateApi());
   const [purchasing] = useState(() => httpPurchasingApi());
   const loadWaiting = useWaitingReads(purchasing);
-  const choices = useExpectedReceiptChoices();
+  const choices = useExpectedReceiptChoices(purchasing, true);
   const { load: weightUnitsLoad, retry: retryWeightUnits } = useWeightUnits();
   const menu = session.menu;
   const { postings, onOpenPostings } = usePostingState(menu);
   const canViewStops = allows(menu, 'gate.stop.view');
-  const stopReasons = useStopReasons(canViewStops);
+  const stopReasons = useStopReasons(api, canViewStops);
   const { doors, refreshDoors } = useActiveDoors(api, allows(menu, 'gate.dock-door.view'));
 
   if (!menu || !allowsScreen(menu, 'gate.visit.view')) {

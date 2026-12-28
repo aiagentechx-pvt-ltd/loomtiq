@@ -30,6 +30,7 @@ vi.mock('../../session/session', async () => {
 
 /** The day and the hour of the gate's sample schedule. */
 const now = new Date('2026-12-01T10:00:00.000Z');
+const showPageAgain = () => fireEvent(document, new Event('visibilitychange'));
 const { choice: receiptOnDoor1 } = createGateSample();
 const freeReceipt = {
   expectedReceiptId: '0199b2a0-7c31-7abc-8def-000000000077',
@@ -96,6 +97,7 @@ async function openPage(
 const barsOf = (door: string) => screen.findByRole('list', { name: door });
 
 describe('dock schedule on the inbound page', () => {
+  // #2037 TC7 (the existing cases still pass) is covered by the other inbound specs.
   it('#2037 TC1 shows the clerk the schedule of the branch date, and offers Book', async () => {
     const { readSchedule } = await openPage(['view', 'save', 'edit', 'cancel']);
 
@@ -106,10 +108,11 @@ describe('dock schedule on the inbound page', () => {
   });
 
   it('#2037 TC2 shows the guard the schedule without Book', async () => {
-    await openPage(['view']);
+    const { readBoard } = await openPage(['view']);
 
     expect(await barsOf('DOCK-2 Dock 2')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Book/ })).toBeNull();
+    expect(readBoard).not.toHaveBeenCalledWith(expect.objectContaining({ stage: 'expected' }));
   });
 
   it('#2037 TC3 shows no card and asks for nothing without a key', async () => {
@@ -156,5 +159,31 @@ describe('dock schedule on the inbound page', () => {
     await waitFor(async () =>
       expect((await barsOf('DOCK-1 Dock 1')).textContent).toContain('Unloading · TRK-4471'),
     );
+  });
+
+  it('#2037 says that a vehicle unloads when the unloading starts while the page is open', async () => {
+    const { readBoard } = await openPage(['view']);
+    const unloading = await readBoard.mock.results.at(-1)?.value;
+    readBoard.mockResolvedValue({ rows: [], nextPageToken: null });
+    showPageAgain();
+    await waitFor(async () =>
+      expect((await barsOf('DOCK-1 Dock 1')).textContent).toContain('On the door'),
+    );
+
+    readBoard.mockResolvedValue(unloading);
+    showPageAgain();
+    await waitFor(async () =>
+      expect((await barsOf('DOCK-1 Dock 1')).textContent).toContain('Unloading'),
+    );
+  });
+
+  it('#2037 moves to the next day after midnight at the branch', async () => {
+    const { readSchedule } = await openPage(['view']);
+    await barsOf('DOCK-2 Dock 2');
+
+    vi.setSystemTime(new Date('2026-12-02T00:01:00.000Z'));
+    showPageAgain();
+
+    await waitFor(() => expect(readSchedule).toHaveBeenCalledWith({ slotDate: '2026-12-02' }));
   });
 });
