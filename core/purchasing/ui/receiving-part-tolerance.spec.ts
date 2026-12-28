@@ -11,6 +11,7 @@ import type { ReceivingLineState } from './receiving-line';
 import { linesFromExpected, startingLines, withTolerance } from './receiving-draft';
 import { receivingStepStates } from './receiving-steps';
 import { partToleranceResult } from './receiving-tolerance';
+import { withDisposition } from './review-decision-rows';
 
 const pieces = (value: string) => ({ value, unit: 'PCS' });
 
@@ -126,6 +127,20 @@ describe('how the receiving screen judges a part', () => {
 
     expect(kept.toleranceResult).toBe('within');
     expect(lines[0]).toMatchObject({ toleranceResult: 'under', needsApproval: true });
+  });
+
+  it('#2114 TC7 needs a second person once the kept part of a shortage is claimed too', () => {
+    const line = screenLine({
+      expectedQuantity: pieces('86'),
+      countedValue: '80',
+      discrepancies: [shortOf('4', 'keep_open'), shortOf('2', 'claim')],
+    });
+
+    expect(line).toMatchObject({ toleranceResult: 'within', needsApproval: false });
+    expect(withTolerance(withDisposition(line, 0, 'claim'))).toMatchObject({
+      toleranceResult: 'under',
+      needsApproval: true,
+    });
   });
 
   it('#2113 TC8 judges too much against the order line', () => {

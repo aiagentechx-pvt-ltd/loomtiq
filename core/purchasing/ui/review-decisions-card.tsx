@@ -5,9 +5,10 @@ import { useMessages } from '@loomtiq/ui/shell';
 import { rowName } from './receiving-line-cells';
 import type { ReceivingSession } from './receiving-session';
 import { ReviewApplyBar } from './review-apply-bar';
-import { DecisionTable, discrepancyName } from './review-decision-row-views';
+import { DecisionTable, decisionText, discrepancyName } from './review-decision-row-views';
 import {
   decisionRows,
+  decisionsFor,
   planBulkDecision,
   type DecisionRow,
   type DiscrepancyDecisionRow,
@@ -19,11 +20,17 @@ type Translate = ReturnType<typeof useMessages>;
 
 const ROW_LIST_SEPARATOR = ', ';
 
+/** A decision the Apply bar gave, and the selected rows that may not take it. */
+interface SkippedDecision {
+  disposition: DiscrepancyDisposition;
+  rows: readonly DiscrepancyDecisionRow[];
+}
+
 /** The decision the Apply bar gives the selected rows, and the rows it had to leave out. */
 function useBulkDecision(session: ReceivingSession, rows: readonly DecisionRow[]) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [disposition, setDisposition] = useState<DiscrepancyDisposition>('claim');
-  const [skipped, setSkipped] = useState<DiscrepancyDecisionRow[]>([]);
+  const [skipped, setSkipped] = useState<SkippedDecision | null>(null);
   const toggle = (key: string) => {
     const next = new Set(selected);
     if (!next.delete(key)) next.add(key);
@@ -34,7 +41,7 @@ function useBulkDecision(session: ReceivingSession, rows: readonly DecisionRow[]
     for (const row of plan.apply) {
       session.setDisposition(row.line.purchaseOrderLineId, row.index, disposition);
     }
-    setSkipped(plan.skipped);
+    setSkipped(plan.skipped.length === 0 ? null : { disposition, rows: plan.skipped });
     setSelected(new Set());
   };
   return { selected, toggle, disposition, setDisposition, skipped, setSkipped, apply };
@@ -60,8 +67,11 @@ function AcceptedQuantities({ draft }: { draft: GoodsReceiptDetail }) {
   );
 }
 
-function skippedNames(skipped: readonly DiscrepancyDecisionRow[], t: Translate): string {
-  return skipped.map((row) => discrepancyName(row, t)).join(ROW_LIST_SEPARATOR);
+function skippedText({ disposition, rows }: SkippedDecision, t: Translate): string {
+  return t('purchasing.review.apply.skipped', {
+    decision: decisionText(disposition, t),
+    rows: rows.map((row) => discrepancyName(row, t)).join(ROW_LIST_SEPARATOR),
+  });
 }
 
 function CardBody(props: {
@@ -75,11 +85,11 @@ function CardBody(props: {
   const { bulk } = props;
   return (
     <>
-      {bulk.skipped.length === 0 ? null : (
+      {bulk.skipped === null ? null : (
         <InlineAlert
           tone="warning"
-          title={t('purchasing.review.apply.skipped', { rows: skippedNames(bulk.skipped, t) })}
-          onDismiss={() => bulk.setSkipped([])}
+          title={skippedText(bulk.skipped, t)}
+          onDismiss={() => bulk.setSkipped(null)}
         />
       )}
       <PlanTableCard label={t('purchasing.review.decisions.region')}>
@@ -112,7 +122,13 @@ export function ReviewDecisionsCard({ session, draft, packages }: ReviewDecision
   const t = useMessages();
   // Only the weight findings wait for the packages.
   const receivedPackages = packages.kind === 'ready' ? packages.packages.rows : [];
-  const rows = decisionRows(session.lines, receivedPackages, draft.packageIssues);
+  const hasExpectedReceipt = draft.expectedReceiptId !== null;
+  const rows = decisionRows({
+    lines: session.lines,
+    packages: receivedPackages,
+    issues: draft.packageIssues,
+    hasExpectedReceipt,
+  });
   const bulk = useBulkDecision(session, rows);
   const locked = session.confirmedNumber !== null || session.busy;
   const title = t('purchasing.review.decisions.title');
@@ -138,6 +154,8 @@ export function ReviewDecisionsCard({ session, draft, packages }: ReviewDecision
         hasDiscrepancy ? (
           <ReviewApplyBar
             disposition={bulk.disposition}
+            // A short row is offered every decision.
+            choices={decisionsFor({ kind: 'short', hasExpectedReceipt })}
             onDisposition={bulk.setDisposition}
             locked={locked}
             nothingSelected={bulk.selected.size === 0}

@@ -267,6 +267,17 @@ export const ReviewDecisions: Story = {
   },
 };
 
+/** A shortage decided "Keep open": the rest of the delivery stays expected, and no second person is needed. */
+export const ReviewKeepOpen: Story = {
+  play: async (context) => {
+    await ReviewDecisions.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(canvas.getByRole('combobox', { name: /^Decision, / }));
+    await userEvent.click(await within(document.body).findByTitle('Keep open (still expected)'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save draft' }));
+  },
+};
+
 /** A flagged package is a finding on the review: its reason, its photos and "No decision needed". */
 export const ReviewFlaggedPackage: Story = {
   play: async (context) => {
