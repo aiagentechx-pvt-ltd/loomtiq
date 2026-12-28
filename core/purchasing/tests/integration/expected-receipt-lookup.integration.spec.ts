@@ -1,6 +1,9 @@
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
+import { readPackingListDocument } from '../../application/packing-list-document';
 import { readExpectedReceiptsByIds } from '../../index';
-import { createSeries, database, Directory, home, readAs } from './command-fixture';
+import { expectedReceipt } from '../../infra/schema';
+import { createSeries, database, Directory, home, readAs, readerFor } from './command-fixture';
 import { placeOrder, submitExpected, type Parties } from './receiving-fixture';
 
 const directory = new Directory();
@@ -63,6 +66,31 @@ describe('expected receipt lookup', () => {
     const found = await readAs(stranger, (tx) => readExpectedReceiptsByIds(tx, [first]));
     expect(found).toEqual([]);
   });
+
+  it.each(['submitted', 'received'])(
+    '#2086 TC5 finds the receipt of a packing list that is sent again while it is %s',
+    async (status) => {
+      const lineIds = await placeOrder(directory, parties);
+      const supplierDocumentRef = 'PL-1';
+      const id = await submitExpected(directory, parties, {
+        lineIds,
+        arrival: '2026-12-05',
+        supplierDocumentRef,
+      });
+      await readAs(home().user, (tx) =>
+        tx.update(expectedReceipt).set({ status }).where(eq(expectedReceipt.id, id)),
+      );
+
+      const document = await readPackingListDocument(readerFor(home().user, directory), {
+        supplierId: parties.supplierId,
+        branchId: home().branch.id,
+        replaces: null,
+        documentNumbers: [supplierDocumentRef],
+        dates: { documentDate: '2026-12-01', expectedArrivalDate: '2026-12-05' },
+      });
+      expect(document.liveReceipt).toMatchObject({ id, status });
+    },
+  );
 
   it('#115 TC4 hides the expected receipts of a branch outside the caller scope', async () => {
     const [first] = await twoSubmitted();

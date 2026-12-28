@@ -76,7 +76,7 @@ const packedOutput: ProductionOrder['outputs'][number] = {
 
 const store = { locationId: sampleId('d8'), code: 'STORE-01', status: 'available' as const };
 const floor = { locationId: mixingPlace.id, code: mixingPlace.code, status: 'available' as const };
-const used = { locationId: sampleId('d9'), code: 'PRODUCTION', status: 'available' as const };
+const used = { locationId: sampleId('d9'), code: 'consumption', status: 'available' as const };
 
 const firstDispensing: Posting = {
   movementId: sampleId('9a'),
