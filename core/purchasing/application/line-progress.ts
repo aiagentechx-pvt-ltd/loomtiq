@@ -26,7 +26,7 @@ const RECEIPT_ENTITY = 'expected_receipt';
 const SUBMITTED = 'submitted';
 const RECEIVED = 'received';
 
-interface StillExpectedLine {
+export interface StillExpectedLine {
   readonly expectedReceiptLineId: string;
   readonly declared: string;
   readonly received: string;
