@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { goodsReceiptDetailSchema, waitingStatusPageSchema } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
@@ -5,6 +6,7 @@ import { confirmGoodsReceiptCommand, saveGoodsReceiptDraftCommand } from '../../
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
 import { readWaitingStatus } from '../../application/read-waiting-status';
 import type { PurchasingReadCaller } from '../../application/read-support';
+import { expectedReceiptLine } from '../../infra/schema';
 import {
   callerWith,
   createSeries,
@@ -19,6 +21,7 @@ import { FakeGate } from './fake-gate';
 import { FakeInventory } from './fake-inventory';
 import {
   insertGoodsReceipt,
+  insertLineProgress,
   insertUnloadingEvent,
   insertWaitingTerms,
 } from './purchasing-fixtures';
@@ -134,6 +137,7 @@ async function expectedOnSecondVisit(gate: FakeGate): Promise<string> {
       expectedReceiptIds: [expectedReceiptId],
     });
   }
+  await keepRestOpen(expectedReceiptId);
   const firstPart = await receiptOf(expectedReceiptId, {
     status: 'confirmed',
     confirmedAt: instant('07:00'),
@@ -141,6 +145,25 @@ async function expectedOnSecondVisit(gate: FakeGate): Promise<string> {
   });
   await startUnloading(firstPart, '06:20');
   return expectedReceiptId;
+}
+
+/** Stores that a first part left some of every line still expected, so a second one can be saved. */
+async function keepRestOpen(expectedReceiptId: string): Promise<void> {
+  const at = home();
+  const writer = { tenant: at.tenant, branchId: at.branch.id };
+  await readAs(at.user, async (tx) => {
+    const lines = await tx
+      .select()
+      .from(expectedReceiptLine)
+      .where(eq(expectedReceiptLine.expectedReceiptId, expectedReceiptId));
+    for (const line of lines) {
+      await insertLineProgress(tx, writer, {
+        expectedReceiptId,
+        expectedReceiptLineId: line.id,
+        unit: line.quantityUnit,
+      });
+    }
+  });
 }
 
 /** A goods receipt of the expected receipt, written straight to its table to choose its instants. */

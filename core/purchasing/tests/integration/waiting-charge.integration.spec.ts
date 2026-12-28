@@ -119,6 +119,7 @@ function shortLine(asked: {
   lineIds: string[];
   counted: { value: string; unit: string }[];
   short: { value: string; unit: string }[];
+  disposition: 'accept' | 'keep_open';
 }) {
   return countedLines(asked.parties, asked.lineIds, asked.counted).map((line, index) => ({
     ...line,
@@ -127,7 +128,7 @@ function shortLine(asked: {
         kind: 'short',
         quantity: asked.short[index],
         reasonCode: 'count',
-        disposition: 'accept',
+        disposition: asked.disposition,
         note: null,
         photoFileIds: [],
       },
@@ -135,7 +136,7 @@ function shortLine(asked: {
   }));
 }
 
-/** A part counted short of the declared quantity, so a later part can still be confirmed. */
+/** A part counted short of the declared quantity. The first one keeps what is missing open for the next. */
 async function savePart(
   counted: { ea: string; kg: string; shortEa: string; shortKg: string },
   existing: { lineIds: string[]; expectedId: string } | null = null,
@@ -165,6 +166,7 @@ async function savePart(
           { value: counted.shortEa, unit: 'EA' },
           { value: counted.shortKg, unit: 'KG' },
         ],
+        disposition: existing ? 'accept' : 'keep_open',
       }),
     }),
   );
