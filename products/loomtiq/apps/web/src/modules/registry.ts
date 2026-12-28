@@ -3,7 +3,7 @@ import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
 import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
 import { integrationRoutes } from './integration-routes';
-import { movementRoutes } from './inventory-routes';
+import { inventoryRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
 import { itemRoutes, orgStructureRoutes } from './master-data-routes';
 import { overviewRoutes } from './overview-routes';
@@ -275,7 +275,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./inventory/stock-count-page'),
   },
-  ...movementRoutes,
+  ...inventoryRoutes,
   ...shippingRoutes,
   {
     path: 'inventory/issue/*',
