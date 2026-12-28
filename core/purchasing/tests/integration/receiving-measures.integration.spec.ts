@@ -115,6 +115,26 @@ describe('purchasing receiving measures', () => {
 
   const todayAt = (time: string) => new Date(`${TODAY}T${time}:00Z`);
 
+  /** One confirmed part of an expected receipt, with no gate visit of its own. */
+  function confirmedPartOf(expectedReceiptId: string, confirmedAt: string): Promise<string> {
+    return confirmedReceipt({ confirmedAt, gateIn: null, overrides: { expectedReceiptId } });
+  }
+
+  function addMorningAndAfternoonVisits(expectedReceiptId: string): void {
+    gate.addVisit({
+      gateVisitId: uuidv7(),
+      gateInAt: todayAt('08:00'),
+      gateOutAt: todayAt('11:00'),
+      expectedReceiptIds: [expectedReceiptId],
+    });
+    gate.addVisit({
+      gateVisitId: uuidv7(),
+      gateInAt: todayAt('14:00'),
+      gateOutAt: null,
+      expectedReceiptIds: [expectedReceiptId],
+    });
+  }
+
   it('#1275 TC2 counts a receipt without inspection from gate-in to its confirmation', async () => {
     await confirmedReceipt();
     const { dockToStock, weeks } = await measuresOf();
@@ -256,44 +276,13 @@ describe('purchasing receiving measures', () => {
     const at = home();
     const writer = { tenant: at.tenant, branchId: at.branch.id };
     const expectedReceiptId = await readAs(at.user, (tx) => insertExpectedReceipt(tx, writer));
-    const firstId = await readAs(at.user, (tx) =>
-      insertGoodsReceipt(tx, writer, {
-        expectedReceiptId,
-        status: 'confirmed',
-        number: `GRN-${uuidv7()}`,
-        businessDate: TODAY,
-        confirmedOn: TODAY,
-        confirmedAt: todayAt('10:00'),
-        movementId: uuidv7(),
-      }),
-    );
-    const secondId = await readAs(at.user, (tx) =>
-      insertGoodsReceipt(tx, writer, {
-        expectedReceiptId,
-        status: 'confirmed',
-        number: `GRN-${uuidv7()}`,
-        businessDate: TODAY,
-        confirmedOn: TODAY,
-        confirmedAt: todayAt('15:00'),
-        movementId: uuidv7(),
-      }),
-    );
+    const firstId = await confirmedPartOf(expectedReceiptId, '10:00');
+    const secondId = await confirmedPartOf(expectedReceiptId, '15:00');
     await readAs(at.user, async (tx) => {
       await insertUnloadingEvent(tx, writer, { goodsReceiptId: firstId, at: todayAt('08:30') });
       await insertUnloadingEvent(tx, writer, { goodsReceiptId: secondId, at: todayAt('14:30') });
     });
-    gate.addVisit({
-      gateVisitId: uuidv7(),
-      gateInAt: todayAt('08:00'),
-      gateOutAt: todayAt('11:00'),
-      expectedReceiptIds: [expectedReceiptId],
-    });
-    gate.addVisit({
-      gateVisitId: uuidv7(),
-      gateInAt: todayAt('14:00'),
-      gateOutAt: null,
-      expectedReceiptIds: [expectedReceiptId],
-    });
+    addMorningAndAfternoonVisits(expectedReceiptId);
     const { dockToStock } = await readReceivingMeasures(readerWithVisits(at), {
       period: 'last_30_days',
     });
@@ -304,29 +293,8 @@ describe('purchasing receiving measures', () => {
     const at = home();
     const writer = { tenant: at.tenant, branchId: at.branch.id };
     const expectedReceiptId = await readAs(at.user, (tx) => insertExpectedReceipt(tx, writer));
-    await readAs(at.user, (tx) =>
-      insertGoodsReceipt(tx, writer, {
-        expectedReceiptId,
-        status: 'confirmed',
-        number: `GRN-${uuidv7()}`,
-        businessDate: TODAY,
-        confirmedOn: TODAY,
-        confirmedAt: todayAt('10:00'),
-        movementId: uuidv7(),
-      }),
-    );
-    gate.addVisit({
-      gateVisitId: uuidv7(),
-      gateInAt: todayAt('08:00'),
-      gateOutAt: todayAt('11:00'),
-      expectedReceiptIds: [expectedReceiptId],
-    });
-    gate.addVisit({
-      gateVisitId: uuidv7(),
-      gateInAt: todayAt('14:00'),
-      gateOutAt: null,
-      expectedReceiptIds: [expectedReceiptId],
-    });
+    await confirmedPartOf(expectedReceiptId, '10:00');
+    addMorningAndAfternoonVisits(expectedReceiptId);
     const { dockToStock } = await measuresOf();
     expect(dockToStock.current).toEqual({ medianMinutes: null, receiptCount: 0, waitingCount: 0 });
   });
@@ -335,17 +303,7 @@ describe('purchasing receiving measures', () => {
     const at = home();
     const writer = { tenant: at.tenant, branchId: at.branch.id };
     const expectedReceiptId = await readAs(at.user, (tx) => insertExpectedReceipt(tx, writer));
-    const goodsReceiptId = await readAs(at.user, (tx) =>
-      insertGoodsReceipt(tx, writer, {
-        expectedReceiptId,
-        status: 'confirmed',
-        number: `GRN-${uuidv7()}`,
-        businessDate: TODAY,
-        confirmedOn: TODAY,
-        confirmedAt: todayAt('10:00'),
-        movementId: uuidv7(),
-      }),
-    );
+    const goodsReceiptId = await confirmedPartOf(expectedReceiptId, '10:00');
     await readAs(at.user, (tx) =>
       insertUnloadingEvent(tx, writer, { goodsReceiptId, at: todayAt('07:00') }),
     );

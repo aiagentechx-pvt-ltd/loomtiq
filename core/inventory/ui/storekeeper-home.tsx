@@ -27,7 +27,7 @@ export interface StorekeeperHomeProps {
   requests?: HomeRequestReads;
   /** Called by the Ready to issue tile; without it the tile is not a button. */
   onOpenAllocation?: () => void;
-  /** Called by Start pick on a request with stock held for it; without it the button is not drawn. */
+  /** Called by Start pick on a request with stock held for it; without it the button is off with its reason. */
   onStartPick?: (materialRequestId: string) => void;
   /** Reads the Open counts tile, the counts of Next up and those in review; without it the tile and Next up say they need access. */
   counts?: Pick<StockCountApi, 'counts'>;
