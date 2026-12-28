@@ -120,9 +120,9 @@ describe('on-site visits in pages', () => {
     // Equal counts prove the page size does not change it; the exact count is pinned below.
     expect(large.statements).toBe(small.statements);
     // Measured 19 Dec 2026: the scope read, the visits page and the links read for its visits.
-    // #724 adds one read for the page's checks and one for its photos; #745 adds the count: the 8th
+    // #724 adds one read for the page's checks and one for its photos, and #2021 one for its doors; #745 adds the count: the 8th
     // statement is the total's count (the planner measures it in the integration run).
-    expect(small.statements).toBe(8);
+    expect(small.statements).toBe(9);
     expect([small.calls, large.calls]).toEqual([1, 1]);
   });
 
