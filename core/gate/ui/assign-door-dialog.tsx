@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { assignDockDoorSchema, type AssignDockDoorInput, type GateVisit } from '@loomtiq/contracts';
 import { FormDialog, InlineAlert, LockedFields } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { dockActionName } from './dock-door-cell';
+import { dockActionName } from './assign-dock-action';
 import {
   DockDoorField,
   offeredDoors,

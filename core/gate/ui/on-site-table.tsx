@@ -14,14 +14,13 @@ import {
   type ChipTone,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { DockDoorCell } from './dock-door-cell';
+import { AssignDockAction } from './assign-dock-action';
 import type { GateApi } from './gate-api';
 import { isBranchToday } from './is-branch-today';
 
 const DISPLAY_LOCALE = 'en';
 const SECONDS_PER_MINUTE = 60;
 const COLUMN_COUNT = 6;
-const COLUMN_COUNT_WITH_DOCK = COLUMN_COUNT + 1;
 
 const phaseTone = {
   waiting: 'warning',
@@ -112,7 +111,7 @@ export interface OnSiteTableProps {
   visits: readonly GateVisit[];
   waitingByReceipt: ReadonlyMap<string, WaitingStatus>;
   canRecordGateOut: boolean;
-  /** The branch has dock doors, so the table has a Dock column. */
+  /** The branch has dock doors, so the status says where a vehicle is. */
   hasDoors: boolean;
   /** Opens the choice of a door; without it the doors are only shown. */
   onAssignDoor?: (visit: GateVisit) => void;
@@ -191,22 +190,14 @@ function GateOutCell({ failure, isBusy, record }: GateOut) {
 }
 
 /** The offer to send a lost gate-out again, below its vehicle: the last column is too narrow for it. */
-function GateOutOfferRow({
-  gateOut,
-  vehicleRef,
-  columnCount,
-}: {
-  gateOut: GateOut;
-  vehicleRef: string;
-  columnCount: number;
-}) {
+function GateOutOfferRow({ gateOut, vehicleRef }: { gateOut: GateOut; vehicleRef: string }) {
   const t = useMessages();
   if (gateOut.offer === null) {
     return null;
   }
   return (
     <tr>
-      <td colSpan={columnCount}>
+      <td colSpan={COLUMN_COUNT}>
         <HeldCommandNotice
           offer={gateOut.offer}
           subject={vehicleRef}
@@ -221,12 +212,22 @@ function GateOutOfferRow({
 }
 
 /** Where the vehicle is, its waiting figure, and the time it was held before it was let in. */
-function VisitStatus(props: { status: WaitingStatus | undefined; stop: GateVisit['stop'] }) {
-  const { status, stop } = props;
+function VisitStatus(props: {
+  status: WaitingStatus | undefined;
+  visit: Pick<GateVisit, 'dockDoor' | 'stop'>;
+  hasDoors: boolean;
+}) {
+  const { status, visit, hasDoors } = props;
+  const { dockDoor, stop } = visit;
   const t = useMessages();
+  const isWaitingForDoor = hasDoors && !dockDoor;
+  const isWaiting = status === undefined || status.phase === 'waiting';
   return (
     <>
-      <PhaseChip phase={status?.phase} />
+      {isWaitingForDoor ? <StatusChip tone="warning">{t('gate.dock.waiting')}</StatusChip> : null}
+      {/* "Waiting for a door" already says that the vehicle waits. */}
+      {isWaitingForDoor && isWaiting ? null : <PhaseChip phase={status?.phase} />}
+      {dockDoor ? <div>{t('gate.dock.at', { code: dockDoor.code })}</div> : null}
       <div className="lq-section-note">
         <WaitingCell status={status} />
         {stop ? (
@@ -286,30 +287,23 @@ function OnSiteRow({
           <time dateTime={visit.gateInAt}>{inAt}</time>
         </td>
         <td>
-          <VisitStatus status={status} stop={visit.stop} />
+          <VisitStatus status={status} visit={visit} hasDoors={hasDoors} />
+          {onAssignDoor ? <AssignDockAction visit={visit} onAssign={onAssignDoor} /> : null}
         </td>
-        {hasDoors ? (
-          <td>
-            <DockDoorCell visit={visit} onAssign={onAssignDoor} />
-          </td>
-        ) : null}
         <td>
-          <StatusChip tone="neutral">{t('gate.gin.notConnected')}</StatusChip>
+          {/* Text and not a chip: it wraps, which leaves Gate out in view beside the dock. */}
+          <span className="lq-section-note">{t('gate.gin.notConnected')}</span>
         </td>
         <td>{canRecordGateOut ? <GateOutCell {...gateOut} /> : null}</td>
       </tr>
       {canRecordGateOut ? (
-        <GateOutOfferRow
-          gateOut={gateOut}
-          vehicleRef={visit.vehicleRef}
-          columnCount={hasDoors ? COLUMN_COUNT_WITH_DOCK : COLUMN_COUNT}
-        />
+        <GateOutOfferRow gateOut={gateOut} vehicleRef={visit.vehicleRef} />
       ) : null}
     </>
   );
 }
 
-/** Vehicles on site: vehicle (a button that selects the row), receipts, In at, status with waiting figures, dock, GIN, Gate out. */
+/** Vehicles on site: vehicle (a button that selects the row), receipts, In at, status with waiting figures and the dock, GIN, Gate out. */
 export function OnSiteTable({
   api,
   visits,
@@ -336,7 +330,6 @@ export function OnSiteTable({
           <th scope="col">{t('gate.column.expectedReceipt')}</th>
           <th scope="col">{t('gate.column.inAt')}</th>
           <th scope="col">{t('gate.column.status')}</th>
-          {hasDoors ? <th scope="col">{t('gate.dock.column')}</th> : null}
           <th scope="col">{t('gate.column.gin')}</th>
           <th scope="col">
             <span className="lq-sr-only">{t('gate.column.actions')}</span>

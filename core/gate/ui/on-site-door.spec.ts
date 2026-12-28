@@ -102,7 +102,7 @@ describe('the door of a vehicle on site', () => {
     const api = newApi();
     await api.assignDockDoor(assignTo(gateSampleIds.dockDoor));
     const { row } = await renderDoors(api);
-    expect(within(row).getByText('DOCK-1')).not.toBeNull();
+    expect(within(row).getByText('Dock DOCK-1')).not.toBeNull();
 
     const dialog = await openDialog(row, 'Change dock of TRK-4471');
     expect(await offeredDoors(dockField(dialog))).toEqual([dock2, 'DOCK-3 Dock 3 (free)']);
@@ -131,7 +131,7 @@ describe('the door of a vehicle on site', () => {
     await chooseDoor(dialog, dock2);
     pressAssign(dialog);
 
-    expect(await within(row).findByText('DOCK-2')).not.toBeNull();
+    expect(await within(row).findByText('Dock DOCK-2')).not.toBeNull();
     expect((await api.visit(gateSampleIds.visit))?.dockDoor?.id).toBe(gateSampleIds.dockDoorOther);
     expect(onRefreshDoors).toHaveBeenCalled();
   });
@@ -184,15 +184,28 @@ describe('the door of a vehicle on site', () => {
     await within(dialog).findByRole('alert');
     pressAssign(dialog);
 
-    expect(await within(row).findByText('DOCK-2')).not.toBeNull();
+    expect(await within(row).findByText('Dock DOCK-2')).not.toBeNull();
     const [first, second] = assignDockDoor.mock.calls;
     expect(second).toEqual(first);
   });
 
-  it('#2025 has no Dock column while the branch has no doors', async () => {
-    await renderDoors(newApi(), { dockDoors: [] });
+  it('#2025 says nothing of a door while the branch has no doors', async () => {
+    const { row } = await renderDoors(newApi(), { dockDoors: [] });
 
-    expect(screen.queryByRole('columnheader', { name: 'Dock' })).toBeNull();
+    expect(within(row).queryByText('Waiting for a door')).toBeNull();
+    expect(within(row).getByText('Waiting')).not.toBeNull();
+  });
+
+  it('#2025 says once that a vehicle waits, and names its door next to the waiting figures', async () => {
+    const api = newApi();
+    const { row } = await renderDoors(api);
+    expect(within(row).queryByText('Waiting')).toBeNull();
+    cleanup();
+
+    await api.assignDockDoor(assignTo(gateSampleIds.dockDoor));
+    const withDoor = (await renderDoors(api)).row;
+    expect(within(withDoor).getByText('Waiting')).not.toBeNull();
+    expect(within(withDoor).getByText('Dock DOCK-1')).not.toBeNull();
   });
 
   it('#2025 TC9 names the vehicle on its action and gives it the keyboard focus', async () => {
@@ -255,7 +268,7 @@ describe('the door at gate-in', () => {
     await chooseGateInDoor();
     pressGateIn();
 
-    expect(await within(await vehicleRow('TRK-9001')).findByText('DOCK-2')).not.toBeNull();
+    expect(await within(await vehicleRow('TRK-9001')).findByText('Dock DOCK-2')).not.toBeNull();
     expect(recordGateIn).toHaveBeenCalledWith(
       expect.objectContaining({ dockDoorId: gateSampleIds.dockDoorOther }),
     );

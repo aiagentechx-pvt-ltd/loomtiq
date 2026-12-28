@@ -3354,6 +3354,7 @@ export const en = {
   'purchasing.waiting.amountSoFar': 'Charge so far',
   'purchasing.waiting.recordedAmount': 'Recorded waiting charge',
   'purchasing.waiting.minutes': '{count} min',
+  'purchasing.waiting.held': 'Held at the gate for {time}: {reason}',
   'purchasing.waiting.noTerms': 'No waiting terms for this supplier',
   'purchasing.waiting.failed':
     'The waiting figures could not be loaded. Counting and confirm still work.',
@@ -3533,6 +3534,7 @@ export const en = {
   'gate.dock.free': '{code} {name} (free)',
   'gate.dock.later': 'No dock yet',
   'gate.dock.waiting': 'Waiting for a door',
+  'gate.dock.at': 'Dock {code}',
   'gate.dock.assignTo': 'Assign dock to {vehicle}',
   'gate.dock.change': 'Change dock',
   'gate.dock.changeFor': 'Change dock of {vehicle}',
