@@ -17,6 +17,7 @@ import {
   type BoardFilter,
 } from '../infra/read-queries';
 import { boundsOf, businessDateFor } from './arrival-window';
+import { gateStopsOf } from './gate-stop-summary';
 import {
   decodeCursor,
   encodeCursor,
@@ -58,7 +59,7 @@ function isLate(expectedArrivalDate: string, stage: InboundStage, businessDate: 
   return stage === 'expected' && expectedArrivalDate < businessDate;
 }
 
-/** The newest goods receipt, the gate-in and the discrepancy count of each expected receipt, in three queries. */
+/** The newest goods receipt, gate-in, gate stop and discrepancy count of each receipt, one query each. */
 async function readReceivingFacts(
   caller: PurchasingReadCaller,
   tx: AppDatabase,
@@ -72,11 +73,12 @@ async function readReceivingFacts(
     ]),
   );
   const arrivals = await caller.ports.findGateArrivals(tx, expectedReceiptIds);
+  const gateStops = await gateStopsOf(caller.ports, tx, expectedReceiptIds);
   const discrepancyCounts = await countDiscrepanciesByReceipt(
     tx,
     [...newestByExpected.values()].flatMap((goods) => goods?.id ?? []),
   );
-  return { newestByExpected, arrivals, discrepancyCounts };
+  return { newestByExpected, arrivals, gateStops, discrepancyCounts };
 }
 
 /** One row per submitted expected receipt, with the stage its newest goods receipt puts it in. */
@@ -98,18 +100,14 @@ export async function readInboundBoard(
     const lineCounts = await countExpectedLines(tx, ids);
     const orderNumbers = await findPurchaseOrderNumbers(tx, ids);
     const packageCounts = await countDeclaredPackagesByType(tx, ids);
-    const { newestByExpected, arrivals, discrepancyCounts } = await readReceivingFacts(
-      caller,
-      tx,
-      ids,
-    );
+    const facts = await readReceivingFacts(caller, tx, ids);
     const suppliers = await caller.ports.lookupSuppliers(
       tx,
       receipts.map((receipt) => receipt.supplierId),
     );
     return inboundBoardPageSchema.parse({
       rows: receipts.map((receipt) => {
-        const goods = newestByExpected.get(receipt.id);
+        const goods = facts.newestByExpected.get(receipt.id);
         const stage = stageOf(goods);
         const counts = packageCounts.get(receipt.id) ?? [];
         return {
@@ -128,11 +126,12 @@ export async function readInboundBoard(
           receivingStartedAt: goods?.startedAt.toISOString() ?? null,
           reviewStartedAt:
             stage === 'in_review' ? (goods?.unloadingCompletedAt?.toISOString() ?? null) : null,
-          arrivedAt: arrivals.get(receipt.id)?.gateInAt.toISOString() ?? null,
+          arrivedAt: facts.arrivals.get(receipt.id)?.gateInAt.toISOString() ?? null,
           confirmedAt: goods?.confirmedAt?.toISOString() ?? null,
-          discrepancyCount: goods ? (discrepancyCounts.get(goods.id) ?? 0) : 0,
+          discrepancyCount: goods ? (facts.discrepancyCounts.get(goods.id) ?? 0) : 0,
           isLate: isLate(receipt.expectedArrivalDate, stage, businessDate),
           stage,
+          gateStop: facts.gateStops.get(receipt.id) ?? null,
         };
       }),
       nextPageToken:
