@@ -46,7 +46,7 @@ describe('the read of the dock doors', () => {
 
   it('#2019 TC3 leaves inactive doors out when only active ones are asked', async () => {
     await storeDoor('DOCK-1');
-    await switchOff(await storeDoor('DOCK-2'), 'DOCK-2');
+    await switchDoorOff(await storeDoor('DOCK-2'), 'DOCK-2');
 
     const { rows, total } = await read({ status: 'active' });
 
