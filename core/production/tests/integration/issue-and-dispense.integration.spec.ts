@@ -80,7 +80,7 @@ async function postedAs(movementIds: readonly string[]) {
 const issuedOfFirstLine = async () => (await storedRequests())[0]?.lines[0]?.issued.value;
 
 /**
- * An extra line for 25 kg of the binder, which the request asks for too, and gives its id. No
+ * Stores an extra line for 25 kg of the binder, which the request asks for too, and gives its id. No
  * command adds one for an item of the recipe since #2140, but an older order can still have it.
  */
 const storeOlderExtraLine = (orderId: string): Promise<string> =>

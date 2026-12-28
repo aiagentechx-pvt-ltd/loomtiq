@@ -270,7 +270,9 @@ describe('completing an order with open lines', () => {
       const bulkLineId = (await storedLines()).find(({ itemId }) => itemId === items.made.id)?.id;
       await report(orderId);
       expect(await refusalOf(complete(nextStep(orderId, 3)))).toMatchObject({
-        fields: [{ field: 'orderId' }],
+        fields: [
+          { field: 'orderId', message: expect.stringContaining('not finished: 1, 2, 3, 4.') },
+        ],
       });
       // Nothing is dispensed against it, and nobody accepted that.
       await finish(bulkLineId);

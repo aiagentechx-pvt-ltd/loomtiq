@@ -171,7 +171,7 @@ Both need an order that is released or in progress, and a line that is not finis
 `POST /v1/production/orders/extra-lines` adds a line for an item that the recipe does not have, such as an adjustment after a failed test. It moves no stock and raises no material request. The line is marked as extra, with its reason, and is dispensed and finished like any other line.
 
 - The reason is one of the codes that the packs give in the topic `production-extra-reasons` (`pack/extra-line-reasons-topic.ts`). When no pack has the topic, every extra line is refused with `order_extra_reason_unknown`.
-- An item and variant that a line of the recipe has already, of a packed item too, is refused at `itemId`, naming that line. Dispense against it; more than its upper limit needs an accepted deviation. So finish a line only when nothing more of its item can be needed, such as after the batch passed its inspection. Another variant of the item may be added.
+- An item and variant that a line of the recipe has already, of a packed item too, is refused at `itemId`, naming that line. Dispense against it; more than its upper limit needs an accepted deviation. The line for the bulk of a packed item does not count, because nothing is dispensed against it. So finish a line only when nothing more of its item can be needed, such as after the batch passed its inspection. Another variant of the item may be added.
 - The quantity is rounded once to the decimals of the item. It is the most that may be dispensed; more needs an accepted limit. Any less is fine, because no recipe asked for it.
 - The order must be released or in progress, and the item and variant active.
 - The caller needs `production.dispensing.save`.

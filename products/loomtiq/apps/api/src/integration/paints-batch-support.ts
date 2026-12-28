@@ -105,7 +105,7 @@ async function dispensePackages(plant: Plant, orderId: string): Promise<void> {
   }
 }
 
-/** The operator takes what the batch still needs of its materials from the store and finishes every line. */
+/** For an order whose packs are filled, but whose batch materials were not dispensed yet: the operator takes all of each from the store and finishes every line. */
 export async function dispenseAndFinishLines(plant: Plant, orderId: string): Promise<void> {
   const operator = plant.as('OPR-1');
   const { lines } = await readOrder(plant, orderId);

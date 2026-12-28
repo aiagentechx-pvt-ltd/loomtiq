@@ -14,7 +14,8 @@ import type { CommandDefinition, CommandSession } from '@loomtiq/write';
 import { isSameItem, type ItemRef } from '../domain';
 import { convertsTo, exactIn, isTooLargeToKeep, roundHalfUp } from '../domain/exact-conversion';
 import { dispensingSave } from '../domain/permissions';
-import { insertExtraLine, orderLinesOf } from '../infra/order-repository';
+import { insertExtraLine, orderLinesOf, type OrderRow } from '../infra/order-repository';
+import { takesBulk } from './bulk-line';
 import { holdOrder, ORDER_FIELD } from './held-order';
 import { requireTakesDispensing } from './held-line';
 import { requireUsableItems } from './item-lookup';
@@ -28,6 +29,8 @@ import { ProductionRefusal, refuseField, requirePort } from './refusal';
  * deviation, as on every other line.
  */
 const EXTRA_LINE_LIMITS = { underPercent: '100', overPercent: '0' } as const;
+
+const ITEM_FIELD = 'itemId';
 
 interface AddExtraLineOptions {
   readonly branchId: string;
@@ -68,7 +71,7 @@ async function usableItem(
 ): Promise<ItemRecord> {
   const ref = storedRef(input);
   const items = await requireUsableItems(tx, ports, {
-    refs: [{ ...ref, field: 'itemId' }],
+    refs: [{ ...ref, field: ITEM_FIELD }],
     refusal: productionOrderErrors.itemInactive,
   });
   const item = items.get(ref.itemId);
@@ -78,15 +81,26 @@ async function usableItem(
   return item;
 }
 
-/** A second line for an item of the recipe would get around the upper limit that its own line has. */
-async function assertNotOnRecipe(tx: AppDatabase, orderId: string, added: ItemRef): Promise<void> {
-  const recipeLine = (await orderLinesOf(tx, orderId)).find(
-    (line) => !line.isExtra && isSameItem(line, added),
+/**
+ * A second line for an item of the recipe would get around the upper limit that its own line has.
+ * The line for the bulk of a packed item does not count: nothing is dispensed against it.
+ */
+async function assertNotOnRecipe(tx: AppDatabase, order: OrderRow, added: ItemRef): Promise<void> {
+  const recipeLines = (await orderLinesOf(tx, order.id)).filter(
+    (line) => !line.isExtra && !takesBulk(line, order) && isSameItem(line, added),
   );
-  if (recipeLine !== undefined) {
+  const openLine = recipeLines.find(({ finishedAt }) => finishedAt === null);
+  if (openLine !== undefined) {
     refuseField(
-      'itemId',
-      `Line ${recipeLine.lineNumber} of the recipe is for this item already. Dispense against that line. More than its upper limit needs an accepted deviation.`,
+      ITEM_FIELD,
+      `Line ${openLine.lineNumber} of the recipe is for this item already. Dispense against that line. More than its upper limit needs an accepted deviation.`,
+    );
+  }
+  const [finishedLine] = recipeLines;
+  if (finishedLine !== undefined) {
+    refuseField(
+      ITEM_FIELD,
+      `Line ${finishedLine.lineNumber} of the recipe is for this item already. It is finished and takes nothing more.`,
     );
   }
 }
@@ -111,7 +125,7 @@ export function addExtraLineCommand({
       assertKnownReason(reasonCode, ports);
       const item = await usableItem(session, ports);
       const ref = storedRef(input);
-      await assertNotOnRecipe(tx, order.id, ref);
+      await assertNotOnRecipe(tx, order, ref);
       const line = await insertExtraLine(tx, order, {
         ...ref,
         ...EXTRA_LINE_LIMITS,

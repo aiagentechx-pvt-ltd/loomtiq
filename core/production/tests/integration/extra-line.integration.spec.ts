@@ -4,6 +4,7 @@ import { auditEntryProbe } from '@loomtiq/testing';
 import { productionOrder } from '../../infra/order-schema';
 import type { ProductionPorts } from '../../index';
 import {
+  finishLines,
   floor,
   kilograms,
   operator,
@@ -15,6 +16,7 @@ import {
 import { storedRequests, wiredToInventory } from './inventory-fixture';
 import { saveDraft, storedEvents, storedOrders, type Wired } from './order-command-fixture';
 import { asPlanner, branchOf } from './order-fixture';
+import { releasePackedOrder } from './packed-order-fixture';
 import {
   author,
   items,
@@ -179,6 +181,23 @@ describe('adding a line beyond the recipe', () => {
       ],
     });
     await expectNoExtraLine();
+  });
+
+  it('#2140 TC5 says that the line takes nothing more once it is finished', async () => {
+    await finishLines(wired, atTheLine.orderId);
+    expect(await refusalOf(add({ itemId: items.filler.id }))).toMatchObject({
+      fields: [{ field: 'itemId', message: expect.stringMatching(/^Line 2 .*is finished/) }],
+    });
+  });
+
+  it('#2140 TC6 adds what the order makes, also when a packed item takes it as bulk', async () => {
+    const orderId = await releasePackedOrder(wired);
+    const { data: added } = await add({ orderId, itemId: items.made.id });
+    expect((await storedLines()).find(({ id }) => id === added.orderLineId)).toMatchObject({
+      orderId,
+      lineNumber: 5,
+      isExtra: true,
+    });
   });
 
   it.each([
