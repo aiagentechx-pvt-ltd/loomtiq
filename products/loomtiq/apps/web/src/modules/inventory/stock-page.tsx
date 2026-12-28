@@ -20,6 +20,12 @@ import { useOpenInspection } from './use-open-inspection';
 /** A transfer takes production too, but stock goes there by an issue. */
 const findPlacesToMoveTo = placePathFinder('storage,staging,receiving,quality');
 
+/** The place in the address. Without its path the filter shows the id until stock there names it. */
+function locationIn(params: URLSearchParams) {
+  const id = params.get('locationId');
+  return id === null ? undefined : { id, name: params.get('locationPath') ?? id };
+}
+
 /** Route chunk. The stock explorer loads with this page, not with the shell entry. */
 export default function StockPage() {
   const session = useSession();
@@ -38,11 +44,12 @@ export default function StockPage() {
   const openInspection = allowsScreen(menu, 'quality.disposition.save')
     ? (line: StockLine) => void openRequestOf(line)
     : openWorklist;
-  const stateKey = params.get('state');
   return (
     <StockExplorer
       api={api}
-      initialStateKey={stateKey || undefined}
+      initialStateKey={params.get('state') ?? undefined}
+      initialSearch={params.get('search') ?? undefined}
+      initialLocation={locationIn(params)}
       changes={{
         commands,
         unitCommands,
