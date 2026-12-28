@@ -60,10 +60,17 @@ export function stillExpectedOf(
 
 type KeptOpenRow = Pick<GoodsReceiptLine['discrepancies'][number], 'disposition' | 'quantity'>;
 
-export function keptOpenValue(discrepancies: readonly KeptOpenRow[]): string {
+export function keptOpenQuantities(discrepancies: readonly KeptOpenRow[]): Quantity[] {
   return discrepancies
     .filter(({ disposition }) => disposition === keepOpenDisposition)
-    .reduce((total, { quantity }) => addDecimal(total, quantity.value), '0');
+    .map(({ quantity }) => quantity);
+}
+
+export function keptOpenValue(discrepancies: readonly KeptOpenRow[]): string {
+  return keptOpenQuantities(discrepancies).reduce(
+    (total, { value }) => addDecimal(total, value),
+    '0',
+  );
 }
 
 /**

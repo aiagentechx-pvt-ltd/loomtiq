@@ -197,15 +197,11 @@ describe('review confirm cards', () => {
     expect(effects.queryByText(/^Posted to stock/)).toBeNull();
   });
 
-  it('RCV-U10 TC6 turns off Partial GRN and Reject GRN and says why', async () => {
+  it('RCV-U10 TC6 turns off Reject GRN and says why', async () => {
     renderReceiving(newApi());
     await openReview();
 
-    const full = screen.getByRole('radio', { name: 'Full GRN' });
-    const partial = screen.getByRole('radio', { name: 'Partial GRN' });
-    expect(full).toBeChecked();
-    expect(partial).toBeDisabled();
-    expect(partial).toHaveAccessibleDescription(/partial receipts and backorders are not set up/);
+    expect(screen.getByRole('radio', { name: 'Full GRN' })).toBeChecked();
     const reject = screen.getByRole('button', { name: 'Reject GRN' });
     expect(reject).toBeDisabled();
     expect(reject).toHaveAccessibleDescription(
@@ -323,13 +319,91 @@ describe('review confirm cards', () => {
     });
   });
 
-  it('#1744 TC4 keeps the partial choice turned off, with its reason', async () => {
+  async function openReviewWithShortages(...quantities: string[]) {
+    renderReceiving(newApi());
+    fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: '90.000' } });
+    for (const quantity of quantities) {
+      fireEvent.click(screen.getByRole('button', { name: 'Add discrepancy' }));
+      fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: quantity } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+    }
+    await openReview();
+  }
+  const decisions = () => screen.getAllByRole('combobox', { name: /^Decision, / });
+  const shownDecisions = () => decisions().map((select) => select.closest('td')?.textContent);
+  const KEEP_OPEN = 'Keep open (still expected)';
+  const CLAIM = 'Claim from supplier';
+
+  it('#2116 TC1 offers both ways to confirm when something is missing', async () => {
+    await openReviewWithShortages('10');
+
+    const full = screen.getByRole('radio', { name: 'Full GRN' });
+    const partial = screen.getByRole('radio', { name: 'Partial GRN' });
+    expect(full).toBeEnabled();
+    expect(full).toHaveAccessibleDescription(
+      'The expected receipt is closed and missing goods become a claim.',
+    );
+    expect(partial).toBeEnabled();
+    expect(partial).toHaveAccessibleDescription(
+      'Confirm what arrived now and keep the rest still expected.',
+    );
+  });
+
+  it('#2116 TC2 TC8 turns Partial GRN off while nothing is missing, and says why', async () => {
     renderReceiving(newApi());
     await openReview();
 
     const partial = screen.getByRole('radio', { name: 'Partial GRN' });
     expect(partial).toBeDisabled();
-    expect(partial).toHaveAccessibleDescription(/partial receipts and backorders are not set up/);
+    expect(partial).toHaveAccessibleDescription(
+      /A partial receipt needs an expected receipt and a shortage\.$/,
+    );
+    expect(document.body).not.toHaveTextContent(/backorder/i);
+  });
+
+  it('#2116 TC3 TC4 TC6 keeps every shortage open for Partial GRN, and claims them again for Full GRN', async () => {
+    await openReviewWithShortages('6', '4');
+    const stillExpected = /^10 PCS stays expected on the expected receipt/;
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Partial GRN' }));
+
+    expect(shownDecisions()).toEqual([KEEP_OPEN, KEEP_OPEN]);
+    expect(screen.getByRole('radio', { name: 'Partial GRN' })).toBeChecked();
+    expect(card('What happens on confirm').getByText(stillExpected)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Full GRN' }));
+
+    expect(shownDecisions()).toEqual([CLAIM, CLAIM]);
+    expect(screen.getByRole('radio', { name: 'Full GRN' })).toBeChecked();
+    expect(card('What happens on confirm').queryByText(stillExpected)).toBeNull();
+  });
+
+  it('#2116 TC5 selects neither way when only some of what is missing is kept open', async () => {
+    await openReviewWithShortages('6', '4');
+
+    const [firstDecision] = decisions();
+    if (!firstDecision) throw new Error('The review has no decision.');
+    fireEvent.mouseDown(firstDecision);
+    fireEvent.click(await screen.findByTitle(KEEP_OPEN));
+
+    expect(screen.getByRole('radio', { name: 'Full GRN' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Partial GRN' })).not.toBeChecked();
+    expect(screen.getByText('Decided line by line')).toBeInTheDocument();
+  });
+
+  it('#2116 TC7 chooses a way to confirm with the keyboard', async () => {
+    await openReviewWithShortages('10');
+    const full = screen.getByRole('radio', { name: 'Full GRN' });
+    full.focus();
+
+    fireEvent.keyDown(full, { key: 'ArrowRight' });
+
+    const partial = screen.getByRole('radio', { name: 'Partial GRN' });
+    expect(partial).toHaveFocus();
+    expect(partial).toBeChecked();
   });
 
   it('RCV-U10 TC7 asks for a reason before it discards from the card', async () => {

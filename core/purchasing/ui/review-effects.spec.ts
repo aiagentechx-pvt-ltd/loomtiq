@@ -55,6 +55,20 @@ describe('what happens on confirm', () => {
     expect(stateOf(withoutMovement, 'posting')).toBe('nothing');
   });
 
+  it('#2116 TC6 says what stays expected, and only when something is kept open', () => {
+    const keptOpen = [
+      { value: '4', unit: 'ROLL' },
+      { value: '2', unit: 'ROLL' },
+    ];
+    const effects = confirmEffects(draftOf(['40']), NO_VISIT, keptOpen);
+
+    expect(effects.find((effect) => effect.key === 'stillExpected')).toMatchObject({
+      state: 'onConfirm',
+      quantities: [{ value: '6', unit: 'ROLL' }],
+    });
+    expect(stateOf(confirmEffects(draftOf(['40']), NO_VISIT), 'stillExpected')).toBeUndefined();
+  });
+
   it('RCV-U10 TC3 keeps the parts with nothing behind them as slots', () => {
     const effects = confirmEffects(draftOf(['40']), NO_VISIT);
 

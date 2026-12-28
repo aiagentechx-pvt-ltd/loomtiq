@@ -25,7 +25,7 @@ import type { DraftPackageIssues } from './use-flag-package-issue';
 import type { ShortLifeRefusal } from './short-life-refusal';
 import { useReceivingUiState, type ReceivingView } from './receiving-ui-state';
 import { useReviewState } from './receiving-view-effects';
-import type { DiscrepancyDisposition } from './review-decision-rows';
+import type { ConfirmMode, DiscrepancyDisposition } from './review-decision-rows';
 
 type ReceivingLoadState =
   | { kind: 'loading' }
@@ -91,6 +91,8 @@ export interface ReceivingSession {
     discrepancyIndex: number,
     disposition: DiscrepancyDisposition,
   ) => void;
+  /** Rewrites the decision of every shortage, so that the rest stays expected or the delivery is closed. */
+  setConfirmMode: (mode: ConfirmMode) => void;
   saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
   /** Confirms again, accepting the lines `shortLifeRefusal` names and those accepted before them. */

@@ -189,6 +189,39 @@ export function withDisposition(
   };
 }
 
+/** Whether what is missing stays expected (`partial`) or the expected receipt is closed (`full`). */
+export type ConfirmMode = 'full' | 'partial';
+
+function shortagesOf(lines: readonly ReceivingLineState[]): DiscrepancyDraft[] {
+  return lines.flatMap((line) => line.discrepancies).filter(({ kind }) => kind === 'short');
+}
+
+export function hasShortage(lines: readonly ReceivingLineState[]): boolean {
+  return shortagesOf(lines).length > 0;
+}
+
+/** The mode the decisions add up to; null when only some of what is missing is kept open. */
+export function confirmModeOf(lines: readonly ReceivingLineState[]): ConfirmMode | null {
+  const shortages = shortagesOf(lines);
+  const keptOpen = shortages.filter(({ disposition }) => disposition === keepOpenDisposition);
+  if (keptOpen.length === 0) return 'full';
+  return keptOpen.length === shortages.length ? 'partial' : null;
+}
+
+/** The line with its shortages decided as the mode asks; every other decision is left as it was. */
+export function withConfirmMode(line: ReceivingLineState, mode: ConfirmMode): ReceivingLineState {
+  return {
+    ...line,
+    discrepancies: line.discrepancies.map((discrepancy) => {
+      if (discrepancy.kind !== 'short') return discrepancy;
+      if (mode === 'partial') return { ...discrepancy, disposition: keepOpenDisposition };
+      return discrepancy.disposition === keepOpenDisposition
+        ? { ...discrepancy, disposition: 'claim' }
+        : discrepancy;
+    }),
+  };
+}
+
 /** The selected discrepancy rows a bulk decision reaches, and the ones its kind forbids. */
 export function planBulkDecision(
   rows: readonly DecisionRow[],

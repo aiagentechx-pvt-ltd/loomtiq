@@ -2,7 +2,12 @@ import type { DiscrepancyDraft } from './discrepancy-form';
 import { withTolerance } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 import type { useReceivingUiState } from './receiving-ui-state';
-import { withDisposition, type DiscrepancyDisposition } from './review-decision-rows';
+import {
+  withConfirmMode,
+  withDisposition,
+  type ConfirmMode,
+  type DiscrepancyDisposition,
+} from './review-decision-rows';
 
 /** The edits a clerk makes on the counted lines. Each drops what was accepted for short life. */
 export function lineEditors(
@@ -42,5 +47,8 @@ export function lineEditors(
       ),
     );
   }
-  return { updateLine, addDiscrepancy, setDisposition };
+  function setConfirmMode(mode: ConfirmMode) {
+    setLines((current) => current.map((line) => withTolerance(withConfirmMode(line, mode))));
+  }
+  return { updateLine, addDiscrepancy, setDisposition, setConfirmMode };
 }
