@@ -1,5 +1,5 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
-import { dockDoorErrors, dockSlotErrors } from '@loomtiq/contracts';
+import { dockDoorErrors, dockSlotErrors, gateCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
@@ -14,7 +14,15 @@ import {
   vehicleOnSite,
 } from './dock-door-fixture';
 import { linksOf, slotsAtFirstDoor, storedSlots, type SlotCommands } from './dock-slot-fixture';
-import { callerWith, database, home, readAs, storeDoor } from './gate-fixture';
+import {
+  callerWith,
+  database,
+  home,
+  insertVisitIn,
+  optionsFor,
+  readAs,
+  storeDoor,
+} from './gate-fixture';
 
 /** What the audit trail says each field of the slot changed from and to. */
 const auditedChanges = (dockSlotId: string) =>
@@ -57,6 +65,17 @@ describe('change and cancel a dock slot', () => {
       await new Promise((resolve) => setTimeout(resolve, TIME_TO_ASK_FOR_THE_LOCK_MS));
     });
   };
+
+  const switchFirstDoorOff = async () =>
+    executeCommand(await callerWith(home().user), saveDockDoorCommand(optionsFor(slots.receipts)), {
+      commandId: uuidv7(),
+      businessDate: '2026-12-07',
+      dockDoorId: slots.dockDoorId,
+      expectedVersion: 1,
+      code: 'DOCK-1',
+      name: 'Dock 1',
+      status: 'inactive',
+    });
 
   it('#2030 TC1 moves the window in place, with the old and the new one in the audit trail', async () => {
     const slot = await booked();
@@ -218,26 +237,44 @@ describe('change and cancel a dock slot', () => {
   });
 
   it('#2030 TC11 lets a booking or a switch-off of the same door win, never both', async () => {
-    const switchOff = executeCommand(
-      await callerWith(home().user),
-      saveDockDoorCommand({ branchId: home().branch.id }),
-      {
-        commandId: uuidv7(),
-        businessDate: '2026-12-07',
-        dockDoorId: slots.dockDoorId,
-        expectedVersion: 1,
-        code: 'DOCK-1',
-        name: 'Dock 1',
-        status: 'inactive',
-      },
-    );
-
-    const outcomes = await Promise.all([refusalOf(slots.book()), refusalOf(switchOff)]);
+    const outcomes = await Promise.all([refusalOf(slots.book()), refusalOf(switchFirstDoorOff())]);
 
     expect([
       ['done', dockDoorErrors.dockDoorInUse.code],
       [dockDoorErrors.dockDoorInactive.code, 'done'],
     ]).toContainEqual(outcomes);
+  });
+
+  it('#2030 frees the window and the door of a slot whose receipts are all voided', async () => {
+    const { expectedReceiptIds } = await booked();
+    expectedReceiptIds.forEach((id) => slots.receipts.void(id));
+
+    const replacement = await booked();
+    await slots.cancel(replacement.dockSlotId);
+
+    expect(await refusalOf(switchFirstDoorOff())).toBe('done');
+  });
+
+  it('#2030 refuses a receipt that is let in while the change waits for its old slot', async () => {
+    const [slot, other] = [await booked(), await booked(tenToEleven)];
+    const [receipt] = other.expectedReceiptIds;
+    const visit = {
+      branchId: home().branch.id,
+      gateInAt: new Date(),
+      expectedReceiptIds: other.expectedReceiptIds,
+    };
+    let changed = Promise.resolve('');
+
+    await asUser(database, home().user, async (tx) => {
+      const arrivedVisitId = await insertVisitIn(tx, home().user, visit);
+      const ending = { status: 'arrived', arrivedVisitId } as const;
+      await endSlots(tx, { dockSlotIds: [other.dockSlotId], ending, stamp: stampOf(home().user) });
+      changed = refusalOf(slots.change({ ...slot, expectedReceiptIds: other.expectedReceiptIds }));
+      await new Promise((resolve) => setTimeout(resolve, TIME_TO_ASK_FOR_THE_LOCK_MS));
+    });
+
+    expect(await changed).toBe(gateCommandErrors.expectedReceiptOnSite.code);
+    expect((await linksOf(slot.dockSlotId)).has(receipt ?? '')).toBe(false);
   });
 
   it('#2030 TC12 opens no link of a slot whose vehicle is let in while it is being changed', async () => {
@@ -259,6 +296,7 @@ describe('change and cancel a dock slot', () => {
     const elsewhere = readDockSlot(reader(), home().otherBranch.id, dockSlotId);
 
     expect(await refusalOf(elsewhere)).toBe(dockSlotErrors.dockSlotNotFound.code);
+    expect(await refusalOf(read('abc'))).toBe(dockSlotErrors.dockSlotNotFound.code);
     expect(await refusalOf(read(uuidv7()))).toBe(dockSlotErrors.dockSlotNotFound.code);
     expect(await refusalOf(slots.cancel(uuidv7()))).toBe(dockSlotErrors.dockSlotNotFound.code);
   });

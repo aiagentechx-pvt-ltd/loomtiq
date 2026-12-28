@@ -1,22 +1,57 @@
-import { dockSlotErrors } from '@loomtiq/contracts';
+import { dockSlotErrors, type expectedReceiptStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { isUniqueViolationOn, type AuditedRow } from '@loomtiq/write';
 import {
   findBookedSlotsOverlapping,
+  findReceiptsOfSlots,
   lockDockSlot,
   type SlotRow,
   type SlotTarget,
   type SlotWindow,
 } from '../infra/dock-slot-repository';
 import { OPEN_SLOT_FOR_RECEIPT_INDEX } from '../infra/schema';
+import type { GateCommandOptions } from './gate-in';
 import { changedByAnother, DOCK_SLOT_FIELD, EXPECTED_RECEIPT_FIELD, GateRefusal } from './refusal';
+
+const VOIDED = 'voided' satisfies (typeof expectedReceiptStatuses)[number];
+
+/**
+ * These slots without the ones whose expected receipts are all voided. No vehicle will come for such
+ * a slot and the schedule does not show it, so it holds neither its window nor its door.
+ */
+export async function slotsStillExpected(
+  options: GateCommandOptions,
+  tx: AppDatabase,
+  slots: readonly SlotRow[],
+): Promise<SlotRow[]> {
+  if (slots.length === 0) {
+    return [];
+  }
+  const links = await findReceiptsOfSlots(
+    tx,
+    slots.map((slot) => slot.id),
+  );
+  const receipts = await options.ports.lookupExpectedReceipts(
+    tx,
+    links.map((link) => link.expectedReceiptId),
+  );
+  const expectedLinks = links.filter(
+    (link) => receipts.get(link.expectedReceiptId)?.status !== VOIDED,
+  );
+  return slots.filter((slot) => expectedLinks.some((link) => link.gateDockSlotId === slot.id));
+}
 
 /** Refuses a window that another booked slot of the door overlaps. The caller holds the door's lock. */
 export async function assertWindowFree(
+  options: GateCommandOptions,
   tx: AppDatabase,
-  wanted: { branchId: string; window: SlotWindow; exceptSlotId?: string },
+  wanted: { window: SlotWindow; exceptSlotId?: string },
 ): Promise<void> {
-  const [other] = await findBookedSlotsOverlapping(tx, wanted);
+  const overlapping = await findBookedSlotsOverlapping(tx, {
+    branchId: options.branchId,
+    ...wanted,
+  });
+  const [other] = await slotsStillExpected(options, tx, overlapping);
   if (other) {
     throw new GateRefusal(
       dockSlotErrors.dockSlotOverlap,
@@ -27,7 +62,7 @@ export async function assertWindowFree(
 }
 
 /** Two people can book one expected receipt at once, so the open-slot index decides which slot it is in. */
-export async function refuseSlottedReceipt<T>(
+export async function saveOrRefuseSlottedReceipt<T>(
   expectedReceiptIds: readonly string[],
   save: () => Promise<T>,
 ): Promise<T> {

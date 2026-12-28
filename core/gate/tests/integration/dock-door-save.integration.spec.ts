@@ -13,7 +13,16 @@ import {
   vehicleOnSite,
 } from './dock-door-fixture';
 import { SlotCommands } from './dock-slot-fixture';
-import { auditedValues, callerWith, database, home, readAs, storeDoor } from './gate-fixture';
+import {
+  auditedValues,
+  callerWith,
+  database,
+  ExpectedReceipts,
+  home,
+  optionsFor,
+  readAs,
+  storeDoor,
+} from './gate-fixture';
 
 async function save(door: object, granted?: readonly string[]) {
   const body = {
@@ -27,7 +36,7 @@ async function save(door: object, granted?: readonly string[]) {
   };
   return executeCommand(
     await callerWith(home().user, granted),
-    saveDockDoorCommand({ branchId: home().branch.id }),
+    saveDockDoorCommand(optionsFor(new ExpectedReceipts())),
     body,
   );
 }

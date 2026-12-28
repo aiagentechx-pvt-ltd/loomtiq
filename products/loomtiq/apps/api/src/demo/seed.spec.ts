@@ -261,8 +261,14 @@ describe('HOST-2 demo seed contracts and grants', () => {
       role.permissionKeys.some((key) => gateInChargeKeys.includes(key)),
     );
     expect(inCharge.map((role) => role.code)).toEqual(['gate-supervisor']);
-    const clerk = demoRoles.find((role) => role.code === 'receiving-clerk');
-    expect(clerk?.permissionKeys).toContain('gate.dock-door.view');
+    const seeDoors = demoRoles.filter((role) =>
+      role.permissionKeys.some((key) => key === 'gate.dock-door.view'),
+    );
+    expect(seeDoors.map((role) => role.code)).toEqual([
+      'receiving-clerk',
+      'gate-guard',
+      'gate-supervisor',
+    ]);
   });
 
   it('#2022 TC6 a supplier holds no key of the stops or the doors', () => {

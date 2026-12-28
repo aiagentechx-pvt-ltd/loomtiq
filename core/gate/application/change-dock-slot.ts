@@ -22,7 +22,7 @@ import {
 import {
   assertWindowFree,
   lockBookedSlot,
-  refuseSlottedReceipt,
+  saveOrRefuseSlottedReceipt,
   slotAuditRow,
 } from './dock-slot-checks';
 import { assertBranchInScope, type GateCommandOptions } from './gate-in';
@@ -76,11 +76,12 @@ async function replaceReceipts(
     await closeSlotReceipts(tx, { dockSlotId, expectedReceiptIds: removedIds, stamp });
   }
   if (addedIds.length > 0) {
-    await assertReceiptsOutsideGate(options, tx, addedIds);
     const { branchId } = options;
-    await refuseSlottedReceipt(addedIds, () =>
+    await saveOrRefuseSlottedReceipt(addedIds, () =>
       openSlotReceipts(tx, { branchId, dockSlotId, expectedReceiptIds: addedIds, stamp }),
     );
+    // Last, so a gate-in of one of them that this change waited for is seen.
+    await assertReceiptsOutsideGate(options, tx, addedIds);
   }
   return oldIds;
 }
@@ -109,7 +110,7 @@ export function changeDockSlotCommand(
         newDoorId: dockDoorId,
       });
       const window = { dockDoorId, slotDate, startTime, endTime };
-      await assertWindowFree(tx, { branchId, window, exceptSlotId: dockSlotId });
+      await assertWindowFree(options, tx, { window, exceptSlotId: dockSlotId });
       const version = slot.version + 1;
       await updateSlotWindow(tx, { dockSlotId, window, stamp: { ...stamp, version } });
       const oldReceiptIds = await replaceReceipts(session, options);

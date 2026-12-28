@@ -49,11 +49,11 @@ export const leaveDoor = (gateVisitId: string) =>
     clearDoorOfVisits(tx, { gateVisitIds: [gateVisitId], stamp: stampOf(home().user) }),
   );
 
-export const switchDoorOff = (dockDoorId: string) =>
+export const switchDoorOff = (dockDoorId: string, code = 'DOCK-1') =>
   asUser(database, home().user, (tx) =>
     updateDockDoor(tx, {
       dockDoorId,
-      values: { code: 'OFF', name: 'Off', status: 'inactive' },
+      values: { code, name: code, status: 'inactive' },
       stamp: { ...stampOf(home().user), version: 2 },
     }),
   );
