@@ -28,6 +28,8 @@ export interface CountedLine {
   orderLineId: string;
   counted: string;
   shorts?: readonly Short[];
+  /** Goods above the expected quantity, all accepted. */
+  excess?: string;
 }
 
 export interface Declared {
@@ -66,6 +68,18 @@ export async function declareDelivery(
   return { expectedReceiptId, orderLineIds };
 }
 
+function discrepanciesOf({ shorts = [], excess }: CountedLine) {
+  const found = shorts.map((short) => ({ kind: 'short', ...short }));
+  const accepted = { kind: 'excess', quantity: excess ?? '', disposition: 'accept' as const };
+  return (excess === undefined ? found : [...found, accepted]).map((entry) => ({
+    ...entry,
+    quantity: { value: entry.quantity, unit: 'EA' },
+    reasonCode: 'count',
+    note: null,
+    photoFileIds: [],
+  }));
+}
+
 /** Saves a new draft that counts these lines, as the given user or else the corporate one. */
 export async function saveCount(
   expectedReceiptId: string | null,
@@ -83,16 +97,9 @@ export async function saveCount(
       vehicleRef: null,
       goodsReceiptId: null,
       expectedVersion: null,
-      lines: lines.map(({ orderLineId, counted, shorts = [] }) => ({
-        ...countedLines(parties, [orderLineId], [{ value: counted, unit: 'EA' }])[0],
-        discrepancies: shorts.map(({ quantity, disposition }) => ({
-          kind: 'short',
-          quantity: { value: quantity, unit: 'EA' },
-          reasonCode: 'count',
-          disposition,
-          note: null,
-          photoFileIds: [],
-        })),
+      lines: lines.map((line) => ({
+        ...countedLines(parties, [line.orderLineId], [{ value: line.counted, unit: 'EA' }])[0],
+        discrepancies: discrepanciesOf(line),
       })),
     },
   );

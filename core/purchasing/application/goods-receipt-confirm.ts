@@ -21,9 +21,7 @@ import {
   type CommandSession,
   type WriteStamp,
 } from '@loomtiq/write';
-import { checkTolerance } from '../domain/receipt-tolerance';
-import { differenceNeedsDiscrepancy } from '../domain/line-difference';
-import { goodsReceiptApprove, goodsReceiptSave } from '../domain/permissions';
+import { goodsReceiptSave } from '../domain/permissions';
 import { deriveUnloading } from '../domain/unloading-state';
 import {
   findDiscrepancies,
@@ -36,11 +34,13 @@ import {
   findDeclaredPackageLabels,
   findDeclaredPackages,
 } from '../infra/declared-package-repository';
+import { findDeclaredLinesOf } from '../infra/line-progress-facts';
 import { findPalletsOfReceipt, findReceivedUnitsOfReceipt } from '../infra/received-unit-queries';
 import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
-import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
-import { acceptedLines, type AcceptedLine } from './accepted-lines';
+import { findOrderLines } from '../infra/purchase-order-repository';
+import { acceptedLines } from './accepted-lines';
+import { assertConfirmable } from './confirmable-lines';
 import { heldLinesOf, type HeldLine } from './held-lines';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
@@ -57,52 +57,6 @@ import { recordPart } from './part-record';
 import { recordWaitingCharge } from './waiting-charge-record';
 
 const GOODS_RECEIPT_NUMBER = 'goods_receipt';
-const APPROVE = permissionKey(goodsReceiptApprove);
-const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
-
-interface Approval {
-  readonly granted: ReadonlySet<string>;
-  readonly actorId: string;
-  readonly lastSavedBy: string;
-}
-
-/** Everything that can stop a confirm, checked before a number is taken or stock is posted. */
-function assertConfirmable(
-  lines: readonly AcceptedLine[],
-  orderLines: readonly OrderLineRecord[],
-  approval: Approval,
-): void {
-  lines.forEach(({ line, discrepancies }, index) => {
-    const field = `lines.${index}`;
-    const orderLine = orderLines.find((candidate) => candidate.id === line.purchaseOrderLineId);
-    if (orderLine?.orderStatus !== 'confirmed') {
-      throw invalid(field, purchasingCommandErrors.purchaseOrderNotOpen.message);
-    }
-    if (orderLine.status !== 'open') {
-      throw invalid(field, purchasingCommandErrors.purchaseOrderLineClosed.message);
-    }
-    const parts = discrepancies.map((entry) => ({
-      kind: entry.kind,
-      quantity: entry.quantityValue,
-      disposition: entry.disposition,
-    }));
-    if (differenceNeedsDiscrepancy(line.expectedValue, line.countedValue, parts)) {
-      throw invalid(`${field}.discrepancies`, needsDiscrepancy);
-    }
-    if (checkTolerance(line.openValue, line.countedValue).needsApproval) {
-      assertApproved(field, approval);
-    }
-  });
-}
-
-function assertApproved(field: string, approval: Approval): void {
-  if (!approval.granted.has(APPROVE)) {
-    throw invalid(field, purchasingCommandErrors.approvalRequired.message);
-  }
-  if (approval.actorId === approval.lastSavedBy) {
-    throw invalid(field, purchasingCommandErrors.samePersonApproval.message);
-  }
-}
 
 function receiveCommandOf(
   input: ConfirmGoodsReceiptInput,
@@ -195,6 +149,17 @@ async function assertWeightReasonsGiven(
   refuseWith(packageWeightErrors.reasonMissing, 'packages', labels.join(', '));
 }
 
+async function declaredOrderLineIdsOf(
+  tx: AppDatabase,
+  receipt: GoodsReceiptRecord,
+): Promise<ReadonlySet<string>> {
+  if (receipt.expectedReceiptId === null) {
+    return new Set();
+  }
+  const declared = await findDeclaredLinesOf(tx, receipt.expectedReceiptId);
+  return new Set(declared.map((line) => line.purchaseOrderLineId));
+}
+
 /** Loads the draft the client read, at the active branch, and refuses it unless every line may be confirmed. */
 async function confirmableDraft(
   tx: AppDatabase,
@@ -215,7 +180,12 @@ async function confirmableDraft(
     at.branchId,
     storedLines.map((line) => line.purchaseOrderLineId),
   );
-  assertConfirmable(lines, orderLines, { ...at.confirmer, lastSavedBy: receipt.lastSavedBy });
+  const declaredOrderLineIds = await declaredOrderLineIdsOf(tx, receipt);
+  assertConfirmable(
+    lines,
+    { orderLines, declaredOrderLineIds },
+    { ...at.confirmer, lastSavedBy: receipt.lastSavedBy },
+  );
   const units = await receivedUnitsToPost(tx, receipt);
   return { receipt, lines, orderLines, units };
 }
