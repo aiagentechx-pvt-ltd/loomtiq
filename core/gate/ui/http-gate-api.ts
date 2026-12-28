@@ -3,6 +3,10 @@ import {
   dockDoorReadPaths,
   dockDoorResultSchema,
   dockDoorsSchema,
+  dockScheduleSchema,
+  dockSlotReadPaths,
+  dockSlotResultSchema,
+  dockSlotSchema,
   gateReadPaths,
   gateStopReadPaths,
   gateStopReasonSchema,
@@ -17,7 +21,12 @@ import {
 } from '@loomtiq/contracts';
 import { z } from 'zod';
 import { readCommandRefusal, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
-import type { GateApi, GateStopWriteResult, GateWriteResult } from './gate-api';
+import type {
+  DockSlotWriteResult,
+  GateApi,
+  GateStopWriteResult,
+  GateWriteResult,
+} from './gate-api';
 
 /** Paths the controller serves. Kept here so the merged GATE-T00 contract is not edited. */
 const gateCommandPaths = {
@@ -28,21 +37,16 @@ const gateCommandPaths = {
   turnHeldVehicleAway: '/v1/gate/stops/{gateStopId}/turn-away',
   saveDockDoor: '/v1/gate/dock-doors',
   assignDockDoor: '/v1/gate/visits/{gateVisitId}/dock-door',
+  bookDockSlot: '/v1/gate/dock-slots',
+  changeDockSlot: '/v1/gate/dock-slots/{dockSlotId}/change',
+  cancelDockSlot: '/v1/gate/dock-slots/{dockSlotId}/cancel',
 } as const;
 
-/** The `?pageSize=…&pageToken=…&status=…` part of a list read; empty when the query has none. */
-function queryString(
-  query: { pageSize?: unknown; pageToken?: string; status?: string } = {},
-): string {
+/** The `?name=value&…` part of a read; empty when the query has none. */
+function queryString(query: Readonly<Record<string, unknown>> = {}): string {
   const params = new URLSearchParams();
-  if (query.pageSize !== undefined) {
-    params.set('pageSize', String(query.pageSize));
-  }
-  if (query.pageToken !== undefined) {
-    params.set('pageToken', query.pageToken);
-  }
-  if (query.status !== undefined) {
-    params.set('status', query.status);
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined) params.set(name, String(value));
   }
   const text = params.toString();
   return text === '' ? '' : `?${text}`;
@@ -141,6 +145,51 @@ function doorCalls(send: Send): DoorCalls {
   };
 }
 
+async function postSlot(send: Send, path: string, command: unknown): Promise<DockSlotWriteResult> {
+  const answer = await postCommand(send, path, command);
+  return answer.ok ? { ok: true, slot: dockSlotResultSchema.parse(answer.body) } : answer;
+}
+
+type SlotCalls = Pick<
+  GateApi,
+  'dockSchedule' | 'dockSlot' | 'bookDockSlot' | 'changeDockSlot' | 'cancelDockSlot'
+>;
+
+function slotCalls(send: Send): SlotCalls {
+  return {
+    async dockSchedule(query) {
+      const response = await send(`${dockSlotReadPaths.schedule}${queryString(query)}`);
+      if (!response.ok) {
+        throw new Error('The dock schedule could not be loaded.');
+      }
+      return dockScheduleSchema.parse(await readWriteSuccessData(response));
+    },
+    async dockSlot(dockSlotId) {
+      const response = await send(withPathId(dockSlotReadPaths.slot, '{dockSlotId}', dockSlotId));
+      if (response.status === 404) {
+        return null;
+      }
+      if (!response.ok) {
+        throw new Error('The dock slot could not be loaded.');
+      }
+      return dockSlotSchema.parse(await readWriteSuccessData(response));
+    },
+    bookDockSlot: (command) => postSlot(send, gateCommandPaths.bookDockSlot, command),
+    changeDockSlot: (command) =>
+      postSlot(
+        send,
+        withPathId(gateCommandPaths.changeDockSlot, '{dockSlotId}', command.dockSlotId),
+        command,
+      ),
+    cancelDockSlot: (command) =>
+      postSlot(
+        send,
+        withPathId(gateCommandPaths.cancelDockSlot, '{dockSlotId}', command.dockSlotId),
+        command,
+      ),
+  };
+}
+
 /** Browser client for the gate routes. The shell proxies `/v1` to the api. */
 export function httpGateApi(fetchImpl: typeof fetch = fetch): GateApi {
   const send: Send = (path, init = {}) =>
@@ -178,5 +227,6 @@ export function httpGateApi(fetchImpl: typeof fetch = fetch): GateApi {
       ),
     ...stopCalls(send),
     ...doorCalls(send),
+    ...slotCalls(send),
   };
 }

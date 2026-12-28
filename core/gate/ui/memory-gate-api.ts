@@ -3,9 +3,16 @@ import {
   onSiteVisitsQuerySchema,
   recordGateInSchema,
   recordGateOutSchema,
+  dockScheduleQuerySchema,
   type AssignDockDoorInput,
+  type BookDockSlotInput,
+  type CancelDockSlotInput,
+  type ChangeDockSlotInput,
   type DockDoors,
   type DockDoorsQuery,
+  type DockSchedule,
+  type DockScheduleQuery,
+  type DockSlot,
   type GateStop,
   type GateStopReason,
   type GateStops,
@@ -27,21 +34,26 @@ import { writeRefusal } from '@loomtiq/write/envelope';
 import type {
   AssignDoorWriteResult,
   DockDoorWriteResult,
+  DockSlotWriteResult,
   ExpectedReceiptChoice,
   GateApi,
   GateStopWriteResult,
   GateWriteResult,
 } from './gate-api';
 import {
+  createDockSlotSamples,
   createGateSample,
   createHeldStopSample,
   gateSampleDoors,
+  gateSampleIds,
   gateSamplePeople,
   gateSampleStopReasons,
   heldReceiptChoice,
+  slotReceiptChoices,
 } from './gate-sample';
 import { invalidCommand } from './memory-command-answers';
 import { MemoryDockDoors } from './memory-dock-doors';
+import { MemoryDockSlots } from './memory-dock-slots';
 import { MemoryGateStops } from './memory-gate-stops';
 
 type StoredIn = { payloadKey: string; result: GateVisitResult };
@@ -98,25 +110,28 @@ export interface MemoryGateApiOptions {
   withSampleStop?: boolean;
   /** Seed with the three sample dock doors. */
   withSampleDoors?: boolean;
+  /** Seed with the sample dock schedule: a vehicle on door 1, a slot on door 2, a late one on door 3. */
+  withSampleSchedule?: boolean;
   choices?: readonly ExpectedReceiptChoice[];
   /** The clock that stamps every instant. The system clock when left out. */
   now?: () => Date;
 }
 
-/** In-memory gate API for the screen: idempotent gate-in, gate-out and stops. */
+/** In-memory gate API for the screen: idempotent gate-in, gate-out, stops, doors and slots. */
 export class MemoryGateApi implements GateApi {
   private readonly state: GateState;
   private readonly gateStops: MemoryGateStops;
   private readonly gateDoors: MemoryDockDoors;
+  private readonly gateSlots: MemoryDockSlots;
   private readonly now: () => Date;
 
   constructor(options: MemoryGateApiOptions = {}) {
     const sample = createGateSample();
+    const { withSampleSchedule = false } = options;
     const choices = new Map(
-      (options.choices ?? [sample.choice, heldReceiptChoice]).map((choice) => [
-        choice.expectedReceiptId,
-        choice,
-      ]),
+      (options.choices ?? [sample.choice, heldReceiptChoice, ...slotReceiptChoices]).map(
+        (choice) => [choice.expectedReceiptId, choice],
+      ),
     );
     const visits = new Map<string, GateVisit>();
     if (options.withSampleVisit) {
@@ -138,14 +153,27 @@ export class MemoryGateApi implements GateApi {
       now: this.now,
     });
     this.gateDoors = new MemoryDockDoors({
-      doors: options.withSampleDoors ? gateSampleDoors : [],
+      doors: options.withSampleDoors || withSampleSchedule ? gateSampleDoors : [],
       visits,
       putOnDoor: (gateVisitId, dockDoor) => {
         const visit = visits.get(gateVisitId);
         if (visit) visits.set(gateVisitId, { ...visit, dockDoor });
       },
+      hasBookedSlot: (dockDoorId) => this.gateSlots.hasBookedSlot(dockDoorId),
       now: this.now,
     });
+    this.gateSlots = new MemoryDockSlots({
+      slots: withSampleSchedule ? createDockSlotSamples() : [],
+      doorRefusal: (dockDoorId) => this.gateDoors.notActiveRefusal(dockDoorId),
+      doorNames: (dockDoorId) => this.gateDoors.names(dockDoorId),
+      receiptNumber: (id) => choices.get(id)?.expectedReceiptNumber,
+      isOnSite: (id) => this.isOnSite(id),
+      now: this.now,
+    });
+    if (withSampleSchedule) {
+      const dockDoor = this.gateDoors.doorOfVisit(gateSampleIds.dockDoor, sample.visit.gateInAt);
+      visits.set(sample.visit.id, { ...structuredClone(sample.visit), dockDoor });
+    }
   }
 
   /** Newest gate-in first; the page token is the id of the last visit already read. */
@@ -224,6 +252,7 @@ export class MemoryGateApi implements GateApi {
     };
     this.state.visits.set(gateVisitId, visit);
     this.state.gateIns.set(input.commandId, { payloadKey: key, result });
+    this.gateSlots.arrive(input.expectedReceiptIds);
     return { ok: true, visit: structuredClone(result) };
   }
 
@@ -297,6 +326,50 @@ export class MemoryGateApi implements GateApi {
 
   assignDockDoor(command: AssignDockDoorInput): Promise<AssignDoorWriteResult> {
     return Promise.resolve(this.gateDoors.assign(command));
+  }
+
+  async dockSchedule(query: DockScheduleQuery): Promise<DockSchedule> {
+    const { slotDate, dockDoorId } = dockScheduleQuerySchema.parse(query);
+    const { rows } = this.gateDoors.list({ status: 'active' });
+    const doors = rows.filter((door) => dockDoorId === undefined || door.id === dockDoorId);
+    return {
+      slotDate,
+      asOf: this.now().toISOString(),
+      doors: doors.map(({ id, code, name, vehicleOnDoor }) => ({
+        dockDoor: { id, code, name },
+        vehicleOnDoor: this.vehicleOnSchedule(vehicleOnDoor?.gateVisitId),
+        slots: this.gateSlots.scheduled(id, slotDate),
+      })),
+    };
+  }
+
+  dockSlot(dockSlotId: string): Promise<DockSlot | null> {
+    return Promise.resolve(this.gateSlots.slot(dockSlotId));
+  }
+
+  bookDockSlot(command: BookDockSlotInput): Promise<DockSlotWriteResult> {
+    return Promise.resolve(this.gateSlots.book(command));
+  }
+
+  changeDockSlot(command: ChangeDockSlotInput): Promise<DockSlotWriteResult> {
+    return Promise.resolve(this.gateSlots.change(command));
+  }
+
+  cancelDockSlot(command: CancelDockSlotInput): Promise<DockSlotWriteResult> {
+    return Promise.resolve(this.gateSlots.cancel(command));
+  }
+
+  private vehicleOnSchedule(
+    gateVisitId: string | undefined,
+  ): DockSchedule['doors'][number]['vehicleOnDoor'] {
+    const visit = gateVisitId === undefined ? undefined : this.state.visits.get(gateVisitId);
+    if (!visit?.dockDoor) return null;
+    return {
+      gateVisitId: visit.id,
+      vehicleRef: visit.vehicleRef,
+      expectedReceipts: structuredClone(visit.expectedReceipts),
+      assignedAt: visit.dockDoor.assignedAt,
+    };
   }
 
   private isOnSite(expectedReceiptId: string): boolean {
