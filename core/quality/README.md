@@ -74,7 +74,7 @@ When the first unit of an inspection is finished with the verdict `fail`, the pl
 
 ### Finishing with a sample
 
-An inspection with a plan finishes when its sample is finished (`application/sample-progress.ts`); the standard's `minimumUnits` is then not used. Where the system picked, that is every unit that joined and was not taken out, and a refusal (`sample_not_finished`) names the open ones. Where the inspector picks, it is a count for each lot, raised after a failed unit when the plan raises, and flagged units on top; the refusal says how many are finished of how many. A further round needs the units it was asked for. Open units outside the sample block nothing and are not scored. Without a plan, or with a skipped one, `minimumUnits` is the rule.
+An inspection with a plan finishes when its sample is finished (`application/sample-progress.ts`); the standard's `minimumUnits` is then not used. Where the system picked, that is every unit that joined and was not taken out, and a refusal (`sample_not_finished`) names the open ones. Where the inspector picks, it is a count for each lot, raised after a failed unit when the plan raises, and flagged units on top; a lot too small for both needs all its units; the refusal says how many are finished of how many. A further round needs the units it was asked for. Open units outside the sample block nothing and are not scored. Without a plan, or with a skipped one, `minimumUnits` is the rule.
 
 ### Counting pieces
 
