@@ -49,6 +49,16 @@ describe('quality row level security', () => {
     },
   );
 
+  it('#2047 TC1 embeds the branch policy for inspection_sample_unit', () => {
+    expect(migrationSql).toContain(
+      rowLevelSecuritySql({
+        schema: 'quality',
+        table: 'inspection_sample_unit',
+        ownership: 'branch',
+      }),
+    );
+  });
+
   it('QUA-RCV1 TC7 embeds the branch policy for receipt_result', () => {
     expect(migrationSql).toContain(
       rowLevelSecuritySql({ schema: 'quality', table: 'receipt_result', ownership: 'branch' }),
