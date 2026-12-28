@@ -30,6 +30,24 @@ function NoGateVisitReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
   return <ReceivingScreen api={api} {...props} />;
 }
 
+/** The vehicle was held for 42 minutes before it was let in. */
+function HeldVehicleReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(() => {
+    const sample = createPurchasingReceivingSample();
+    if (sample.waitingStatus) {
+      sample.waitingStatus.heldStop = {
+        gateStopId: '0199b2a0-7c31-7abc-8def-310000000001',
+        reasonCode: 'papers_missing',
+        reasonLabel: 'Papers missing',
+        stoppedAt: '2026-12-01T06:18:00.000Z',
+        heldSeconds: 2520,
+      };
+    }
+    return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  });
+  return <ReceivingScreen api={api} {...props} />;
+}
+
 /** The delivered item is tracked by lot. */
 function LotTrackedReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
   const [api] = useState(() => {
@@ -82,6 +100,11 @@ type Story = StoryObj<typeof meta>;
 
 /** A submitted expected receipt with one line, counted at its open quantity. */
 export const Ready: Story = {};
+
+/** The Waiting section says how long the vehicle was held at the gate, and why. */
+export const HeldAtGate: Story = {
+  render: (args) => <HeldVehicleReceivingScreen {...args} />,
+};
 
 /** No gate visit: Gate in waits and the Waiting section is not shown. */
 export const NoGateVisit: Story = {

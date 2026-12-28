@@ -1,5 +1,6 @@
 import { keepOpenDisposition } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { asUser, useTestDatabase, type SeededTenant } from '@loomtiq/testing';
 import type { goodsReceipt } from '../../infra/schema';
 import {
   insertDiscrepancy,
@@ -9,8 +10,48 @@ import {
   insertGoodsReceiptLine,
   insertOrder,
   insertOrderLine,
+  writerAt,
   type Writer,
 } from './purchasing-fixtures';
+
+const database = useTestDatabase();
+
+/** The seeded tenant at this index, for the line progress specs. */
+export function tenantAt(index: number): SeededTenant {
+  const tenant = database.fixture.tenants[index];
+  if (!tenant) {
+    throw new Error(`the line progress specs need seeded tenant ${index}`);
+  }
+  return tenant;
+}
+
+/** Runs work as the corporate user of the tenant. */
+export function inTenant<T>(
+  tenant: SeededTenant,
+  work: (tx: AppDatabase) => Promise<T>,
+): Promise<T> {
+  return asUser(database, tenant.users.corporate, work);
+}
+
+/** A submitted expected receipt with one line per declared quantity. */
+export function receiptWithLines(
+  tenant: SeededTenant,
+  declared: readonly string[],
+): Promise<ExpectedReceiptWithLines> {
+  return inTenant(tenant, (tx) =>
+    insertExpectedReceiptWithLines(tx, writerAt(tenant, 0), { supplierId: uuidv7(), declared }),
+  );
+}
+
+/** Writes one goods receipt of the expected receipt, confirmed unless the part says otherwise. */
+export function partOf(tenant: SeededTenant, part: NewPart): Promise<string> {
+  return inTenant(tenant, (tx) => insertPart(tx, writerAt(tenant, 0), part));
+}
+
+/** Empties the worker database between cases. */
+export function resetPartsDatabase(): Promise<void> {
+  return database.reset();
+}
 
 interface ExpectedReceiptLineRef {
   orderLineId: string;
