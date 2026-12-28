@@ -17,15 +17,17 @@ export interface DefectEntry {
   severityClass: string;
   zone: string | null;
   along: Quantity | null;
+  /** The stored photos that show it. */
+  photoFileIds: readonly string[];
 }
 
 type IntentIds = ReturnType<typeof useIntentCommandId>;
 
 /** Every field of the defect, so an edited form is a new intent and never reuses the old id. */
 function defectIntent(entry: DefectEntry): string {
-  const { inspectionUnitId, defectCode, severityClass, zone, along } = entry;
+  const { inspectionUnitId, defectCode, severityClass, zone, along, photoFileIds } = entry;
   const position = along === null ? '' : `${along.value}${along.unit}`;
-  return `defect:${inspectionUnitId}:${defectCode}:${severityClass}:${zone ?? ''}:${position}`;
+  return `defect:${inspectionUnitId}:${defectCode}:${severityClass}:${zone ?? ''}:${position}:${photoFileIds.join(',')}`;
 }
 
 /**
@@ -86,7 +88,7 @@ export function useCaptureCommands(api: QualityInspectionApi, refresh: () => Pro
 
   function addDefect(entry: DefectEntry): Promise<boolean> {
     return perform(addIds, async () => {
-      const { defectCode, severityClass, zone, along, inspectionUnitId } = entry;
+      const { defectCode, severityClass, zone, along, inspectionUnitId, photoFileIds } = entry;
       const command = recordDefectSchema.safeParse({
         commandId: addIds.commandIdFor(defectIntent(entry)),
         businessDate: businessDate(),
@@ -95,6 +97,7 @@ export function useCaptureCommands(api: QualityInspectionApi, refresh: () => Pro
         severityClass,
         along,
         zone,
+        ...(photoFileIds.length === 0 ? {} : { photoFileIds }),
       }).data;
       return command === undefined ? undefined : api.recordDefect(command);
     });

@@ -95,6 +95,7 @@ function UnitAside({
 }
 
 interface DefectsPanelProps {
+  api: Pick<QualityInspectionApi, 'uploadPhoto'>;
   unit: InspectionUnitView;
   catalogue: DefectCatalogue;
   alongUnit: string | null;
@@ -104,12 +105,21 @@ interface DefectsPanelProps {
 }
 
 /** The form that adds a defect and the table of the unit's defects; on a tablet, the tile pad. */
-function DefectsPanel({ unit, catalogue, alongUnit, canEdit, commands, touch }: DefectsPanelProps) {
+function DefectsPanel({
+  api,
+  unit,
+  catalogue,
+  alongUnit,
+  canEdit,
+  commands,
+  touch,
+}: DefectsPanelProps) {
   const unitId = unit.inspectionUnitId;
   if (touch) {
     return (
       <TabletDefectPad
         key={`pad-${unitId}`}
+        api={api}
         unit={unit}
         catalogue={catalogue}
         alongUnit={alongUnit}
@@ -123,6 +133,7 @@ function DefectsPanel({ unit, catalogue, alongUnit, canEdit, commands, touch }: 
     <>
       <AddDefectCard
         key={`add-${unitId}`}
+        api={api}
         unit={unit}
         catalogue={catalogue}
         alongUnit={alongUnit}
@@ -196,8 +207,7 @@ function UnitWork({
   );
   const defects = (
     <DefectsPanel
-      unit={unit}
-      catalogue={catalogue}
+      {...{ api, unit, catalogue }}
       alongUnit={lengthUnitOf(standard)}
       canEdit={canEdit}
       commands={commands}

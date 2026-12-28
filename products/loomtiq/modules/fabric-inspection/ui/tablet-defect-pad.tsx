@@ -1,8 +1,10 @@
 import { useState, type CSSProperties } from 'react';
 import type { InspectionUnitView } from '@loomtiq/contracts';
+import type { QualityInspectionApi } from '@loomtiq/quality/ui';
 import { Button, QuantityField, SectionCard, Stack, unitSymbol } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { ALONG_FIELD_NAME, useAddDefect, useDefectDraft, type DefectDraft } from './defect-draft';
+import { DraftPhotos } from './draft-photos';
 import { TapTiles } from './tap-tiles';
 import type { DefectEntry } from './use-capture-commands';
 import type { DefectCatalogue } from './use-inspection-run';
@@ -106,6 +108,7 @@ function PadCards({ draft, catalogue, isOpen, alongUnit }: PadProps) {
 }
 
 export interface TabletDefectPadProps {
+  api: Pick<QualityInspectionApi, 'uploadPhoto'>;
   unit: InspectionUnitView;
   catalogue: DefectCatalogue;
   /** The length unit a position along the unit is given in: the standard's. Null when the setup no longer lists the standard. */
@@ -119,6 +122,7 @@ export interface TabletDefectPadProps {
 
 /** The touch form of a defect: tiles for the points, the defect and the zone, with Undo last and Save defect. */
 export function TabletDefectPad({
+  api,
   unit,
   catalogue,
   alongUnit,
@@ -156,6 +160,8 @@ export function TabletDefectPad({
             {t('inspection.capture.tablet.save')}
           </Button>
         </div>
+        {/* Below the buttons, so that a list of photos never pushes Save defect off the screen. */}
+        <DraftPhotos api={api} unit={unit} draft={draft} canAdd={canAdd} />
       </Stack>
     </form>
   );
