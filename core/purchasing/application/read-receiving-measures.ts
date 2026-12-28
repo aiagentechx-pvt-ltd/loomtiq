@@ -7,8 +7,14 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { reportWindowsOf, weekStartOf, weekStartsOf, type DateWindow } from '@loomtiq/periods';
 import { dockToStockOf, medianMinutes, type DockToStock } from '../domain/dock-to-stock';
-import { findReceiptsConfirmedBetween, type ConfirmedReceipt } from '../infra/measure-queries';
+import { visitOfReceipt } from '../domain/visit-of-receipt';
+import {
+  findFirstUnloadingStartsOfReceipts,
+  findReceiptsConfirmedBetween,
+  type ConfirmedReceipt,
+} from '../infra/measure-queries';
 import { activeBranchOf, businessDateFor } from './arrival-window';
+import type { PurchasingPorts } from './ports';
 import { parseQuery, readInScope, type PurchasingReadCaller } from './read-support';
 
 interface MeasuredReceipt {
@@ -18,16 +24,66 @@ interface MeasuredReceipt {
   readonly dockToStock: DockToStock;
 }
 
+interface StockedReceipt {
+  readonly id: string;
+  readonly expectedReceiptId: string;
+  readonly confirmedAt: Date;
+}
+
+interface ArrivedReceipt {
+  readonly id: string;
+  readonly gateInAt: Date;
+  readonly confirmedAt: Date;
+}
+
+/** The newest visit of each expected receipt, as the measures used before every visit was listed. */
+async function arrivedFromNewestVisit(
+  tx: AppDatabase,
+  stocked: readonly StockedReceipt[],
+  findGateArrivals: PurchasingPorts['findGateArrivals'],
+): Promise<ArrivedReceipt[]> {
+  const arrivals = await findGateArrivals(tx, [
+    ...new Set(stocked.map(({ expectedReceiptId }) => expectedReceiptId)),
+  ]);
+  return stocked.flatMap(({ id, expectedReceiptId, confirmedAt }) => {
+    const gateInAt = arrivals.get(expectedReceiptId)?.gateInAt;
+    return gateInAt ? [{ id, gateInAt, confirmedAt }] : [];
+  });
+}
+
+/**
+ * Each goods receipt matched to the latest visit whose gate-in is not after its first unloading start,
+ * or its confirm time when the timer never started.
+ */
+async function arrivedFromMatchedVisit(
+  tx: AppDatabase,
+  stocked: readonly StockedReceipt[],
+  findGateVisitsOfReceipts: NonNullable<PurchasingPorts['findGateVisitsOfReceipts']>,
+): Promise<ArrivedReceipt[]> {
+  const visits = await findGateVisitsOfReceipts(tx, [
+    ...new Set(stocked.map(({ expectedReceiptId }) => expectedReceiptId)),
+  ]);
+  const starts = await findFirstUnloadingStartsOfReceipts(
+    tx,
+    stocked.map(({ id }) => id),
+  );
+  return stocked.flatMap(({ id, expectedReceiptId, confirmedAt }) => {
+    const anchor = starts.get(id) ?? confirmedAt;
+    const visit = visitOfReceipt(visits.get(expectedReceiptId) ?? [], anchor);
+    return visit ? [{ id, gateInAt: visit.gateInAt, confirmedAt }] : [];
+  });
+}
+
 /**
  * The dock-to-stock per receipt. A receipt missing from the map is left out: it has no expected receipt,
- * posted no stock, has no gate-in, or the host cannot say what quality released.
+ * posted no stock, has no matching gate-in, or the host cannot say what quality released.
  */
 async function findDockToStock(
   tx: AppDatabase,
   caller: PurchasingReadCaller,
   receipts: readonly ConfirmedReceipt[],
 ): Promise<ReadonlyMap<string, DockToStock>> {
-  const { findGateArrivals, findReceiptReleases } = caller.ports;
+  const { findGateArrivals, findGateVisitsOfReceipts, findReceiptReleases } = caller.ports;
   if (!findReceiptReleases) {
     return new Map();
   }
@@ -36,13 +92,12 @@ async function findDockToStock(
       ? []
       : [{ id, expectedReceiptId, confirmedAt }],
   );
-  const arrivals = await findGateArrivals(tx, [
-    ...new Set(stocked.map(({ expectedReceiptId }) => expectedReceiptId)),
-  ]);
-  const arrived = stocked.flatMap(({ id, expectedReceiptId, confirmedAt }) => {
-    const gateInAt = arrivals.get(expectedReceiptId)?.gateInAt;
-    return gateInAt ? [{ id, gateInAt, confirmedAt }] : [];
-  });
+  let arrived: ArrivedReceipt[];
+  if (findGateVisitsOfReceipts) {
+    arrived = await arrivedFromMatchedVisit(tx, stocked, findGateVisitsOfReceipts);
+  } else {
+    arrived = await arrivedFromNewestVisit(tx, stocked, findGateArrivals);
+  }
   const releases = await findReceiptReleases(tx, {
     branchId: activeBranchOf(caller),
     goodsReceiptIds: arrived.map(({ id }) => id),
