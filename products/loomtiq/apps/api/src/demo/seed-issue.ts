@@ -1,3 +1,4 @@
+import type { openingBalanceCommandSchema } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { openingBalanceCommand, raiseMaterialRequestCommand } from '@loomtiq/inventory';
 import { addDaysToBusinessDate } from '@loomtiq/periods';
@@ -5,6 +6,8 @@ import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
 import { demoItems, demoMaterialRequests } from './seed-data';
 import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
+import type { SeedItem } from './seed-masters';
+import type { z } from 'zod';
 
 interface IssueSeedInput {
   readonly ports: ModulePorts;
@@ -23,8 +26,12 @@ export function idOf(ids: Readonly<Record<string, string>>, code: string, what: 
   return id;
 }
 
-export function quantityOf(code: string, value: string): { value: string; unit: string } {
-  const sample = demoItems.find((row) => row.code === code);
+export function quantityOf(
+  code: string,
+  value: string,
+  items: readonly SeedItem[] = demoItems,
+): { value: string; unit: string } {
+  const sample = items.find((row) => row.code === code);
   if (!sample) {
     throw new Error(`Demo item ${code} is missing.`);
   }
@@ -59,37 +66,49 @@ export async function seedOpeningStockAndRequests(
   return { materialRequestIds };
 }
 
-async function postOpeningStock(
-  input: IssueSeedInput,
-  opening: {
-    readonly locationCode: string;
-    readonly lines: readonly {
-      readonly itemCode: string;
-      readonly value: string;
-      readonly lotCode?: string;
-    }[];
-  },
+/** As a client sends them, so left-out fields take their defaults. */
+export type OpeningLines = z.input<typeof openingBalanceCommandSchema>['lines'];
+
+type SeedIds = Pick<IssueSeedInput, 'itemIds' | 'locationIds'>;
+
+interface OpeningStock {
+  readonly locationCode: string;
+  readonly lines: readonly {
+    readonly itemCode: string;
+    readonly value: string;
+    readonly lotCode?: string;
+  }[];
+}
+
+/** The lines of one opening balance, all at one location, for items without variants. */
+export function openingLines(
+  { itemIds, locationIds }: SeedIds,
+  { locationCode, lines }: OpeningStock,
+  items: readonly SeedItem[],
+): OpeningLines {
+  const toLocationId = idOf(locationIds, locationCode, 'location');
+  return lines.map(({ itemCode, value, lotCode }) => ({
+    itemId: idOf(itemIds, itemCode, 'item'),
+    variantId: null,
+    quantity: quantityOf(itemCode, value, items),
+    toLocationId,
+    status: 'available',
+    ...(lotCode === undefined ? {} : { lot: { code: lotCode } }),
+  }));
+}
+
+export async function postOpeningStock(
+  { caller, branchId, ports, today }: Omit<IssueSeedInput, keyof SeedIds>,
+  lines: OpeningLines,
 ): Promise<void> {
-  const toLocationId = idOf(input.locationIds, opening.locationCode, 'location');
-  await executeCommand(
-    input.caller,
-    openingBalanceCommand({ branchId: input.branchId, ports: input.ports.inventory }),
-    {
-      commandId: uuidv7(),
-      businessDate: input.today,
-      lines: opening.lines.map((line) => ({
-        itemId: idOf(input.itemIds, line.itemCode, 'item'),
-        variantId: null,
-        quantity: quantityOf(line.itemCode, line.value),
-        toLocationId,
-        status: 'available',
-        ...(line.lotCode === undefined ? {} : { lot: { code: line.lotCode } }),
-      })),
-    },
-  );
+  await executeCommand(caller, openingBalanceCommand({ branchId, ports: ports.inventory }), {
+    commandId: uuidv7(),
+    businessDate: today,
+    lines,
+  });
 }
 
 async function postDemoOpeningStock(input: IssueSeedInput): Promise<void> {
-  await postOpeningStock(input, demoOpeningStock);
-  await postOpeningStock(input, demoOpeningStockB1);
+  await postOpeningStock(input, openingLines(input, demoOpeningStock, demoItems));
+  await postOpeningStock(input, openingLines(input, demoOpeningStockB1, demoItems));
 }

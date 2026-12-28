@@ -1,3 +1,4 @@
+import { or } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
 import {
@@ -7,6 +8,8 @@ import {
 } from '../../index';
 import { readInboundBoard } from '../../application/read-board';
 import { readInboundSummary } from '../../application/read-board-summary';
+import { stageCondition } from '../../infra/read-stage-queries';
+import { expectedReceipt } from '../../infra/schema';
 import {
   callerWith,
   createSeries,
@@ -14,6 +17,7 @@ import {
   Directory,
   home,
   optionsFor,
+  readAs,
   readerFor,
 } from './command-fixture';
 import { FakeInventory } from './fake-inventory';
@@ -115,6 +119,19 @@ describe('inbound board in-review stage', () => {
     for (const { expectedReceiptId } of [untouched, running, paused]) {
       expect(await stageOf(expectedReceiptId)).toBe('unloading');
     }
+  });
+
+  it('#2083 TC3 answers no rows for a stage it does not know', async () => {
+    await receiving(await placeOrder(directory, parties));
+
+    // `or` drops an undefined condition, as the board's stage filter does.
+    const rows = await readAs(home().user, (tx) =>
+      tx
+        .select({ id: expectedReceipt.id })
+        .from(expectedReceipt)
+        .where(or(stageCondition(tx, 'later_stage'))),
+    );
+    expect(rows).toEqual([]);
   });
 
   it('#743 TC3 filters by stage both ways and shows another tenant nothing', async () => {
