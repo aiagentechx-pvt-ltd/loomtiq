@@ -10,7 +10,7 @@ Why a vehicle may be held or turned away is pack data: the topic `stop-reasons` 
 
 A stop (`gate_stop`) is not a visit. Holding or turning away writes no visit, no gate-in and nothing to the expected receipt. Every new stop goes through `recordStop`, so a hold and a turn-away make the same checks.
 
-Take the lock of a dock door (`lockDockDoor`) before writing anything about it: a vehicle on it, or a slot. Two transactions that skip the lock can both find the door free. A command that also locks a visit takes the door's lock first.
+Take the lock of a dock door (`lockDockDoor`) before writing anything about it: a vehicle on it, or a slot. Two transactions that skip the lock can both find the door free. A command that also locks a visit takes the door's lock first. Freeing a door (`clearDoorOfVisits`) needs no lock: at worst another command still sees the door as taken and refuses.
 
 A dock door is switched off and never deleted, and its code is never used for another door of the branch. Switching it off takes `lockDockDoor` and is refused while a vehicle is on it.
 
