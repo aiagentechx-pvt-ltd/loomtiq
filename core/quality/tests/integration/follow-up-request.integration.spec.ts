@@ -192,6 +192,7 @@ describe('the request that follows a decided one', () => {
         previousRequestId: previous,
       });
     const { data: other } = await create(clerk(), withoutLine(null));
+    await decideWith(fakeStatusPort(), decisionBodyAt(1)(other.requestId));
     expect((await create(clerk(), withoutLine(other.requestId))).data.state).toBe('ready');
     const stored = await asUser(database, clerk(), (tx) => tx.select().from(inspectionRequest));
     expect(stored).toHaveLength(3);
