@@ -1,9 +1,7 @@
 import type { CommandSession } from '@loomtiq/write';
 import { findRequestToFollow } from '../infra/request-repository';
 import { findStockKeysOfRequest } from '../infra/request-stock-key-repository';
-import { storeNewRequest, type NewRequestFactoryInput } from './create-request';
-
-const DECIDED_STATE = 'decided';
+import { DECIDED_STATE, storeNewRequest, type NewRequestFactoryInput } from './create-request';
 
 /**
  * Creates the request for a further inspection of the same stock: it keeps what the first request
