@@ -1,7 +1,6 @@
-import { and, eq, exists, gt, ne, not, notExists } from 'drizzle-orm';
+import { and, eq, exists, gt, ne, not, notExists, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { InboundStage } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { expectedReceipt, goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from './schema';
 import { goodsReceiptUnloadingEvent } from './unloading-schema';
@@ -76,9 +75,11 @@ export function newestDraftHasDiscrepancy(tx: AppDatabase): SQL {
 
 /**
  * Confirmed wins over draft; the newest draft decides: with a completed unloading it is in review,
- * otherwise unloading. A receipt with only discarded goods receipts is still expected.
+ * otherwise unloading. A receipt with only discarded goods receipts is still expected. The
+ * stage is a string, because the contract may list one before this module handles it. Such a stage
+ * matches nothing: an undefined condition would be dropped and match every row.
  */
-export function stageCondition(tx: AppDatabase, stage: InboundStage): SQL | undefined {
+export function stageCondition(tx: AppDatabase, stage: string): SQL | undefined {
   const confirmed = receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'));
   const newestDraft = newestDraftOf(tx);
   switch (stage) {
@@ -96,5 +97,7 @@ export function stageCondition(tx: AppDatabase, stage: InboundStage): SQL | unde
       );
     case 'confirmed':
       return exists(confirmed);
+    default:
+      return sql`false`;
   }
 }
