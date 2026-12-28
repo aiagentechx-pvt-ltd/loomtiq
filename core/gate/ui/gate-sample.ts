@@ -87,6 +87,7 @@ export function createGateSample(): {
     recordedBy: gateSamplePeople.guard,
     expectedReceipts: [{ id: choice.expectedReceiptId, number: choice.expectedReceiptNumber }],
     stop: null,
+    dockDoor: null,
   };
   const waitingStatus: WaitingStatus = {
     expectedReceiptId: choice.expectedReceiptId,

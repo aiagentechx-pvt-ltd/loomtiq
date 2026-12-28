@@ -1,13 +1,6 @@
 import { purchasingLimits } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import {
-  completeUpload,
-  InMemoryObjectStorage,
-  parseObjectKey,
-  requestUpload,
-  type FilesDeps,
-} from '@loomtiq/files';
-import { asUser, type SeededUser } from '@loomtiq/testing';
+import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { saveGoodsReceiptDraftCommand } from '../../index';
 import { attachReceiptPhotos } from '../../application/goods-receipt-photos';
@@ -21,6 +14,7 @@ import {
   optionsFor,
   readerFor,
 } from './command-fixture';
+import { uploadPhoto } from './photo-upload-fixture';
 import { draftBody, placeOrder, type Parties } from './receiving-fixture';
 
 const directory = new Directory();
@@ -29,48 +23,7 @@ const parties: Parties = {
   itemId: directory.add('ITEM-1'),
   locationId: directory.add('RECV-1'),
 };
-const storage = new InMemoryObjectStorage();
-const PHOTO = 'image/png';
-const PHOTO_SIZE = 4;
-const OBJECT_URL_PREFIX = 'memory://objects/';
 const refusedAttachments = { code: 'WRITE-001', fields: [{ field: 'attachments' }] };
-
-function filesDeps(): FilesDeps {
-  return {
-    storage,
-    presigner: storage,
-    scanHook: { scan: () => Promise.resolve({ verdict: 'clean' }) },
-    policy: { allowedContentTypes: [PHOTO], maxSizeBytes: 1024, urlExpirySeconds: 600 },
-  };
-}
-
-/** The client's three steps: ask for a URL, send the bytes, complete. A mismatched size is rejected. */
-async function upload(
-  user: SeededUser,
-  options: { finish?: boolean; sentBytes?: number } = {},
-): Promise<string> {
-  const { finish = true, sentBytes = PHOTO_SIZE } = options;
-  const caller = await callerWith(user);
-  const ticket = await requestUpload(caller, filesDeps(), {
-    name: 'dock.png',
-    contentType: PHOTO,
-    size: PHOTO_SIZE,
-  });
-  if (!finish) {
-    return ticket.data.uploadId;
-  }
-  const key = ticket.data.url.slice(OBJECT_URL_PREFIX.length).split('?')[0] ?? '';
-  await storage.put(parseObjectKey(key, user.tenantId), new Uint8Array(sentBytes), {
-    contentType: PHOTO,
-  });
-  const completing = completeUpload(caller, filesDeps(), ticket.data.uploadId);
-  if (sentBytes === PHOTO_SIZE) {
-    await completing;
-  } else {
-    await expect(completing).rejects.toMatchObject({ code: 'WRITE-001' });
-  }
-  return ticket.data.uploadId;
-}
 
 async function saveDraft(body: object) {
   const at = home();
@@ -104,15 +57,15 @@ describe('purchasing goods receipt photos', () => {
   });
 
   it('#66 TC1 attaches the uploads and reads back the same ids', async () => {
-    const first = await upload(home().user);
-    const second = await upload(home().user);
+    const first = await uploadPhoto(home().user);
+    const second = await uploadPhoto(home().user);
     const saved = await saveDraft(draftBody(parties, lineIds, { photoFileIds: [first, second] }));
     const receipt = await read(saved.data.goodsReceiptId);
     expect([...receipt.photoFileIds].sort()).toEqual([first, second].sort());
   });
 
   it('#66 TC2 saves again with the same ids and attaches nothing twice', async () => {
-    const photo = await upload(home().user);
+    const photo = await uploadPhoto(home().user);
     const first = await saveDraft(draftBody(parties, lineIds, { photoFileIds: [photo] }));
     const again = await saveDraft(
       draftBody(parties, lineIds, {
@@ -126,14 +79,14 @@ describe('purchasing goods receipt photos', () => {
   });
 
   it('#66 TC3 refuses a photo that is pending, rejected, someone else’s or already used', async () => {
-    const pending = await upload(home().user, { finish: false });
-    const rejected = await upload(home().user, { sentBytes: 5 });
+    const pending = await uploadPhoto(home().user, { finish: false });
+    const rejected = await uploadPhoto(home().user, { sentBytes: 5 });
     const colleague = home().tenant.users.company[0];
     if (!colleague) {
       throw new Error('the fixture needs a second user');
     }
-    const someoneElses = await upload(colleague);
-    const used = await upload(home().user);
+    const someoneElses = await uploadPhoto(colleague);
+    const used = await uploadPhoto(home().user);
     await saveDraft(draftBody(parties, lineIds, { photoFileIds: [used] }));
     for (const photo of [pending, rejected, someoneElses, used]) {
       await expect(
@@ -143,8 +96,8 @@ describe('purchasing goods receipt photos', () => {
   });
 
   it('#66 TC4 reads each discrepancy’s photos on that discrepancy only', async () => {
-    const first = await upload(home().user);
-    const second = await upload(home().user);
+    const first = await uploadPhoto(home().user);
+    const second = await uploadPhoto(home().user);
     const base = draftBody(parties, lineIds);
     const [firstLine, secondLine] = base.lines;
     const saved = await saveDraft({
@@ -166,7 +119,7 @@ describe('purchasing goods receipt photos', () => {
   });
 
   it('#66 TC5 refuses another tenant’s file', async () => {
-    const photo = await upload(home().user);
+    const photo = await uploadPhoto(home().user);
     const stranger = database.fixture.tenants[1]?.users.corporate;
     if (!stranger) {
       throw new Error('the fixture needs a second tenant');
@@ -183,11 +136,11 @@ describe('purchasing goods receipt photos', () => {
   });
 
   it('#66 TC6 refuses a save that would pass the photo limit and attaches nothing', async () => {
-    const kept = await upload(home().user);
+    const kept = await uploadPhoto(home().user);
     const saved = await saveDraft(draftBody(parties, lineIds, { photoFileIds: [kept] }));
     const extra: string[] = [];
     for (let count = 0; count < purchasingLimits.photosPerReceiptMax; count += 1) {
-      extra.push(await upload(home().user));
+      extra.push(await uploadPhoto(home().user));
     }
     await expect(
       saveDraft(

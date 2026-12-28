@@ -191,7 +191,7 @@ it('APP-FA09 TC5 each turned-off element says why and cannot be pressed', async 
   await screen.findByText('74 / 120');
   // The pack does not say what its types hold: the pallet row and Close pallet say so; Flag issue has its own reason.
   expect(reasonsOf('floor.receive.off.hostSilent')).toHaveLength(2);
-  expect(reasonsOf('floor.receive.off.flag')).toHaveLength(1);
+  expect(reasonsOf('floor.receive.flag.off.noPackage')).toHaveLength(1);
   expect(screen.getByText(translate('floor.receive.off.varianceRule'))).toBeTruthy();
   expect(screen.getByText(translate('floor.receive.off.sampling'))).toBeTruthy();
   for (const key of ['floor.receive.flagIssue', 'floor.receive.closePallet'] as const) {
