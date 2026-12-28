@@ -1,4 +1,4 @@
-import { findNewestGateStops } from '@loomtiq/gate';
+import { findGateVisitsOfReceipts, findNewestGateStops } from '@loomtiq/gate';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { apparelEditionAt, editedApparelPack } from './edited-pack-support';
@@ -57,10 +57,11 @@ describe('gate ports', () => {
     expect(() => portsOf(edition)).toThrow(join(packRoot, file));
   });
 
-  it('#2009 TC4 gives purchasing the newest-stop read of gate and the same words', () => {
+  it('#2009 TC4 gives purchasing the reads of gate and the same words', () => {
     const { gate, purchasing } = portsOf(DEFAULT_EDITION);
 
     expect(purchasing.findNewestGateStops).toBe(findNewestGateStops);
+    expect(purchasing.findGateVisitsOfReceipts).toBe(findGateVisitsOfReceipts);
     expect(purchasing.gateStopReasonLabels).toBe(gate.stopReasonLabels);
   });
 });
