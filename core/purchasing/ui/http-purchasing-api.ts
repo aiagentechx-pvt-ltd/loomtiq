@@ -10,6 +10,9 @@ import {
   packageLabelsSchema,
   orderImportCommitResultSchema,
   orderImportPaths,
+  packageIssuePaths,
+  packageIssueReasonsSchema,
+  packageIssueResultSchema,
   packageWeightPaths,
   packageWeightReasonsSchema,
   packageWeightResultSchema,
@@ -27,6 +30,7 @@ import {
   waitingStatusPageSchema,
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
+  type FlagPackageIssueInput,
   type InboundBoardQuery,
   type IssueGatePassInput,
   type PackingListTemplateQuery,
@@ -52,6 +56,7 @@ import type {
   PackingListCommitRequest,
   PackingListPreviewOutcome,
   PackingListPreviewRequest,
+  PackageIssueWriteResult,
   PackageWeightWriteResult,
   PackingListTemplateOutcome,
   PurchasingApi,
@@ -315,6 +320,33 @@ function packageWeightMethods(send: Send) {
   };
 }
 
+async function packageIssueReasons(send: Send) {
+  const response = await send(packageIssuePaths.reasons);
+  if (!response.ok) {
+    throw new Error('The package issue reasons could not be loaded.');
+  }
+  return packageIssueReasonsSchema.parse(await readWriteSuccessData(response));
+}
+
+async function flagPackageIssue(
+  send: Send,
+  command: FlagPackageIssueInput,
+): Promise<PackageIssueWriteResult> {
+  const posted = await postHeldCommand(
+    send,
+    goodsReceiptPath(packageIssuePaths.flag, command.goodsReceiptId),
+    { command, resultSchema: packageIssueResultSchema },
+  );
+  return posted.ok ? { ok: true, issue: posted.result } : posted;
+}
+
+function packageIssueMethods(send: Send) {
+  return {
+    packageIssueReasons: () => packageIssueReasons(send),
+    flagPackageIssue: (command: FlagPackageIssueInput) => flagPackageIssue(send, command),
+  };
+}
+
 function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingApi {
   return {
     inboundBoard: (query) => inboundBoard(send, query),
@@ -343,6 +375,7 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
     waitingStatus: (expectedReceiptIds) => waitingStatus(send, expectedReceiptIds),
     ...httpGatePassMethods(send),
     ...packageWeightMethods(send),
+    ...packageIssueMethods(send),
     ...httpEntryMethods(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
       postGoodsReceipt(send, purchasingCommandPaths.goodsReceiptDraft, command),
