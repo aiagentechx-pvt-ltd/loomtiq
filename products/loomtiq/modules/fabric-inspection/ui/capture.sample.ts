@@ -310,6 +310,7 @@ export class SampleCaptureApi implements QualityInspectionApi {
   }
 
   startInspection = notUsed;
+  removeSampleUnit = notUsed;
 
   private unitOf(inspectionUnitId: string) {
     return this.current.units.find((unit) => unit.inspectionUnitId === inspectionUnitId);

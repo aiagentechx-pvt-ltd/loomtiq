@@ -35,7 +35,7 @@ type IntentIds = ReturnType<typeof useIntentCommandId>;
  * Sends one command at a time and reads the run again after every attempt, so the screen shows
  * what the server holds. Answers null when the server accepted it, or what to show.
  */
-function useSend(refresh: () => Promise<void>) {
+export function useSend(refresh: () => Promise<void>) {
   const t = useMessages();
   const [isBusy, setIsBusy] = useState(false);
 

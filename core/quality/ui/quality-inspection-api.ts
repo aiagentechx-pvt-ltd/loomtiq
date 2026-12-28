@@ -6,6 +6,8 @@ import type {
   InspectionSetup,
   RecordCharacteristicResultInput,
   RecordDefectInput,
+  RemoveSampleUnitInput,
+  RemoveSampleUnitResult,
   StartInspectionInput,
   StartInspectionResult,
   VoidResultLineInput,
@@ -19,6 +21,7 @@ export type InspectionOutcome<Result> =
 export type CaptureResult = z.infer<typeof captureResultSchema>;
 export type StartOutcome = InspectionOutcome<StartInspectionResult>;
 export type CaptureOutcome = InspectionOutcome<CaptureResult>;
+export type RemovalOutcome = InspectionOutcome<RemoveSampleUnitResult>;
 
 /**
  * The inspection screens talk to this port. A refusal comes back as a failure with the server's
@@ -34,6 +37,8 @@ export interface QualityInspectionApi {
   recordDefect(command: RecordDefectInput): Promise<CaptureOutcome>;
   voidLine(command: VoidResultLineInput): Promise<CaptureOutcome>;
   finishUnit(command: FinishUnitInput): Promise<CaptureOutcome>;
+  /** Takes a unit out of the sample, and answers with the unit that joined in its place. */
+  removeSampleUnit(command: RemoveSampleUnitInput): Promise<RemovalOutcome>;
   /** Answers with the request's new version and state, like a start. */
   finishInspection(command: FinishInspectionInput): Promise<StartOutcome>;
 }
