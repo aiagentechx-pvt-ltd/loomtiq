@@ -112,6 +112,11 @@ describe('a photo of a defect is opened', () => {
     }
   });
 
+  it('#2065 TC3 is not found when the address is not made of ids', async () => {
+    await expect(open({ lineId: 'not-a-uuid' })).rejects.toMatchObject(notFound);
+    await expect(open({ inspectionUnitId: 'not-a-uuid' })).rejects.toMatchObject(notFound);
+  });
+
   it('#2065 TC4 is not found when its bytes are gone', async () => {
     const storage = new InMemoryObjectStorage();
     await expect(open({}, { storage })).rejects.toMatchObject(notFound);

@@ -27,7 +27,7 @@ import { finishUnitCommand } from '../application/finish-unit';
 import { moveToInspectionCommand } from '../application/move-to-inspection';
 import { readInspectionRun } from '../application/read-inspection-run';
 import { readInspectionSetup } from '../application/read-inspection-setup';
-import { readDefectPhoto, type DefectPhotoAddress } from '../application/read-defect-photo';
+import { readDefectPhoto } from '../application/read-defect-photo';
 import { recordDefectCommand } from '../application/record-defect';
 import { recordReceiptResultCommand } from '../application/record-receipt-result';
 import { rejectReceiptCommand } from '../application/reject-receipt';
@@ -227,7 +227,7 @@ export class QualityController {
   @RequirePermission(permissionKey(inspectionView))
   async defectPhoto(
     @Req() request: QualityRequest,
-    @Param() address: DefectPhotoAddress,
+    @Param() address: unknown,
     @Res() response: PhotoResponse,
   ): Promise<void> {
     const { storage } = this.deps;
