@@ -1,5 +1,6 @@
 export { GateModule, type GateModuleOptions } from './api';
 export { assignDockDoorCommand } from './application/assign-dock-door';
+export { bookDockSlotCommand } from './application/book-dock-slot';
 export { findGateArrivals, type GateArrival } from './application/arrivals';
 export { recordGateInCommand, type GateCommandOptions } from './application/gate-in';
 export { recordGateOutCommand } from './application/gate-out';
@@ -17,6 +18,10 @@ export { moduleName, postgresSchema } from './domain';
 export {
   gateDockDoorSave,
   gateDockDoorView,
+  gateDockSlotCancel,
+  gateDockSlotEdit,
+  gateDockSlotSave,
+  gateDockSlotView,
   gateStopEdit,
   gateStopSave,
   gateStopView,

@@ -1,5 +1,4 @@
 import {
-  gateCommandErrors,
   gateStopErrors,
   type GateStopResult,
   type HoldVehicleInput,
@@ -9,32 +8,12 @@ import type { AppDatabase } from '@loomtiq/db';
 import { attachToRecord } from '@loomtiq/files';
 import { isUniqueViolationOn, type AuditedRow, type CommandSession } from '@loomtiq/write';
 import { insertGateStop, type NewGateStop } from '../infra/gate-stop-repository';
-import { findOnSiteReceiptIds } from '../infra/gate-visit-repository';
 import { OPEN_STOP_FOR_RECEIPT_INDEX } from '../infra/schema';
-import { assertBranchInScope, assertReceiptsCanArrive, type GateCommandOptions } from './gate-in';
+import { assertBranchInScope, type GateCommandOptions } from './gate-in';
 import { assertNoReceiptHeld } from './held-receipts';
+import { assertReceiptsOutsideGate } from './receipts-outside-gate';
 import { EXPECTED_RECEIPT_FIELD, GateRefusal } from './refusal';
 import { assertKnownReason } from './stop-reasons';
-
-/** A stop takes the receipts a gate-in would take, and none that is already inside the gate. */
-async function assertReceiptsCanStop(
-  options: GateCommandOptions,
-  tx: AppDatabase,
-  expectedReceiptIds: readonly string[],
-): Promise<void> {
-  if (expectedReceiptIds.length === 0) {
-    return;
-  }
-  await assertReceiptsCanArrive(options, tx, expectedReceiptIds);
-  const [onSiteId] = await findOnSiteReceiptIds(tx, expectedReceiptIds);
-  if (onSiteId !== undefined) {
-    throw new GateRefusal(
-      gateCommandErrors.expectedReceiptOnSite,
-      EXPECTED_RECEIPT_FIELD,
-      onSiteId,
-    );
-  }
-}
 
 /** Two guards can race, so the open-stop index decides which stop an expected receipt is on. */
 async function insertStopOrRefuse(tx: AppDatabase, stop: NewGateStop): Promise<string> {
@@ -92,7 +71,9 @@ export async function recordStop(
 ): Promise<{ result: GateStopResult; auditedRows: AuditedRow[] }> {
   assertBranchInScope(scope, options.branchId);
   assertKnownReason(options.ports, input);
-  await assertReceiptsCanStop(options, tx, input.expectedReceiptIds);
+  if (input.expectedReceiptIds.length > 0) {
+    await assertReceiptsOutsideGate(options, tx, input.expectedReceiptIds);
+  }
   // The open-stop index does not see a vehicle turned away at once: its links are never open.
   if (options.status === 'turned_away') {
     await assertNoReceiptHeld(tx, input.expectedReceiptIds);

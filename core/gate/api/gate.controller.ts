@@ -23,6 +23,7 @@ import {
   type WriteCaller,
 } from '@loomtiq/write';
 import { assignDockDoorCommand } from '../application/assign-dock-door';
+import { bookDockSlotCommand } from '../application/book-dock-slot';
 import { recordGateInCommand } from '../application/gate-in';
 import { recordGateOutCommand } from '../application/gate-out';
 import {
@@ -41,6 +42,7 @@ import { moduleName, postgresSchema } from '../domain/name';
 import {
   gateDockDoorSave,
   gateDockDoorView,
+  gateDockSlotSave,
   gateStopEdit,
   gateStopSave,
   gateStopView,
@@ -204,6 +206,17 @@ export class GateController {
   async dockDoors(@Req() request: GateRequest, @Query() query: unknown) {
     const branchId = activeBranch(signedIn(request));
     return { ['data']: await readDockDoors(this.reader(request), branchId, query) };
+  }
+
+  @Post('dock-slots')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateDockSlotSave))
+  async bookDockSlot(@Req() request: GateRequest, @Body() body: unknown) {
+    return this.runCommand(
+      request,
+      (branchId) => bookDockSlotCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
   }
 
   private reader(request: GateRequest): GateReadCaller {
