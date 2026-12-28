@@ -41,6 +41,16 @@ async function judge(requestId: string, { defects, lotVerdict = 'pass' }: Round)
   await finishInspection(finishInspectionBody(requestId), finishPorts({ lotVerdict }));
 }
 
+/** Starts the inspection of a request and judges its round. */
+export async function startAndJudge(
+  requestId: string,
+  round: Round,
+  plan: Parameters<typeof portsWithPlan>[0] = tenPercentPlan,
+): Promise<void> {
+  await startWith(portsWithPlan(plan), startBody(requestId));
+  await judge(requestId, round);
+}
+
 /** Decides a request `inspect_more` and makes the request that follows it. */
 export async function askForRound(requestId: string, furtherUnits: number): Promise<string> {
   await askForMore(requestId, furtherUnits);
@@ -65,8 +75,7 @@ export async function runRounds(
     const requestId = previousId
       ? await askForRound(previousId, round.defects.length)
       : await createLotsRequest([{ lotCode: 'LOT-A', unitCount: 40 }], request);
-    await startWith(portsWithPlan(plan), startBody(requestId));
-    await judge(requestId, round);
+    await startAndJudge(requestId, round, plan);
     requestIds.push(requestId);
   }
   return requestIds;

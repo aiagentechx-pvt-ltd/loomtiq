@@ -94,7 +94,7 @@ When the first unit of an inspection is finished with the verdict `fail`, the pl
 
 ### Finishing with a sample
 
-An inspection with a plan finishes when its sample is finished (`application/sample-progress.ts`); the standard's `minimumUnits` is then not used. Where the system picked, that is every unit that joined and was not taken out, and a refusal (`sample_not_finished`) names the open ones. Where the inspector picks, it is a count for each lot, raised after a failed unit when the plan raises, and flagged units on top; the refusal says how many are finished of how many. A further round needs the units it was asked for. Open units outside the sample block nothing and are not scored. Without a plan, or with a skipped one, `minimumUnits` is the rule.
+An inspection with a plan finishes when its sample is finished (`application/sample-progress.ts`); the standard's `minimumUnits` is then not used. Where the system picked, that is every unit that joined and was not taken out, and a refusal (`sample_not_finished`) names the open ones. Where the inspector picks, it is a count for each lot, raised after a failed unit when the plan raises, and flagged units on top; a lot too small for both needs all its units; the refusal says how many are finished of how many. A further round needs the units it was asked for. Open units outside the sample block nothing and are not scored. Without a plan, or with a skipped one, `minimumUnits` is the rule.
 
 ### Counting pieces
 
@@ -128,7 +128,7 @@ Not covered: held stock that a plain inventory transfer moved to a key no reques
 
 ### Releasing an adjusted lot
 
-After an `adjust`, a request on the lot or its stock key is released only when its own lot result was stored after that adjustment (`awaitsRetest`).
+After an `adjust`, a request on the lot or its stock key is released only when its own lot result was stored after that adjustment (`awaitsRetest`). Over several rounds the first round's result counts, because every later one also rests on the units judged before.
 
 - The lot is matched by item, variant and lot code. A request that names no variant may be for any of them.
 - The wait of the lot ends when a request of production output for the same variant releases it. The wait of a stock key ends with any release of that key.
