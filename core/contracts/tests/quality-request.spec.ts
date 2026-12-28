@@ -252,6 +252,12 @@ describe('inspection progress on a worklist row', () => {
     expect(worklistRowSchema.parse(waiting)).toEqual(waiting);
   });
 
+  it('#2042 TC7 reads a row with and without its round and the request it follows', () => {
+    const followUp = { ...row, previousRequestId: id, round: 2 };
+    expect(worklistRowSchema.parse(row)).toEqual(row);
+    expect(worklistRowSchema.parse(followUp)).toEqual(followUp);
+  });
+
   it('FPI-03 TC3 parses rows with and without inspection and refuses units total 0', () => {
     const withProgress = { ...row, inspection: { unitsFinished: 0, unitsTotal: 4 } };
     const noUnits = { ...row, inspection: { unitsFinished: 0, unitsTotal: 0 } };

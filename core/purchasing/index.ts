@@ -26,6 +26,7 @@ export type { DatedCommandOptions, PurchasingCommandOptions } from './applicatio
 export type {
   CrossModuleCall,
   GateArrival,
+  GateVisit,
   LetInStop,
   NamedRecord,
   NewestGateStop,
@@ -45,12 +46,15 @@ export {
   packageWeightPackSchema,
   postgresSchema,
   purchasingPackTopics,
+  restClosurePackSchema,
   receiptTolerance,
   type DiscrepancyLine,
   type PackageWeightCheck,
   type PackageWeightInput,
   type PackageWeightPack,
   type PackageWeightRules,
+  type RestClosurePack,
+  type RestClosureReasons,
   type ToleranceCheck,
   type WeightTolerance,
   type WordedReason,
@@ -72,11 +76,13 @@ export {
 } from './domain/permissions';
 export { supplierPortalRouteKeys, supplierRoleKeys } from './domain/supplier-portal-keys';
 export { purchasing } from './infra';
+export { flagPackageIssueCommand } from './application/flag-package-issue';
 export { recordPackageWeightCommand } from './application/package-weighing';
 export { recordReceivedUnitCommand } from './application/received-unit-record';
 export { closePalletCommand } from './application/pallet-close';
 export { readPackageIssueReasons } from './application/read-package-issue-reasons';
 export { readPackageWeightReasons } from './application/read-package-weight-reasons';
+export { readRestClosureReasons } from './application/read-rest-closure-reasons';
 export { readReceivedPackages } from './application/read-received-packages';
 export { readReceivedUnits } from './application/read-received-units';
 export {

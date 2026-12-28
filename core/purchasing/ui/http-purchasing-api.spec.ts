@@ -4,6 +4,8 @@ import {
   gatePassErrors,
   gatePassPaths,
   orderImportPaths,
+  packageIssueErrors,
+  packageIssuePaths,
   packageWeightErrors,
   packageWeightPaths,
   packingListErrors,
@@ -313,6 +315,54 @@ describe('http purchasing api', () => {
       packageWeightPaths.record.replace('{goodsReceiptId}', goodsReceiptId),
     );
     expect(fetchImpl.mock.calls[0]?.[1]?.body).toBe(JSON.stringify(command));
+  });
+
+  it('#1751 TC2 posts a flag to the contract path, and an answer that is no judgement throws', async () => {
+    const issue = {
+      commandId,
+      goodsReceiptId,
+      packageId: purchasingReceivingSample.receivedPackages[1]?.packageId ?? '',
+      issueId: '0199b2a0-7c31-7abc-8def-000000000091',
+    };
+    const command = {
+      commandId,
+      goodsReceiptId,
+      packageId: issue.packageId,
+      reasonCode: 'torn',
+      photoFileIds: [],
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: issue }));
+    fetchImpl.mockResolvedValueOnce(reply({ ...packageIssueErrors.reasonUnknown }, 422));
+    fetchImpl.mockResolvedValueOnce(reply({}, 502));
+
+    const api = httpPurchasingApi(fetchImpl);
+
+    expect(await api.flagPackageIssue(command)).toEqual({ ok: true, issue });
+    expect(await api.flagPackageIssue(command)).toMatchObject({
+      ok: false,
+      failure: { code: 'package_issue_reason_unknown' },
+    });
+    await expect(api.flagPackageIssue(command)).rejects.toThrow();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      packageIssuePaths.flag.replace('{goodsReceiptId}', goodsReceiptId),
+    );
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBe(JSON.stringify(command));
+  });
+
+  it('#1751 TC3 reads the package issue reasons from the contract path', async () => {
+    const rows = purchasingReceivingSample.packageIssueReasons;
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows } }));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+
+    const api = httpPurchasingApi(fetchImpl);
+
+    expect(await api.packageIssueReasons()).toEqual({ rows });
+    await expect(api.packageIssueReasons()).rejects.toThrow(
+      'The package issue reasons could not be loaded.',
+    );
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(packageIssuePaths.reasons);
   });
 
   it('PUR-T06 TC2 posts save, confirm and discard to the contract paths', async () => {

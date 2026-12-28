@@ -7,15 +7,15 @@ import { inboundTabCount, type InboundSummaryState } from './use-inbound-summary
 describe('inbound tabs', () => {
   it('PUR-T01e TC1 Active sends the open stages with no window', () => {
     const query = boardQuery('active', noInboundFilters, undefined);
-    expect(query.stages).toEqual(['expected', 'unloading', 'in_review']);
+    expect(query.stages).toEqual(['expected', 'unloading', 'in_review', 'part_received']);
     expect(query.arrivalWindow).toBeUndefined();
     expect(query.stage).toBeUndefined();
-    expect(openInboundStages).toEqual(['expected', 'unloading', 'in_review']);
+    expect(openInboundStages).toEqual(['expected', 'unloading', 'in_review', 'part_received']);
   });
 
   it('PUR-T01e TC1 Next 7 days sends the open stages and the window', () => {
     const query = boardQuery('next_7_days', noInboundFilters, undefined);
-    expect(query.stages).toEqual(['expected', 'unloading', 'in_review']);
+    expect(query.stages).toEqual(['expected', 'unloading', 'in_review', 'part_received']);
     expect(query.arrivalWindow).toBe('next_7_days');
     expect(query.stage).toBeUndefined();
   });

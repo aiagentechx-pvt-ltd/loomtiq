@@ -45,6 +45,9 @@ const unloading = (overrides: Partial<InboundBoardRow>): InboundBoardRow => ({
   discrepancyCount: 0,
   isLate: false,
   stage: 'unloading',
+  stillExpectedLineCount: 0,
+  stillExpectedPackageCount: 0,
+  stillExpectedSince: null,
   ...overrides,
 });
 

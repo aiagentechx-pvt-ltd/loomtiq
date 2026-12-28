@@ -8,6 +8,7 @@ import {
   readStock,
   receiveStockCommand,
   setTrackingDimensionsCommand,
+  transferCommand,
   type InventoryPorts,
 } from '@loomtiq/inventory';
 import {
@@ -163,4 +164,17 @@ export async function expectLotDate(
     fields: [{ field: 'lines.0.lot.manufactureDate' }],
   });
   await addTo(manufactureDate);
+}
+
+/** Moves the first stock at a place to another place, as a person does it in inventory. */
+export async function moveStock(fromPlaceId: string, toLocationId: string): Promise<void> {
+  const [stock] = await stockAt(fromPlaceId);
+  if (stock === undefined) {
+    throw new Error(`No stock at ${fromPlaceId} to move.`);
+  }
+  const { stockKeyId, onHand: quantity } = stock;
+  await runInInventory(transferCommand({ branchId: branchOf(home()), ports: inventoryPorts }), {
+    businessDate: TODAY,
+    lines: [{ stockKeyId, quantity, toLocationId }],
+  });
 }
