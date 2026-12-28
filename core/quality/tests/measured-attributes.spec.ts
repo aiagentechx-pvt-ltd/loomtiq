@@ -70,6 +70,8 @@ describe('recordMeasuredValues', () => {
     characteristics: [{ code: 'length', label: 'Length', unit: 'MTR', required: true }],
     measures: [],
     scoringMethodKey: 'method_a',
+    sampling: null,
+    samplingTable: null,
   };
   // An empty object: any read through it fails the test.
   const session = {
