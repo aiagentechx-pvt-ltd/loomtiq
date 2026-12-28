@@ -70,7 +70,7 @@ function waitingEffect(waiting: WaitingFigures): Effect | null {
 export function confirmEffects(
   draft: EffectDraft,
   waiting: WaitingFigures,
-  keptOpen: readonly Quantity[] = [],
+  keptOpen: readonly Quantity[],
 ): Effect[] {
   const issued = draft.status === 'confirmed' && draft.number !== null;
   const rows = [

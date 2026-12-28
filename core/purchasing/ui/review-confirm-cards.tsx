@@ -144,12 +144,19 @@ function approvalSteps(draft: GoodsReceiptDetail): ApprovalTrailStep[] {
   ];
 }
 
-function ApprovalInset(props: { draft: GoodsReceiptDetail }) {
+function ApprovalInset({
+  session,
+  draft,
+}: {
+  session: ReceivingSession;
+  draft: GoodsReceiptDetail;
+}) {
   const t = useMessages();
-  const { draft } = props;
+  // A decision changed since the last save can bring a line within tolerance, or beyond it.
+  const needsApproval = session.lines.some((line) => line.needsApproval);
   return (
     <SectionCard title={t('purchasing.review.approval.title')} variant="inset">
-      {draft.needsApproval ? (
+      {needsApproval ? (
         <>
           <ApprovalTrail steps={approvalSteps(draft)} />
           <p className="lq-section-note">{t('purchasing.review.approval.needed')}</p>
@@ -191,6 +198,7 @@ function ConfirmModeTiles({
   return (
     <>
       <ChoiceTiles
+        size="rows"
         aria-label={t('purchasing.review.confirm.choice')}
         items={modes}
         value={mode}
@@ -216,7 +224,7 @@ function HowToConfirmCard(props: { session: ReceivingSession; draft: GoodsReceip
         // The answer of a save fills the field, so what is typed meanwhile would be lost.
         readOnly={session.busy || session.confirmedNumber !== null}
       />
-      <ApprovalInset draft={props.draft} />
+      <ApprovalInset session={session} draft={props.draft} />
       <ReviewActionButtons session={session} />
     </SectionCard>
   );

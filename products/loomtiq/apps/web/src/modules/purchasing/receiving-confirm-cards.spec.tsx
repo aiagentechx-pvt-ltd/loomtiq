@@ -319,8 +319,8 @@ describe('review confirm cards', () => {
     });
   });
 
-  async function openReviewWithShortages(...quantities: string[]) {
-    renderReceiving(newApi());
+  async function openReviewWithShortages(quantities: string[], api = newApi()) {
+    renderReceiving(api);
     fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: '90.000' } });
     for (const quantity of quantities) {
       fireEvent.click(screen.getByRole('button', { name: 'Add discrepancy' }));
@@ -338,7 +338,7 @@ describe('review confirm cards', () => {
   const CLAIM = 'Claim from supplier';
 
   it('#2116 TC1 offers both ways to confirm when something is missing', async () => {
-    await openReviewWithShortages('10');
+    await openReviewWithShortages(['10']);
 
     const full = screen.getByRole('radio', { name: 'Full GRN' });
     const partial = screen.getByRole('radio', { name: 'Partial GRN' });
@@ -364,8 +364,32 @@ describe('review confirm cards', () => {
     expect(document.body).not.toHaveTextContent(/backorder/i);
   });
 
+  it('#2116 TC2 turns Partial GRN off when no expected receipt can go on expecting the goods', async () => {
+    const api = newApi();
+    const read = api.goodsReceipt.bind(api);
+    vi.spyOn(api, 'goodsReceipt').mockImplementation(async (id) => {
+      const receipt = await read(id);
+      return receipt && { ...receipt, expectedReceiptId: null };
+    });
+    await openReviewWithShortages(['10'], api);
+
+    const partial = screen.getByRole('radio', { name: 'Partial GRN' });
+    expect(partial).toBeDisabled();
+    expect(partial).toHaveAccessibleDescription(/needs an expected receipt and a shortage/);
+  });
+
+  it('#2116 TC3 asks for no approval once the whole shortage is kept open', async () => {
+    await openReviewWithShortages(['10']);
+    const notNeeded = 'No approval needed: every line is within tolerance.';
+    expect(card('Approval').queryByText(notNeeded)).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Partial GRN' }));
+
+    expect(card('Approval').getByText(notNeeded)).toBeInTheDocument();
+  });
+
   it('#2116 TC3 TC4 TC6 keeps every shortage open for Partial GRN, and claims them again for Full GRN', async () => {
-    await openReviewWithShortages('6', '4');
+    await openReviewWithShortages(['6', '4']);
     const stillExpected = /^10 PCS stays expected on the expected receipt/;
 
     fireEvent.click(screen.getByRole('radio', { name: 'Partial GRN' }));
@@ -382,7 +406,7 @@ describe('review confirm cards', () => {
   });
 
   it('#2116 TC5 selects neither way when only some of what is missing is kept open', async () => {
-    await openReviewWithShortages('6', '4');
+    await openReviewWithShortages(['6', '4']);
 
     const [firstDecision] = decisions();
     if (!firstDecision) throw new Error('The review has no decision.');
@@ -395,7 +419,7 @@ describe('review confirm cards', () => {
   });
 
   it('#2116 TC7 chooses a way to confirm with the keyboard', async () => {
-    await openReviewWithShortages('10');
+    await openReviewWithShortages(['10']);
     const full = screen.getByRole('radio', { name: 'Full GRN' });
     full.focus();
 
@@ -404,6 +428,8 @@ describe('review confirm cards', () => {
     const partial = screen.getByRole('radio', { name: 'Partial GRN' });
     expect(partial).toHaveFocus();
     expect(partial).toBeChecked();
+    // This layout marks the selected tile with a radio dot, not with colour alone.
+    expect(screen.getByRole('radiogroup')).toHaveClass('lq-choice-tiles-rows');
   });
 
   it('RCV-U10 TC7 asks for a reason before it discards from the card', async () => {

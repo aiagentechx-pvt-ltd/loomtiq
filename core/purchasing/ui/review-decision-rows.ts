@@ -8,7 +8,7 @@ import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
 import type { ReceivingLineState } from './receiving-line';
-import { quantityDifference } from './receiving-tolerance';
+import { keptOpenQuantities, quantityDifference } from './receiving-tolerance';
 
 export type DiscrepancyKind = DiscrepancyDraft['kind'];
 export type DiscrepancyDisposition = DiscrepancyDraft['disposition'];
@@ -206,9 +206,9 @@ export function hasShortage(lines: readonly ReceivingLineState[]): boolean {
 /** The mode the decisions add up to; null when only some of what is missing is kept open. */
 export function confirmModeOf(lines: readonly ReceivingLineState[]): ConfirmMode | null {
   const shortages = shortagesOf(lines);
-  const keptOpen = shortages.filter(({ disposition }) => disposition === keepOpenDisposition);
-  if (keptOpen.length === 0) return 'full';
-  return keptOpen.length === shortages.length ? 'partial' : null;
+  const keptOpenCount = keptOpenQuantities(shortages).length;
+  if (keptOpenCount === 0) return 'full';
+  return keptOpenCount === shortages.length ? 'partial' : null;
 }
 
 /** The line with its shortages decided as the mode asks; every other decision is left as it was. */

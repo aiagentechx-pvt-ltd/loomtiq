@@ -24,7 +24,7 @@ function stateOf(effects: ReturnType<typeof confirmEffects>, key: string) {
 
 describe('what happens on confirm', () => {
   it('RCV-U10 TC3 totals the accepted quantities that will post to stock', () => {
-    const effects = confirmEffects(draftOf(['40.000000', '38.000000']), NO_VISIT);
+    const effects = confirmEffects(draftOf(['40.000000', '38.000000']), NO_VISIT, []);
 
     const posting = effects.find((effect) => effect.key === 'posting');
     expect(posting?.state).toBe('onConfirm');
@@ -34,7 +34,7 @@ describe('what happens on confirm', () => {
   });
 
   it('RCV-U10 TC4 says nothing is posted when every accepted quantity is 0', () => {
-    const effects = confirmEffects(draftOf(['0.000000', '0']), NO_VISIT);
+    const effects = confirmEffects(draftOf(['0.000000', '0']), NO_VISIT, []);
 
     expect(stateOf(effects, 'posting')).toBe('nothing');
   });
@@ -45,8 +45,9 @@ describe('what happens on confirm', () => {
     const withMovement = confirmEffects(
       draftOf(['40'], { ...confirmed, movementId: MOVEMENT_ID }),
       NO_VISIT,
+      [],
     );
-    const withoutMovement = confirmEffects(draftOf(['40'], confirmed), NO_VISIT);
+    const withoutMovement = confirmEffects(draftOf(['40'], confirmed), NO_VISIT, []);
 
     expect(stateOf(withMovement, 'number')).toBe('done');
     expect(withMovement.find((effect) => effect.key === 'number')?.number).toBe('GRN-0001');
@@ -66,11 +67,11 @@ describe('what happens on confirm', () => {
       state: 'onConfirm',
       quantities: [{ value: '6', unit: 'ROLL' }],
     });
-    expect(stateOf(confirmEffects(draftOf(['40']), NO_VISIT), 'stillExpected')).toBeUndefined();
+    expect(stateOf(confirmEffects(draftOf(['40']), NO_VISIT, []), 'stillExpected')).toBeUndefined();
   });
 
   it('RCV-U10 TC3 keeps the parts with nothing behind them as slots', () => {
-    const effects = confirmEffects(draftOf(['40']), NO_VISIT);
+    const effects = confirmEffects(draftOf(['40']), NO_VISIT, []);
 
     for (const key of ['claim', 'connectedSystem', 'supplierPortal', 'putAway']) {
       expect(stateOf(effects, key)).toBe('notSetUp');
@@ -96,8 +97,8 @@ describe('what happens on confirm', () => {
       },
     });
 
-    expect(stateOf(confirmEffects(draftOf(['1']), status(true)), 'waiting')).toBe('onConfirm');
-    expect(stateOf(confirmEffects(draftOf(['1']), status(false)), 'waiting')).toBeUndefined();
-    expect(stateOf(confirmEffects(draftOf(['1']), NO_VISIT), 'waiting')).toBeUndefined();
+    expect(stateOf(confirmEffects(draftOf(['1']), status(true), []), 'waiting')).toBe('onConfirm');
+    expect(stateOf(confirmEffects(draftOf(['1']), status(false), []), 'waiting')).toBeUndefined();
+    expect(stateOf(confirmEffects(draftOf(['1']), NO_VISIT, []), 'waiting')).toBeUndefined();
   });
 });

@@ -3,6 +3,7 @@ import { withTolerance } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 import type { useReceivingUiState } from './receiving-ui-state';
 import {
+  confirmModeOf,
   withConfirmMode,
   withDisposition,
   type ConfirmMode,
@@ -48,6 +49,8 @@ export function lineEditors(
     );
   }
   function setConfirmMode(mode: ConfirmMode) {
+    // Pressing the selected tile changes no decision, so what was accepted for short life stays.
+    if (confirmModeOf(lines) === mode) return;
     setLines((current) => current.map((line) => withTolerance(withConfirmMode(line, mode))));
   }
   return { updateLine, addDiscrepancy, setDisposition, setConfirmMode };
