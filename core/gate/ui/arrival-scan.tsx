@@ -3,13 +3,14 @@ import { gatePassCode, type GatePass, type GatePassSheet } from '@loomtiq/contra
 import { InlineAlert, ScanField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { ExpectedReceiptChoice } from './gate-api';
+import type { ReceiptChoice } from './receipt-picker';
 
 /** Resolves a scanned pass code to its sheet; null when this branch has no such pass. */
 export type FindGatePass = (code: string) => Promise<GatePassSheet | null>;
 
 /** A receipt picked by its typed number. */
 export interface GateInPreset {
-  choice: ExpectedReceiptChoice;
+  choice: ReceiptChoice;
 }
 
 /**
@@ -23,7 +24,7 @@ export interface VerifiedPass {
 }
 
 export interface ArrivalScanProps {
-  choices: readonly ExpectedReceiptChoice[];
+  choices: readonly ReceiptChoice[];
   findGatePass: FindGatePass;
   onPreset: (preset: GateInPreset) => void;
   onVerified: (verified: VerifiedPass) => void;

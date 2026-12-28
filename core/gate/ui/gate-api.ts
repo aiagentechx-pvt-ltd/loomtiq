@@ -3,6 +3,7 @@ import type {
   GateStopReason,
   GateStopResult,
   GateStops,
+  GateStopSummary,
   GateStopsQuery,
   GateVisit,
   GateVisitResult,
@@ -27,6 +28,8 @@ export interface ExpectedReceiptChoice {
   expectedReceiptId: string;
   expectedReceiptNumber: string;
   supplier: { code: string; name: string };
+  /** The last time its vehicle was held or turned away, until the receipt comes in. */
+  newestStop?: GateStopSummary;
 }
 
 /** The gate screen talks to this port. The HTTP client and the sample store both fit. */

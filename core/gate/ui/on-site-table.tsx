@@ -15,6 +15,7 @@ import {
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { GateApi } from './gate-api';
+import { isBranchToday } from './is-branch-today';
 
 const DISPLAY_LOCALE = 'en';
 const SECONDS_PER_MINUTE = 60;
@@ -87,11 +88,6 @@ function PhaseChip({ phase }: { phase: WaitingStatus['phase'] | undefined }) {
       {t(phaseWord[phase])}
     </StatusChip>
   );
-}
-
-/** Whether a gate-in happened on the branch's calendar day of `now`. */
-export function isGateInToday(gateInAt: string, now: Date, timeZone: string): boolean {
-  return branchPlainDate(gateInAt, timeZone) === branchPlainDate(now, timeZone);
 }
 
 function receiptNumbers(visit: GateVisit): string {
@@ -254,7 +250,7 @@ function OnSiteRow({
     canRecord: canRecordGateOut,
     onChanged,
   });
-  const inAt = isGateInToday(visit.gateInAt, now, clock.timeZone)
+  const inAt = isBranchToday(visit.gateInAt, now, clock.timeZone)
     ? clock.formatTime(visit.gateInAt)
     : clock.formatDateTime(visit.gateInAt);
   return (
