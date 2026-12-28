@@ -5,6 +5,7 @@ import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { rowLevelSecuritySql } from '@loomtiq/tenancy';
 import * as declaredPackageSchema from '../infra/declared-package-schema';
 import * as gatePassSchema from '../infra/gate-pass-schema';
+import * as lineProgressSchema from '../infra/line-progress-schema';
 import { partyScopes } from '../infra/party-scope';
 import { partyScopeSql } from '../infra/party-scope.sql-escape';
 import * as receivedUnitSchema from '../infra/received-unit-schema';
@@ -27,6 +28,8 @@ const branchTables = [
   'goods_receipt_received_unit_attribute',
   'goods_receipt_pallet_closure',
   'goods_receipt_package_issue',
+  'expected_receipt_line_closure',
+  'expected_receipt_line_progress',
 ];
 
 describe('purchasing row level security', () => {
@@ -49,6 +52,7 @@ const schemaModules = [
   schema,
   declaredPackageSchema,
   gatePassSchema,
+  lineProgressSchema,
   receivedUnitSchema,
   unloadingSchema,
 ] as const;
