@@ -88,6 +88,8 @@ export {
   settableSamplingNumbers,
   standardsPackSchema,
   UnknownScoringMethodError,
+  UnlistedClassError,
+  withTableRow,
   type CharacteristicLimitsParams,
   type DefectsPack,
   type JsonValue,

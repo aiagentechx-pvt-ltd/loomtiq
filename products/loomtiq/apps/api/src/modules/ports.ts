@@ -65,12 +65,11 @@ import {
   loadPackageIssueReasons,
   loadPackageWeightRules,
   loadPlaceZones,
-  loadQualityPack,
   loadStockCountRules,
   loadTrackingDefinitions,
-  type ResolvedQualityPack,
   type ResolvedStockStates,
 } from './pack-source';
+import { loadQualityPack, type ResolvedQualityPack } from './quality-pack';
 import { loadPlaceZoneLabels } from './place-zone-labels';
 import { measuredAttributesPort } from './measured-attributes';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
