@@ -16,7 +16,8 @@ import {
   pageBoardReceipts,
   type BoardFilter,
 } from '../infra/read-queries';
-import { findReceiptsWithRest } from '../infra/read-stage-queries';
+import { countPackagesOfRest } from '../infra/package-scan-queries';
+import { findRestsOf } from '../infra/read-stage-queries';
 import { boundsOf, businessDateFor } from './arrival-window';
 import { gateStopsOf } from './gate-stop-summary';
 import {
@@ -62,17 +63,23 @@ function isLate(expectedArrivalDate: string, stage: InboundStage, businessDate: 
 
 type LiveReceipt = Awaited<ReturnType<typeof findLiveReceiptsOf>>[number];
 
-/** The goods receipts, gate-in, gate stop and discrepancy count of each expected receipt, one query each. */
+/** What the board says of the goods receipts, rest and vehicle of each expected receipt, each read once for the page. */
 async function readReceivingFacts(
   caller: PurchasingReadCaller,
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
 ) {
   const live = await findLiveReceiptsOf(tx, expectedReceiptIds);
-  const withRest = await findReceiptsWithRest(tx, expectedReceiptIds);
+  const rests = await findRestsOf(tx, expectedReceiptIds);
   const deliveryOf = (id: string): StagedDelivery<LiveReceipt> => ({
     receipts: live.filter((entry) => entry.expectedReceiptId === id),
-    hasRest: withRest.has(id),
+    hasRest: rests.has(id),
+  });
+  const packagesOfRest = await countPackagesOfRest(tx, expectedReceiptIds);
+  const restViewOf = (id: string) => ({
+    stillExpectedLineCount: rests.get(id)?.lineCount ?? 0,
+    stillExpectedPackageCount: packagesOfRest.get(id) ?? 0,
+    stillExpectedSince: rests.get(id)?.since ?? null,
   });
   const arrivals = await caller.ports.findGateArrivals(tx, expectedReceiptIds);
   const gateStops = await gateStopsOf(caller.ports, tx, expectedReceiptIds);
@@ -80,7 +87,19 @@ async function readReceivingFacts(
     tx,
     expectedReceiptIds.flatMap((id) => newestReceipt(deliveryOf(id))?.id ?? []),
   );
-  return { deliveryOf, arrivals, gateStops, discrepancyCounts };
+  return { deliveryOf, restViewOf, arrivals, gateStops, discrepancyCounts };
+}
+
+/** What the goods receipt that decides the stage says on the row. */
+function receivingView(goods: LiveReceipt | undefined, stage: InboundStage) {
+  const unloadedAt = goods?.unloadingCompletedAt?.toISOString() ?? null;
+  return {
+    goodsReceiptId: goods?.id ?? null,
+    goodsReceiptNumber: goods?.number ?? null,
+    receivingStartedAt: goods?.startedAt.toISOString() ?? null,
+    reviewStartedAt: stage === 'in_review' ? unloadedAt : null,
+    confirmedAt: goods?.confirmedAt?.toISOString() ?? null,
+  };
 }
 
 /** One row per submitted expected receipt, with the stage its goods receipts put it in. */
@@ -116,8 +135,6 @@ export async function readInboundBoard(
         return {
           expectedReceiptId: receipt.id,
           expectedReceiptNumber: receipt.number,
-          goodsReceiptId: goods?.id ?? null,
-          goodsReceiptNumber: goods?.number ?? null,
           supplier: named(suppliers, receipt.supplierId),
           expectedArrivalDate: receipt.expectedArrivalDate,
           supplierDocumentRef: receipt.supplierDocumentRef,
@@ -126,15 +143,13 @@ export async function readInboundBoard(
           declaredUnitCount: counts.reduce((total, entry) => total + entry.count, 0),
           purchaseOrderNumbers: orderNumbers.get(receipt.id) ?? [],
           packageCounts: counts,
-          receivingStartedAt: goods?.startedAt.toISOString() ?? null,
-          reviewStartedAt:
-            stage === 'in_review' ? (goods?.unloadingCompletedAt?.toISOString() ?? null) : null,
           arrivedAt: facts.arrivals.get(receipt.id)?.gateInAt.toISOString() ?? null,
-          confirmedAt: goods?.confirmedAt?.toISOString() ?? null,
           discrepancyCount: goods ? (facts.discrepancyCounts.get(goods.id) ?? 0) : 0,
           isLate: isLate(receipt.expectedArrivalDate, stage, businessDate),
           stage,
           gateStop: facts.gateStops.get(receipt.id) ?? null,
+          ...receivingView(goods, stage),
+          ...facts.restViewOf(receipt.id),
         };
       }),
       nextPageToken:

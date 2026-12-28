@@ -1,4 +1,4 @@
-import { and, eq, exists, gt, inArray, ne, not, notExists, sql } from 'drizzle-orm';
+import { and, count, eq, exists, gt, inArray, min, ne, not, notExists, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { AppDatabase } from '@loomtiq/db';
@@ -73,21 +73,33 @@ export function isFinished(tx: AppDatabase): SQL {
   return exists(receiptsOf(tx, and(eq(goodsReceipt.status, 'confirmed'), notExists(rest))));
 }
 
-/** Which of these expected receipts still expect something after a confirmed part, in one query. */
-export async function findReceiptsWithRest(
+/** What is still expected on an expected receipt after a confirmed part. */
+export interface RestOfReceipt {
+  lineCount: number;
+  /** The branch's business date of the first part that left something open, or null when it was confirmed before that date was kept. */
+  since: string | null;
+}
+
+/** The rest of each of these expected receipts, in one query. One with nothing still expected is left out. */
+export async function findRestsOf(
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
-): Promise<ReadonlySet<string>> {
+): Promise<ReadonlyMap<string, RestOfReceipt>> {
   const rows = await tx
-    .selectDistinct({ id: expectedReceiptLineProgress.expectedReceiptId })
+    .select({
+      id: expectedReceiptLineProgress.expectedReceiptId,
+      lineCount: count(),
+      since: min(expectedReceiptLineProgress.keptOpenSince),
+    })
     .from(expectedReceiptLineProgress)
     .where(
       and(
         inArray(expectedReceiptLineProgress.expectedReceiptId, [...expectedReceiptIds]),
         LINE_STILL_EXPECTED,
       ),
-    );
-  return new Set(rows.map((row) => row.id));
+    )
+    .groupBy(expectedReceiptLineProgress.expectedReceiptId);
+  return new Map(rows.map(({ id, ...rest }) => [id, rest]));
 }
 
 /** The joined goods receipt is the newest draft, not yet unloaded, of a delivery that is not finished: the unloading stage. */
