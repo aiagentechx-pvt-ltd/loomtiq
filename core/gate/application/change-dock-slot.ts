@@ -22,7 +22,7 @@ import {
 import {
   assertWindowFree,
   lockBookedSlot,
-  refuseSlottedReceipt,
+  saveOrRefuseSlottedReceipt,
   slotAuditRow,
 } from './dock-slot-checks';
 import { assertBranchInScope, type GateCommandOptions } from './gate-in';
@@ -78,7 +78,7 @@ async function replaceReceipts(
   if (addedIds.length > 0) {
     await assertReceiptsOutsideGate(options, tx, addedIds);
     const { branchId } = options;
-    await refuseSlottedReceipt(addedIds, () =>
+    await saveOrRefuseSlottedReceipt(addedIds, () =>
       openSlotReceipts(tx, { branchId, dockSlotId, expectedReceiptIds: addedIds, stamp }),
     );
   }

@@ -26,7 +26,7 @@ import { letInNamedStop } from './let-in-stop';
 import type { GatePorts } from './ports';
 import { assertNoReceiptHeld } from './held-receipts';
 import { EXPECTED_RECEIPT_FIELD, GateRefusal } from './refusal';
-import { lockActiveDoor, putVehicleOnDoor } from './vehicle-door';
+import { lockNamedDoor, putVehicleOnDoor } from './vehicle-door';
 import { gateOutVoidedVisits } from './voided-visits';
 
 /** What a command factory closes over: the request's branch, never a body field. */
@@ -117,7 +117,7 @@ function gateInAuditRow(
 }
 
 /**
- * Lets the vehicle in. The door's lock comes before the vehicle's older visits are gated out, as a
+ * Records the gate-in. The door's lock comes before the vehicle's older visits are gated out, as a
  * command that gives a door locks the door first too.
  */
 async function recordGateIn(
@@ -130,10 +130,7 @@ async function recordGateIn(
   const letInAuditRows = await letInNamedStop(session, options);
   // The receipts of the vehicle just let in are free by now.
   await assertNoReceiptHeld(tx, input.expectedReceiptIds);
-  const dockDoor =
-    input.dockDoorId === undefined
-      ? null
-      : await lockActiveDoor(tx, { branchId, dockDoorId: input.dockDoorId });
+  const dockDoor = await lockNamedDoor(tx, branchId, input.dockDoorId);
   const voidedVisitAuditRows = await gateOutVoidedVisits(tx, {
     branchId,
     vehicleRef: input.vehicleRef,
@@ -154,7 +151,6 @@ async function recordGateIn(
     await putVehicleOnDoor(tx, dockDoor, {
       branchId,
       gateVisitId,
-      dockDoorId: dockDoor.id,
       assignedBy: recordedBy,
       stamp,
     });

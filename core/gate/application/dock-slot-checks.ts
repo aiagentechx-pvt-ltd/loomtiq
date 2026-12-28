@@ -27,7 +27,7 @@ export async function assertWindowFree(
 }
 
 /** Two people can book one expected receipt at once, so the open-slot index decides which slot it is in. */
-export async function refuseSlottedReceipt<T>(
+export async function saveOrRefuseSlottedReceipt<T>(
   expectedReceiptIds: readonly string[],
   save: () => Promise<T>,
 ): Promise<T> {
