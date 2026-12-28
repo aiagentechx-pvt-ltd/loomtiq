@@ -177,8 +177,40 @@ describe('purchasing waiting charge and status reads', () => {
         waitingSeconds: 3600,
         chargeableMinutes: 55,
         amount: { amount: '550.00', currency: 'BDT' },
+        heldStop: null,
       },
     ]);
+  });
+
+  it('#2008 TC5 shows the time held before the gate-in, and the same waiting and amount', async () => {
+    await saveTerms();
+    const gate = new FakeGate();
+    const [id = ''] = await expectedOnVisit(gate);
+    const letInAtOnce = await statusOf(gate, [id]);
+    const gateStopId = uuidv7();
+    gate.addVisit({
+      gateVisitId: letInAtOnce.rows[0]?.gateVisitId ?? '',
+      gateInAt: GATE_IN,
+      gateOutAt: null,
+      expectedReceiptIds: [id],
+      letInFromStop: { gateStopId, reasonCode: 'papers_missing', stoppedAt: instant('07:18') },
+    });
+    const reader = readerAt(gate);
+    const gateStopReasonLabels = new Map([['papers_missing', 'Papers missing']]);
+
+    const held = await readWaitingStatus(
+      { ...reader, ports: { ...reader.ports, gateStopReasonLabels } },
+      { expectedReceiptIds: [id] },
+    );
+
+    expect(held.rows[0]?.heldStop).toEqual({
+      gateStopId,
+      reasonCode: 'papers_missing',
+      reasonLabel: 'Papers missing',
+      stoppedAt: instant('07:18').toISOString(),
+      heldSeconds: 2520,
+    });
+    expect(held.rows.map((row) => ({ ...row, heldStop: null }))).toEqual(letInAtOnce.rows);
   });
 
   it('#121 TC4 freezes the wait at the unloading start', async () => {

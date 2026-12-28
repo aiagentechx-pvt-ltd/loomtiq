@@ -32,7 +32,7 @@ async function assertReplacesVoidedReceipt(
 }
 
 /**
- * Allows one live receipt (draft or submitted) per supplier document of a year, and returns the year
+ * Allows one live receipt (not voided) per supplier document of a year, and returns the year
  * to store: null without a document. A document without a date of its own also meets a receipt of
  * another year that waits for its goods. The partial unique index decides a race within one year only.
  */
