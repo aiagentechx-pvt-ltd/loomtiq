@@ -39,18 +39,29 @@ export function currentSample(
   });
 }
 
-/** The size asked of each lot: the raised one once a unit has failed, when the plan raises. */
+/** How many units of a lot joined by a flag. They come on top of the units the plan asks for. */
+function flaggedCount(sample: readonly SampleUnit[], lotCode: string | null): number {
+  return sample.filter((unit) => unit.origin === 'flag' && unit.lotCode === lotCode).length;
+}
+
+/**
+ * The size asked of each lot: the raised one once a unit has failed, when the plan raises. Never more
+ * than the units of the lot that are not flagged: with more, a small lot could never be finished.
+ */
 export function targetLots(
   { plan, lots, round }: SamplingSnapshot,
+  sample: readonly SampleUnit[],
   hasFailedUnit: boolean,
 ): readonly SampledLot[] {
-  if (!plan || !hasFailedUnit || round > FIRST_ROUND) {
+  if (!plan || round > FIRST_ROUND) {
     return lots;
   }
-  return lots.map((lot) => ({
-    ...lot,
-    targetSize: raisedSampleSize(plan, lot.lotSize, lot.targetSize),
-  }));
+  return lots.map((lot) => {
+    const { lotCode, lotSize, targetSize } = lot;
+    const asked = hasFailedUnit ? raisedSampleSize(plan, lotSize, targetSize) : targetSize;
+    const reachable = plan.basis === 'units' ? lotSize - flaggedCount(sample, lotCode) : lotSize;
+    return { ...lot, targetSize: Math.min(asked, reachable) };
+  });
 }
 
 const isFinished = (unit: InspectedUnit) => unit.state === 'finished';
@@ -105,7 +116,7 @@ export function missingFromSample(
     return { error, named: isShort ? [`${finished.length} of ${furtherUnits}`] : [] };
   }
   const openFlagged = unfinishedLabels(sample.filter((unit) => unit.origin === 'flag'));
-  const lots = targetLots(snapshot, hasFailedUnit);
+  const lots = targetLots(snapshot, sample, hasFailedUnit);
   if (plan?.basis !== 'pieces') {
     const chosen = finished.filter((unit) => unit.origin !== 'flag');
     return { error, named: [...openFlagged, ...shortLots(chosen, lots, unitCount)] };
