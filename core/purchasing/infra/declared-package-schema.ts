@@ -13,7 +13,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { beyondToleranceResults, packageWeightResults } from '@loomtiq/contracts';
+import {
+  beyondToleranceResults,
+  inventoryCommandLimits,
+  packageIssueLimits,
+  packageWeightResults,
+} from '@loomtiq/contracts';
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
@@ -212,6 +217,51 @@ export const goodsReceiptPackageWeight = purchasing.table(
     check(
       'goods_receipt_package_weight_reason_chk',
       sql`${table.reasonCode} is null or (char_length(${table.reasonCode}) between 1 and 40 and ${checkInList(sql`${table.result}`, beyondToleranceResults)})`,
+    ),
+  ],
+);
+
+/** Append-only: one row per issue a receiver saw on a declared package of a goods receipt. Listed in `migration.json` so the app role cannot update or delete it. */
+export const goodsReceiptPackageIssue = purchasing.table(
+  'goods_receipt_package_issue',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    goodsReceiptId: uuid('goods_receipt_id').notNull(),
+    expectedReceiptUnitId: uuid('expected_receipt_unit_id').notNull(),
+    /** From the edition's package issue reasons when it was flagged. */
+    reasonCode: text('reason_code').notNull(),
+    /** Owner: files.attachment.id. */
+    photoAttachmentIds: uuid('photo_attachment_ids').array().notNull(),
+    flaggedAt: timestamp('flagged_at', { withTimezone: true, mode: 'date' }).notNull(),
+    /** The name is kept as text so the screen shows it without a lookup. */
+    flaggedById: uuid('flagged_by_id').notNull(),
+    flaggedByName: text('flagged_by_name').notNull(),
+  },
+  (table) => [
+    index('goods_receipt_package_issue_receipt_idx').on(table.tenantId, table.goodsReceiptId),
+    foreignKey({
+      name: 'goods_receipt_package_issue_receipt_fk',
+      columns: [table.tenantId, table.branchId, table.goodsReceiptId],
+      foreignColumns: [goodsReceipt.tenantId, goodsReceipt.branchId, goodsReceipt.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'goods_receipt_package_issue_unit_fk',
+      columns: [table.tenantId, table.branchId, table.expectedReceiptUnitId],
+      foreignColumns: [
+        expectedReceiptUnit.tenantId,
+        expectedReceiptUnit.branchId,
+        expectedReceiptUnit.id,
+      ],
+    }).onDelete('restrict'),
+    check(
+      'goods_receipt_package_issue_reason_chk',
+      sql`char_length(${table.reasonCode}) between 1 and ${sql.raw(String(inventoryCommandLimits.codeLength))}`,
+    ),
+    check(
+      'goods_receipt_package_issue_photos_chk',
+      sql`cardinality(${table.photoAttachmentIds}) <= ${sql.raw(String(packageIssueLimits.photosPerIssueMax))}`,
     ),
   ],
 );
