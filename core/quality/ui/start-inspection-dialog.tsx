@@ -137,7 +137,7 @@ export function StartInspectionDialog(props: StartInspectionDialogProps) {
         />
       ) : null}
       {standards.kind === 'ready' ? (
-        <StandardField {...{ standards: standards.value, start, isFurtherRound }} />
+        <StandardField standards={standards.value} start={start} isFurtherRound={isFurtherRound} />
       ) : null}
     </FormDialog>
   );

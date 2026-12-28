@@ -25,6 +25,14 @@ const failedRun: InspectionRun = {
   lotResult: sampledRunSample.lotResult && { ...sampledRunSample.lotResult, verdict: 'fail' },
 };
 
+const passedRun: InspectionRun = {
+  ...sampledRunSample,
+  units: sampledRunSample.units.map((unit) => ({
+    ...unit,
+    score: unit.score && { ...unit.score, verdict: 'pass' },
+  })),
+};
+
 const everyUnitJudged: InspectionRun = {
   ...sampledRunSample,
   units: sampledRunSample.units.map((unit) => ({
@@ -159,4 +167,22 @@ describe('hold and inspect more', () => {
       expect(decide).not.toHaveBeenCalled();
     },
   );
+
+  it('#2075 TC9 a release after looking at the choice is sent as before', async () => {
+    const { decide } = showScreen({ run: passedRun });
+    await userEvent.click(await holdChoice());
+    await userEvent.type(screen.getByRole('spinbutton', { name: /^Further units/ }), '5');
+    await userEvent.click(screen.getByRole('radio', { name: 'Release the lot' }));
+    expect(screen.queryByRole('spinbutton', { name: /^Further units/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Release' }));
+    await waitFor(() => expect(decide).toHaveBeenCalledOnce());
+    expect(decide.mock.calls[0]?.[0]).toEqual({
+      commandId: expect.any(String),
+      requestId: row.requestId,
+      expectedRequestVersion: row.version,
+      action: 'release',
+      unitActions: [],
+      reason: null,
+    });
+  });
 });
