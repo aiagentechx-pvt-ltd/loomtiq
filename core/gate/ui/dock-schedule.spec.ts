@@ -163,15 +163,19 @@ describe('dock schedule', () => {
   });
 
   it('#2035 TC7 opens the slot pressed, and offers Book only to a person who may book', async () => {
+    const firstDoor = { id: dockDoor, code: 'DOCK-1', name: 'Dock 1' };
     const onOpenSlot = vi.fn();
     const onBook = vi.fn();
     const api = scheduleApi();
     const { rerender } = render(scheduleElement({ api, onOpenSlot, onBook }));
     fireEvent.click(within(await doorBars('DOCK-2 Dock 2')).getByRole('button'));
-    expect(onOpenSlot).toHaveBeenCalledWith(expect.objectContaining({ id: bookedSlot }));
+    expect(onOpenSlot).toHaveBeenCalledWith(
+      expect.objectContaining({ id: bookedSlot }),
+      expect.arrayContaining([firstDoor]),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Book a slot on DOCK-1 Dock 1' }));
-    expect(onBook).toHaveBeenCalledWith({ id: dockDoor, code: 'DOCK-1', name: 'Dock 1' });
+    expect(onBook).toHaveBeenCalledWith(firstDoor, expect.arrayContaining([firstDoor]));
 
     rerender(scheduleElement({ api, canBook: false }));
     expect(screen.queryByRole('button', { name: /^Book/ })).toBeNull();

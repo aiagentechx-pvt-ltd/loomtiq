@@ -52,7 +52,7 @@ export interface DockScheduleProps {
   slotDate: string;
   /** Without it no door offers to book a slot. */
   canBook: boolean;
-  onBook: (door: DoorNames) => void;
+  onBook: (door: DoorNames, doors: readonly DoorNames[]) => void;
   onOpenSlot: BarContext['onOpenSlot'];
   /** The first of the ten hours shown. */
   firstHour?: number;
@@ -135,7 +135,7 @@ interface ScheduleGridProps {
   firstHour: number;
   unloadingReceiptIds: readonly string[];
   onOpenSlot: BarContext['onOpenSlot'];
-  onBook: ((door: DoorNames) => void) | undefined;
+  onBook: DockScheduleProps['onBook'] | undefined;
 }
 
 /** A row for each door over the ten hours, and after them the bars that lie outside those hours. */
@@ -144,7 +144,8 @@ function ScheduleGrid(props: ScheduleGridProps) {
   const t = useMessages();
   const readAt = readAtOf(schedule);
   const rows = useDoorBars(schedule, readAt);
-  const context: BarContext = { readAt, unloadingReceiptIds, onOpenSlot };
+  const doors = schedule.doors.map((door) => door.dockDoor);
+  const context: BarContext = { readAt, unloadingReceiptIds, onOpenSlot, doors };
   const outside = rows.flatMap(({ door, bars }) =>
     bars.filter((bar) => barPosition(bar, firstHour) === null).map((bar) => ({ door, bar })),
   );
@@ -167,7 +168,7 @@ function ScheduleGrid(props: ScheduleGridProps) {
                 bars={bars}
                 firstHour={firstHour}
                 context={context}
-                onBook={onBook}
+                onBook={onBook ? () => onBook(door, doors) : undefined}
               />
             ))}
           </ul>
