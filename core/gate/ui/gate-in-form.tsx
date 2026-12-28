@@ -1,39 +1,39 @@
-import { useState } from 'react';
-import type { ZodError } from 'zod';
-import { recordGateInSchema, type RecordGateInInput } from '@loomtiq/contracts';
+import { useEffect, useState, type ReactNode } from 'react';
+import { gateLimits, type GateStop, type GateStopReason } from '@loomtiq/contracts';
 import {
-  branchPlainDate,
-  Checkbox,
   HeldCommandNotice,
   InlineAlert,
   LockedFields,
   SectionCard,
   TextField,
-  useHeldCommand,
-  useIntentCommandId,
   type LookupOption,
 } from '@loomtiq/ui/form';
-import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { useMessages } from '@loomtiq/ui/shell';
 import {
   ArrivalScan,
   type FindGatePass,
   type GateInPreset,
   type VerifiedPass,
 } from './arrival-scan';
+import { useDoorRefusalWords, type GateDoors } from './dock-door-select';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
+import { GateInDoor, useDoorChoice } from './gate-in-door';
 import { GateInFooter } from './gate-in-footer';
-import { checksPayload, SecurityChecklist, type ChecksDraft } from './security-checklist';
+import { LetInBanner } from './let-in-banner';
+import { ReceiptPicker, toggled, type ReceiptChoice } from './receipt-picker';
+import { SecurityChecklist, type ChecksDraft } from './security-checklist';
 import { VerifiedCard } from './verified-card';
 import {
   emptyVisitDetails,
   SealChip,
   VisitDetailFields,
-  visitDetailsPayload,
   type VisitDetailsDraft,
   type WeightUnitsFailed,
 } from './visit-detail-fields';
+import { useGateInSubmit, type GateInRefusal } from './use-gate-in-submit';
+import { useHeldReceiptWords } from './use-held-receipt-words';
 import { useVisitPhotos } from './use-visit-photos';
-import { VisitPhotos, type GatePhotoUpload, type VisitPhoto } from './visit-photos';
+import { VisitPhotos, type GatePhotoUpload } from './visit-photos';
 import type { GateWeightTolerance } from './weight-variance';
 
 export interface GateInFormProps {
@@ -49,141 +49,28 @@ export interface GateInFormProps {
   weightTolerance?: GateWeightTolerance;
   /** Without it the photo control is off with a reason. */
   uploadPhoto?: GatePhotoUpload;
+  /** The held vehicle to let in: the form opens with its vehicle, driver and receipts. */
+  letIn?: LetIn;
+  /** The vehicles held now, to name the one that already has a receipt. */
+  heldStops?: readonly GateStop[];
+  /** The doors of the branch; without them the footer says that there are none. */
+  doors?: GateDoors;
   onRecorded: () => void;
+  onRefused?: () => void;
+  /** Says when a gate-in is being sent or its result is not known, so that nothing replaces the form. */
+  onLockedChange?: (isLocked: boolean) => void;
 }
 
-function choiceLabel(choice: ExpectedReceiptChoice): string {
-  return `${choice.expectedReceiptNumber} · ${choice.supplier.code} ${choice.supplier.name}`;
-}
+/** What the fields need of the card's props. */
+type GateInPorts = Pick<
+  GateInFormProps,
+  'findGatePass' | 'weightUnits' | 'weightUnitsFailed' | 'weightTolerance' | 'uploadPhoto' | 'letIn'
+>;
 
-function ReceiptPicker(props: {
-  choices: readonly ExpectedReceiptChoice[];
-  selected: ReadonlySet<string>;
-  error: string | undefined;
-  onToggle: (id: string) => void;
-}) {
-  const t = useMessages();
-  return (
-    <fieldset>
-      <legend>{t('gate.in.expectedReceipts')}</legend>
-      {props.choices.map((choice) => (
-        <Checkbox
-          key={choice.expectedReceiptId}
-          checked={props.selected.has(choice.expectedReceiptId)}
-          onChange={() => props.onToggle(choice.expectedReceiptId)}
-        >
-          {choiceLabel(choice)}
-        </Checkbox>
-      ))}
-      {props.error ? <p className="lq-field-error">{props.error}</p> : null}
-    </fieldset>
-  );
-}
-
-function fieldErrorsOf(error: ZodError): Record<string, string> {
-  const errors: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const field = issue.path.join('.') || 'form';
-    if (!errors[field]) errors[field] = issue.message;
-  }
-  return errors;
-}
-
-interface GateInDraft {
-  selected: ReadonlySet<string>;
-  vehicleRef: string;
-  driverName: string;
-  details: VisitDetailsDraft;
-  checks: ChecksDraft;
-  photos: readonly VisitPhoto[];
-  defaultWeightUnit: string;
-}
-
-/** The `details` of the command: what was typed, the answers of the checklist and the photo ids. */
-function gateInDetails(draft: GateInDraft) {
-  return {
-    ...visitDetailsPayload(draft.details, draft.defaultWeightUnit),
-    checks: checksPayload(draft.checks),
-    photoFileIds: draft.photos.map((photo) => photo.id),
-  };
-}
-
-/** Everything the command carries except its id and its date. */
-function gateInBody(draft: GateInDraft) {
-  return {
-    vehicleRef: draft.vehicleRef,
-    driverName: draft.driverName,
-    expectedReceiptIds: [...draft.selected],
-    details: gateInDetails(draft),
-  };
-}
-
-/**
- * The one gate-in command of what was typed. While its result is not known (`held`), the form is
- * locked and the next press sends the same command, with its id and its business date.
- */
-function useGateInSubmit(
-  args: GateInDraft & { api: GateApi; onRecorded: () => void; clearForm: () => void },
-) {
-  const { timeZone } = useBranchClock();
-  const ids = useIntentCommandId();
-  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
-    place: 'gate.gateIn',
-    schema: recordGateInSchema,
-  });
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  /** The command the form makes, or null when a field stops it. */
-  function newCommand(): RecordGateInInput | null {
-    const body = gateInBody(args);
-    const parsed = recordGateInSchema.safeParse({
-      commandId: ids.commandIdFor(JSON.stringify(body)),
-      businessDate: branchPlainDate(new Date(), timeZone),
-      ...body,
-    });
-    setFieldErrors(parsed.success ? {} : fieldErrorsOf(parsed.error));
-    return parsed.data ?? null;
-  }
-
-  async function submit() {
-    setRefusal(null);
-    const command = held ?? newCommand();
-    if (command === null) {
-      return;
-    }
-    setBusy(true);
-    try {
-      const result = await send(command, (sent) => args.api.recordGateIn(sent));
-      if (!result.ok) {
-        setRefusal(result.failure.message);
-        return;
-      }
-      ids.finish();
-      args.clearForm();
-      args.onRecorded();
-    } catch (error) {
-      setRefusal(notJudgedWords(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return {
-    fieldErrors,
-    refusal,
-    busy,
-    isLocked: busy || held !== null,
-    offer,
-    /** The vehicle the held gate-in names. */
-    heldVehicleRef: held?.vehicleRef,
-    submit,
-    drop: () => {
-      dropOffer();
-      setRefusal(null);
-    },
-  };
+interface LetIn {
+  stop: GateStop;
+  reasons: readonly GateStopReason[];
+  onCancel: () => void;
 }
 
 function VehicleField(props: {
@@ -206,9 +93,9 @@ function VehicleField(props: {
 }
 
 function withAddedChoices(
-  choices: readonly ExpectedReceiptChoice[],
-  added: readonly ExpectedReceiptChoice[],
-): ExpectedReceiptChoice[] {
+  choices: readonly ReceiptChoice[],
+  added: readonly ReceiptChoice[],
+): ReceiptChoice[] {
   const known = new Set(choices.map((choice) => choice.expectedReceiptId));
   return [...choices, ...added.filter((choice) => !known.has(choice.expectedReceiptId))];
 }
@@ -226,24 +113,47 @@ function useAttachments() {
   return { checks, visitPhotos, photos: visitPhotos.photos, setChecks, clearAttachments };
 }
 
-function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [vehicleRef, setVehicleRef] = useState('');
-  const [driverName, setDriverName] = useState('');
-  const [details, setDetails] = useState<VisitDetailsDraft>(emptyVisitDetails);
-  const attachments = useAttachments();
-  const [addedChoices, setAddedChoices] = useState<readonly ExpectedReceiptChoice[]>([]);
-  const [verified, setVerified] = useState<VerifiedPass | null>(null);
+/** The receipts of a held vehicle as choices: the stop knows their numbers, not their suppliers. */
+function useStopReceipts(stop: GateStop | undefined): readonly ReceiptChoice[] {
+  const t = useMessages();
+  return (stop?.expectedReceipts ?? []).map((receipt) => ({
+    expectedReceiptId: receipt.id,
+    expectedReceiptNumber: receipt.number ?? t('gate.stop.receiptHidden'),
+  }));
+}
 
-  const allChoices = withAddedChoices(choices, addedChoices);
+/** The receipts the guard can tick: the loaded ones, and those a stop, a scan or a pass named. */
+function useChoices(choices: readonly ExpectedReceiptChoice[], named: readonly ReceiptChoice[]) {
+  const [addedChoices, setAddedChoices] = useState<readonly ReceiptChoice[]>([]);
 
-  function addChoice(choice: ExpectedReceiptChoice) {
+  function addChoice(choice: ReceiptChoice) {
     setAddedChoices((current) =>
       current.some((added) => added.expectedReceiptId === choice.expectedReceiptId)
         ? current
         : [...current, choice],
     );
   }
+
+  return {
+    allChoices: withAddedChoices(choices, [...named, ...addedChoices]),
+    addChoice,
+    clearAddedChoices: () => setAddedChoices([]),
+  };
+}
+
+/** Everything the form holds. It starts from the held vehicle when there is one to let in. */
+function useGateInFields(choices: readonly ExpectedReceiptChoice[], stop: GateStop | undefined) {
+  const stopReceipts = useStopReceipts(stop);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(
+    () => new Set(stopReceipts.map((receipt) => receipt.expectedReceiptId)),
+  );
+  const [vehicleRef, setVehicleRef] = useState(stop?.vehicleRef ?? '');
+  const [driverName, setDriverName] = useState(stop?.driverName ?? '');
+  const [letInNote, setLetInNote] = useState('');
+  const [details, setDetails] = useState<VisitDetailsDraft>(emptyVisitDetails);
+  const attachments = useAttachments();
+  const { allChoices, addChoice, clearAddedChoices } = useChoices(choices, stopReceipts);
+  const [verified, setVerified] = useState<VerifiedPass | null>(null);
 
   function applyPreset(preset: GateInPreset) {
     addChoice(preset.choice);
@@ -263,18 +173,17 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
   }
 
   function toggle(id: string) {
-    const next = new Set(selected);
-    if (!next.delete(id)) next.add(id);
-    setSelected(next);
+    setSelected(toggled(selected, id));
   }
 
   function clear() {
     setSelected(new Set());
     setVehicleRef('');
     setDriverName('');
+    setLetInNote('');
     setDetails(emptyVisitDetails);
     attachments.clearAttachments();
-    setAddedChoices([]);
+    clearAddedChoices();
     setVerified(null);
   }
 
@@ -282,12 +191,14 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
     selected,
     vehicleRef,
     driverName,
+    letInNote,
     details,
     ...attachments,
     allChoices,
     verified,
     setVehicleRef,
     setDriverName,
+    setLetInNote,
     setDetails,
     applyPreset,
     applyVerified,
@@ -332,19 +243,38 @@ function ReceiptSection(props: {
   );
 }
 
+/** Why nothing was saved, or that the chosen door is gone. A refusal already names its door. */
+function SubmitNotice(props: { refusalText: string | null; takenDoorCode: string | undefined }) {
+  const t = useMessages();
+  if (props.refusalText !== null) {
+    return <InlineAlert tone="error" title={props.refusalText} />;
+  }
+  return props.takenDoorCode === undefined ? null : (
+    <InlineAlert
+      tone="warning"
+      title={t('gate.dock.takenWhileTyping', { code: props.takenDoorCode })}
+    />
+  );
+}
+
 /** What the last send left to say, and the footer with Gate in. */
 function SubmitSection(props: {
   pendingUploads: number;
   submitState: ReturnType<typeof useGateInSubmit>;
+  refusalText: string | null;
+  /** The chosen door that was taken while the guard typed. */
+  takenDoorCode: string | undefined;
+  dockSelect: ReactNode;
 }) {
   const t = useMessages();
   const { submitState } = props;
   return (
     <>
-      {submitState.refusal ? <InlineAlert tone="error" title={submitState.refusal} /> : null}
+      <SubmitNotice refusalText={props.refusalText} takenDoorCode={props.takenDoorCode} />
       <GateInFooter
         busy={submitState.busy}
         waitReason={props.pendingUploads > 0 ? t('gate.photos.uploading') : undefined}
+        dockSelect={props.dockSelect}
         onGateIn={() => void submitState.submit()}
       />
     </>
@@ -353,15 +283,23 @@ function SubmitSection(props: {
 
 /** Everything the guard types, ticks and photographs. */
 function GateInFields(
-  props: Omit<GateInFormProps, 'api' | 'choices' | 'onRecorded'> & {
+  props: GateInPorts & {
     fields: ReturnType<typeof useGateInFields>;
     defaultWeightUnit: string;
     errors: Record<string, string>;
   },
 ) {
-  const { fields, errors } = props;
+  const { fields, errors, letIn } = props;
   return (
     <>
+      {letIn ? (
+        <LetInBanner
+          {...letIn}
+          note={fields.letInNote}
+          noteError={errors.letInNote}
+          onNoteChange={fields.setLetInNote}
+        />
+      ) : null}
       <ReceiptSection
         fields={fields}
         findGatePass={props.findGatePass}
@@ -394,6 +332,7 @@ function GateInFields(
       <VisitPhotos
         key={fields.visitPhotos.controlKey}
         photos={fields.photos}
+        maxCount={gateLimits.photosPerVisitMax}
         uploadPhoto={props.uploadPhoto}
         onChange={fields.visitPhotos.setPhotos}
         onPendingChange={fields.visitPhotos.setPendingUploads}
@@ -402,23 +341,47 @@ function GateInFields(
   );
 }
 
+/** Why the last gate-in was refused, naming the receipt on a held vehicle or the door that was taken. */
+function useRefusalText(
+  refusal: GateInRefusal | null,
+  props: Pick<GateInFormProps, 'heldStops' | 'letIn' | 'doors'> & {
+    allChoices: readonly ReceiptChoice[];
+  },
+): string | null {
+  const { heldStops = [], letIn, doors, allChoices } = props;
+  // The gate-in may name the receipts of the stop it lets in, so a refusal is about another stop.
+  const otherStops = heldStops.filter((stop) => stop.id !== letIn?.stop.id);
+  const receiptWords = useHeldReceiptWords(allChoices, otherStops);
+  const doorWords = useDoorRefusalWords(doors?.all ?? []);
+  if (!refusal) return null;
+  const message = receiptWords(refusal, refusal.sentReceiptIds);
+  return doorWords({ ...refusal, message }, refusal.sentDockDoorId);
+}
+
 /** The New gate-in card: scan or pick receipts, type vehicle, driver and details, press Gate in. */
-export function GateInForm({ api, choices, onRecorded, ...ports }: GateInFormProps) {
+export function GateInForm(props: GateInFormProps) {
+  const { api, choices, heldStops, doors, onRecorded, onRefused, onLockedChange, ...ports } = props;
   const t = useMessages();
-  const fields = useGateInFields(choices);
+  const fields = useGateInFields(choices, ports.letIn?.stop);
+  const doorChoice = useDoorChoice(doors);
   const defaultWeightUnit = ports.weightUnits?.[0]?.value ?? '';
   const submitState = useGateInSubmit({
     api,
-    selected: fields.selected,
-    vehicleRef: fields.vehicleRef,
-    driverName: fields.driverName,
-    details: fields.details,
-    checks: fields.checks,
-    photos: fields.photos,
+    ...fields,
+    dockDoorId: doorChoice.dockDoorId,
     defaultWeightUnit,
+    letInStopId: ports.letIn?.stop.id,
     onRecorded,
-    clearForm: fields.clear,
+    onRefused,
+    clearForm: () => {
+      fields.clear();
+      doorChoice.choose(null);
+    },
   });
+  const { isLocked, refusal } = submitState;
+  const { allChoices } = fields;
+  const refusalText = useRefusalText(refusal, { ...ports, heldStops, doors, allChoices });
+  useEffect(() => onLockedChange?.(isLocked), [isLocked, onLockedChange]);
 
   return (
     <SectionCard title={t('gate.in.title')}>
@@ -430,7 +393,7 @@ export function GateInForm({ api, choices, onRecorded, ...ports }: GateInFormPro
         onSendAgain={() => void submitState.submit()}
         onDrop={submitState.drop}
       />
-      <LockedFields isLocked={submitState.isLocked}>
+      <LockedFields isLocked={isLocked}>
         <GateInFields
           {...ports}
           fields={fields}
@@ -438,7 +401,17 @@ export function GateInForm({ api, choices, onRecorded, ...ports }: GateInFormPro
           errors={submitState.fieldErrors}
         />
       </LockedFields>
-      <SubmitSection pendingUploads={fields.visitPhotos.pendingUploads} submitState={submitState} />
+      <SubmitSection
+        pendingUploads={fields.visitPhotos.pendingUploads}
+        submitState={submitState}
+        refusalText={refusalText}
+        takenDoorCode={isLocked ? undefined : doorChoice.takenDoor?.code}
+        dockSelect={
+          doors ? (
+            <GateInDoor doors={doors} choice={doorChoice} submitState={submitState} />
+          ) : undefined
+        }
+      />
     </SectionCard>
   );
 }
