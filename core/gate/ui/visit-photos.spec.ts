@@ -27,6 +27,7 @@ function Harness(props: {
     colorScheme: props.scheme ?? 'light',
     children: createElement(VisitPhotos, {
       photos,
+      maxCount: gateLimits.photosPerVisitMax,
       uploadPhoto: props.uploadPhoto,
       onChange: (next: readonly VisitPhoto[]) => {
         setPhotos(next);

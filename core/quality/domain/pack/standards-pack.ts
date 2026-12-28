@@ -1,4 +1,4 @@
-import { quantitySchema } from '@loomtiq/contracts';
+import { quantitySchema, samplingPlanSchema } from '@loomtiq/contracts';
 import { z } from 'zod';
 import { canonicalParams } from '../scoring/canonical-params';
 import { convertsTo } from '../scoring/characteristic-figure';
@@ -12,6 +12,7 @@ import {
 } from '../scoring/characteristic-limits-params';
 import type { JsonValue } from '../scoring/method';
 import { packCodeSchema, packMessageKeySchema } from './defects-pack';
+import { addRepeatedCodeIssues } from './repeated-codes';
 
 const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
   z.union([
@@ -51,27 +52,11 @@ const standardSchema = z.object({
   measures: z.array(measureSchema),
   scoringMethodKey: packCodeSchema,
   parameters: z.record(z.string(), jsonValueSchema),
+  /** How many units of a lot are inspected, and which. Without it an inspector may inspect all. */
+  sampling: samplingPlanSchema.optional(),
 });
 
 type PackStandard = z.infer<typeof standardSchema>;
-
-function addRepeatedCodeIssues(
-  codes: readonly string[],
-  path: (string | number)[],
-  ctx: z.RefinementCtx,
-): void {
-  const seenCodes = new Set<string>();
-  codes.forEach((repeatCode, index) => {
-    if (seenCodes.has(repeatCode)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: [...path, index, 'code'],
-        message: `Code "${repeatCode}" is listed more than once.`,
-      });
-    }
-    seenCodes.add(repeatCode);
-  });
-}
 
 /** Inventory refuses a command that names an attribute twice, so two links to one would stop every decision. */
 function addRepeatedAttributeIssues(
