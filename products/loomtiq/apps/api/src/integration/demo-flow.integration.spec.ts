@@ -247,8 +247,13 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select status from purchasing.expected_receipt where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(receipts).toHaveLength(5);
-    expect(receipts.every((row) => row.status === 'submitted')).toBe(true);
+    expect(receipts.map((row) => row.status).sort()).toEqual([
+      'received', // the delivery of the received rolls came complete
+      'submitted',
+      'submitted',
+      'submitted',
+      'submitted',
+    ]);
 
     const orderLinesWithoutReceipt = await adminRows<{ lines: string }>(
       `select count(*)::text as lines

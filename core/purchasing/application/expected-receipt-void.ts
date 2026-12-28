@@ -40,6 +40,7 @@ export function voidExpectedReceiptCommand(
       if (receipt.status === VOIDED) {
         refuseWith(purchasingCommandErrors.expectedReceiptVoided, 'expectedReceiptId');
       }
+      // Before the status check, so that a received delivery is refused by naming its goods receipt.
       const [receiving] = await findLiveReceiptsOf(tx, [receipt.id]);
       if (receiving) {
         refuseWith(
