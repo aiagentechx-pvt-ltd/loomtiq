@@ -1,4 +1,6 @@
 export type {
+  AssignDoorWriteResult,
+  DockDoorWriteResult,
   ExpectedReceiptChoice,
   GateApi,
   GateStopWriteResult,
@@ -10,13 +12,15 @@ export {
   createGatePassSheet,
   createGateSample,
   createHeldStopSample,
+  gateSampleDoors,
   gateSampleIds,
   gateSamplePassCode,
   gateSamplePeople,
   gateSampleStopReasons,
   heldReceiptChoice,
 } from './gate-sample';
-export { GateScreen, type GateScreenProps, type LoadWaiting } from './gate-screen';
+export { GateScreen, type GateScreenProps } from './gate-screen';
+export { type LoadWaiting } from './use-on-site-load';
 export { WAITING_REFRESH_MS } from './use-refresh-while-visible';
 export { GateInForm, type GateInFormProps } from './gate-in-form';
 export { type FindGatePass, type GateInPreset } from './arrival-scan';
