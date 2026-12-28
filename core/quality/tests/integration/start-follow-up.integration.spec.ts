@@ -5,6 +5,7 @@ import { decideWith, decisionBodyAt } from './decide-fixtures';
 import { followUp, followUpBody, judgeAndAskForMore } from './follow-up-fixtures';
 import { captureUnit } from './finish-fixtures';
 import { create, fakeStatusPort, requestBody } from './request-fixtures';
+import { fourPass, startAndJudge } from './round-fixtures';
 import {
   createLotsRequest,
   clerk,
@@ -209,12 +210,36 @@ describe('starting a further inspection of a lot', () => {
     expect(judged).not.toContain(replacement?.label);
   });
 
+  /** What a created request says when it names the one it follows; it states no document. */
+  const following = (previousRequestId: string) =>
+    ({ source: 'manual', sourceDocument: null, previousRequestId }) as const;
+
+  const refusedBecause = (message: string) => ({
+    code: 'WRITE-001',
+    fields: [{ field: 'previousRequestId', message }],
+  });
+
   it('#2059 TC1 cannot be asked for by a created request, which may be for another lot', async () => {
     const requestId = await firstRound(eightUnits);
-    const otherLot = requestBody({ stockKeyId: uuidv7(), previousRequestId: requestId });
-    await expect(create(clerk(), otherLot)).rejects.toMatchObject({
-      code: 'WRITE-001',
-      fields: [{ field: 'previousRequestId' }],
-    });
+    const otherLot = requestBody({ stockKeyId: uuidv7(), ...following(requestId) });
+    await expect(create(clerk(), otherLot)).rejects.toMatchObject(
+      refusedBecause('Only the decision to inspect more units makes the request that follows it.'),
+    );
+  });
+
+  it('#2059 TC1 cannot be made before the decision that asks for more units', async () => {
+    const requestId = await createLotsRequest(oneLot);
+    await startAndJudge(requestId, fourPass);
+    const otherUnits = [{ lotCode: 'LOT-B', unitCount: 40 }];
+    await expect(createLotsRequest(otherUnits, following(requestId))).rejects.toMatchObject(
+      refusedBecause('Only a decided request can be followed.'),
+    );
+  });
+
+  it('#2059 TC1 cannot follow a request the branch does not have', async () => {
+    const unknown = requestBody({ stockKeyId: uuidv7(), ...following(uuidv7()) });
+    await expect(create(clerk(), unknown)).rejects.toMatchObject(
+      refusedBecause('The branch has no such request to follow.'),
+    );
   });
 });
