@@ -14,6 +14,10 @@ const samplingSnapshotSchema = z.object({
   furtherUnits: z.number().int().min(1).nullable(),
   /** The plan was not used, because the request has no handling units. */
   skipped: z.boolean(),
+  /**
+   * What is asked of each lot. A further round has one entry for the whole request, with no lot code,
+   * although its units keep the codes of their lots.
+   */
   lots: z.array(z.object({ lotCode: z.string().nullable(), lotSize: count, targetSize: count })),
   /** The row the table gave for the lot size; null for any other method. */
   tableRow: samplingTableSchema.shape.bands.element.nullable(),

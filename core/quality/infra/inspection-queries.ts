@@ -58,6 +58,18 @@ export function findUnitsOfInspection(tx: AppDatabase, inspectionId: string) {
     .orderBy(asc(inspectionUnit.position));
 }
 
+/** The units of several inspections, in no order. */
+export function findUnitsOfInspections(tx: AppDatabase, inspectionIds: readonly string[]) {
+  return tx
+    .select({
+      id: inspectionUnit.id,
+      stockKeyId: inspectionUnit.stockKeyId,
+      state: inspectionUnit.state,
+    })
+    .from(inspectionUnit)
+    .where(inArray(inspectionUnit.inspectionId, [...inspectionIds]));
+}
+
 /** The measurements and defects of the units that no void row names: two statements however many units. */
 export async function findCurrentLinesOfUnits(tx: AppDatabase, unitIds: readonly string[]) {
   const measurements = await tx
@@ -227,8 +239,8 @@ export const FAIL_VERDICT = 'fail';
 export interface RequestVerdicts {
   /** True when the request's lot result has the verdict `fail`. False with no inspection or no lot result. */
   readonly lotFailed: boolean;
-  /** The request's own lot result, whatever its verdict. */
-  readonly lotResultId: string | null;
+  /** The first lot result of the lot's rounds, whatever its verdict; null when the request has none of its own. */
+  readonly firstLotResultId: string | null;
   /** The stock keys of the units that failed in any round. Empty with no inspection. */
   readonly failedStockKeyIds: readonly string[];
 }
@@ -242,32 +254,34 @@ export async function findRequestVerdicts(
   requestId: string,
   earlierRounds: readonly EarlierRound[],
 ): Promise<RequestVerdicts> {
+  const isOfAnyRound = or(
+    eq(inspection.requestId, requestId),
+    inArray(
+      inspection.id,
+      earlierRounds.map((round) => round.inspectionId),
+    ),
+  );
   const lotRows = await tx
-    .select({ id: lotResult.id, verdict: lotResult.verdict })
+    .select({
+      id: lotResult.id,
+      requestId: inspection.requestId,
+      verdict: lotResult.verdict,
+    })
     .from(lotResult)
     .innerJoin(inspection, eq(inspection.id, lotResult.inspectionId))
-    .where(eq(inspection.requestId, requestId));
+    .where(isOfAnyRound)
+    .orderBy(asc(lotResult.id));
+  const ownResult = lotRows.find((row) => row.requestId === requestId);
   // Through the inspection, so both joins use an index: inspection_unit has none on request_id.
   const failedUnitRows = await tx
     .selectDistinct({ stockKeyId: inspectionUnit.stockKeyId })
     .from(inspection)
     .innerJoin(inspectionUnit, eq(inspectionUnit.inspectionId, inspection.id))
     .innerJoin(unitResult, eq(unitResult.unitId, inspectionUnit.id))
-    .where(
-      and(
-        or(
-          eq(inspection.requestId, requestId),
-          inArray(
-            inspection.id,
-            earlierRounds.map((round) => round.inspectionId),
-          ),
-        ),
-        eq(unitResult.verdict, FAIL_VERDICT),
-      ),
-    );
+    .where(and(isOfAnyRound, eq(unitResult.verdict, FAIL_VERDICT)));
   return {
-    lotFailed: lotRows.some((row) => row.verdict === FAIL_VERDICT),
-    lotResultId: lotRows[0]?.id ?? null,
+    lotFailed: ownResult?.verdict === FAIL_VERDICT,
+    firstLotResultId: ownResult ? (lotRows[0]?.id ?? null) : null,
     failedStockKeyIds: failedUnitRows.map((row) => row.stockKeyId),
   };
 }

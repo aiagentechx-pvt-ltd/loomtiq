@@ -208,4 +208,13 @@ describe('starting a further inspection of a lot', () => {
     expect(everyLabel).toContain(replacement?.label);
     expect(judged).not.toContain(replacement?.label);
   });
+
+  it('#2059 TC1 cannot be asked for by a created request, which may be for another lot', async () => {
+    const requestId = await firstRound(eightUnits);
+    const otherLot = requestBody({ stockKeyId: uuidv7(), previousRequestId: requestId });
+    await expect(create(clerk(), otherLot)).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'previousRequestId' }],
+    });
+  });
 });

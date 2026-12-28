@@ -20,7 +20,7 @@ import type { NewRequestFactoryInput } from './create-request';
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock } from './disposition-support';
 import { createFollowUpRequest } from './follow-up-request';
-import { conflict, INSPECTED_STATE, loadEarlierRounds, loadRequest } from './request-to-decide';
+import { conflict, INSPECTED_STATE, earlierRoundsToDecide, loadRequest } from './request-to-decide';
 
 const RECORDED_STATE = 'recorded';
 
@@ -74,7 +74,7 @@ async function loadToInspectMore(
   if (request.state !== INSPECTED_STATE) {
     throw new DecisionRefusal(qualityDecisionErrors.inspectMoreNeedsFinishedInspection, 'action');
   }
-  const rounds = await loadEarlierRounds(tx, request);
+  const rounds = await earlierRoundsToDecide(tx, request);
   await refuseTooManyUnits(tx, { request, rounds }, input.furtherUnits);
   const { lotFailed } = await findRequestVerdicts(tx, request.id, rounds);
   if (lotFailed) {
