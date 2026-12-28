@@ -194,7 +194,7 @@ export function loadPlaceZones(
   return readPackTopic(packRoot, inventoryFile(PLACE_ZONES_FILE), placeZonesPackSchema);
 }
 
-function wordedReasons(
+export function wordedReasons(
   packRoot: string,
   reasons: readonly { readonly code: string; readonly messageKey: string }[],
   subject: string,

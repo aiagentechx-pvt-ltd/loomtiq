@@ -12,10 +12,19 @@ const MILLISECONDS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 
+/** Whole seconds between two instants; an end before the beginning (clock mismatch) gives 0. */
+function secondsBetween(from: Date, to: Date): number {
+  return Math.max(0, Math.floor((to.getTime() - from.getTime()) / MILLISECONDS_PER_SECOND));
+}
+
 /** Seconds from gate-in to the first unloading start; a start before gate-in (clock mismatch) gives 0. */
 export function waitingSeconds(gateInAt: Date, firstStartAt: Date): number {
-  const milliseconds = firstStartAt.getTime() - gateInAt.getTime();
-  return Math.max(0, Math.floor(milliseconds / MILLISECONDS_PER_SECOND));
+  return secondsBetween(gateInAt, firstStartAt);
+}
+
+/** Seconds a vehicle was held at the gate before it was let in. They are never charged. */
+export function heldSeconds(stoppedAt: Date, gateInAt: Date): number {
+  return secondsBetween(stoppedAt, gateInAt);
 }
 
 /**
