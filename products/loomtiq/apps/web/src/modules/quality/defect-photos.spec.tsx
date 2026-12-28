@@ -24,7 +24,7 @@ const photoNamed = (name: string) => new File([name], name, { type: 'image/jpeg'
 
 function showControl(props: Pick<DefectPhotosProps, 'uploadPhoto' | 'disabled'>) {
   const onPhotos = vi.fn<(photos: readonly DefectPhoto[]) => void>();
-  const onPendingChange = vi.fn<(isPending: boolean) => void>();
+  const onPendingChange = vi.fn<NonNullable<DefectPhotosProps['onPendingChange']>>();
   function Control() {
     const [photos, setPhotos] = useState<readonly DefectPhoto[]>([]);
     return (
@@ -80,10 +80,11 @@ describe('photos of a defect', () => {
     pick('hole.jpg');
     expect(await screen.findByText(TOO_LARGE.message)).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Photos not uploaded: 1.');
-    expect(onPendingChange).toHaveBeenLastCalledWith(true);
+    expect(onPendingChange).toHaveBeenLastCalledWith('failed');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(screen.getByRole('status')).toHaveTextContent('Photos uploading: 1');
-    await waitFor(() => expect(onPendingChange).toHaveBeenLastCalledWith(false));
+    expect(onPendingChange).toHaveBeenLastCalledWith('uploading');
+    await waitFor(() => expect(onPendingChange).toHaveBeenLastCalledWith(null));
     expect(screen.queryByText(TOO_LARGE.message)).toBeNull();
   });
 
@@ -93,7 +94,7 @@ describe('photos of a defect', () => {
     });
     pick('hole.jpg');
     fireEvent.click(await screen.findByRole('button', { name: 'Remove hole.jpg' }));
-    expect(onPendingChange).toHaveBeenLastCalledWith(false);
+    expect(onPendingChange).toHaveBeenLastCalledWith(null);
   });
 
   it('#2077 TC4 links each saved photo of a defect', () => {

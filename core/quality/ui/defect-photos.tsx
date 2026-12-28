@@ -11,18 +11,26 @@ export interface DefectPhoto extends StoredPhoto {
   sizeBytes: number;
 }
 
+/** A picked photo that is not stored: on its way, or failed and waiting for Retry or Remove. */
+export type PendingPhoto = 'uploading' | 'failed';
+
 export interface DefectPhotosProps {
   photos: readonly DefectPhoto[];
   onChange: (photos: readonly DefectPhoto[]) => void;
   /** Without it the control is off and says why. */
   uploadPhoto?: QualityInspectionApi['uploadPhoto'];
   disabled?: boolean;
-  /** Whether a picked photo is not stored yet: it uploads, or it failed and waits for Retry or Remove. */
-  onPendingChange?: (isPending: boolean) => void;
+  /** Told why the form has to wait for a picked photo that is not stored, or null when it need not. */
+  onPendingChange?: (pending: PendingPhoto | null) => void;
 }
 
 const storedPhotoSchema = z.object({ id: z.uuid(), name: z.string() });
 const nothingUnstored: UnstoredPhotos = { uploading: 0, failed: 0 };
+
+function pendingPhoto({ uploading, failed }: UnstoredPhotos): PendingPhoto | null {
+  if (uploading > 0) return 'uploading';
+  return failed > 0 ? 'failed' : null;
+}
 
 interface PhotoStatusProps {
   storedCount: number;
@@ -96,7 +104,7 @@ export function DefectPhotos({
         storedMeta={({ name, sizeBytes }) => ({ name, sizeBytes })}
         onUnstoredChange={(next) => {
           setUnstored(next);
-          onPendingChange?.(next.uploading + next.failed > 0);
+          onPendingChange?.(pendingPhoto(next));
         }}
       />
       <PhotoStatus storedCount={photos.length} unstored={unstored} refusal={refusal} />

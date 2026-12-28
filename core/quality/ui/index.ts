@@ -22,7 +22,12 @@ export { UnitStateChip, type UnitStateChipProps } from './unit-state-chip';
 export { SampleChip, type SampleChipProps } from './sample-chip';
 export { sampleProgressLine, sampleSummaryLine } from './sample-summary';
 export { TakeOutUnitButton, type TakeOutUnitButtonProps } from './take-out-unit-dialog';
-export { DefectPhotos, type DefectPhoto, type DefectPhotosProps } from './defect-photos';
+export {
+  DefectPhotos,
+  type DefectPhoto,
+  type DefectPhotosProps,
+  type PendingPhoto,
+} from './defect-photos';
 export { DefectPhotoLinks } from './defect-photo-links';
 export { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 export type {
