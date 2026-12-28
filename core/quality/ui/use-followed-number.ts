@@ -6,7 +6,9 @@ import type { QualityReadApi } from './quality-read-api';
 
 /**
  * The number of the request a further round follows. The row only has its id, so the number is
- * read. Null for a first round, while it loads, and when it cannot be read.
+ * read: one read for each further round on the board, and few lots have one. Null for a first round,
+ * while it loads, and when it cannot be read: the card still names the round, and the inspector
+ * can work without the number.
  */
 export function useFollowedNumber(
   api: Pick<QualityReadApi, 'request'>,
