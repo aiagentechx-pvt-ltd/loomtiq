@@ -74,6 +74,7 @@ describe('route catalogue', () => {
       'inventory.material-request.view',
       'inventory.stock-count.view',
       'inventory.stock-count.view',
+      'inventory.stock.view',
       'inventory.ledger.view',
       'inventory.ledger.view',
       'inventory.place-rule.view',
@@ -126,6 +127,7 @@ describe('route catalogue', () => {
       [
         'overview/executive',
         'inventory/stock',
+        'inventory/stock-health',
         'inventory/home',
         'inventory/put-away',
         'inventory/allocation',
@@ -291,7 +293,7 @@ describe('route catalogue', () => {
       { group: 'Overview', links: ['Executive MIS'] },
       { group: 'Warehouse · GRN', links: ['Inbound control tower'] },
       { group: 'Inspection', links: ['Worklist'] },
-      { group: 'Inventory', links: ['Storekeeper home', 'Stock explorer'] },
+      { group: 'Inventory', links: ['Storekeeper home', 'Stock explorer', 'Stock health'] },
     ]);
     expect(groups.slice(4).map((item) => item.group)).toEqual([
       'Master data',
