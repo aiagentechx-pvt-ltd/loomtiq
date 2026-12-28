@@ -4,7 +4,7 @@ function source(path: string): string {
   return fileURLToPath(new URL(path, import.meta.url));
 }
 
-/** Vite does not read tsconfig paths. These match tsconfig.base.json. */
+/** Vite does not read tsconfig paths. These match tsconfig.base.json, except for the message catalogue. */
 export const webAliases = [
   {
     find: /^@loomtiq\/ui\/shell$/,
@@ -99,8 +99,9 @@ export const webAliases = [
     replacement: source('../../../../platform/quantity/src/index.ts'),
   },
   {
+    // The web app is in English. The full entry would load the field app's languages before sign-in.
     find: /^@loomtiq\/i18n$/,
-    replacement: source('../../../../platform/i18n/src/index.ts'),
+    replacement: source('../../../../platform/i18n/src/english.ts'),
   },
   {
     find: /^@loomtiq\/tokens$/,
