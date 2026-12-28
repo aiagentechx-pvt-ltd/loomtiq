@@ -8,6 +8,7 @@ import type { OrderLineRecord } from '../infra/purchase-order-repository';
 import type { AcceptedLine } from './accepted-lines';
 import { invalid } from './errors';
 import { assertKeptOpenFits } from './kept-open-check';
+import type { StillExpectedByOrderLine } from './still-expected';
 
 const APPROVE = permissionKey(goodsReceiptApprove);
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
@@ -20,13 +21,14 @@ interface Approval {
 
 /**
  * Everything that can stop a confirm, checked before a number is taken or stock is posted.
- * `declaredOrderLineIds` are the order lines that the expected receipt names.
+ * `stillExpected` holds the order lines that the expected receipt names.
  */
 export function assertConfirmable(
   lines: readonly AcceptedLine[],
-  basis: { orderLines: readonly OrderLineRecord[]; declaredOrderLineIds: ReadonlySet<string> },
+  basis: { orderLines: readonly OrderLineRecord[]; stillExpected: StillExpectedByOrderLine },
   approval: Approval,
 ): void {
+  assertKeptOpenFits(lines.map(({ line, discrepancies }) => ({ ...line, discrepancies })));
   lines.forEach(({ line, discrepancies }, index) => {
     const field = `lines.${index}`;
     const orderLine = basis.orderLines.find(
@@ -38,24 +40,19 @@ export function assertConfirmable(
     if (orderLine.status !== 'open') {
       throw invalid(field, purchasingCommandErrors.purchaseOrderLineClosed.message);
     }
-    const parts = discrepancies.map((entry) => ({
+    const discrepancyLines = discrepancies.map((entry) => ({
       kind: entry.kind,
       quantity: entry.quantityValue,
       disposition: entry.disposition,
     }));
-    if (differenceNeedsDiscrepancy(line.expectedValue, line.countedValue, parts)) {
+    if (differenceNeedsDiscrepancy(line.expectedValue, line.countedValue, discrepancyLines)) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
-    assertKeptOpenFits(field, {
-      expected: line.expectedValue,
-      counted: line.countedValue,
-      discrepancies: parts,
-    });
     const tolerance = checkReceiptTolerance({
       orderLineOpen: line.openValue,
-      stillExpected: basis.declaredOrderLineIds.has(orderLine.id) ? line.expectedValue : null,
+      stillExpected: basis.stillExpected.has(orderLine.id) ? line.expectedValue : null,
       counted: line.countedValue,
-      keptOpen: keptOpenQuantity(parts),
+      keptOpen: keptOpenQuantity(discrepancyLines),
     });
     if (tolerance.needsApproval) {
       assertApproved(field, approval);

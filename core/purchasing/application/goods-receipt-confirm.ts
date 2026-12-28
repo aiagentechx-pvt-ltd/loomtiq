@@ -34,7 +34,7 @@ import {
   findDeclaredPackageLabels,
   findDeclaredPackages,
 } from '../infra/declared-package-repository';
-import { findDeclaredLinesOf } from '../infra/line-progress-facts';
+import { findExpectedReceiptForUpdate } from '../infra/expected-receipt-repository';
 import { findPalletsOfReceipt, findReceivedUnitsOfReceipt } from '../infra/received-unit-queries';
 import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
@@ -54,6 +54,7 @@ import {
   type ReceivedUnitToPost,
 } from './received-unit-posting';
 import { recordPart } from './part-record';
+import { expectedByOrderLine, type StillExpectedByOrderLine } from './still-expected';
 import { recordWaitingCharge } from './waiting-charge-record';
 
 const GOODS_RECEIPT_NUMBER = 'goods_receipt';
@@ -149,15 +150,19 @@ async function assertWeightReasonsGiven(
   refuseWith(packageWeightErrors.reasonMissing, 'packages', labels.join(', '));
 }
 
-async function declaredOrderLineIdsOf(
+/**
+ * What is still expected of each order line, with the expected receipt held. Refuses a delivery that
+ * was received in the meantime, as an old second draft of it could still be confirmed.
+ */
+async function stillExpectedOf(
   tx: AppDatabase,
-  receipt: GoodsReceiptRecord,
-): Promise<ReadonlySet<string>> {
-  if (receipt.expectedReceiptId === null) {
-    return new Set();
+  { expectedReceiptId }: GoodsReceiptRecord,
+): Promise<StillExpectedByOrderLine> {
+  if (expectedReceiptId === null) {
+    return new Map();
   }
-  const declared = await findDeclaredLinesOf(tx, receipt.expectedReceiptId);
-  return new Set(declared.map((line) => line.purchaseOrderLineId));
+  await findExpectedReceiptForUpdate(tx, expectedReceiptId);
+  return expectedByOrderLine(tx, expectedReceiptId);
 }
 
 /** Loads the draft the client read, at the active branch, and refuses it unless every line may be confirmed. */
@@ -180,10 +185,10 @@ async function confirmableDraft(
     at.branchId,
     storedLines.map((line) => line.purchaseOrderLineId),
   );
-  const declaredOrderLineIds = await declaredOrderLineIdsOf(tx, receipt);
+  const stillExpected = await stillExpectedOf(tx, receipt);
   assertConfirmable(
     lines,
-    { orderLines, declaredOrderLineIds },
+    { orderLines, stillExpected },
     { ...at.confirmer, lastSavedBy: receipt.lastSavedBy },
   );
   const units = await receivedUnitsToPost(tx, receipt);
