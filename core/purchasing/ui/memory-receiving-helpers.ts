@@ -1,11 +1,14 @@
 import {
+  addDecimal,
   compareDecimal,
+  ExactDecimal,
   parseDecimal,
   plainString,
   subtractDecimal,
   toFixedString,
 } from '@loomtiq/decimal';
 import {
+  keepOpenDisposition,
   purchasingCommandErrors,
   unpostedDiscrepancyKinds,
   type ExpectedReceiptDetail,
@@ -23,6 +26,8 @@ import { SAMPLE_OVER_PERCENT, SAMPLE_UNDER_PERCENT, toleranceResult } from './re
 
 export type Person = { id: string; name: string };
 export type OpenLine = { order: PurchaseOrderDetail; line: PurchaseOrderDetail['lines'][number] };
+
+type ExpectedLine = ExpectedReceiptDetail['lines'][number];
 
 export function nextId(prefix: number, sequence: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(prefix).padStart(2, '0')}${String(sequence).padStart(10, '0')}`;
@@ -83,6 +88,39 @@ export function personFor(userId: string): Person {
   return { id: userId, name: 'Receiver' };
 }
 
+/**
+ * What a line has left after one more confirmed part, as domain/line-progress.ts folds it: the
+ * shortage that is not kept open will not come. A part that does not count the line leaves it as it was.
+ */
+export function progressAfterPart(
+  line: ExpectedLine,
+  part: Pick<GoodsReceiptDetail, 'lines'>,
+): NonNullable<ExpectedLine['progress']> {
+  const counts = part.lines.filter((row) => row.purchaseOrderLineId === line.purchaseOrderLineId);
+  const before = stillExpectedOf(line);
+  if (counts.length === 0) {
+    return { declared: line.quantity, stillExpected: before };
+  }
+  const missing = counts.reduce(
+    (left, { countedQuantity }) => subtractDecimal(left, countedQuantity.value),
+    before.value,
+  );
+  const keptOpen = counts
+    .flatMap(({ discrepancies }) => discrepancies)
+    .filter(({ disposition }) => disposition === keepOpenDisposition)
+    .reduce((total, { quantity }) => addDecimal(total, quantity.value), '0');
+  const left = ExactDecimal.max(0, ExactDecimal.min(parseDecimal(missing), parseDecimal(keptOpen)));
+  return {
+    declared: line.quantity,
+    stillExpected: { value: plainString(left), unit: line.quantity.unit },
+  };
+}
+
+/** What the next part of a line is compared with: the declared quantity until a part arrived. */
+function stillExpectedOf(line: ExpectedLine): Quantity {
+  return line.progress?.stillExpected ?? line.quantity;
+}
+
 function locationCode(locationId: string): string {
   return receivingSampleLocations.find((row) => row.id === locationId)?.code ?? 'DOCK';
 }
@@ -102,9 +140,10 @@ export function draftLineFromInput(args: {
     discrepancyId: nextId(40, args.nextDiscrepancy()),
     ...discrepancy,
   }));
-  const expectedQuantity =
-    expected?.lines.find((row) => row.purchaseOrderLineId === lineInput.purchaseOrderLineId)
-      ?.quantity ?? openQuantity;
+  const expectedLine = expected?.lines.find(
+    (row) => row.purchaseOrderLineId === lineInput.purchaseOrderLineId,
+  );
+  const expectedQuantity = expectedLine ? stillExpectedOf(expectedLine) : openQuantity;
   return {
     lineId: lineInput.lineId ?? nextId(30, args.nextLine()),
     lineNumber: index + 1,

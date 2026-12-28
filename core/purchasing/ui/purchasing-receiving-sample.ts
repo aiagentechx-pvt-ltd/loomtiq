@@ -4,6 +4,7 @@ import type {
   PackageWeightReasons,
   PurchaseOrderDetail,
   ReceivedPackages,
+  RestClosureReasons,
   WaitingCharge,
   WaitingStatus,
 } from '@loomtiq/contracts';
@@ -64,6 +65,8 @@ export interface PurchasingReceivingSample {
   packageWeightReasons: PackageWeightReasons['rows'];
   /** Empty is an edition that flags no packages. */
   packageIssueReasons: PackageIssueReasons['rows'];
+  /** Empty is an edition that closes no rests. */
+  restClosureReasons: RestClosureReasons['rows'];
 }
 
 const bdt = (amount: string) => ({ amount, currency: 'BDT' });
@@ -108,6 +111,11 @@ const sampleWeightReasons = [
 const sampleIssueReasons = [
   { code: 'torn', label: 'Torn' },
   { code: 'wet', label: 'Wet' },
+] as const;
+
+const sampleRestClosureReasons = [
+  { code: 'supplier_will_not_deliver', label: 'The supplier will not deliver the rest' },
+  { code: 'no_longer_needed', label: 'No longer needed' },
 ] as const;
 
 type SampleWeighing = NonNullable<ReceivedPackages['rows'][number]['weighing']>;
@@ -266,6 +274,7 @@ export function createPurchasingReceivingSample(): PurchasingReceivingSample {
     receivedPackages: sampleReceivedPackages(),
     packageWeightReasons: [...sampleWeightReasons],
     packageIssueReasons: [...sampleIssueReasons],
+    restClosureReasons: [...sampleRestClosureReasons],
   };
 }
 

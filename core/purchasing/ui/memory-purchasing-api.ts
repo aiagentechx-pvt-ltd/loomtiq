@@ -28,7 +28,8 @@ import {
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 // prettier-ignore
 import { emptyOrderImportListRows, type MemoryImportCommitState } from './memory-purchasing-imports';
-import { MemoryExpectedReceipts, type ExpectedReceiptState } from './memory-expected-receipts';
+import { MemoryDeliveryRests } from './memory-delivery-rests';
+import type { ExpectedReceiptState } from './memory-expected-receipts';
 import { readApiForBoard } from './memory-purchasing-read-api';
 import { recordUnloadingOn } from './memory-unloading';
 import {
@@ -90,7 +91,7 @@ export interface MemoryPurchasingApiOptions {
  * In-memory purchasing API for receiving: tolerance, progress, D31 approval,
  * idempotent confirm, and the Q7 save and discrepancy rules.
  */
-export class MemoryPurchasingApi extends MemoryExpectedReceipts implements PurchasingApi {
+export class MemoryPurchasingApi extends MemoryDeliveryRests implements PurchasingApi {
   private readonly boardRows: InboundBoardRow[];
   private readonly board: ReturnType<typeof readApiForBoard>;
   private readonly state: ReceivingState;
@@ -126,6 +127,12 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
     this.bindPackageWeights(sample, (id) => this.state.goodsReceipts.has(id));
     this.bindPackingListBoard(this.boardRows, (supplierId) => this.supplierOf(supplierId));
     this.canApprove = options.canApprove ?? false;
+    this.bindRests({
+      boardRows: this.boardRows,
+      reasons: sample.restClosureReasons,
+      canApprove: this.canApprove,
+      businessDate: SAMPLE_BUSINESS_DATE,
+    });
     this.actor = personFor(options.currentUserId);
     const { goodsReceipts } = this.state;
     this.bindPackageIssues({ sample, goodsReceipts, by: this.actor });
@@ -356,20 +363,15 @@ export class MemoryPurchasingApi extends MemoryExpectedReceipts implements Purch
       waitingCharge: structuredClone(this.state.waitingCharge),
     };
     this.state.goodsReceipts.set(confirmed.id, confirmed);
+    this.receivePart(confirmed);
     const result = resultOf(commandId, confirmed);
     this.state.confirms.set(commandId, { payloadKey: key, result });
     return { ok: true, receipt: result };
   }
 
   private saveGuard(input: SaveGoodsReceiptDraftInput): PurchasingWriteResult | null {
-    const expected =
-      input.expectedReceiptId === null
-        ? undefined
-        : this.state.expectedReceipts.get(input.expectedReceiptId);
-    if (input.expectedReceiptId !== null && !expected) {
-      return fail({ code: 'WRITE-002', message: 'The record was not found.' });
-    }
-    if (expected?.status === 'voided') return fail(purchasingCommandErrors.expectedReceiptVoided);
+    const refusal = this.draftRefusal(input.expectedReceiptId);
+    if (refusal) return refusal;
     const existing = input.goodsReceiptId
       ? this.state.goodsReceipts.get(input.goodsReceiptId)
       : undefined;
