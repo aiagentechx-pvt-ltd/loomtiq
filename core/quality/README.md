@@ -140,7 +140,7 @@ Card actions come from `worklistCardActions` (state, `canInspect`, `canMove`, `c
 
 ## Standards, defects and scoring
 
-The host reads the pack topics `standards` and `defects` (`qualityPackTopics`), checks them with `checkQualityPack(standards, defects)` (a problem names the file and the path inside it) and gives quality the resolved lists through the optional ports `standards`, `defectCatalogue` and `scoringMethods`. A repeated method key is refused naming the key; an unknown key is an `unknown_scoring_method` error naming it. `canonicalParams` writes parameters as text with keys sorted and refuses a JavaScript number that is not a whole number, naming its path.
+The host reads the pack topics `standards`, `defects` and, when the pack has one, `sampling-tables` (`qualityPackTopics`), checks them with `checkQualityPack(standards, defects, tables)` (a problem names the file and the path inside it) and gives quality the resolved lists through the optional ports `standards`, `defectCatalogue` and `scoringMethods`. A repeated method key is refused naming the key; an unknown key is an `unknown_scoring_method` error naming it. `canonicalParams` writes parameters as text with keys sorted and refuses a JavaScript number that is not a whole number, naming its path.
 
 A standard that names `characteristic_limits` gives it parameters such as:
 
@@ -204,7 +204,7 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 | A release or move fails with `held_stock_short`                      | The key holds less than its open requests ask for; [put the missing stock back](#stock-on-hold-that-another-request-still-waits-for)                                                |
 | A decision fails with `insufficient_stock` after a plain transfer    | Someone moved the lot with a transfer, or a unit with a put-away, not through the request, so the request still names the old key. Move the lot back to the place the request names |
 | A second request for one goods receipt line is refused               | One line makes one request, unless the request follows another (unique index on the source line); read the first one                                                                |
-| A pack check names `standards.json` or `defects.json` and a path     | The pack file breaks the topic schema at that path: fix the file, not the code                                                                                                      |
+| A pack check names a quality pack file and a path                    | The pack file breaks the topic schema at that path: fix the file, not the code                                                                                                      |
 | A column's count is higher than its cards                            | The count covers every page and follows search, kind and standard. Choose Load more for the rest                                                                                    |
 | A standard chip shows fewer requests than the column                 | Only a started request has a standard; requests still requested or ready have no inspection and never match a standard filter                                                       |
 | A create fails with `stock_key_under_inspection`                     | The request has no source document or comes from production output, and another open request, named in the refusal, holds the stock; decide that request first                      |
