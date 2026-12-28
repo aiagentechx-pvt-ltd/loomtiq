@@ -106,7 +106,7 @@ export type NewPart = Partial<typeof goodsReceipt.$inferInsert> & {
 };
 
 /** A goods receipt of the expected receipt, confirmed unless the overrides say otherwise, written straight to its tables. */
-async function insertPart(tx: AppDatabase, writer: Writer, part: NewPart): Promise<string> {
+export async function insertPart(tx: AppDatabase, writer: Writer, part: NewPart): Promise<string> {
   const { expected, lines, ...overrides } = part;
   const goodsReceiptId = await insertGoodsReceipt(tx, writer, {
     supplierId: expected.supplierId,
