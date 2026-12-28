@@ -1,5 +1,6 @@
 import { dockSlotErrors, dockSlotSchema, type DockSlot } from '@loomtiq/contracts';
 import { withScopedTransaction } from '@loomtiq/tenancy';
+import { z } from 'zod';
 import { findDockDoors } from '../infra/dock-door-repository';
 import { findDockSlot, findReceiptsOfSlots, type SlotRow } from '../infra/dock-slot-repository';
 import type { GateReadCaller } from './read-gate-visit';
@@ -23,11 +24,14 @@ function dockSlotOf(
 }
 
 /** One slot of the active branch, whether it is booked, arrived or cancelled. */
-export function readDockSlot(
+export async function readDockSlot(
   caller: GateReadCaller,
   branchId: string,
   dockSlotId: string,
 ): Promise<DockSlot> {
+  if (!z.uuid().safeParse(dockSlotId).success) {
+    throw new GateRefusal(dockSlotErrors.dockSlotNotFound, DOCK_SLOT_FIELD, dockSlotId);
+  }
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
     const slot = await findDockSlot(tx, { branchId, dockSlotId });
     if (!slot) {

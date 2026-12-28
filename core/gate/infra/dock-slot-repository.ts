@@ -57,7 +57,10 @@ interface SlotReceipts {
   stamp: WriteStamp;
 }
 
-/** Books the slot for more expected receipts. One it named before gets its old row back. */
+/**
+ * Books the slot for more expected receipts. One it named before gets its old row back. The rows are
+ * written in receipt order, so two bookings of the same receipts never wait for each other.
+ */
 export async function openSlotReceipts(
   tx: AppDatabase,
   slot: SlotReceipts & { branchId: string },
@@ -66,13 +69,15 @@ export async function openSlotReceipts(
   await tx
     .insert(link)
     .values(
-      slot.expectedReceiptIds.map((expectedReceiptId) => ({
-        ...stampInsert({ ...slot.stamp, version: 1 }),
-        id: uuidv7(),
-        branchId: slot.branchId,
-        gateDockSlotId: slot.dockSlotId,
-        expectedReceiptId,
-      })),
+      slot.expectedReceiptIds
+        .map((expectedReceiptId) => ({
+          ...stampInsert({ ...slot.stamp, version: 1 }),
+          id: uuidv7(),
+          branchId: slot.branchId,
+          gateDockSlotId: slot.dockSlotId,
+          expectedReceiptId,
+        }))
+        .sort((one, other) => one.expectedReceiptId.localeCompare(other.expectedReceiptId)),
     )
     .onConflictDoUpdate({
       target: [link.tenantId, link.gateDockSlotId, link.expectedReceiptId],
