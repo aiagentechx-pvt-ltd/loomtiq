@@ -32,7 +32,7 @@ export async function readUnitPage(
 }
 
 /** Every active unit of the catalogue, of all its pages, by name. */
-async function readAllUnits() {
+export async function readAllUnits() {
   const rows: UnitOption[] = [];
   let page = 1;
   let hasMore = true;

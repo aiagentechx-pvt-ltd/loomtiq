@@ -138,4 +138,23 @@ describe('waiting contract', () => {
     const { waitingCharge: _missing, ...withoutCharge } = detail;
     expect(goodsReceiptDetailSchema.safeParse(withoutCharge).success).toBe(false);
   });
+
+  it('#1993 TC9 reads a status without a held stop as null, and a held stop with its time', () => {
+    const heldStop = {
+      gateStopId: id,
+      reasonCode: 'papers_missing',
+      reasonLabel: null,
+      stoppedAt: '2026-12-07T07:18:00.000Z',
+      heldSeconds: 2520,
+    };
+    expect(waitingStatusSchema.parse(status).heldStop).toBeNull();
+    expect(waitingStatusSchema.parse({ ...status, heldStop }).heldStop).toEqual(heldStop);
+    for (const field of ['reasonCode', 'stoppedAt', 'heldSeconds']) {
+      const incomplete = { ...heldStop, [field]: undefined };
+      expect(
+        waitingStatusSchema.safeParse({ ...status, heldStop: incomplete }).success,
+        field,
+      ).toBe(false);
+    }
+  });
 });
