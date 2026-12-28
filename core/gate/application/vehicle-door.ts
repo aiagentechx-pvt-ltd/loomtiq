@@ -15,9 +15,13 @@ export async function lockActiveDoor(
   tx: AppDatabase,
   target: { branchId: string; dockDoorId: string },
 ): Promise<DockDoorRow> {
-  const door = await lockDockDoor(tx, target);
+  return requireActiveDoor(await lockDockDoor(tx, target), target.dockDoorId);
+}
+
+/** The door that was locked under this id, unless the branch has none or it is switched off. */
+export function requireActiveDoor(door: DockDoorRow | undefined, dockDoorId: string): DockDoorRow {
   if (!door) {
-    throw new GateRefusal(dockDoorErrors.dockDoorNotFound, DOCK_DOOR_FIELD, target.dockDoorId);
+    throw new GateRefusal(dockDoorErrors.dockDoorNotFound, DOCK_DOOR_FIELD, dockDoorId);
   }
   if (door.status !== 'active') {
     throw new GateRefusal(dockDoorErrors.dockDoorInactive, DOCK_DOOR_FIELD, door.code);

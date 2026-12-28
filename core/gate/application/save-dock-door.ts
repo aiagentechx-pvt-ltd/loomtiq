@@ -8,9 +8,6 @@ import {
 } from '@loomtiq/contracts';
 import {
   isUniqueViolationOn,
-  WriteError,
-  WriteErrorCode,
-  writeErrorMessage,
   type AuditedRow,
   type CommandDefinition,
   type CommandSession,
@@ -20,13 +17,12 @@ import {
   insertDockDoor,
   lockDockDoor,
   updateDockDoor,
-  type DockDoorRow,
   type DockDoorValues,
 } from '../infra/dock-door-repository';
 import { DOCK_DOOR_CODE_INDEX } from '../infra/schema';
 import { assertDoorNotInUse } from './dock-door-in-use';
 import { assertBranchInScope, type GateCommandOptions } from './gate-in';
-import { DOCK_DOOR_FIELD, GateRefusal } from './refusal';
+import { changedByAnother, DOCK_DOOR_FIELD, GateRefusal } from './refusal';
 
 interface SavedDoor {
   dockDoorId: string;
@@ -45,18 +41,6 @@ async function refuseTakenCode<T>(code: string, save: () => Promise<T>): Promise
     }
     throw error;
   }
-}
-
-function changedByAnother(door: DockDoorRow): WriteError {
-  const { id, code, name, status, version } = door;
-  return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict), {
-    conflict: {
-      version,
-      changedBy: { type: 'user', displayName: door.updatedBy },
-      changedAt: door.updatedAt.toISOString(),
-      server: { id, code, name, status, version },
-    },
-  });
 }
 
 async function addDoor(
@@ -80,7 +64,8 @@ async function changeDoor(
     throw new GateRefusal(dockDoorErrors.dockDoorNotFound, DOCK_DOOR_FIELD, dockDoorId);
   }
   if (door.version !== input.expectedVersion) {
-    throw changedByAnother(door);
+    const { id, code, name, status, version } = door;
+    throw changedByAnother(door, { id, code, name, status, version });
   }
   if (values.status === 'inactive') {
     await assertDoorNotInUse(tx, dockDoorId);

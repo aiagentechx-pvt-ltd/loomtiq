@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { DockDoorStatus } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
@@ -61,6 +61,24 @@ export async function lockDockDoor(
   return door;
 }
 
+/** These doors of the branch, each held as `lockDockDoor` holds one. Always in id order, so two commands never wait for each other. */
+export function lockDockDoors(
+  tx: AppDatabase,
+  target: { branchId: string; dockDoorIds: readonly string[] },
+): Promise<DockDoorRow[]> {
+  return tx
+    .select(doorColumns)
+    .from(gateDockDoor)
+    .where(
+      and(
+        eq(gateDockDoor.branchId, target.branchId),
+        inArray(gateDockDoor.id, [...target.dockDoorIds]),
+      ),
+    )
+    .orderBy(asc(gateDockDoor.id))
+    .for('update');
+}
+
 /** Writes the door in place. The caller holds its lock and has compared the version. */
 export async function updateDockDoor(
   tx: AppDatabase,
@@ -72,10 +90,14 @@ export async function updateDockDoor(
     .where(eq(gateDockDoor.id, door.dockDoorId));
 }
 
-/** The doors of the branch in code order; of one status when it is given. */
+/** The doors of the branch in code order; of one status, or one door, when it is given. */
 export function findDockDoors(
   tx: AppDatabase,
-  wanted: { branchId: string; status?: DockDoorStatus | undefined },
+  wanted: {
+    branchId: string;
+    status?: DockDoorStatus | undefined;
+    dockDoorId?: string | undefined;
+  },
 ): Promise<DockDoorRow[]> {
   return tx
     .select(doorColumns)
@@ -84,6 +106,7 @@ export function findDockDoors(
       and(
         eq(gateDockDoor.branchId, wanted.branchId),
         wanted.status === undefined ? undefined : eq(gateDockDoor.status, wanted.status),
+        wanted.dockDoorId === undefined ? undefined : eq(gateDockDoor.id, wanted.dockDoorId),
       ),
     )
     .orderBy(asc(gateDockDoor.code), asc(gateDockDoor.id));

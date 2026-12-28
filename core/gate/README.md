@@ -44,9 +44,13 @@ A gate-in with a `dockDoorId` puts the vehicle on that door with the same checks
 
 `turnHeldVehicleAwayCommand({ branchId, ports })` decides a held stop. The state is the guard: one update that only matches a held stop of this branch, so a second or racing decision is refused with `gate_stop_not_held`, and an unknown id or another branch's stop with `gate_stop_not_found`. The stop keeps the reason it was held for; the reason it is turned away for is the decision's. Its expected receipts can be held or gated in again.
 
-`saveDockDoorCommand({ branchId })` adds a dock door, or changes its code, name or status in place at the version read. A door is switched off and never deleted, and an inactive door keeps its code. The code index decides about a code in use (`dock_door_code_taken`), whatever its letter case. A change takes the door's lock first. Switching a door off is refused with `dock_door_in_use` while a vehicle is on it (`assertDoorNotInUse`).
+`saveDockDoorCommand({ branchId })` adds a dock door, or changes its code, name or status in place at the version read. A door is switched off and never deleted, and an inactive door keeps its code. The code index decides about a code in use (`dock_door_code_taken`), whatever its letter case. A change takes the door's lock first. Switching a door off is refused with `dock_door_in_use` while a vehicle is on it or a slot is booked at it (`assertDoorNotInUse`).
 
 `bookDockSlotCommand({ branchId, ports })` books a door and a time window for the delivery one vehicle brings. It takes the expected receipts a gate-in would take, none that is on site (`assertReceiptsOutsideGate`), and an active door of the branch. Then it takes the door's lock and refuses a window that overlaps a booked slot of that door and date with `dock_slot_overlap`; windows that only touch do not overlap. A unique violation on the open-slot index becomes `expected_receipt_has_open_slot`. A window in the past is taken, because a booking may be recorded late. The slot is a plan: a vehicle on the door now does not stop a booking, and a booking does not stop the guard giving the door.
+
+`changeDockSlotCommand({ branchId, ports })` moves a booked slot to another window or door, or books it for other receipts, at the version read. It locks both doors in id order and then the slot, so two changes never wait for each other and a vehicle that is let in meanwhile wins: the change is refused with `dock_slot_not_open`. The overlap check leaves out the slot itself. Only the receipts that are new to the slot are checked, so a slot can still be moved when one of its receipts was voided. A receipt that is taken out keeps its row with `open` false and can be booked again.
+
+`cancelDockSlotCommand({ branchId })` cancels a booked slot at the version read and frees its receipts. A slot that is cancelled or arrived never changes again.
 
 The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `readOnSiteVisits(caller, query)` gives one page (`pageSize` default 50, `pageToken`), newest gate-in first, with `nextPageToken` while another page exists. `total` is every visit on site in the caller's scope, counted by one query beside the page read, so it does not change with the page size. Both queries read `gate_visit_on_site_idx`, a partial index of the visits with no gate-out by branch and newest gate-in, so visits that have left do not slow them. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
 
@@ -58,26 +62,31 @@ A visit carries its door as `dockDoor`: the one the vehicle is on, or the last o
 
 A visit that was let in from a stop carries it as `stop`: its reason code, its instant and `heldSeconds`, up to the gate-in and never below zero. The stops of a page are read in one query.
 
+`readDockSlot(caller, branchId, id)` gives one slot of the active branch, whatever its status. A slot that is no longer booked shows the receipts it had when it was closed, not those a change took out before.
+
 ## Routes
 
-| Route                                | Key                   |
-| ------------------------------------ | --------------------- |
-| `POST /v1/gate/visits`               | `gate.visit.save`     |
-| `POST /v1/gate/visits/:id/gate-out`  | `gate.visit.edit`     |
-| `POST /v1/gate/visits/:id/dock-door` | `gate.visit.edit`     |
-| `POST /v1/gate/stops`                | `gate.stop.save`      |
-| `POST /v1/gate/stops/turn-away`      | `gate.stop.edit`      |
-| `POST /v1/gate/stops/:id/turn-away`  | `gate.stop.edit`      |
-| `POST /v1/gate/dock-doors`           | `gate.dock-door.save` |
-| `POST /v1/gate/dock-slots`           | `gate.dock-slot.save` |
-| `GET /v1/gate/visits/on-site`        | `gate.visit.view`     |
-| `GET /v1/gate/visits/:id`            | `gate.visit.view`     |
-| `GET /v1/gate/dock-doors`            | `gate.dock-door.view` |
-| `GET /v1/gate/stops`                 | `gate.stop.view`      |
-| `GET /v1/gate/stops/:id`             | `gate.stop.view`      |
-| `GET /v1/gate/stop-reasons`          | `gate.stop.view`      |
+| Route                                 | Key                     |
+| ------------------------------------- | ----------------------- |
+| `POST /v1/gate/visits`                | `gate.visit.save`       |
+| `POST /v1/gate/visits/:id/gate-out`   | `gate.visit.edit`       |
+| `POST /v1/gate/visits/:id/dock-door`  | `gate.visit.edit`       |
+| `POST /v1/gate/stops`                 | `gate.stop.save`        |
+| `POST /v1/gate/stops/turn-away`       | `gate.stop.edit`        |
+| `POST /v1/gate/stops/:id/turn-away`   | `gate.stop.edit`        |
+| `POST /v1/gate/dock-doors`            | `gate.dock-door.save`   |
+| `POST /v1/gate/dock-slots`            | `gate.dock-slot.save`   |
+| `POST /v1/gate/dock-slots/:id/change` | `gate.dock-slot.edit`   |
+| `POST /v1/gate/dock-slots/:id/cancel` | `gate.dock-slot.cancel` |
+| `GET /v1/gate/visits/on-site`         | `gate.visit.view`       |
+| `GET /v1/gate/visits/:id`             | `gate.visit.view`       |
+| `GET /v1/gate/dock-doors`             | `gate.dock-door.view`   |
+| `GET /v1/gate/dock-slots/:id`         | `gate.dock-slot.view`   |
+| `GET /v1/gate/stops`                  | `gate.stop.view`        |
+| `GET /v1/gate/stops/:id`              | `gate.stop.view`        |
+| `GET /v1/gate/stop-reasons`           | `gate.stop.view`        |
 
-The commands refuse with AUTH-006 when no branch is active, and so does the read of the dock doors. The other reads need none.
+The commands refuse with AUTH-006 when no branch is active, and so do the reads of the dock doors and of a slot. The other reads need none.
 
 ## Screen
 
@@ -122,12 +131,13 @@ The Gate in / Gate out switch at the top right of the page chooses what the left
 | Gate-in refused with `gate_stop_edit_required`                              | The gate-in lets a held vehicle in, and the person holds only `gate.visit.save`                                                                                                                                                                                                                                         |
 | Gate-in refused with `gate_stop_not_held` or `gate_stop_not_found`          | The held vehicle it names was let in or turned away already, or its stop is not in this branch                                                                                                                                                                                                                          |
 | Saving a door refused with `dock_door_code_taken`                           | A door of the branch has this code, perhaps an inactive one or in other letter case                                                                                                                                                                                                                                     |
-| A door cannot be switched off: `dock_door_in_use`                           | A vehicle is on it. Move the vehicle to another door or record its gate-out first                                                                                                                                                                                                                                       |
+| A door cannot be switched off: `dock_door_in_use`                           | A vehicle is on it, or a slot is booked at it, perhaps one of a past date that no vehicle came for. The message names which. Move the vehicle or record its gate-out; move or cancel the slot                                                                                                                           |
 | Gate-in refused with `dock_door_occupied` or `dock_door_inactive`           | The door it names was given to another vehicle or switched off after the list was read. Nothing was saved: choose another door, or gate in without one                                                                                                                                                                  |
 | Giving a door refused with `dock_door_occupied`                             | Another vehicle is on it, or two people gave the last free door at once. Read the doors again                                                                                                                                                                                                                           |
 | Giving a door refused with `dock_door_inactive`                             | The door is switched off. Choose another one, or switch it on in the list of doors                                                                                                                                                                                                                                      |
 | Booking refused with `dock_slot_overlap`                                    | Another slot is booked on this door in that time, perhaps a moment ago. The message names its window                                                                                                                                                                                                                    |
 | Booking refused with `expected_receipt_has_open_slot`                       | One of the expected receipts is in a booked slot already. A receipt has one booked slot at a time                                                                                                                                                                                                                       |
+| Changing or cancelling a slot refused with `dock_slot_not_open`             | Its vehicle was let in, or somebody cancelled it. The slot is history: book another one for what is still to come                                                                                                                                                                                                       |
 | Pack check says module gate has no topic                                    | The file under the pack's `gate/` folder is not named after a topic of `gatePackTopics`. The only one is `stop-reasons.json`                                                                                                                                                                                            |
 
 A kept gate-in holds the driver's name and phone in the browser. They are deleted 7 days after the send, the next time the app or a screen that keeps commands is opened.

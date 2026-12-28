@@ -24,6 +24,8 @@ import {
 } from '@loomtiq/write';
 import { assignDockDoorCommand } from '../application/assign-dock-door';
 import { bookDockSlotCommand } from '../application/book-dock-slot';
+import { cancelDockSlotCommand } from '../application/cancel-dock-slot';
+import { changeDockSlotCommand } from '../application/change-dock-slot';
 import { recordGateInCommand } from '../application/gate-in';
 import { recordGateOutCommand } from '../application/gate-out';
 import {
@@ -33,6 +35,7 @@ import {
 } from '../application/read-gate-visit';
 import { holdVehicleCommand } from '../application/hold-vehicle';
 import { readDockDoors } from '../application/read-dock-doors';
+import { readDockSlot } from '../application/read-dock-slot';
 import { readGateStop, readGateStops } from '../application/read-gate-stops';
 import { readStopReasons } from '../application/read-stop-reasons';
 import { saveDockDoorCommand } from '../application/save-dock-door';
@@ -42,7 +45,10 @@ import { moduleName, postgresSchema } from '../domain/name';
 import {
   gateDockDoorSave,
   gateDockDoorView,
+  gateDockSlotCancel,
+  gateDockSlotEdit,
   gateDockSlotSave,
+  gateDockSlotView,
   gateStopEdit,
   gateStopSave,
   gateStopView,
@@ -217,6 +223,41 @@ export class GateController {
       (branchId) => bookDockSlotCommand({ branchId, ports: this.deps.ports }),
       body,
     );
+  }
+
+  @Post('dock-slots/:id/change')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateDockSlotEdit))
+  async changeDockSlot(
+    @Req() request: GateRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameId(id, body, 'dockSlotId');
+    return this.runCommand(
+      request,
+      (branchId) => changeDockSlotCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  @Post('dock-slots/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateDockSlotCancel))
+  async cancelDockSlot(
+    @Req() request: GateRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameId(id, body, 'dockSlotId');
+    return this.runCommand(request, (branchId) => cancelDockSlotCommand({ branchId }), body);
+  }
+
+  @Get('dock-slots/:id')
+  @RequirePermission(permissionKey(gateDockSlotView))
+  async dockSlot(@Req() request: GateRequest, @Param('id') id: string) {
+    const branchId = activeBranch(signedIn(request));
+    return { ['data']: await readDockSlot(this.reader(request), branchId, id) };
   }
 
   private reader(request: GateRequest): GateReadCaller {
