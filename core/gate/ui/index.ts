@@ -16,12 +16,8 @@ export {
   gateSampleStopReasons,
   heldReceiptChoice,
 } from './gate-sample';
-export {
-  GateScreen,
-  WAITING_REFRESH_MS,
-  type GateScreenProps,
-  type LoadWaiting,
-} from './gate-screen';
+export { GateScreen, type GateScreenProps, type LoadWaiting } from './gate-screen';
+export { WAITING_REFRESH_MS } from './use-refresh-while-visible';
 export { GateInForm, type GateInFormProps } from './gate-in-form';
 export { type FindGatePass, type GateInPreset } from './arrival-scan';
 export { OnSiteTable, type OnSiteTableProps } from './on-site-table';

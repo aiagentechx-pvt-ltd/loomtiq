@@ -5,6 +5,7 @@ import {
   branchPlainDate,
   Button,
   EmptyState,
+  durationText,
   formatHoursMinutes,
   HeldCommandNotice,
   StatusChip,
@@ -209,6 +210,23 @@ function GateOutOfferRow({ gateOut, vehicleRef }: { gateOut: GateOut; vehicleRef
   );
 }
 
+/** Where the vehicle is, its waiting figure, and the time it was held before it was let in. */
+function VisitStatus(props: { status: WaitingStatus | undefined; stop: GateVisit['stop'] }) {
+  const { status, stop } = props;
+  const t = useMessages();
+  return (
+    <>
+      <PhaseChip phase={status?.phase} />
+      <div className="lq-section-note">
+        <WaitingCell status={status} />
+        {stop ? (
+          <div>{t('gate.stop.heldFor', { time: durationText(t, stop.heldSeconds) })}</div>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
 function OnSiteRow({
   api,
   visit,
@@ -252,10 +270,7 @@ function OnSiteRow({
           <time dateTime={visit.gateInAt}>{inAt}</time>
         </td>
         <td>
-          <PhaseChip phase={status?.phase} />
-          <div className="lq-section-note">
-            <WaitingCell status={status} />
-          </div>
+          <VisitStatus status={status} stop={visit.stop} />
         </td>
         <td>
           <StatusChip tone="neutral">{t('gate.gin.notConnected')}</StatusChip>

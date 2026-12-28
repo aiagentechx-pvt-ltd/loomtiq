@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
-import { createGatePassSheet, createGateSample, gateSamplePassCode } from './gate-sample';
+import {
+  createGatePassSheet,
+  createGateSample,
+  gateSamplePassCode,
+  gateSampleStopReasons,
+  heldReceiptChoice,
+} from './gate-sample';
 import { GateScreen } from './gate-screen';
 import { MemoryGateApi } from './memory-gate-api';
 
@@ -168,5 +174,21 @@ export const FullScreenGateOut: Story = {
     await userEvent.click(
       await within(context.canvasElement).findByRole('button', { name: WEIGHED_VEHICLE }),
     );
+  },
+};
+
+/** A person who may hold and turn away: the Hold vehicle card, and one vehicle held for 42 minutes. */
+export const HeldVehicles: Story = {
+  args: {
+    api: new MemoryGateApi({
+      withSampleVisit: true,
+      withSampleStop: true,
+      now: () => new Date('2026-12-01T08:00:00.000Z'),
+    }),
+    expectedReceiptChoices: [sample.choice, heldReceiptChoice],
+    stopReasons: gateSampleStopReasons,
+    canViewStops: true,
+    canHold: true,
+    canTurnAway: true,
   },
 };
