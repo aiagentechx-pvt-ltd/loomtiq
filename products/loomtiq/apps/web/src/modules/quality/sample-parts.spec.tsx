@@ -195,6 +195,24 @@ describe('taking a unit out of the sample', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('#2071 TC4 stays open while the answer is not there yet, and then names the replacement', async () => {
+    const { api, removeSampleUnit } = await showTakeOut();
+    let letAnswerCome = () => {};
+    const answerMayCome = new Promise<void>((resolve) => {
+      letAnswerCome = resolve;
+    });
+    removeSampleUnit.mockImplementationOnce(async (command) => {
+      await answerMayCome;
+      return MemoryInspectionApi.prototype.removeSampleUnit.call(api, command);
+    });
+    await openDialog();
+    await chooseReason('Not found');
+    await confirm();
+    await userEvent.keyboard('{Escape}');
+    letAnswerCome();
+    expect(await screen.findByText('Unit 5 takes its place.')).toBeInTheDocument();
+  });
+
   it('#2071 TC8 opens and closes with the keyboard and gives the focus back', async () => {
     const { container, removeSampleUnit } = await showTakeOut();
     const opener = takeOutButton();

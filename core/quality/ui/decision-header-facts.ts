@@ -44,11 +44,13 @@ export function decisionStateKey(state: WorklistRow['state']): MessageKey {
 /** Language of the digit grouping until the branch language is available to screens. */
 const DISPLAY_LOCALE = 'en';
 
-/** The verdict on a unit: of this round, or of the earlier round that judged it. Null while it has none. */
+/** The verdict on a unit: of this round once the unit is finished, or of the earlier round that judged it. Null while it has none. */
 export function unitVerdict(
-  unit: Pick<InspectionUnitView, 'score' | 'earlierResult'>,
+  unit: Pick<InspectionUnitView, 'score' | 'scoreIsLive' | 'earlierResult'>,
 ): Score['verdict'] | null {
-  return (unit.score ?? unit.earlierResult)?.verdict ?? null;
+  const { score, scoreIsLive, earlierResult } = unit;
+  const result = scoreIsLive ? null : score;
+  return (result ?? earlierResult)?.verdict ?? null;
 }
 
 export function isFailedUnit(unit: InspectionUnitView): boolean {
@@ -66,11 +68,11 @@ export function listedUnits({ sample, round, units }: InspectionRun): Inspection
   return isEveryUnitAsked ? units : units.filter((unit) => unitVerdict(unit) !== null);
 }
 
-/** How many units have a finished result: the lot result's count once it exists. */
+/** How many units have a finished result, of this round or an earlier one: the lot result's count once it exists. */
 export function unitsInspected(run: InspectionRun): number {
-  return (
-    run.lotResult?.unitsInspected ?? run.units.filter((unit) => unit.state === 'finished').length
-  );
+  const hasResult = (unit: InspectionUnitView) =>
+    unit.state === 'finished' || unit.earlierResult !== null;
+  return run.lotResult?.unitsInspected ?? run.units.filter(hasResult).length;
 }
 
 /** A measure as the standard shows it: its decimals, then its unit when it has one. */

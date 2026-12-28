@@ -103,4 +103,24 @@ describe('the sample on the characteristic capture screen', () => {
     await screen.findByText(plannedLine);
     expect(screen.queryByRole('button', { name: 'Take out' })).toBeNull();
   });
+
+  it('#2073 a further round opens on a unit that no earlier round judged', async () => {
+    const { api, show } = await showScreen(characteristicLimitsSample);
+    const run = await api.run(requestId);
+    vi.spyOn(api, 'run').mockResolvedValue(
+      run && {
+        ...run,
+        round: 2,
+        furtherUnits: 1,
+        units: run.units.map((unit, index) =>
+          index === 0 ? { ...unit, earlierResult: { round: 1, verdict: 'fail' } } : unit,
+        ),
+      },
+    );
+    show();
+    expect(await screen.findByText('Unit Unit 2 · 2 of 2')).toBeVisible();
+    expect(screen.getByText('Round 2: 1 further unit asked for')).toBeVisible();
+    expect(screen.getByText('Inspected in an earlier round: Unit 1')).toBeVisible();
+    expect(listedUnits()).toEqual(['Unit 2']);
+  });
 });

@@ -23,6 +23,7 @@ export {
 export { GateScreen, type GateScreenProps } from './gate-screen';
 export { type LoadWaiting } from './use-on-site-load';
 export { DockDoorScreen, type DockDoorScreenProps } from './dock-door-screen';
+export { DockScheduleCard, type DockScheduleCardProps } from './dock-schedule-card';
 export { WAITING_REFRESH_MS } from './use-refresh-while-visible';
 export { GateInForm, type GateInFormProps } from './gate-in-form';
 export { type FindGatePass, type GateInPreset } from './arrival-scan';
