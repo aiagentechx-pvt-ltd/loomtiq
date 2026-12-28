@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { waitingLimits } from '@loomtiq/contracts';
+import { waitingLimits, type InboundStage } from '@loomtiq/contracts';
 import { LoadingState } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { GateScreen, httpGateApi, type ExpectedReceiptChoice } from '@loomtiq/gate/ui';
@@ -10,6 +10,8 @@ import { allows, allowsScreen } from '../registry';
 import { useWeightUnits } from '../weight-units';
 
 const EXPECTED_PAGE_SIZE = 50;
+/** A vehicle may bring a whole delivery, or the rest of one that came in part. */
+const STAGES_AT_THE_GATE: InboundStage[] = ['expected', 'part_received'];
 
 function useExpectedReceiptChoices() {
   const [choices, setChoices] = useState<readonly ExpectedReceiptChoice[] | null>(null);
@@ -18,7 +20,7 @@ function useExpectedReceiptChoices() {
     let cancelled = false;
     const api = httpPurchasingApi();
     void api
-      .inboundBoard({ pageSize: EXPECTED_PAGE_SIZE, stage: 'expected' })
+      .inboundBoard({ pageSize: EXPECTED_PAGE_SIZE, stages: STAGES_AT_THE_GATE })
       .then((page) => {
         if (cancelled) return;
         setChoices(
