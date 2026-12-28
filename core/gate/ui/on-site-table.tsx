@@ -14,7 +14,7 @@ import {
   type ChipTone,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { DockDoorCell, type GateDoors } from './dock-door-cell';
+import { DockDoorCell } from './dock-door-cell';
 import type { GateApi } from './gate-api';
 import { isBranchToday } from './is-branch-today';
 
@@ -112,8 +112,10 @@ export interface OnSiteTableProps {
   visits: readonly GateVisit[];
   waitingByReceipt: ReadonlyMap<string, WaitingStatus>;
   canRecordGateOut: boolean;
-  /** The doors of the branch; without them the table has no Dock column. */
-  doors?: GateDoors;
+  /** The branch has dock doors, so the table has a Dock column. */
+  hasDoors: boolean;
+  /** Opens the choice of a door; without it the doors are only shown. */
+  onAssignDoor?: (visit: GateVisit) => void;
   /** The chosen vehicle's visit id, marked in the table. */
   selectedVisitId: string | null;
   onSelect: (visitId: string) => void;
@@ -241,7 +243,8 @@ interface OnSiteRowProps {
   status: WaitingStatus | undefined;
   now: Date;
   canRecordGateOut: boolean;
-  doors: GateDoors | undefined;
+  hasDoors: boolean;
+  onAssignDoor: ((visit: GateVisit) => void) | undefined;
   isSelected: boolean;
   onSelect: (visitId: string) => void;
   onChanged: () => void;
@@ -253,7 +256,8 @@ function OnSiteRow({
   status,
   now,
   canRecordGateOut,
-  doors,
+  hasDoors,
+  onAssignDoor,
   isSelected,
   onSelect,
   onChanged,
@@ -284,9 +288,9 @@ function OnSiteRow({
         <td>
           <VisitStatus status={status} stop={visit.stop} />
         </td>
-        {doors ? (
+        {hasDoors ? (
           <td>
-            <DockDoorCell api={api} visit={visit} doors={doors} onChanged={onChanged} />
+            <DockDoorCell visit={visit} onAssign={onAssignDoor} />
           </td>
         ) : null}
         <td>
@@ -298,7 +302,7 @@ function OnSiteRow({
         <GateOutOfferRow
           gateOut={gateOut}
           vehicleRef={visit.vehicleRef}
-          columnCount={doors ? COLUMN_COUNT_WITH_DOCK : COLUMN_COUNT}
+          columnCount={hasDoors ? COLUMN_COUNT_WITH_DOCK : COLUMN_COUNT}
         />
       ) : null}
     </>
@@ -311,7 +315,8 @@ export function OnSiteTable({
   visits,
   waitingByReceipt,
   canRecordGateOut,
-  doors,
+  hasDoors,
+  onAssignDoor,
   selectedVisitId,
   onSelect,
   onChanged,
@@ -331,7 +336,7 @@ export function OnSiteTable({
           <th scope="col">{t('gate.column.expectedReceipt')}</th>
           <th scope="col">{t('gate.column.inAt')}</th>
           <th scope="col">{t('gate.column.status')}</th>
-          {doors ? <th scope="col">{t('gate.dock.column')}</th> : null}
+          {hasDoors ? <th scope="col">{t('gate.dock.column')}</th> : null}
           <th scope="col">{t('gate.column.gin')}</th>
           <th scope="col">
             <span className="lq-sr-only">{t('gate.column.actions')}</span>
@@ -347,7 +352,8 @@ export function OnSiteTable({
             status={statusOf(visit, waitingByReceipt)}
             now={now}
             canRecordGateOut={canRecordGateOut}
-            doors={doors}
+            hasDoors={hasDoors}
+            onAssignDoor={onAssignDoor}
             isSelected={visit.id === selectedVisitId}
             onSelect={onSelect}
             onChanged={onChanged}

@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { recordGateInSchema, type DockDoor } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
 import { gateSampleIds, heldReceiptChoice } from './gate-sample';
 import { renderGateStops, typeInto } from './gate-screen-fixture';
 import { MemoryGateApi } from './memory-gate-api';
+import { WAITING_REFRESH_MS } from './use-refresh-while-visible';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   localStorage.clear();
 });
 
@@ -40,7 +42,7 @@ async function renderDoors(
   scheme: 'light' | 'dark' = 'light',
 ) {
   const { rows: dockDoors } = await api.dockDoors({ status: 'active' });
-  const onDoorsChanged = vi.fn();
+  const onRefreshDoors = vi.fn();
   const container = renderGateStops(
     {
       api,
@@ -48,12 +50,12 @@ async function renderDoors(
       canAssignDoor: true,
       canHold: false,
       canTurnAway: false,
-      onDoorsChanged,
+      onRefreshDoors,
       ...props,
     },
     scheme,
   );
-  return { container, onDoorsChanged, row: await vehicleRow('TRK-4471') };
+  return { container, onRefreshDoors, row: await vehicleRow('TRK-4471') };
 }
 
 async function vehicleRow(vehicleRef: string): Promise<HTMLElement> {
@@ -124,19 +126,19 @@ describe('the door of a vehicle on site', () => {
 
   it('#2025 TC4 puts the vehicle on the chosen door, and asks for the doors again', async () => {
     const api = newApi();
-    const { row, onDoorsChanged } = await renderDoors(api);
+    const { row, onRefreshDoors } = await renderDoors(api);
     const dialog = await openDialog(row, 'Assign dock to TRK-4471');
     await chooseDoor(dialog, dock2);
     pressAssign(dialog);
 
     expect(await within(row).findByText('DOCK-2')).not.toBeNull();
     expect((await api.visit(gateSampleIds.visit))?.dockDoor?.id).toBe(gateSampleIds.dockDoorOther);
-    expect(onDoorsChanged).toHaveBeenCalled();
+    expect(onRefreshDoors).toHaveBeenCalled();
   });
 
   it('#2025 TC5 says that the door was taken meanwhile, and asks for the doors again', async () => {
     const api = newApi();
-    const { row, onDoorsChanged } = await renderDoors(api);
+    const { row, onRefreshDoors } = await renderDoors(api);
     const dialog = await openDialog(row, 'Assign dock to TRK-4471');
     await chooseDoor(dialog, dock2);
     const other = await api.recordGateIn(gateInOn(gateSampleIds.dockDoorOther));
@@ -146,7 +148,7 @@ describe('the door of a vehicle on site', () => {
     expect(
       await within(dialog).findByText(/^Dock DOCK-2 was given to another vehicle meanwhile/),
     ).not.toBeNull();
-    expect(onDoorsChanged).toHaveBeenCalled();
+    expect(onRefreshDoors).toHaveBeenCalled();
     // The list was read again too, so the door is no longer offered.
     await vehicleRow('TRK-9001');
     expect(await offeredDoors(dockField(dialog))).not.toContain(dock2);
@@ -191,6 +193,36 @@ describe('the door of a vehicle on site', () => {
     await renderDoors(newApi(), { dockDoors: [] });
 
     expect(screen.queryByRole('columnheader', { name: 'Dock' })).toBeNull();
+  });
+
+  it('#2025 TC9 names the vehicle on its action and gives it the keyboard focus', async () => {
+    const { row } = await renderDoors(newApi());
+    const action = within(row).getByRole('button', { name: 'Assign dock to TRK-4471' });
+    action.focus();
+
+    expect(document.activeElement).toBe(action);
+    expect(row.textContent).toContain('Waiting for a door');
+  });
+
+  it('#2025 keeps the dialog and what it says when a refresh drops the vehicle from the list', async () => {
+    const api = newApi();
+    const { row } = await renderDoors(api);
+    const dialog = await openDialog(row, 'Assign dock to TRK-4471');
+    await chooseDoor(dialog, dock2);
+    await api.recordGateIn(gateInOn(gateSampleIds.dockDoorOther));
+    vi.spyOn(api, 'onSite').mockResolvedValue({ rows: [], nextPageToken: null, total: 0 });
+    pressAssign(dialog);
+
+    expect(await screen.findByText('No vehicles on site')).not.toBeNull();
+    expect(within(dialog).getByText(/^Dock DOCK-2 was given to another vehicle/)).not.toBeNull();
+  });
+
+  it('#2025 asks for the doors again on the interval of the waiting figures', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { onRefreshDoors } = await renderDoors(newApi());
+    await act(() => vi.advanceTimersByTimeAsync(WAITING_REFRESH_MS));
+
+    expect(onRefreshDoors).toHaveBeenCalledTimes(1);
   });
 
   it.each(['light', 'dark'] as const)('#2025 TC9 has no axe violations in %s', async (scheme) => {
@@ -239,7 +271,7 @@ describe('the door at gate-in', () => {
 
   it('#2025 says that the door was taken meanwhile, and keeps what was typed', async () => {
     const api = newApi();
-    const { onDoorsChanged } = await startGateIn(api);
+    const { onRefreshDoors } = await startGateIn(api);
     await chooseGateInDoor();
     await api.assignDockDoor(assignTo(gateSampleIds.dockDoorOther));
     pressGateIn();
@@ -250,6 +282,45 @@ describe('the door at gate-in', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: /^Vehicle/ }).value).toBe(
       'TRK-9001',
     );
-    expect(onDoorsChanged).toHaveBeenCalled();
+    expect(onRefreshDoors).toHaveBeenCalled();
+  });
+
+  it('#2025 shows the door of a gate-in without a known result, and sends it again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = newApi();
+    const record = api.recordGateIn.bind(api);
+    const { container, recordGateIn } = await startGateIn(api);
+    recordGateIn.mockImplementationOnce(async (command) => {
+      await record(command);
+      throw new TypeError('Failed to fetch');
+    });
+    await chooseGateInDoor();
+    pressGateIn();
+    await screen.findByRole('alert');
+    await act(() => vi.advanceTimersByTimeAsync(WAITING_REFRESH_MS));
+    await vehicleRow('TRK-9001');
+    expect(within(container).getByTitle(dock2)).not.toBeNull();
+    pressGateIn();
+
+    await waitFor(() => expect(recordGateIn).toHaveBeenCalledTimes(2));
+    expect(recordGateIn.mock.calls[1]).toEqual(recordGateIn.mock.calls[0]);
+  });
+
+  it('#2025 says that the chosen door was taken while the guard typed, and drops it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = newApi();
+    const { recordGateIn } = await startGateIn(api);
+    await chooseGateInDoor();
+    await api.assignDockDoor(assignTo(gateSampleIds.dockDoorOther));
+    await act(() => vi.advanceTimersByTimeAsync(WAITING_REFRESH_MS));
+
+    expect(
+      await screen.findByText(
+        'Dock DOCK-2 was given to another vehicle meanwhile. Choose another dock.',
+      ),
+    ).not.toBeNull();
+    pressGateIn();
+    await vehicleRow('TRK-9001');
+    expect(recordGateIn.mock.calls[0]?.[0]).not.toHaveProperty('dockDoorId');
   });
 });

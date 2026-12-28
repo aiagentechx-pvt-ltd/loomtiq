@@ -137,6 +137,9 @@ export function useGateInSubmit(
     offer,
     /** The vehicle the held gate-in names. */
     heldVehicleRef: held?.vehicleRef,
+    /** The door the held gate-in names. */
+    heldDockDoorId: held?.dockDoorId,
+    isHeld: held !== null,
     submit,
     drop: () => {
       dropOffer();

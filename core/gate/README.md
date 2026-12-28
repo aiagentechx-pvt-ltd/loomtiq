@@ -53,7 +53,7 @@ The gate-in card has a scan field only when the page passes `findGatePass` to `G
 
 The Hold vehicle card holds a vehicle that is not let in, or turns it away at once (Reject vehicle). It shows with `canHold` or `canTurnAway`, and is off with a reason line without `stopReasons`, the edition's list that the page loads. With `canViewStops` the screen also lists the vehicles held at the gate, with the server's time held, and `canTurnAway` adds Turn away to each row. The held list refreshes when the waiting figures do. Let in (with `canTurnAway` and `canRecordGateIn`) opens New gate-in afresh with the vehicle, driver and receipts of the stop, and the gate-in then names the stop. A receipt choice with `newestStop` says under its checkbox when and why its vehicle was held or turned away.
 
-With `dockDoors`, the gate screen shows the door of each vehicle on site or that it waits for one, and offers the free doors at gate-in. With `canAssignDoor` a vehicle can be given a door or moved to another. The page reads the doors again when `onDoorsChanged` is called.
+With `dockDoors`, the gate screen shows the door of each vehicle on site or that it waits for one, and offers the free doors at gate-in. With `canAssignDoor` a vehicle can be given a door or moved to another. The page reads the doors again when `onRefreshDoors` is called: after an action, and with the waiting figures.
 
 `DockDoorScreen` lists the dock doors of the branch with the vehicle on each. With `canSave` it also adds, renames and switches off a door; a door with a vehicle on it stays in use.
 

@@ -3538,6 +3538,8 @@ export const en = {
   'gate.dock.changeFor': 'Change dock of {vehicle}',
   'gate.dock.needed': 'Choose a dock.',
   'gate.dock.noneFree': 'No dock is free now.',
+  'gate.dock.takenWhileTyping':
+    'Dock {code} was given to another vehicle meanwhile. Choose another dock.',
   'gate.dock.taken':
     'Dock {code} was given to another vehicle meanwhile, so nothing was saved. Choose another dock.',
   'gate.dock.none': 'No docks set up',

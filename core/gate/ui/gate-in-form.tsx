@@ -15,9 +15,9 @@ import {
   type GateInPreset,
   type VerifiedPass,
 } from './arrival-scan';
-import type { GateDoors } from './dock-door-cell';
-import { GateInDoorSelect, useDoorRefusalWords } from './dock-door-select';
+import { useDoorRefusalWords, type GateDoors } from './dock-door-select';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
+import { GateInDoor, useDoorChoice } from './gate-in-door';
 import { GateInFooter } from './gate-in-footer';
 import { LetInBanner } from './let-in-banner';
 import { ReceiptPicker, toggled, type ReceiptChoice } from './receipt-picker';
@@ -141,13 +141,6 @@ function useChoices(choices: readonly ExpectedReceiptChoice[], named: readonly R
   };
 }
 
-/** The door chosen for the vehicle. One that was taken while the guard typed is no longer chosen. */
-function useDoorChoice(doors: GateDoors | undefined) {
-  const [chosenId, setDockDoorId] = useState<string | null>(null);
-  const dockDoorId = doors?.free.find((door) => door.id === chosenId)?.id ?? null;
-  return { dockDoorId, setDockDoorId };
-}
-
 /** Everything the form holds. It starts from the held vehicle when there is one to let in. */
 function useGateInFields(choices: readonly ExpectedReceiptChoice[], stop: GateStop | undefined) {
   const stopReceipts = useStopReceipts(stop);
@@ -250,18 +243,34 @@ function ReceiptSection(props: {
   );
 }
 
+/** Why nothing was saved, or that the chosen door is gone. A refusal already names its door. */
+function SubmitNotice(props: { refusalText: string | null; takenDoorCode: string | undefined }) {
+  const t = useMessages();
+  if (props.refusalText !== null) {
+    return <InlineAlert tone="error" title={props.refusalText} />;
+  }
+  return props.takenDoorCode === undefined ? null : (
+    <InlineAlert
+      tone="warning"
+      title={t('gate.dock.takenWhileTyping', { code: props.takenDoorCode })}
+    />
+  );
+}
+
 /** What the last send left to say, and the footer with Gate in. */
 function SubmitSection(props: {
   pendingUploads: number;
   submitState: ReturnType<typeof useGateInSubmit>;
   refusalText: string | null;
+  /** The chosen door that was taken while the guard typed. */
+  takenDoorCode: string | undefined;
   dockSelect: ReactNode;
 }) {
   const t = useMessages();
   const { submitState } = props;
   return (
     <>
-      {props.refusalText === null ? null : <InlineAlert tone="error" title={props.refusalText} />}
+      <SubmitNotice refusalText={props.refusalText} takenDoorCode={props.takenDoorCode} />
       <GateInFooter
         busy={submitState.busy}
         waitReason={props.pendingUploads > 0 ? t('gate.photos.uploading') : undefined}
@@ -354,19 +363,19 @@ export function GateInForm(props: GateInFormProps) {
   const { api, choices, heldStops, doors, onRecorded, onRefused, onLockedChange, ...ports } = props;
   const t = useMessages();
   const fields = useGateInFields(choices, ports.letIn?.stop);
-  const { dockDoorId, setDockDoorId } = useDoorChoice(doors);
+  const doorChoice = useDoorChoice(doors);
   const defaultWeightUnit = ports.weightUnits?.[0]?.value ?? '';
   const submitState = useGateInSubmit({
     api,
     ...fields,
-    dockDoorId,
+    dockDoorId: doorChoice.dockDoorId,
     defaultWeightUnit,
     letInStopId: ports.letIn?.stop.id,
     onRecorded,
     onRefused,
     clearForm: () => {
       fields.clear();
-      setDockDoorId(null);
+      doorChoice.choose(null);
     },
   });
   const { isLocked, refusal } = submitState;
@@ -396,14 +405,10 @@ export function GateInForm(props: GateInFormProps) {
         pendingUploads={fields.visitPhotos.pendingUploads}
         submitState={submitState}
         refusalText={refusalText}
+        takenDoorCode={isLocked ? undefined : doorChoice.takenDoor?.code}
         dockSelect={
           doors ? (
-            <GateInDoorSelect
-              freeDoors={doors.free}
-              dockDoorId={dockDoorId}
-              isLocked={isLocked}
-              onChange={setDockDoorId}
-            />
+            <GateInDoor doors={doors} choice={doorChoice} submitState={submitState} />
           ) : undefined
         }
       />

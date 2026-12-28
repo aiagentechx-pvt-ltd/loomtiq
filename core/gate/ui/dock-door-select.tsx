@@ -1,9 +1,23 @@
 import { dockDoorErrors, type DockDoor, type GateVisit } from '@loomtiq/contracts';
-import { LookupSelect, Select } from '@loomtiq/ui/form';
+import { LookupSelect } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
-/** The select's value for a vehicle that waits for a door. */
-const NO_DOOR = 'none';
+/** The active doors of the branch as the gate screen uses them. */
+export interface GateDoors {
+  all: readonly DockDoor[];
+  free: readonly DockDoor[];
+}
+
+/**
+ * The free doors, and the one that a command without a known result names: the vehicle may be on it
+ * already, and the next press sends it again.
+ */
+export function offeredDoors(
+  doors: GateDoors,
+  heldDoorId: string | undefined,
+): readonly DockDoor[] {
+  return doors.all.filter((door) => door.id === heldDoorId || doors.free.includes(door));
+}
 
 /** The doors without a vehicle. A vehicle in the list on screen may be newer than the doors. */
 export function freeDoorsOf(
@@ -14,7 +28,7 @@ export function freeDoorsOf(
   return doors.filter((door) => door.vehicleOnDoor === null && !takenIds.has(door.id));
 }
 
-function useDoorOptions(doors: readonly DockDoor[]) {
+export function useDoorOptions(doors: readonly DockDoor[]) {
   const t = useMessages();
   return doors.map((door) => ({
     value: door.id,
@@ -34,33 +48,6 @@ export function useDoorRefusalWords(doors: readonly DockDoor[]) {
       ? t('gate.dock.taken', { code: door.code })
       : failure.message;
   };
-}
-
-/** The door for a new gate-in. The vehicle may also come in and wait for one. */
-export function GateInDoorSelect(props: {
-  freeDoors: readonly DockDoor[];
-  /** Null while the vehicle has no door yet. */
-  dockDoorId: string | null;
-  isLocked: boolean;
-  onChange: (dockDoorId: string | null) => void;
-}) {
-  const t = useMessages();
-  const options = useDoorOptions(props.freeDoors);
-  return (
-    <>
-      <span className="lq-section-note" aria-hidden="true">
-        {t('gate.dock.label')}
-      </span>
-      <Select
-        aria-label={t('gate.dock.label')}
-        width="compact"
-        disabled={props.isLocked}
-        value={props.dockDoorId ?? NO_DOOR}
-        options={[{ value: NO_DOOR, label: t('gate.dock.later') }, ...options]}
-        onChange={(chosen) => props.onChange(chosen === NO_DOOR ? null : chosen)}
-      />
-    </>
-  );
 }
 
 /** The door for a vehicle on site. */

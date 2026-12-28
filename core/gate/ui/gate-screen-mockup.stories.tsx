@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
+import { recordGateInSchema } from '@loomtiq/contracts';
 import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
 import {
   createGatePassSheet,
@@ -223,7 +224,7 @@ export const LetInHeldVehicle: Story = {
 /** A fresh api with three doors: one vehicle on Dock 1, and the sample vehicle waiting for a door. */
 async function newApiWithDoors() {
   const api = new MemoryGateApi({ withSampleVisit: true, withSampleDoors: true });
-  await api.recordGateIn({
+  const command = recordGateInSchema.parse({
     commandId: newCommandId(),
     businessDate: '2026-12-19',
     vehicleRef: WEIGHED_VEHICLE,
@@ -231,6 +232,7 @@ async function newApiWithDoors() {
     expectedReceiptIds: [heldReceiptChoice.expectedReceiptId],
     dockDoorId: gateSampleIds.dockDoor,
   });
+  await api.recordGateIn(command);
   return { api, dockDoors: (await api.dockDoors({ status: 'active' })).rows };
 }
 
