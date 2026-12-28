@@ -18,13 +18,7 @@ import {
 import { writeRefusal } from '@loomtiq/write/envelope';
 import type { GateStopWriteResult } from './gate-api';
 import { gateSamplePeople } from './gate-sample';
-
-type Refusal = ReturnType<typeof writeRefusal>;
-
-interface AnsweredCommand {
-  payloadKey: string;
-  result: GateStopResult;
-}
+import { CommandAnswers, invalidCommand, isRefusal, type Refusal } from './memory-command-answers';
 
 export interface MemoryGateStopsOptions {
   stops: readonly GateStop[];
@@ -34,22 +28,6 @@ export interface MemoryGateStopsOptions {
   isOnSite: (expectedReceiptId: string) => boolean;
   now: () => Date;
 }
-
-/** A failed parse as the server answers it: the first issue, named by its field. */
-export function invalidCommand(error: {
-  issues: readonly { message: string; path: PropertyKey[] }[];
-}): Refusal {
-  const issue = error.issues[0];
-  return writeRefusal(
-    { code: 'WRITE-001', message: issue?.message ?? 'The request is not valid.' },
-    issue?.path.join('.'),
-  );
-}
-
-const commandIdReused = {
-  code: 'idempotency_conflict',
-  message: 'This command id was used with another payload.',
-} as const;
 
 const MILLISECONDS_PER_SECOND = 1000;
 
@@ -74,7 +52,7 @@ function resultOf(commandId: string, stop: GateStop): GateStopResult {
 /** The held and turned-away vehicles of the in-memory gate, under the server's rules. */
 export class MemoryGateStops {
   private readonly stops: Map<string, GateStop>;
-  private readonly answers = new Map<string, AnsweredCommand>();
+  private readonly answers = new CommandAnswers<GateStopResult>();
 
   constructor(private readonly options: MemoryGateStopsOptions) {
     this.stops = new Map(options.stops.map((stop) => [stop.id, structuredClone(stop)]));
@@ -186,26 +164,16 @@ export class MemoryGateStops {
     };
   }
 
-  /** The same command, id and payload get the first answer; a refusal is not kept. */
   private answerOnce(
     commandName: 'hold' | 'turnAway' | 'turnHeldAway',
     command: { commandId: string },
     handle: () => GateStop | Refusal,
   ): GateStopWriteResult {
-    const payloadKey = JSON.stringify([commandName, command]);
-    const answered = this.answers.get(command.commandId);
-    if (answered) {
-      return answered.payloadKey === payloadKey
-        ? { ok: true, stop: structuredClone(answered.result) }
-        : writeRefusal(commandIdReused);
-    }
-    const outcome = handle();
-    if ('ok' in outcome) {
-      return outcome;
-    }
-    const result = resultOf(command.commandId, outcome);
-    this.answers.set(command.commandId, { payloadKey, result });
-    return { ok: true, stop: structuredClone(result) };
+    const outcome = this.answers.once(commandName, command, () => {
+      const stop = handle();
+      return isRefusal(stop) ? stop : resultOf(command.commandId, stop);
+    });
+    return isRefusal(outcome) ? outcome : { ok: true, stop: outcome };
   }
 
   private addStop(input: HoldVehicleInput, status: 'held' | 'turned_away'): GateStop | Refusal {

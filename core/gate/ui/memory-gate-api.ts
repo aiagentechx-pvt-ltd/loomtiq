@@ -3,6 +3,9 @@ import {
   onSiteVisitsQuerySchema,
   recordGateInSchema,
   recordGateOutSchema,
+  type AssignDockDoorInput,
+  type DockDoors,
+  type DockDoorsQuery,
   type GateStop,
   type GateStopReason,
   type GateStops,
@@ -15,12 +18,15 @@ import {
   type Quantity,
   type RecordGateInInput,
   type RecordGateOutInput,
+  type SaveDockDoorInput,
   type TurnHeldVehicleAwayInput,
   type TurnVehicleAwayInput,
 } from '@loomtiq/contracts';
 import { fixedDecimal } from '@loomtiq/decimal';
 import { writeRefusal } from '@loomtiq/write/envelope';
 import type {
+  AssignDoorWriteResult,
+  DockDoorWriteResult,
   ExpectedReceiptChoice,
   GateApi,
   GateStopWriteResult,
@@ -29,11 +35,14 @@ import type {
 import {
   createGateSample,
   createHeldStopSample,
+  gateSampleDoors,
   gateSamplePeople,
   gateSampleStopReasons,
   heldReceiptChoice,
 } from './gate-sample';
-import { invalidCommand, MemoryGateStops } from './memory-gate-stops';
+import { invalidCommand } from './memory-command-answers';
+import { MemoryDockDoors } from './memory-dock-doors';
+import { MemoryGateStops } from './memory-gate-stops';
 
 type StoredIn = { payloadKey: string; result: GateVisitResult };
 type StoredOut = { payloadKey: string; result: GateVisitResult };
@@ -78,6 +87,7 @@ function payloadKeyOf(command: RecordGateInInput): string {
     details: command.details,
     gateStopId: command.gateStopId,
     letInNote: command.letInNote,
+    dockDoorId: command.dockDoorId,
   });
 }
 
@@ -86,6 +96,8 @@ export interface MemoryGateApiOptions {
   withSampleVisit?: boolean;
   /** Seed with the sample held vehicle. */
   withSampleStop?: boolean;
+  /** Seed with the three sample dock doors. */
+  withSampleDoors?: boolean;
   choices?: readonly ExpectedReceiptChoice[];
   /** The clock that stamps every instant. The system clock when left out. */
   now?: () => Date;
@@ -95,6 +107,7 @@ export interface MemoryGateApiOptions {
 export class MemoryGateApi implements GateApi {
   private readonly state: GateState;
   private readonly gateStops: MemoryGateStops;
+  private readonly gateDoors: MemoryDockDoors;
   private readonly now: () => Date;
 
   constructor(options: MemoryGateApiOptions = {}) {
@@ -122,6 +135,15 @@ export class MemoryGateApi implements GateApi {
       reasons: gateSampleStopReasons,
       receiptNumber: (id) => choices.get(id)?.expectedReceiptNumber,
       isOnSite: (id) => this.isOnSite(id),
+      now: this.now,
+    });
+    this.gateDoors = new MemoryDockDoors({
+      doors: options.withSampleDoors ? gateSampleDoors : [],
+      visits,
+      putOnDoor: (gateVisitId, dockDoor) => {
+        const visit = visits.get(gateVisitId);
+        if (visit) visits.set(gateVisitId, { ...visit, dockDoor });
+      },
       now: this.now,
     });
   }
@@ -192,7 +214,7 @@ export class MemoryGateApi implements GateApi {
             decidedAt: gateInAt,
           })
         : null,
-      dockDoor: null,
+      dockDoor: input.dockDoorId ? this.gateDoors.doorOfVisit(input.dockDoorId, gateInAt) : null,
     };
     const result: GateVisitResult = {
       commandId: input.commandId,
@@ -265,6 +287,18 @@ export class MemoryGateApi implements GateApi {
     return Promise.resolve(this.gateStops.turnHeldAway(command));
   }
 
+  dockDoors(query?: DockDoorsQuery): Promise<DockDoors> {
+    return Promise.resolve(this.gateDoors.list(query));
+  }
+
+  saveDockDoor(command: SaveDockDoorInput): Promise<DockDoorWriteResult> {
+    return Promise.resolve(this.gateDoors.save(command));
+  }
+
+  assignDockDoor(command: AssignDockDoorInput): Promise<AssignDoorWriteResult> {
+    return Promise.resolve(this.gateDoors.assign(command));
+  }
+
   private isOnSite(expectedReceiptId: string): boolean {
     return [...this.state.visits.values()].some(
       (visit) =>
@@ -273,9 +307,9 @@ export class MemoryGateApi implements GateApi {
     );
   }
 
-  /** Why these receipts may not come in, or the named stop may not be let in. */
+  /** Why these receipts may not come in, the named stop may not be let in, or the door is not free. */
   private arrivalRefusal(input: RecordGateInInput) {
-    const { expectedReceiptIds, gateStopId } = input;
+    const { expectedReceiptIds, gateStopId, dockDoorId } = input;
     if (expectedReceiptIds.some((id) => !this.state.choices.has(id))) {
       return writeRefusal(gateCommandErrors.expectedReceiptNotFound, 'expectedReceiptIds');
     }
@@ -284,7 +318,8 @@ export class MemoryGateApi implements GateApi {
     }
     return (
       this.gateStops.heldReceiptRefusal(expectedReceiptIds, gateStopId) ??
-      (gateStopId ? this.gateStops.notHeldRefusal(gateStopId) : undefined)
+      (gateStopId ? this.gateStops.notHeldRefusal(gateStopId) : undefined) ??
+      (dockDoorId ? this.gateDoors.doorRefusal(dockDoorId) : undefined)
     );
   }
 }

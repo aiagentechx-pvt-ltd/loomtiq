@@ -1,4 +1,8 @@
 import {
+  assignDockDoorResultSchema,
+  dockDoorReadPaths,
+  dockDoorResultSchema,
+  dockDoorsSchema,
   gateReadPaths,
   gateStopReadPaths,
   gateStopReasonSchema,
@@ -8,7 +12,6 @@ import {
   gateVisitResultSchema,
   gateVisitSchema,
   onSiteVisitsSchema,
-  type GateStopsQuery,
   type RecordGateInInput,
   type RecordGateOutInput,
 } from '@loomtiq/contracts';
@@ -23,10 +26,14 @@ const gateCommandPaths = {
   holdVehicle: '/v1/gate/stops',
   turnVehicleAway: '/v1/gate/stops/turn-away',
   turnHeldVehicleAway: '/v1/gate/stops/{gateStopId}/turn-away',
+  saveDockDoor: '/v1/gate/dock-doors',
+  assignDockDoor: '/v1/gate/visits/{gateVisitId}/dock-door',
 } as const;
 
-/** The `?pageSize=…&pageToken=…&status=…` part of a paged read; empty when the query has none. */
-function queryString(query: GateStopsQuery = {}): string {
+/** The `?pageSize=…&pageToken=…&status=…` part of a list read; empty when the query has none. */
+function queryString(
+  query: { pageSize?: unknown; pageToken?: string; status?: string } = {},
+): string {
   const params = new URLSearchParams();
   if (query.pageSize !== undefined) {
     params.set('pageSize', String(query.pageSize));
@@ -105,6 +112,35 @@ function stopCalls(send: Send): StopCalls {
   };
 }
 
+type DoorCalls = Pick<GateApi, 'dockDoors' | 'saveDockDoor' | 'assignDockDoor'>;
+
+function doorCalls(send: Send): DoorCalls {
+  return {
+    async dockDoors(query) {
+      const response = await send(`${dockDoorReadPaths.doors}${queryString(query)}`);
+      if (!response.ok) {
+        throw new Error('The dock doors could not be loaded.');
+      }
+      return dockDoorsSchema.parse(await readWriteSuccessData(response));
+    },
+    async saveDockDoor(command) {
+      const answer = await postCommand(send, gateCommandPaths.saveDockDoor, command);
+      return answer.ok ? { ok: true, door: dockDoorResultSchema.parse(answer.body) } : answer;
+    },
+    async assignDockDoor(command) {
+      const path = withPathId(
+        gateCommandPaths.assignDockDoor,
+        '{gateVisitId}',
+        command.gateVisitId,
+      );
+      const answer = await postCommand(send, path, command);
+      return answer.ok
+        ? { ok: true, assigned: assignDockDoorResultSchema.parse(answer.body) }
+        : answer;
+    },
+  };
+}
+
 /** Browser client for the gate routes. The shell proxies `/v1` to the api. */
 export function httpGateApi(fetchImpl: typeof fetch = fetch): GateApi {
   const send: Send = (path, init = {}) =>
@@ -141,5 +177,6 @@ export function httpGateApi(fetchImpl: typeof fetch = fetch): GateApi {
         command,
       ),
     ...stopCalls(send),
+    ...doorCalls(send),
   };
 }
