@@ -9,7 +9,8 @@ import { isBranchToday } from './is-branch-today';
 export type ReceiptChoice = Omit<ExpectedReceiptChoice, 'supplier'> &
   Partial<Pick<ExpectedReceiptChoice, 'supplier'>>;
 
-function choiceLabel({ expectedReceiptNumber, supplier }: ReceiptChoice): string {
+/** The receipt's number and its supplier. */
+export function receiptLabel({ expectedReceiptNumber, supplier }: ReceiptChoice): string {
   return supplier
     ? `${expectedReceiptNumber} · ${supplier.code} ${supplier.name}`
     : expectedReceiptNumber;
@@ -46,7 +47,7 @@ function ReceiptCheckbox(props: {
         aria-describedby={stop ? stopLineId : undefined}
         onChange={props.onToggle}
       >
-        {choiceLabel(choice)}
+        {receiptLabel(choice)}
       </Checkbox>
       {stop ? <NewestStopLine id={stopLineId} stop={stop} /> : null}
     </>
