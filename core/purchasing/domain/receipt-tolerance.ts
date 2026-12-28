@@ -1,5 +1,5 @@
 import type { toleranceResults } from '@loomtiq/contracts';
-import { ExactDecimal, parseDecimal } from '@loomtiq/decimal';
+import { addDecimal, ExactDecimal, parseDecimal, subtractDecimal } from '@loomtiq/decimal';
 
 type ToleranceResult = (typeof toleranceResults)[number];
 
@@ -18,6 +18,15 @@ export interface ToleranceCheck {
   needsApproval: boolean;
 }
 
+function toleranceCheckOf(result: ToleranceResult): ToleranceCheck {
+  return {
+    result,
+    overPercent: receiptTolerance.overPercent,
+    underPercent: receiptTolerance.underPercent,
+    needsApproval: result !== 'within' && receiptTolerance.approvalBeyond,
+  };
+}
+
 function toleranceResultOf(againstUpper: number, againstLower: number): ToleranceResult {
   if (againstUpper > 0) {
     return 'over';
@@ -31,11 +40,46 @@ export function checkTolerance(open: string, counted: string): ToleranceCheck {
   const scaledOpen = parseDecimal(open);
   const upperLimit = scaledOpen.times(wholeAsPercent.plus(receiptTolerance.overPercent));
   const lowerLimit = scaledOpen.times(wholeAsPercent.minus(receiptTolerance.underPercent));
-  const result = toleranceResultOf(scaledCount.cmp(upperLimit), scaledCount.cmp(lowerLimit));
-  return {
-    result,
-    overPercent: receiptTolerance.overPercent,
-    underPercent: receiptTolerance.underPercent,
-    needsApproval: result !== 'within' && receiptTolerance.approvalBeyond,
-  };
+  return toleranceCheckOf(
+    toleranceResultOf(scaledCount.cmp(upperLimit), scaledCount.cmp(lowerLimit)),
+  );
+}
+
+export interface ReceiptToleranceInput {
+  readonly orderLineOpen: string;
+  /** Null when no expected receipt names the order line: its open quantity is the basis then. */
+  readonly stillExpected: string | null;
+  readonly counted: string;
+  readonly keptOpen: string;
+}
+
+/**
+ * Judges one part of a delivery (ADR-0025, amendment of 25 Dec 2026, R6). Too much is judged against
+ * the order line's open quantity. Too little is judged against what the expected receipt still
+ * expects, and a quantity kept open counts as if it had arrived.
+ */
+export function checkReceiptTolerance(receipt: ReceiptToleranceInput): ToleranceCheck {
+  const againstOrderLine = checkTolerance(receipt.orderLineOpen, receipt.counted);
+  if (againstOrderLine.result === 'over') {
+    return againstOrderLine;
+  }
+  const countedOrKeptOpen = addDecimal(receipt.counted, receipt.keptOpen);
+  const againstExpected = checkTolerance(
+    receipt.stillExpected ?? receipt.orderLineOpen,
+    countedOrKeptOpen,
+  );
+  return againstExpected.result === 'under' ? againstExpected : toleranceCheckOf('within');
+}
+
+interface RestClosureInput {
+  readonly declared: string;
+  /** The shortages closed on the line before this one. */
+  readonly alreadyClosed: string;
+  readonly closing: string;
+}
+
+/** Judges a closed rest like a shortage: all that is closed on the line against its declared quantity. */
+export function checkRestClosureTolerance(rest: RestClosureInput): ToleranceCheck {
+  const closedInAll = addDecimal(rest.alreadyClosed, rest.closing);
+  return checkTolerance(rest.declared, subtractDecimal(rest.declared, closedInAll));
 }

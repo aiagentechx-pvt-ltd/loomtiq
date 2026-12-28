@@ -17,6 +17,60 @@
       "unitCode": "SEC",
       "sources": ["supplier", "measured"],
       "requiredAtReceipt": false
+    },
+    {
+      "code": "viscosity",
+      "messageKey": "pack.paints.attribute.viscosity",
+      "appliesTo": ["lot"],
+      "valueType": "decimal",
+      "unitCode": "C24",
+      "sources": ["measured"],
+      "requiredAtReceipt": false
+    },
+    {
+      "code": "density",
+      "messageKey": "pack.paints.attribute.density",
+      "appliesTo": ["lot"],
+      "valueType": "decimal",
+      "unitCode": "B35",
+      "sources": ["measured"],
+      "requiredAtReceipt": false
+    },
+    {
+      "code": "colour_difference",
+      "messageKey": "pack.paints.attribute.colour_difference",
+      "appliesTo": ["lot"],
+      "valueType": "decimal",
+      "unitCode": "C62",
+      "sources": ["measured"],
+      "requiredAtReceipt": false
+    },
+    {
+      "code": "gloss",
+      "messageKey": "pack.paints.attribute.gloss",
+      "appliesTo": ["lot"],
+      "valueType": "decimal",
+      "unitCode": "C62",
+      "sources": ["measured"],
+      "requiredAtReceipt": false
+    },
+    {
+      "code": "fineness_of_grind",
+      "messageKey": "pack.paints.attribute.fineness_of_grind",
+      "appliesTo": ["lot"],
+      "valueType": "decimal",
+      "unitCode": "4H",
+      "sources": ["measured"],
+      "requiredAtReceipt": false
+    },
+    {
+      "code": "voc",
+      "messageKey": "pack.paints.attribute.voc",
+      "appliesTo": ["lot"],
+      "valueType": "decimal",
+      "unitCode": "GL",
+      "sources": ["measured"],
+      "requiredAtReceipt": false
     }
   ]
 }
