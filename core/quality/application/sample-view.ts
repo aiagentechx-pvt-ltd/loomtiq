@@ -49,8 +49,9 @@ function summaryOf(
     return null;
   }
   const { plan, skipped } = snapshot;
-  const lots = targetLots(snapshot, hasFailedUnit);
+  const lots = targetLots(snapshot, sample, hasFailedUnit);
   const targetSize = sumOf(lots.map((lot) => lot.targetSize));
+  const plannedLots = targetLots(snapshot, sample, false);
   return {
     method: plan.method,
     basis: plan.basis,
@@ -60,7 +61,7 @@ function summaryOf(
     unitsInSample: sample.length,
     unitsFinished: sample.filter((unit) => unit.state === 'finished').length,
     piecesChecked: sumOf(sample.map((unit) => unit.piecesChecked ?? 0)),
-    raised: targetSize > sumOf(snapshot.lots.map((lot) => lot.targetSize)),
+    raised: targetSize > sumOf(plannedLots.map((lot) => lot.targetSize)),
     skipped,
     lots: [...lots],
   };
