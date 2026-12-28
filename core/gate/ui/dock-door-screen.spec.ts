@@ -92,7 +92,7 @@ describe('dock door screen', () => {
   it('#2024 TC4 keeps a door in use while a vehicle is on it, and says why', async () => {
     const api = await doorsApi();
     renderDoors(api);
-    const drawer = await openDrawer('Edit Dock 2');
+    const drawer = await openDrawer('Edit DOCK-2 Dock 2');
     fireEvent.click(within(drawer).getByRole('switch', { name: 'In use' }));
     save(drawer);
 
@@ -110,7 +110,7 @@ describe('dock door screen', () => {
   it('#2024 TC6 says that somebody else changed the door, and shows it as it is now', async () => {
     const api = await doorsApi();
     renderDoors(api);
-    const drawer = await openDrawer('Edit Dock 1');
+    const drawer = await openDrawer('Edit DOCK-1 Dock 1');
     await api.saveDockDoor({
       commandId: newCommandId(),
       businessDate: '2026-12-01',
@@ -123,7 +123,9 @@ describe('dock door screen', () => {
     type(drawer, /^Name/, 'South dock');
     save(drawer);
 
-    expect(await screen.findByText(/^Somebody else changed Dock 1 meanwhile/)).not.toBeNull();
+    expect(
+      await screen.findByText(/^Somebody else changed DOCK-1 Dock 1 meanwhile/),
+    ).not.toBeNull();
     expect(await within(await doorTable()).findByText('North dock')).not.toBeNull();
   });
 
@@ -133,7 +135,7 @@ describe('dock door screen', () => {
       .spyOn(api, 'saveDockDoor')
       .mockRejectedValueOnce(new TypeError('Failed to fetch'));
     renderDoors(api);
-    const drawer = await openDrawer('Edit Dock 1');
+    const drawer = await openDrawer('Edit DOCK-1 Dock 1');
     type(drawer, /^Name/, 'North dock');
     save(drawer);
     await within(drawer).findByRole('alert');
@@ -151,6 +153,59 @@ describe('dock door screen', () => {
     fireEvent.click(await screen.findByRole('button', { name: /retry|try again/i }));
 
     expect(await doorTable()).not.toBeNull();
+  });
+
+  it('#2024 TC8 names the door in each row action, and says its status as text', async () => {
+    const api = await doorsApi();
+    await api.saveDockDoor({
+      commandId: newCommandId(),
+      businessDate: '2026-12-01',
+      dockDoorId: gateSampleIds.dockDoor,
+      expectedVersion: 1,
+      code: 'DOCK-1',
+      name: 'Dock 1',
+      status: 'inactive',
+    });
+    renderDoors(api);
+
+    const rows = within(await doorTable())
+      .getAllByRole('row')
+      .slice(1);
+    const [first, second] = rows.map((row) => ({
+      action: within(row).getByRole('button').getAttribute('aria-label'),
+      words: row.textContent,
+    }));
+    expect(first?.action).toBe('Edit DOCK-1 Dock 1');
+    expect(first?.words).toContain('Switched off');
+    expect(second?.action).toBe('Edit DOCK-2 Dock 2');
+    expect(second?.words).toContain('In use');
+  });
+
+  it('#2024 asks for a code and a name before anything is sent', async () => {
+    const api = await doorsApi();
+    const saveDockDoor = vi.spyOn(api, 'saveDockDoor');
+    renderDoors(api);
+    const drawer = await openDrawer('Add door');
+    save(drawer);
+
+    expect(await within(drawer).findByText('Enter a code.')).not.toBeNull();
+    expect(within(drawer).getByText('Enter a name.')).not.toBeNull();
+    expect(saveDockDoor).not.toHaveBeenCalled();
+  });
+
+  it('#2024 keeps the drawer open while a save has no answer yet', async () => {
+    const api = await doorsApi();
+    vi.spyOn(api, 'saveDockDoor').mockReturnValue(new Promise(() => undefined));
+    renderDoors(api);
+    const drawer = await openDrawer('Edit DOCK-1 Dock 1');
+    type(drawer, /^Name/, 'North dock');
+    save(drawer);
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+
+    expect(within(drawer).getByRole('textbox', { name: /^Name/ })).toHaveProperty(
+      'value',
+      'North dock',
+    );
   });
 
   it.each(['light', 'dark'] as const)('#2024 TC8 has no axe violations in %s', async (scheme) => {

@@ -90,7 +90,7 @@ export function DockDoorScreen({ api, canSave }: DockDoorScreenProps) {
         {changedDoor ? (
           <InlineAlert
             tone="warning"
-            title={t('gate.dockDoor.changed', { name: changedDoor.name })}
+            title={t('gate.dockDoor.changed', { code: changedDoor.code, name: changedDoor.name })}
             onDismiss={() => setChangedDoor(null)}
           />
         ) : null}

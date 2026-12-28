@@ -35,7 +35,7 @@ export const ReadOnly: Story = { args: { canSave: false } };
 export const EditDoor: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      await within(canvasElement).findByRole('button', { name: 'Edit Dock 1' }),
+      await within(canvasElement).findByRole('button', { name: 'Edit DOCK-1 Dock 1' }),
     );
   },
 };

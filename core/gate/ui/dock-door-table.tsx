@@ -26,7 +26,7 @@ function DockDoorRow({ door, onEdit }: { door: DockDoor; onEdit?: (door: DockDoo
           <Button
             kind="link"
             icon="edit"
-            aria-label={t('gate.dockDoor.editNamed', { name: door.name })}
+            aria-label={t('gate.dockDoor.editNamed', { code: door.code, name: door.name })}
             onClick={() => onEdit(door)}
           >
             {t('gate.dockDoor.edit')}

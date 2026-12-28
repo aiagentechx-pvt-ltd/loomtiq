@@ -47,6 +47,7 @@ function doorBody(door: DockDoor | null, draft: DoorDraft) {
 
 function useSaveDoor(props: DockDoorFormDrawerProps) {
   const { api, door, onSaved, onChangedMeanwhile } = props;
+  const t = useMessages();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const sending = useGateCommand<SaveDockDoorInput>({
     post: (command) => api.saveDockDoor(command),
@@ -67,9 +68,13 @@ function useSaveDoor(props: DockDoorFormDrawerProps) {
       return;
     }
     sending.clearFailure();
+    const missing = {
+      ...(draft.code.trim() === '' ? { code: t('gate.dockDoor.form.codeNeeded') } : {}),
+      ...(draft.name.trim() === '' ? { name: t('gate.dockDoor.form.nameNeeded') } : {}),
+    };
     const body = doorBody(door, draft);
     const parsed = saveDockDoorSchema.safeParse({ ...sending.envelopeFor(body), ...body });
-    setFieldErrors(parsed.success ? {} : fieldErrorsOf(parsed.error));
+    setFieldErrors(parsed.success ? {} : { ...fieldErrorsOf(parsed.error), ...missing });
     if (parsed.success) void sending.submit(parsed.data);
   }
 
@@ -138,16 +143,20 @@ export function DockDoorFormDrawer(props: DockDoorFormDrawerProps) {
       title={
         door === null
           ? t('gate.dockDoor.form.createTitle')
-          : t('gate.dockDoor.form.editTitle', { name: door.name })
+          : t('gate.dockDoor.form.editTitle', { code: door.code, name: door.name })
       }
       formId={formId}
       busy={isBusy}
-      onClose={onClose}
+      onClose={() => {
+        if (!isBusy) onClose();
+      }}
     >
-      <form id={formId} onSubmit={submit} noValidate>
-        {failure && !isOnField ? <InlineAlert tone="error" title={failure.message} /> : null}
-        <DoorFields draft={draft} errors={fieldErrors} isLocked={isLocked} onChange={setDraft} />
-      </form>
+      <div className="lq-drawer-form">
+        <form id={formId} onSubmit={submit} noValidate>
+          {failure && !isOnField ? <InlineAlert tone="error" title={failure.message} /> : null}
+          <DoorFields draft={draft} errors={fieldErrors} isLocked={isLocked} onChange={setDraft} />
+        </form>
+      </div>
     </EntityDrawer>
   );
 }
