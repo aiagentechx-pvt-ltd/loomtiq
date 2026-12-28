@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { InboundBoardRow } from '@loomtiq/contracts';
+import { inboundBoardPageSchema, type InboundBoardRow } from '@loomtiq/contracts';
 import { InboundTable, type InboundTableProps } from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 
@@ -190,6 +190,116 @@ describe('inbound table', () => {
       'No connected system yet',
     ]);
     expect(screen.getAllByText('Categories are not set up yet')).toHaveLength(1);
+  });
+
+  describe('a delivery received in part', () => {
+    const partReceived = rowOf(7, {
+      stage: 'part_received',
+      arrivedAt: '2026-12-13T07:00:00.000Z',
+      stillExpectedLineCount: 2,
+      stillExpectedPackageCount: 4,
+      stillExpectedSince: '2026-12-14',
+    });
+    const stageText = () => within(firstBodyRow()).getAllByRole('cell')[6]?.textContent;
+    const openMenu = () =>
+      userEvent.click(screen.getByRole('button', { name: 'Row actions ER-0007' }));
+
+    it('#2117 TC1 TC3 says so in words, with what is still expected and since when', () => {
+      renderTable([partReceived]);
+
+      expect(stageText()).toBe(
+        'Part receivedStill expected: 4 packages in 2 lines, since 14 Dec 2026',
+      );
+    });
+
+    it('#2117 TC1 has the tone of a delivery in review', () => {
+      renderTable([partReceived, rowOf(8, { stage: 'in_review' })]);
+      const chipClass = (word: string) =>
+        screen.getByText(word).closest('.lq-status-chip')?.className;
+
+      expect(chipClass('Part received')).toContain('warning');
+      expect(chipClass('Part received')).toBe(chipClass('In review'));
+    });
+
+    it.each([
+      [1, 1, 'Part receivedStill expected: 1 package in 1 line, since 14 Dec 2026'],
+      [2, 0, 'Part receivedStill expected: 2 lines, since 14 Dec 2026'],
+    ])(
+      '#2117 TC3 counts %i lines and %i packages in words',
+      (stillExpectedLineCount, stillExpectedPackageCount, text) => {
+        renderTable([{ ...partReceived, stillExpectedLineCount, stillExpectedPackageCount }]);
+
+        expect(stageText()).toBe(text);
+      },
+    );
+
+    it('#2117 TC4 TC8 adds nothing to a delivery with nothing still expected', async () => {
+      renderTable([rowOf(7, { stage: 'confirmed' })], {
+        onGateIn: vi.fn(),
+        onReceiveRest: vi.fn(),
+        onCloseRest: vi.fn(),
+        onPrintLabels: vi.fn(),
+      });
+
+      expect(stageText()).toBe('Confirmed');
+      expect(screen.getByRole('button', { name: 'View ER-0007' })).toBeInTheDocument();
+      await openMenu();
+      const items = await screen.findAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual(['Print labels']);
+    });
+
+    it('#2117 TC5 receives the rest from the main link', async () => {
+      const onReceiveRest = vi.fn();
+      renderTable([partReceived], { onReceiveRest });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Receive the rest ER-0007' }));
+
+      expect(onReceiveRest).toHaveBeenCalledWith(partReceived.expectedReceiptId);
+    });
+
+    it('#2117 TC5 only opens the delivery when the page cannot receive the rest', () => {
+      renderTable([partReceived]);
+
+      expect(screen.getByRole('button', { name: 'View ER-0007' })).toBeInTheDocument();
+    });
+
+    it('#2117 TC6 TC7 closes the rest and lets the returning vehicle in from the row menu', async () => {
+      const onCloseRest = vi.fn();
+      const onGateIn = vi.fn();
+      renderTable([partReceived], { onCloseRest, onGateIn });
+
+      await openMenu();
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Close the rest' }));
+      await openMenu();
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Gate in' }));
+
+      expect(onCloseRest).toHaveBeenCalledWith(partReceived.expectedReceiptId);
+      expect(onGateIn).toHaveBeenCalledWith(partReceived.expectedReceiptId);
+    });
+
+    it('#2117 TC6 TC7 offers neither without its handler', async () => {
+      renderTable([partReceived], { onPrintLabels: vi.fn() });
+
+      await openMenu();
+
+      const items = await screen.findAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual(['Print labels']);
+    });
+
+    it('#2117 TC9 draws a row of an older server, which does not say what is still expected', () => {
+      const {
+        stillExpectedLineCount: _lines,
+        stillExpectedPackageCount: _packages,
+        stillExpectedSince: _since,
+        ...olderRow
+      } = partReceived;
+      const [row] = inboundBoardPageSchema.parse({ rows: [olderRow], nextPageToken: null }).rows;
+      if (!row) throw new Error('The page has no row.');
+
+      renderTable([row]);
+
+      expect(stageText()).toBe('Part received');
+    });
   });
 
   it('#747 TC9 has no axe violations and its links name their receipt', async () => {

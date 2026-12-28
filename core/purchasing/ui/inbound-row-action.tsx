@@ -4,6 +4,7 @@ import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { receiptNumberOf } from './inbound-cells';
 
 export interface InboundRowHandlers {
+  /** The host decides where a row goes, such as the receiving screen. */
   onOpenRow: (row: InboundBoardRow) => void;
   /** Takes a vehicle in at the gate for the row's expected receipt. Without it a row has no Gate in link. */
   onGateIn?: (expectedReceiptId: string) => void;
@@ -11,6 +12,10 @@ export interface InboundRowHandlers {
   onPrintLabels?: (expectedReceiptId: string) => void;
   /** Opens the gate pass sheet for the row's expected receipt. */
   onOpenGatePass?: (expectedReceiptId: string) => void;
+  /** Starts the next part of a delivery received in part. Without it the row only opens. */
+  onReceiveRest?: (expectedReceiptId: string) => void;
+  /** Closes what is still expected of a delivery received in part. */
+  onCloseRest?: (expectedReceiptId: string) => void;
 }
 
 interface RowLink {
@@ -23,8 +28,13 @@ function rowLinkOf(row: InboundBoardRow, handlers: InboundRowHandlers): RowLink 
   const open = () => {
     handlers.onOpenRow(row);
   };
+  const viewLink: RowLink = { labelKey: 'purchasing.row.action.view', onClick: open };
   if (row.stage === 'confirmed') {
-    return { labelKey: 'purchasing.row.action.view', onClick: open };
+    return viewLink;
+  }
+  const receiptId = row.expectedReceiptId;
+  if (row.stage === 'part_received') {
+    return partReceivedLink(receiptId, handlers.onReceiveRest) ?? viewLink;
   }
   if (row.stage === 'in_review') {
     return { labelKey: 'purchasing.row.action.resolve', onClick: open };
@@ -33,7 +43,6 @@ function rowLinkOf(row: InboundBoardRow, handlers: InboundRowHandlers): RowLink 
     return { labelKey: 'purchasing.row.action.open', onClick: open };
   }
   const { onGateIn } = handlers;
-  const receiptId = row.expectedReceiptId;
   if (row.stage !== 'expected' || onGateIn === undefined || receiptId === null) {
     return null;
   }
@@ -45,17 +54,49 @@ function rowLinkOf(row: InboundBoardRow, handlers: InboundRowHandlers): RowLink 
   };
 }
 
+function partReceivedLink(
+  receiptId: string | null,
+  onReceiveRest: InboundRowHandlers['onReceiveRest'],
+): RowLink | null {
+  if (receiptId === null || onReceiveRest === undefined) {
+    return null;
+  }
+  return {
+    labelKey: 'purchasing.row.action.receiveRest',
+    onClick: () => {
+      onReceiveRest(receiptId);
+    },
+  };
+}
+
 function rowMenuItems(
   row: InboundBoardRow,
   handlers: InboundRowHandlers,
-  labels: { printLabels: string; gatePass: string },
+  labels: { printLabels: string; gatePass: string; closeRest: string; gateIn: string },
 ): readonly RowMenuItem[] {
   const receiptId = row.expectedReceiptId;
   if (receiptId === null) {
     return [];
   }
-  const { onPrintLabels, onOpenGatePass } = handlers;
+  const { onPrintLabels, onOpenGatePass, onCloseRest, onGateIn } = handlers;
+  const isPartReceived = row.stage === 'part_received';
   return [
+    isPartReceived &&
+      onGateIn && {
+        key: 'gate-in',
+        label: labels.gateIn,
+        onClick: () => {
+          onGateIn(receiptId);
+        },
+      },
+    isPartReceived &&
+      onCloseRest && {
+        key: 'close-rest',
+        label: labels.closeRest,
+        onClick: () => {
+          onCloseRest(receiptId);
+        },
+      },
     onPrintLabels && {
       key: 'print-labels',
       label: labels.printLabels,
@@ -70,10 +111,13 @@ function rowMenuItems(
         onOpenGatePass(receiptId);
       },
     },
-  ].filter((item) => item !== undefined);
+  ].filter((item) => item !== undefined && item !== false);
 }
 
-/** The row's main link (Gate in, Open, Resolve or View) and its menu (Print labels, Gate pass). */
+/**
+ * The row's main link (Gate in, Open, Resolve, Receive the rest or View) and its menu (Print labels,
+ * Gate pass and, once a part is received, Gate in for the returning vehicle and Close the rest).
+ */
 export function InboundRowAction({
   row,
   handlers,
@@ -101,6 +145,8 @@ export function InboundRowAction({
         items={rowMenuItems(row, handlers, {
           printLabels: t('purchasing.labels.print'),
           gatePass: t('purchasing.gatePass.open'),
+          closeRest: t('purchasing.row.action.closeRest'),
+          gateIn: t('purchasing.row.action.gateIn'),
         })}
       />
     </>

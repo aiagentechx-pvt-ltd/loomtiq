@@ -97,14 +97,36 @@ function arrivalText(
   return t('purchasing.row.eta', { date: formatPlainDate(row.expectedArrivalDate) });
 }
 
-/** The stage, with the newest stop of its vehicle at the gate under it. */
+/** The stage, with what is still expected and the newest stop of its vehicle at the gate under it. */
 export function StageCell({ row }: { row: InboundBoardRow }) {
+  const t = useMessages();
   return (
     <>
       <StageChip stage={row.stage} discrepancyCount={row.discrepancyCount} />
+      <SecondLine text={stillExpectedText(row, t)} />
       {row.gateStop ? <GateStopChip stop={row.gateStop} /> : null}
     </>
   );
+}
+
+/** The packages and lines of a part received delivery that are still to come, and since when. */
+function stillExpectedText(row: InboundBoardRow, t: ReturnType<typeof useMessages>): string | null {
+  const { stillExpectedLineCount: lineCount, stillExpectedPackageCount: packageCount } = row;
+  if (!lineCount || row.stillExpectedSince === null) {
+    return null;
+  }
+  const lines =
+    lineCount === 1
+      ? t('purchasing.inbound.stillExpected.lines.one')
+      : t('purchasing.inbound.stillExpected.lines.many', { count: lineCount });
+  const packages =
+    packageCount === 1
+      ? t('purchasing.inbound.stillExpected.packages.one')
+      : t('purchasing.inbound.stillExpected.packages.many', { count: packageCount });
+  const since = formatPlainDate(row.stillExpectedSince);
+  return packageCount === 0
+    ? t('purchasing.inbound.stillExpected.linesOnly', { lines, since })
+    : t('purchasing.inbound.stillExpected', { packages, lines, since });
 }
 
 /** Why the vehicle did not come in, and when. A vehicle that was let in has nothing to explain. */
