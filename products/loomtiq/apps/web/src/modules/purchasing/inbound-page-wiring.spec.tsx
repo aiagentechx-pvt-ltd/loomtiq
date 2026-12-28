@@ -6,9 +6,11 @@ import type { InboundBoardRow } from '@loomtiq/contracts';
 import type { GateApi } from '@loomtiq/gate/ui';
 import { MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
 import {
+  createPartReceivedSample,
   MemoryPurchasingApi,
   MemoryPurchasingReadApi,
   packingListSampleFiles,
+  receivingSampleIds,
   receivingSamplePeople,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
@@ -27,7 +29,8 @@ const wiring = vi.hoisted(
 
 vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
-  httpPurchasingApi: () => wiring.purchasing,
+  // Each call gives a new client on the same store, as the real one does.
+  httpPurchasingApi: () => Object.create(wiring.purchasing) as unknown,
 }));
 
 vi.mock('@loomtiq/gate/ui', async (importOriginal) => ({
@@ -97,6 +100,7 @@ function renderInbound() {
           <Route path="/purchasing/inbound" element={<InboundPage />} />
           <Route path="/purchasing/gate" element={<WhereAmI />} />
           <Route path="/inventory/put-away" element={<WhereAmI />} />
+          <Route path="/purchasing/receiving/*" element={<WhereAmI />} />
         </Routes>
       </MemoryRouter>
     </UiKitProvider>,
@@ -281,5 +285,102 @@ describe('inbound page wiring', () => {
     expect(
       screen.queryByRole('button', { name: 'Upload packing list (Excel)' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('the rest of a delivery received in part, on the inbound page', () => {
+  const mayReceive = { module: 'purchasing', menu: 'goods-receipt', actions: ['save'] };
+
+  async function openPartReceived(): Promise<MemoryPurchasingApi> {
+    wiring.grants = [viewRight, mayReceive];
+    const { expectedReceipt } = createPartReceivedSample();
+    const page = await new MemoryPurchasingReadApi().inboundBoard({
+      pageSize: 1,
+      stages: ['part_received'],
+    });
+    const boardRows = page.rows.map((row) => ({
+      ...row,
+      expectedReceiptId: expectedReceipt.id,
+      expectedReceiptNumber: expectedReceipt.number,
+    }));
+    const purchasing = new MemoryPurchasingApi(
+      {
+        currentUserId: receivingSamplePeople.counter.id,
+        canApprove: true,
+        sample: createPartReceivedSample(),
+      },
+      undefined,
+      boardRows,
+    );
+    wiring.purchasing = purchasing;
+    return purchasing;
+  }
+
+  async function openRowMenu() {
+    await userEvent.click(await screen.findByRole('button', { name: 'Row actions ER-0001' }));
+    await screen.findByRole('menuitem', { name: 'Gate pass' });
+  }
+
+  async function openCloseRest() {
+    await openRowMenu();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Close the rest' }));
+    return within(await screen.findByRole('dialog', { name: 'Close the rest of ER-0001' }));
+  }
+
+  it('#2119 TC1 Receive the rest opens the receiving page with no goods receipt named', async () => {
+    await openPartReceived();
+    renderInbound();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Receive the rest ER-0001' }));
+
+    expect((await screen.findByTestId('where')).textContent).toBe(
+      `/purchasing/receiving/${receivingSampleIds.expectedReceipt}`,
+    );
+  });
+
+  it('#2119 TC2 offers Close the rest only to a person who may save goods receipts', async () => {
+    await openPartReceived();
+    renderInbound();
+    await openRowMenu();
+    expect(screen.getByRole('menuitem', { name: 'Close the rest' })).toBeInTheDocument();
+    cleanup();
+
+    wiring.grants = [viewRight];
+    renderInbound();
+    await openRowMenu();
+    expect(screen.queryByRole('menuitem', { name: 'Close the rest' })).not.toBeInTheDocument();
+  });
+
+  it('#2119 TC3 TC4 closes the rest with a reason of the server, and reads the board again', async () => {
+    await openPartReceived();
+    renderInbound();
+    const dialog = await openCloseRest();
+
+    await userEvent.click(dialog.getByRole('combobox', { name: 'Decision' }));
+    await userEvent.click(await screen.findByTitle('Claim from supplier'));
+    await userEvent.click(dialog.getByRole('combobox', { name: 'Reason' }));
+    expect(await screen.findByTitle('No longer needed')).toBeInTheDocument();
+    expect(screen.queryByTitle('Short delivery')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTitle('The supplier will not deliver the rest'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Close the rest' }));
+
+    // A confirmed delivery leaves the Active tab for History.
+    expect(await screen.findByText('Nothing is expected yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    expect(await screen.findByRole('button', { name: 'View ER-0001' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('The reasons could not be read.'))],
+    ['gives no reason', () => Promise.resolve({ rows: [] })],
+  ])('#2119 TC5 says that no reason is set up when the read %s', async (_outcome, answer) => {
+    vi.spyOn(await openPartReceived(), 'restClosureReasons').mockImplementation(answer);
+    renderInbound();
+
+    const dialog = await openCloseRest();
+
+    expect(dialog.getByText(/^No reason to close a rest is set up/)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Close the rest' })).toBeDisabled();
   });
 });
