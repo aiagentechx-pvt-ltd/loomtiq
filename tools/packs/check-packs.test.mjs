@@ -37,12 +37,46 @@ const standards = {
 const qualityKeys = ['minor', 'stain', 'standard_a', 'unit_a', 'length'];
 const qualityCatalogue = Object.fromEntries(qualityKeys.map((key) => [`pack.sample.${key}`, key]));
 const qualityTopics = { 'quality/defects.json': defects, 'quality/standards.json': standards };
-const itemAttribute = { code: 'attr_a', messageKey: 'pack.sample.attr_a', appliesTo: ['item'], valueType: 'text' };
+const countedBand = {
+  lotSizeFrom: 1,
+  lotSizeTo: null,
+  sampleSize: 8,
+  classes: { minor: { accept: 1, reject: 2 } },
+};
+const samplingTables = {
+  tables: [{ code: 'table_a', labelKey: 'pack.sample.table_a', bands: [countedBand] }],
+};
+/** The sample standard, judged by the table `table_a`. */
+const tableStandards = {
+  standards: [
+    {
+      ...standards.standards[0],
+      scoringMethodKey: 'acceptance_count',
+      sampling: {
+        method: 'acceptance_table',
+        basis: 'units',
+        selection: 'systematic',
+        tableCode: 'table_a',
+        flaggedUnitsJoin: false,
+        onUnitFail: { action: 'none' },
+      },
+    },
+  ],
+};
+const tableCatalogue = { ...qualityCatalogue, 'pack.sample.table_a': 'Table A' };
+const itemAttribute = {
+  code: 'attr_a',
+  messageKey: 'pack.sample.attr_a',
+  appliesTo: ['item'],
+  valueType: 'text',
+};
 const itemAttributes = { attributes: [itemAttribute] };
 const itemClasses = {
   classes: [{ code: 'class_a', messageKey: 'pack.sample.class_a', requiredAttributes: ['attr_a'] }],
 };
 const stockAttribute = { ...itemAttribute, appliesTo: ['lot'], sources: ['supplier'] };
+const stopReason = { code: 'reason_a', messageKey: 'pack.sample.reason_a' };
+const stopReasonWords = { [stopReason.messageKey]: 'Reason A' };
 const catalogue = { 'pack.sample.on_hold': 'On hold' };
 /** The packs of this repository that say when a place counts as nearly full. */
 const nearlyFullPacks = [
@@ -70,7 +104,11 @@ function writeJson(relativePath, content, folder = packFolder) {
 }
 
 /** A valid pack, with the parts a test wants to break replaced. */
-function writePack({ pack = manifest, topics = { 'inventory/stock-states.json': stockStates }, i18n = catalogue } = {}) {
+function writePack({
+  pack = manifest,
+  topics = { 'inventory/stock-states.json': stockStates },
+  i18n = catalogue,
+} = {}) {
   writeJson('pack.json', pack);
   writeJson('i18n/en.json', i18n);
   Object.entries(topics).forEach(([path, content]) => writeJson(path, content));
@@ -121,7 +159,12 @@ describe('pack check', () => {
 
   it('INV-T08 TC3 names a rule whose state has no label', () => {
     freshPack({
-      topics: { 'inventory/stock-states.json': { ...stockStates, rules: [{ stateKey: 'lost', statuses: ['damaged'] }, rule] } },
+      topics: {
+        'inventory/stock-states.json': {
+          ...stockStates,
+          rules: [{ stateKey: 'lost', statuses: ['damaged'] }, rule],
+        },
+      },
     });
     assertProblem(['inventory/stock-states.json', 'rules.0.stateKey', '"lost"']);
   });
@@ -135,13 +178,17 @@ describe('pack check', () => {
 
   it('INV-T08 TC3 names an unknown tone', () => {
     freshPack({
-      topics: { 'inventory/stock-states.json': { ...stockStates, labels: [{ ...label, tone: 'plaid' }] } },
+      topics: {
+        'inventory/stock-states.json': { ...stockStates, labels: [{ ...label, tone: 'plaid' }] },
+      },
     });
     assertProblem(['inventory/stock-states.json', 'labels.0.tone']);
   });
 
   it('INV-T08 TC3 names a topic no module declares', () => {
-    freshPack({ topics: { 'inventory/colours.json': {}, 'inventory/stock-states.json': stockStates } });
+    freshPack({
+      topics: { 'inventory/colours.json': {}, 'inventory/stock-states.json': stockStates },
+    });
     assertProblem(['inventory/colours.json', '"colours"']);
   });
 
@@ -181,6 +228,44 @@ describe('pack check', () => {
       i18n: { ...qualityCatalogue, 'pack.sample.spare': 'Spare' },
     });
     assertProblem(['i18n/en.json', '"pack.sample.spare"', 'not used']);
+  });
+
+  it('#2046 TC1 names a standard whose sampling table the pack does not have', () => {
+    freshPack({
+      topics: { ...qualityTopics, 'quality/standards.json': tableStandards },
+      i18n: qualityCatalogue,
+    });
+    assertProblem(['quality/standards.json', 'standards.0.sampling.tableCode', '"table_a"']);
+  });
+
+  it('#2046 TC2 names a sampling table that counts a severity class the pack does not have', () => {
+    const classes = { ...countedBand.classes, major: { accept: 0, reject: 1 } };
+    const tables = [{ ...samplingTables.tables[0], bands: [{ ...countedBand, classes }] }];
+    freshPack({
+      topics: { ...qualityTopics, 'quality/sampling-tables.json': { tables } },
+      i18n: tableCatalogue,
+    });
+    assertProblem(['quality/sampling-tables.json', '"major"']);
+  });
+
+  it('#2046 TC3 accepts a standard that is judged by a table of its pack', () => {
+    freshPack({
+      topics: {
+        ...qualityTopics,
+        'quality/standards.json': tableStandards,
+        'quality/sampling-tables.json': samplingTables,
+      },
+      i18n: tableCatalogue,
+    });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#2046 TC5 accepts a sampling table that no standard uses', () => {
+    freshPack({
+      topics: { ...qualityTopics, 'quality/sampling-tables.json': samplingTables },
+      i18n: tableCatalogue,
+    });
+    assert.deepEqual(problems(), []);
   });
 
   it('INV-T08 TC3 names a pack.json without a version', () => {
@@ -366,7 +451,9 @@ describe('pack check', () => {
 
   it('#1454 TC4 accepts item and stock attributes with different codes', () => {
     freshMasterDataPack({
-      'inventory/attribute-definitions.json': { attributes: [{ ...stockAttribute, code: 'attr_b' }] },
+      'inventory/attribute-definitions.json': {
+        attributes: [{ ...stockAttribute, code: 'attr_b' }],
+      },
       'master-data/attribute-definitions.json': itemAttributes,
     });
     assert.deepEqual(problems(), []);
@@ -406,6 +493,29 @@ describe('pack check', () => {
     ]);
   });
 
+  it('#1995 TC1 accepts the stop reasons of a pack', () => {
+    freshPack({ topics: { 'gate/stop-reasons.json': { reasons: [stopReason] } }, i18n: stopReasonWords });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('#1995 TC2 names a stop reason listed twice', () => {
+    freshPack({
+      topics: { 'gate/stop-reasons.json': { reasons: [stopReason, stopReason] } },
+      i18n: stopReasonWords,
+    });
+    assertProblem(['gate/stop-reasons.json', 'reasons.1', '"reason_a"']);
+  });
+
+  it('#1995 TC3 names a gate file that is no topic of gate', () => {
+    freshPack({ topics: { 'gate/unknown-topic.json': {} }, i18n: {} });
+    assertProblem(['gate/unknown-topic.json', 'module "gate" has no topic "unknown-topic"']);
+  });
+
+  it('#1995 TC4 names a stop reason that has no words', () => {
+    freshPack({ topics: { 'gate/stop-reasons.json': { reasons: [stopReason] } }, i18n: {} });
+    assertProblem(['i18n/en.json', '"pack.sample.reason_a"', 'missing']);
+  });
+
   holdReasonPacks.forEach(({ issue, pack, key }) => {
     it(`${issue} TC1 the ${pack} pack passes the check with its hold reasons`, () => {
       copyRepositoryPack(pack);
@@ -425,6 +535,33 @@ describe('pack check', () => {
     });
   });
 
+  function stopReasonsOf(pack) {
+    copyRepositoryPack(pack);
+    return readCopiedJson('gate/stop-reasons.json').reasons;
+  }
+
+  [
+    { testCase: 'TC1', pack: 'apparel' },
+    { testCase: 'TC2', pack: 'paints' },
+  ].forEach(({ testCase, pack }) => {
+    it(`#1997 ${testCase} TC3 the ${pack} pack passes the check, with words for every stop reason`, () => {
+      const messageKeys = stopReasonsOf(pack).map(({ messageKey }) => messageKey);
+      const words = readCopiedJson('i18n/en.json');
+      assert.deepEqual(messageKeys.filter((key) => !words[key]), []);
+      assert.deepEqual(problems(), []);
+    });
+  });
+
+  it('#1997 TC4 only the reason "other" needs a note', () => {
+    const withNote = stopReasonsOf('apparel').filter(({ noteRequired }) => noteRequired);
+    assert.deepEqual(withNote.map(({ code }) => code), ['other']);
+  });
+
+  it('#1997 TC5 both packs list the same stop reasons in the same order', () => {
+    const codesOf = (pack) => stopReasonsOf(pack).map(({ code }) => code);
+    assert.deepEqual(codesOf('paints'), codesOf('apparel'));
+  });
+
   nearlyFullPacks.forEach(({ issue, pack }) => {
     it(`${issue} TC1 the ${pack} pack passes the check with its share for nearly full places`, () => {
       copyRepositoryPack(pack);
@@ -442,7 +579,7 @@ describe('pack check', () => {
     });
   });
 
-  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 #1747 TC1 #1748 TC1 accepts every pack of the repository', () => {
+  it('#1610 TC3 #1447 TC7 #1448 TC6 #1454 TC6 #1747 TC1 #1748 TC1 #1995 TC5 #2046 TC4 accepts every pack of the repository', () => {
     const repository = join(dirname(fileURLToPath(import.meta.url)), '../..');
     const found = checkPacks({
       packsRoot: join(repository, 'packs'),
