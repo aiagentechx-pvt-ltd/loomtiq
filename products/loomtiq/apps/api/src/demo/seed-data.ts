@@ -327,6 +327,7 @@ export const demoMaterialRequests = [
 export const RESET_MESSAGE =
   'This tenant already has items. Run the demo reset order (pnpm demo:reset), sign in once, then seed again.';
 
+/** What the receiving clerk and the quality inspector share. */
 const clerkPermissionKeys = [
   'purchasing.expected-receipt.view',
   'purchasing.purchase-order.view',
@@ -341,13 +342,19 @@ const clerkPermissionKeys = [
   'quality.request.view',
   // Confirming a receipt opens its inspection request as a nested command, under the clerk's own rights.
   'quality.request.save',
-  // The expected receipts show the door a vehicle stands on.
-  'gate.dock-door.view',
 ];
 
 /** The five working roles of the receiving flow: only the keys each step needs. */
 export const demoRoles = [
-  { code: 'receiving-clerk', name: 'Receiving clerk', permissionKeys: clerkPermissionKeys },
+  {
+    code: 'receiving-clerk',
+    name: 'Receiving clerk',
+    permissionKeys: [
+      ...clerkPermissionKeys,
+      // The expected receipts show the door a vehicle stands on.
+      'gate.dock-door.view',
+    ],
+  },
   {
     code: 'quality-inspector',
     name: 'Quality inspector',
