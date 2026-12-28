@@ -66,6 +66,8 @@ A visit that was let in from a stop carries it as `stop`: its reason code, its i
 
 `readDockSlot(caller, branchId, id)` gives one slot of the active branch, whatever its status. A slot that is no longer booked shows the receipts it had when it was closed, not those a change took out before.
 
+`readDockSchedule(caller, branchId, query)` gives the active doors of the active branch in code order, each with the vehicle on it now and its booked slots of `slotDate`, earliest first; a free door is listed too. A slot whose expected receipts are all voided is left out. `late` is worked out at each read and never stored: the slot's window has started and its vehicle was not let in. `lateMinutes` counts from the start of the window, and is null for a slot of an earlier date. The host gives the branch's date and local time (`GateModuleOptions.branchClockOf`), because gate has no time zone; without it no slot is late and `asOf` is null. Gate does not know unloading, so the schedule says that a vehicle is on the door, not that it is being unloaded.
+
 ## Routes
 
 | Route                                 | Key                     |
@@ -84,11 +86,12 @@ A visit that was let in from a stop carries it as `stop`: its reason code, its i
 | `GET /v1/gate/visits/:id`             | `gate.visit.view`       |
 | `GET /v1/gate/dock-doors`             | `gate.dock-door.view`   |
 | `GET /v1/gate/dock-slots/:id`         | `gate.dock-slot.view`   |
+| `GET /v1/gate/dock-schedule`          | `gate.dock-slot.view`   |
 | `GET /v1/gate/stops`                  | `gate.stop.view`        |
 | `GET /v1/gate/stops/:id`              | `gate.stop.view`        |
 | `GET /v1/gate/stop-reasons`           | `gate.stop.view`        |
 
-The commands refuse with AUTH-006 when no branch is active, and so do the reads of the dock doors and of a slot. The other reads need none.
+The commands refuse with AUTH-006 when no branch is active, and so do the reads of the dock doors, of a slot and of the schedule. The other reads need none.
 
 ## Screen
 
@@ -142,6 +145,8 @@ The Gate in / Gate out switch at the top right of the page chooses what the left
 | Changing or cancelling a slot refused with `dock_slot_not_open`             | Its vehicle was let in, or somebody cancelled it. The slot is history: book another one for what is still to come                                                                                                                                                                                                       |
 | A slot shows `arrived` although only some of its receipts came in           | One gate-in ends the slot of any receipt it brings. Book another slot for the rest of the delivery                                                                                                                                                                                                                      |
 | A slot stays booked although its receipt came in                            | The booking and the gate-in were saved at the same moment. Cancel the slot                                                                                                                                                                                                                                              |
+| A booked slot is missing from the schedule                                  | Its vehicle was let in, it was cancelled, or all its expected receipts are voided. A slot whose receipts are voided stays booked at the door: cancel it                                                                                                                                                                 |
+| No slot is ever late                                                        | The host registers the module without `branchClockOf`                                                                                                                                                                                                                                                                   |
 | Pack check says module gate has no topic                                    | The file under the pack's `gate/` folder is not named after a topic of `gatePackTopics`. The only one is `stop-reasons.json`                                                                                                                                                                                            |
 
 A kept gate-in holds the driver's name and phone in the browser. They are deleted 7 days after the send, the next time the app or a screen that keeps commands is opened.

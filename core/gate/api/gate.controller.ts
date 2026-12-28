@@ -35,6 +35,7 @@ import {
 } from '../application/read-gate-visit';
 import { holdVehicleCommand } from '../application/hold-vehicle';
 import { readDockDoors } from '../application/read-dock-doors';
+import { readDockSchedule } from '../application/read-dock-schedule';
 import { readDockSlot } from '../application/read-dock-slot';
 import { readGateStop, readGateStops } from '../application/read-gate-stops';
 import { readStopReasons } from '../application/read-stop-reasons';
@@ -260,12 +261,20 @@ export class GateController {
     return { ['data']: await readDockSlot(this.reader(request), branchId, id) };
   }
 
+  @Get('dock-schedule')
+  @RequirePermission(permissionKey(gateDockSlotView))
+  async dockSchedule(@Req() request: GateRequest, @Query() query: unknown) {
+    const branchId = activeBranch(signedIn(request));
+    return { ['data']: await readDockSchedule(this.reader(request), branchId, query) };
+  }
+
   private reader(request: GateRequest): GateReadCaller {
     return {
       db: this.deps.db,
       auth: signedIn(request).auth,
       resolver: this.deps.resolver,
       ports: this.deps.ports,
+      branchClockOf: this.deps.branchClockOf,
     };
   }
 

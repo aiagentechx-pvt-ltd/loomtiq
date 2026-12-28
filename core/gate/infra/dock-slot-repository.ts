@@ -199,6 +199,25 @@ export function findBookedSlotsOverlapping(
     .orderBy(asc(gateDockSlot.startTime));
 }
 
+/** The booked slots of these doors of the branch on one date, earliest first. */
+export function findSlotsOfDate(
+  tx: AppDatabase,
+  wanted: { branchId: string; slotDate: string; dockDoorIds: readonly string[] },
+): Promise<SlotRow[]> {
+  return tx
+    .select()
+    .from(gateDockSlot)
+    .where(
+      and(
+        eq(gateDockSlot.branchId, wanted.branchId),
+        eq(gateDockSlot.slotDate, wanted.slotDate),
+        inArray(gateDockSlot.dockDoorId, [...wanted.dockDoorIds]),
+        eq(gateDockSlot.status, 'booked'),
+      ),
+    )
+    .orderBy(asc(gateDockSlot.startTime));
+}
+
 export interface SlotLinkRow {
   gateDockSlotId: string;
   expectedReceiptId: string;
