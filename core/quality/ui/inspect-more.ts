@@ -4,7 +4,7 @@ import type { MessageKey } from '@loomtiq/ui/shell';
 import { unitVerdict } from './decision-header-facts';
 
 /** Why no further units can be asked for, as the server would refuse it. */
-export type InspectMoreBlock = 'not_finished' | 'all_inspected' | 'second_person_needed';
+type InspectMoreBlock = 'not_finished' | 'all_inspected' | 'second_person_needed';
 
 export const inspectMoreBlockWords = {
   not_finished: 'quality.disposition.inspectMore.blocked.notFinished',
@@ -13,16 +13,13 @@ export const inspectMoreBlockWords = {
 } as const satisfies Record<InspectMoreBlock, MessageKey>;
 
 /** How many units have no result in any round. */
-export function unitsLeft(run: InspectionRun | null): number {
+function unitsLeft(run: InspectionRun | null): number {
   const units = run?.units ?? [];
   return units.filter((unit) => unitVerdict(unit) === null && unit.state !== 'finished').length;
 }
 
 /** The reason the choice is turned off, or null. The server stays the final word. */
-export function inspectMoreBlock(
-  run: InspectionRun | null,
-  canApprove: boolean,
-): InspectMoreBlock | null {
+function inspectMoreBlock(run: InspectionRun | null, canApprove: boolean): InspectMoreBlock | null {
   if (run?.state !== 'finished') return 'not_finished';
   if (unitsLeft(run) === 0) return 'all_inspected';
   return run.lotResult?.verdict === 'fail' && !canApprove ? 'second_person_needed' : null;
