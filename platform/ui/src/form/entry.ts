@@ -173,6 +173,7 @@ export {
   formatBranchDateTime,
   formatHoursMinutes,
 } from '../datetime/format';
+export { durationText } from '../datetime/duration-text';
 export { zodResolver } from '../patterns/zod-resolver';
 export { diffConflict, type ConflictFieldView } from '../patterns/conflict-diff';
 export {

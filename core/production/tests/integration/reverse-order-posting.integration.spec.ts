@@ -134,6 +134,15 @@ describe('reversing a dispensing', () => {
     expect(await onHandAt(wired.placeId)).toEqual(['BINDER 700']);
   });
 
+  it('#1989 TC6 keeps the lot of the dispensing on its reversal', async () => {
+    const { orderId, movementId } = await orderWithDispensing();
+    const [stock] = await stockAt(wired.placeId);
+    await reverse(reversalOf(orderId, movementId));
+    const lotIds = (await storedDispensings()).map(({ lotId }) => lotId);
+    expect(stock?.lot?.code).toBe('LOT-1');
+    expect(lotIds).toEqual([stock?.lot?.id, stock?.lot?.id]);
+  });
+
   it('#1514 TC1 takes it off the total of the line', async () => {
     const { orderId, movementId, take } = await orderWithDispensing();
     await reverse(reversalOf(orderId, movementId));

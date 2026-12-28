@@ -37,12 +37,34 @@ export async function attachReceiptPhotos(
   await attachToRecord(tx, { auth: input.auth, attachmentIds, record });
 }
 
-/** The files held by the receipt that no discrepancy lists: the receipt's own photos. */
+/**
+ * Attaches the photos of a package issue to its receipt. A photo the receipt already holds is
+ * refused naming `photoFileIds`, because it would then stand in two places of the receipt.
+ */
+export async function attachPackageIssuePhotos(
+  tx: AppDatabase,
+  input: Parameters<typeof attachReceiptPhotos>[1],
+): Promise<void> {
+  if (input.photoFileIds.length === 0) {
+    return;
+  }
+  const held = await listRecordAttachments(tx, receiptRecord(input.goodsReceiptId));
+  const repeated = held.find(({ attachmentId }) => input.photoFileIds.includes(attachmentId));
+  if (repeated) {
+    throw invalid(
+      'photoFileIds',
+      `Photo ${repeated.attachmentId} is already on this goods receipt.`,
+    );
+  }
+  await attachReceiptPhotos(tx, input);
+}
+
+/** The files held by the receipt that no discrepancy and no package issue lists: the receipt's own photos. */
 export async function receiptPhotoIds(
   tx: AppDatabase,
-  input: { goodsReceiptId: string; discrepancyPhotos: ReadonlyMap<string, readonly string[]> },
+  input: { goodsReceiptId: string; photosListedElsewhere: readonly string[] },
 ): Promise<string[]> {
-  const onDiscrepancies = new Set([...input.discrepancyPhotos.values()].flat());
+  const listedElsewhere = new Set(input.photosListedElsewhere);
   const held = await listRecordAttachments(tx, receiptRecord(input.goodsReceiptId));
-  return held.map((attachment) => attachment.attachmentId).filter((id) => !onDiscrepancies.has(id));
+  return held.map((attachment) => attachment.attachmentId).filter((id) => !listedElsewhere.has(id));
 }

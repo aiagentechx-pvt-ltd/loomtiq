@@ -23,8 +23,12 @@ const database = useTestDatabase();
 useFixtureDatabase(database);
 const { storedUnit } = unitReads(database);
 
+const TODAY = '2026-12-20';
+const TOMORROW = '2026-12-21';
+
 const producedPorts = {
   ...unitPorts,
+  branchToday: async () => TODAY,
   trackingDefinitions: () => ({
     ...unitPorts.trackingDefinitions(),
     attributes: attributeDefinitionsPackSchema.parse({
@@ -247,6 +251,28 @@ describe('production output into lots', () => {
     ).rejects.toMatchObject({
       refusalCode: trackingErrors.expiryRequired.code,
       fields: [{ field: 'produced.1.lot.expiryDate', message: expect.stringContaining('B-2') }],
+    });
+    expect(await storedLots()).toEqual([]);
+    expect(await countRows(movement)).toBe(0);
+  });
+
+  it('#1903 TC1 refuses a new lot made after today at the branch', async () => {
+    const itemId = await lotItem();
+    const placeId = await seedLocation('storage');
+
+    await expect(
+      produce([
+        producedLine(itemId, placeId, { lot: DATED_LOT }),
+        producedLine(itemId, placeId, { lot: { code: 'B-2', manufactureDate: TOMORROW } }),
+      ]),
+    ).rejects.toMatchObject({
+      refusalCode: trackingErrors.manufactureDateAfterToday.code,
+      fields: [
+        {
+          field: 'produced.1.lot.manufactureDate',
+          message: expect.stringContaining(`(B-2, ${TOMORROW})`),
+        },
+      ],
     });
     expect(await storedLots()).toEqual([]);
     expect(await countRows(movement)).toBe(0);

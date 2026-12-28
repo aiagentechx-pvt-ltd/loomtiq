@@ -11,6 +11,7 @@ import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
 import type { DocumentHistoryApi } from './document-history-api';
 import { ReceivingHistory } from './document-history-section';
 import type { PostingState } from './inbound-tile-ports';
+import { FlagPackageDialog } from './package-issue-dialog';
 import { PackageWeightsSection } from './package-weights-section';
 import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
@@ -247,7 +248,13 @@ function ReceivingWorkPage(
       titleKey="purchasing.receiving.heading"
       headingRef={props.headingRef}
       {...receivingHeading(props.expected)}
-      actions={<ReceivingHeaderActions session={session} startedAt={props.startedAt} />}
+      actions={
+        <ReceivingHeaderActions
+          session={session}
+          startedAt={props.startedAt}
+          hasHeldFlag={props.packages.flagging.held !== null}
+        />
+      }
     >
       <Stack>
         <ReceivingConfirmedAlert session={session} />
@@ -264,6 +271,7 @@ function ReceivingWorkPage(
         session={session}
         reasonOptions={props.reasonOptions}
       />
+      <FlagPackageDialog api={props.api} packages={props.packages} />
     </PageFrame>
   );
 }
@@ -285,6 +293,7 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
     api: props.api,
     goodsReceiptId: session.goodsReceiptId,
     confirmed: session.confirmedNumber !== null,
+    issues: session.packageIssues,
   });
   const headingRef = useHeadingFocusOnViewChange(session.reviewShown);
   const hasGateVisit = useGateVisitSeen(expected.id, waiting);

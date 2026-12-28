@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { PackageWeightReasons, ReceivedPackages } from '@loomtiq/contracts';
+import type {
+  PackageIssueReasons,
+  PackageWeightReasons,
+  ReceivedPackages,
+} from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/ui/shell';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
+import {
+  useFlagPackageIssue,
+  type DraftPackageIssues,
+  type FlagPackageIssue,
+} from './use-flag-package-issue';
 import { usePackageScan, type PackageScan } from './use-package-scan';
 import { useWeighPackage, type WeighPackage } from './use-weigh-package';
 
@@ -23,7 +32,13 @@ export const packageFilterWords = {
 type PackagesState =
   | { kind: 'loading' }
   | { kind: 'failed' }
-  | { kind: 'ready'; packages: ReceivedPackages; reasons: PackageWeightReasons['rows'] };
+  | {
+      kind: 'ready';
+      packages: ReceivedPackages;
+      reasons: PackageWeightReasons['rows'];
+      /** Null when they could not be read: the packages can still be weighed. */
+      issueReasons: PackageIssueReasons['rows'] | null;
+    };
 
 const matchesFilter = {
   all: () => true,
@@ -44,11 +59,22 @@ function usePackages(
   useEffect(() => {
     if (goodsReceiptId === null) return undefined;
     let stale = false;
-    Promise.all([api.receivedPackages(goodsReceiptId), api.packageWeightReasons()]).then(
-      ([packages, reasons]) => {
+    Promise.all([
+      api.receivedPackages(goodsReceiptId),
+      api.packageWeightReasons(),
+      api.packageIssueReasons().catch(() => null),
+    ]).then(
+      ([packages, reasons, issueReasons]) => {
         if (stale) return;
         setState(
-          packages ? { kind: 'ready', packages, reasons: reasons.rows } : { kind: 'failed' },
+          packages
+            ? {
+                kind: 'ready',
+                packages,
+                reasons: reasons.rows,
+                issueReasons: issueReasons?.rows ?? null,
+              }
+            : { kind: 'failed' },
         );
       },
       () => {
@@ -72,12 +98,13 @@ export interface ReceivedPackagesView {
   shown: readonly ReceivedPackageRow[];
   scan: PackageScan;
   weighing: WeighPackage;
+  flagging: FlagPackageIssue;
   /** Put on the element that holds the scan box: after a weighing its input takes focus again. */
   scanRegion: RefObject<HTMLDivElement | null>;
 }
 
 /**
- * The receipt's packages with the filter, the scan and the weighing, so one screen can draw the
+ * The receipt's packages with the filter, the scan, the weighing and the flagging, so one screen can draw the
  * scan box and the package table in different places. Reads nothing until there is a draft.
  */
 export function useReceivedPackages(args: {
@@ -85,6 +112,7 @@ export function useReceivedPackages(args: {
   /** Null until the first save or Start unloading creates the draft. */
   goodsReceiptId: string | null;
   confirmed: boolean;
+  issues: DraftPackageIssues;
 }): ReceivedPackagesView {
   const { state, reload } = usePackages(args.api, args.goodsReceiptId, args.confirmed);
   const [filter, setFilter] = useState<PackageFilter>('all');
@@ -100,6 +128,7 @@ export function useReceivedPackages(args: {
       scanRegion.current?.querySelector('input')?.focus();
     },
   });
+  const flagging = useFlagPackageIssue(args);
   return {
     state,
     filter,
@@ -112,6 +141,7 @@ export function useReceivedPackages(args: {
     shown: rows.filter(matchesFilter[filter]),
     scan,
     weighing,
+    flagging,
     scanRegion,
   };
 }
