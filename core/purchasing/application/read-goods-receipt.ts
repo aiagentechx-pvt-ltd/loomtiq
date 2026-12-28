@@ -1,6 +1,6 @@
 import { goodsReceiptDetailSchema, type GoodsReceiptDetail } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { checkTolerance, receiptTolerance } from '../domain/receipt-tolerance';
+import { receiptTolerance, type ToleranceCheck } from '../domain/receipt-tolerance';
 import { deriveUnloading } from '../domain/unloading-state';
 import {
   findDiscrepancies,
@@ -8,6 +8,7 @@ import {
   findGoodsReceiptLines,
   type GoodsReceiptLineRecord,
 } from '../infra/goods-receipt-repository';
+import { findDeclaredLinesOf } from '../infra/line-progress-facts';
 import { findPackageIssues } from '../infra/package-issue-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
@@ -16,14 +17,13 @@ import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import type { NamedRecord, PurchasingPorts } from './ports';
 import { notFound } from './errors';
 import { receiptPhotoIds } from './goods-receipt-photos';
+import { checkLineTolerance } from './line-tolerance';
 import { packageIssueView } from './package-issue-view';
 import { reasonLabelsOf } from './package-weighing-view';
 import { receivedUnitsOfLines } from './read-received-units';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
-type Check = ReturnType<typeof checkTolerance>;
-
-function toleranceView(entry: AcceptedLine, check: Check) {
+function toleranceView(entry: AcceptedLine, check: ToleranceCheck) {
   const { line } = entry;
   return {
     openQuantity: quantityOf(line.openValue, line.unit),
@@ -98,7 +98,7 @@ function lotView(line: GoodsReceiptLineRecord) {
   };
 }
 
-function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookups) {
+function lineView(entry: AcceptedLine, check: ToleranceCheck | undefined, lookups: Lookups) {
   const { line } = entry;
   const head = lookups.heads.find((candidate) => candidate.id === line.purchaseOrderLineId);
   const location = lookups.locations.get(line.toLocationId);
@@ -148,6 +148,17 @@ async function issuesAndPhotosView(
   };
 }
 
+/** The tolerance check of each line, in line order. A goods receipt without an expected receipt has no declared lines. */
+async function toleranceChecksOf(
+  tx: AppDatabase,
+  expectedReceiptId: string | null,
+  entries: readonly AcceptedLine[],
+): Promise<ToleranceCheck[]> {
+  const declared = expectedReceiptId ? await findDeclaredLinesOf(tx, expectedReceiptId) : [];
+  const declaredOrderLines = new Set(declared.map((line) => line.purchaseOrderLineId));
+  return entries.map((entry) => checkLineTolerance(entry, declaredOrderLines));
+}
+
 /**
  * One goods receipt with its lines, in the caller's scope. It opens its own transaction, and throws
  * not found for an id the caller cannot see.
@@ -187,7 +198,7 @@ export async function readGoodsReceipt(
     const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
     const unitsOfLine = await receivedUnitsOfLines(tx, id, stored);
     const lookups = { heads, items, locations, discrepancyPhotos, unitsOfLine };
-    const checks = entries.map(({ line }) => checkTolerance(line.openValue, line.countedValue));
+    const checks = await toleranceChecksOf(tx, receipt.expectedReceiptId, entries);
     return goodsReceiptDetailSchema.parse({
       id: receipt.id,
       number: receipt.number,
