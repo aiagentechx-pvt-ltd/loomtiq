@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
 import { permissions } from '../domain/permissions';
+import { supplierPortalRouteKeys } from '../domain/supplier-portal-keys';
 import { MeasuresController } from '../api/measures.controller';
 import { PurchaseOrderController } from '../api/purchase-order.controller';
 import { PurchasingController } from '../api/purchasing.controller';
@@ -62,19 +63,30 @@ describe('receiving depth routes check their own action', () => {
     ['gatePassLookup', 'purchasing.expected-receipt.view'],
     ['gatePassSheet', 'purchasing.expected-receipt.view'],
     ['recordPackageWeight', 'purchasing.goods-receipt.save'],
+    ['flagPackageIssue', 'purchasing.goods-receipt.save'],
     ['recordReceivedUnit', 'purchasing.goods-receipt.save'],
     ['closePallet', 'purchasing.goods-receipt.save'],
     ['receivedPackages', 'purchasing.goods-receipt.view'],
     ['receivedUnits', 'purchasing.goods-receipt.view'],
     ['packageWeightReasons', 'purchasing.goods-receipt.view'],
     ['packageIssueReasons', 'purchasing.goods-receipt.view'],
+    ['restClosureReasons', 'purchasing.goods-receipt.save'],
   ])(
-    'RCV-T10 TC1 and PUR-FA05 TC3 and #1746 TC1 %s requires %s, a registered key',
+    'RCV-T10 TC1 and PUR-FA05 TC3 and #1746 TC1 and #1750 TC1 and #2098 TC6 %s requires %s, a registered key',
     (method, key) => {
       expect(receivingDepthKey(method)).toBe(key);
       expect(permissions.map(permissionKey)).toContain(key);
     },
   );
+
+  it('#2098 TC6 a user without purchasing.goods-receipt.save is refused the rest closure reasons', () => {
+    expect(receivingDepthKey('restClosureReasons')).toBe('purchasing.goods-receipt.save');
+  });
+
+  it('#2098 TC7 a supplier user is refused the rest closure reasons, because the key is not a portal key', () => {
+    expect(receivingDepthKey('restClosureReasons')).toBe('purchasing.goods-receipt.save');
+    expect(supplierPortalRouteKeys).not.toContain('purchasing.goods-receipt.save');
+  });
 });
 
 describe('purchase order command routes check their own action', () => {

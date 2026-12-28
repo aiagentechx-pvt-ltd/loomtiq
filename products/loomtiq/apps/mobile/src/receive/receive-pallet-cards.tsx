@@ -143,17 +143,25 @@ export function closeOffReason({
   return unitCount === 0 ? 'floor.receive.off.palletEmpty' : undefined;
 }
 
-/** Flag issue (not built) and Close pallet. */
+/** Flag issue and Close pallet. */
 export function ReceiveButtons({
+  flagOffKey,
+  askToFlag,
   closeOffKey,
   askToClose,
 }: {
+  flagOffKey: MessageKey | undefined;
+  askToFlag: () => void;
   closeOffKey: MessageKey | undefined;
   askToClose: () => void;
 }) {
   return (
     <ButtonRow>
-      <FieldButton labelKey="floor.receive.flagIssue" offReasonKey="floor.receive.off.flag" />
+      <FieldButton
+        labelKey="floor.receive.flagIssue"
+        onPress={askToFlag}
+        offReasonKey={flagOffKey}
+      />
       <FieldButton
         labelKey="floor.receive.closePallet"
         onPress={askToClose}

@@ -15,10 +15,12 @@ import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import { issueGatePassCommand } from '../application/gate-pass';
 import { closePalletCommand } from '../application/pallet-close';
+import { flagPackageIssueCommand } from '../application/flag-package-issue';
 import { recordPackageWeightCommand } from '../application/package-weighing';
 import { readGatePassByCode, readGatePassSheet } from '../application/read-gate-pass';
 import { readPackageIssueReasons } from '../application/read-package-issue-reasons';
 import { readPackageWeightReasons } from '../application/read-package-weight-reasons';
+import { readRestClosureReasons } from '../application/read-rest-closure-reasons';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readReceivedPackages } from '../application/read-received-packages';
 import { recordReceivedUnitCommand } from '../application/received-unit-record';
@@ -73,6 +75,18 @@ export class ReceivingDepthController {
     return this.run(request, recordPackageWeightCommand, body);
   }
 
+  @Post('goods-receipts/:id/package-issues')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async flagPackageIssue(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameDocument(id, body, 'goodsReceiptId');
+    return this.run(request, flagPackageIssueCommand, body);
+  }
+
   @Post('goods-receipts/:id/received-units')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(goodsReceiptSave))
@@ -119,6 +133,12 @@ export class ReceivingDepthController {
   @RequirePermission(permissionKey(goodsReceiptView))
   packageIssueReasons() {
     return { ['data']: readPackageIssueReasons(this.deps.ports) };
+  }
+
+  @Get('rest-closure-reasons')
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  restClosureReasons() {
+    return { ['data']: readRestClosureReasons(this.deps.ports) };
   }
 
   private async run<TInput, TResult>(
