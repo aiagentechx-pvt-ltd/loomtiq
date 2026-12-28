@@ -131,7 +131,8 @@ function receivedUnitsOfPackage(tx: AppDatabase) {
 /**
  * The packages of these expected receipts that can still come: not received yet, and on a line that
  * still expects something. A line counted without scanning keeps all its packages until nothing is
- * expected on it, so the quantity decides, not the number of packages.
+ * expected on it, so the quantity decides, not the number of packages. A voided receipt and one
+ * confirmed before the progress of its lines was kept expect none.
  */
 export function findPackagesStillExpected(
   tx: AppDatabase,
@@ -158,6 +159,7 @@ export function findPackagesStillExpected(
     .where(
       and(
         inArray(expectedReceiptUnit.expectedReceiptId, [...expectedReceiptIds]),
+        ne(expectedReceipt.status, 'voided'),
         or(
           gt(expectedReceiptLineProgress.stillExpectedValue, '0'),
           and(isNull(expectedReceiptLineProgress.id), notExists(confirmedReceiptsOf(tx))),

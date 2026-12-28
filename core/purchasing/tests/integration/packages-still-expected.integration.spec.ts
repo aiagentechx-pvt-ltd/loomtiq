@@ -1,7 +1,9 @@
+import { eq } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { findPackagesStillExpected } from '../../infra/package-scan-queries';
 import { insertPallet, insertReceivedUnit } from '../../infra/received-unit-repository';
+import { expectedReceipt } from '../../infra/schema';
 import { database } from './command-fixture';
 import { insertExpectedReceiptWithLines, insertPart } from './parts-fixture';
 import {
@@ -160,6 +162,19 @@ describe('the packages still expected', () => {
     const id = await asWriter(writer(), async (tx) => {
       const { expected } = await insertDelivery(tx, writer());
       await insertPartOf(tx, writer(), expected);
+      return expected.id;
+    });
+
+    expect(await labelsStillExpected(writer(), id)).toEqual([]);
+  });
+
+  it('#2097 TC4 expects no package of a voided delivery', async () => {
+    const id = await asWriter(writer(), async (tx) => {
+      const { expected } = await insertDelivery(tx, writer());
+      await tx
+        .update(expectedReceipt)
+        .set({ status: 'voided' })
+        .where(eq(expectedReceipt.id, expected.id));
       return expected.id;
     });
 
