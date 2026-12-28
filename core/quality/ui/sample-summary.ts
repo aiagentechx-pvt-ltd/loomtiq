@@ -1,4 +1,4 @@
-import type { InspectionSample, SamplingPlan } from '@loomtiq/contracts';
+import type { InspectionRun, InspectionSample, SamplingPlan } from '@loomtiq/contracts';
 import type { useMessages } from '@loomtiq/ui/shell';
 
 type Translate = ReturnType<typeof useMessages>;
@@ -57,6 +57,17 @@ export function sampleSummaryLine(
   }
   const size = t(`quality.sample.size.${basis}`, { size: sampleSize(sample), lotSize });
   return [size, samplePlanLine(sample, standard, t)].join(SEPARATOR);
+}
+
+/** What a further round was asked for; null for the first round. */
+export function roundLine(
+  { round, furtherUnits }: Pick<InspectionRun, 'round' | 'furtherUnits'>,
+  t: Translate,
+): string | null {
+  if (furtherUnits === null) return null;
+  return furtherUnits === 1
+    ? t('quality.sample.round.one', { round })
+    : t('quality.sample.round', { round, count: furtherUnits });
 }
 
 /** How far the sample has got: units finished, or pieces checked for a plan on pieces. */
