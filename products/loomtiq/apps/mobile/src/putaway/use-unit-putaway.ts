@@ -19,7 +19,7 @@ import {
   wordsNotice,
   type Notice,
 } from './putaway-notices';
-import type { BusinessDateLoad } from './putaway-queue';
+import { makeWithDateNow, type ReadDateNow } from './putaway-queue';
 import {
   NOTHING_SCANNED,
   applyScan,
@@ -51,7 +51,7 @@ export function forgetGoneUnits(unanswered: UnansweredSends, units: readonly Han
 interface UnitPutawayInput {
   unit: HandlingUnitRow;
   connection: Reachability;
-  businessDate: BusinessDateLoad;
+  readDateNow: ReadDateNow;
   unanswered: UnansweredSends;
   onPutAway: (unit: LastPutAway) => void;
 }
@@ -124,23 +124,22 @@ function useScanSteps(
   return { progress, lastCode, handleScan };
 }
 
-/** The command for this unit and bin, or nothing without a business date; a new `commandId` is made once per intent. */
+/** The command for this unit and bin; a new `commandId` is made once per intent. */
 function newCommand(
   unitId: string,
   toLocationId: string,
-  businessDate: BusinessDateLoad,
-): MoveHandlingUnitsCommand | undefined {
-  if (businessDate.kind !== 'date') return undefined;
+  businessDate: string,
+): MoveHandlingUnitsCommand {
   return moveHandlingUnitsCommandSchema.parse({
     commandId: newUuidV7(),
-    businessDate: businessDate.date,
+    businessDate,
     lines: [{ handlingUnitId: unitId, toLocationId }],
   });
 }
 
 /** The one put-away for a unit: its scans, its notice, and the confirm that posts it. */
 export function useUnitPutaway(input: UnitPutawayInput) {
-  const { unit, businessDate, unanswered, onPutAway } = input;
+  const { unit, readDateNow, unanswered, onPutAway } = input;
   const unitId = unit.handlingUnit.id;
   const api = useFieldApi();
   const sendingNow = useRef(false);
@@ -152,30 +151,17 @@ export function useUnitPutaway(input: UnitPutawayInput) {
   );
   const suggestion = useSuggestion(unitId, input.connection);
   const suggestedPlaceId = suggestion.load.kind === 'place' ? suggestion.load.place.id : undefined;
-  const { progress, lastCode, handleScan } = useScanSteps(
-    input,
-    { sending: sendingNow, turn, suggestedPlaceId },
-    setNotice,
-  );
-  useEffect(
-    () => () => {
+  const guards = { sending: sendingNow, turn, suggestedPlaceId };
+  const { progress, lastCode, handleScan } = useScanSteps(input, guards, setNotice);
+  useEffect(() => {
+    here.current = true;
+    return () => {
       here.current = false;
       turn.current += 1;
-    },
-    [],
-  );
+    };
+  }, []);
 
-  const confirm = async () => {
-    const toLocationId = progress.bin?.locationId;
-    if (sendingNow.current || toLocationId === undefined) return;
-    const command =
-      unanswered.get(unitId)?.command ?? newCommand(unitId, toLocationId, businessDate);
-    if (command === undefined) return;
-    sendingNow.current = true;
-    // An answer to a scan still on its way must not change the bin that is being sent.
-    turn.current += 1;
-    setSending(true);
-    setNotice(undefined);
+  const post = async (command: MoveHandlingUnitsCommand) => {
     try {
       await api.send(handlingUnitPaths.putAway, command, moveHandlingUnitsResultSchema);
       unanswered.delete(unitId);
@@ -190,6 +176,25 @@ export function useUnitPutaway(input: UnitPutawayInput) {
       }
       if (failure.outcome === 'unknown') unanswered.set(unitId, { command, progress });
       if (here.current) setNotice(failure.notice);
+    }
+  };
+
+  const confirm = async () => {
+    const toLocationId = progress.bin?.locationId;
+    if (sendingNow.current || toLocationId === undefined) return;
+    sendingNow.current = true;
+    // An answer to a scan still on its way must not change the bin that is being sent.
+    turn.current += 1;
+    setSending(true);
+    setNotice(undefined);
+    try {
+      const newPutAway = (date: string) => newCommand(unitId, toLocationId, date);
+      const command =
+        unanswered.get(unitId)?.command ?? (await makeWithDateNow(readDateNow, newPutAway));
+      // Cleared again, because a scan refused while the date was read shows a notice. Without a date the button gives the reason.
+      setNotice(undefined);
+      // The queue can drop this unit while the date is read. The screen, and so the date, is still there.
+      if (command !== undefined && here.current) await post(command);
     } finally {
       sendingNow.current = false;
       if (here.current) setSending(false);

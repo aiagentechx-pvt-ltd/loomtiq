@@ -14,7 +14,11 @@ import {
   type Home,
 } from './command-fixture';
 import { FakeGate } from './fake-gate';
-import { insertExpectedReceipt, insertGoodsReceipt } from './purchasing-fixtures';
+import {
+  insertExpectedReceipt,
+  insertGoodsReceipt,
+  insertUnloadingEvent,
+} from './purchasing-fixtures';
 import { selectsRunBy } from './select-count';
 
 /** A Thursday. */
@@ -64,6 +68,11 @@ describe('purchasing receiving measures', () => {
     };
   }
 
+  function readerWithVisits(at: Home): PurchasingReadCaller {
+    const reader = readerOf(at);
+    return { ...reader, ports: { ...reader.ports, ...gate.visitsPorts() } };
+  }
+
   const measuresOf = (at: Home = home(), period: ReportPeriod = 'last_30_days') =>
     readReceivingMeasures(readerOf(at), { period });
 
@@ -105,6 +114,26 @@ describe('purchasing receiving measures', () => {
   }
 
   const todayAt = (time: string) => new Date(`${TODAY}T${time}:00Z`);
+
+  /** One confirmed part of an expected receipt, with no gate visit of its own. */
+  function confirmedPartOf(expectedReceiptId: string, confirmedAt: string): Promise<string> {
+    return confirmedReceipt({ confirmedAt, gateIn: null, overrides: { expectedReceiptId } });
+  }
+
+  function addMorningAndAfternoonVisits(expectedReceiptId: string): void {
+    gate.addVisit({
+      gateVisitId: uuidv7(),
+      gateInAt: todayAt('08:00'),
+      gateOutAt: todayAt('11:00'),
+      expectedReceiptIds: [expectedReceiptId],
+    });
+    gate.addVisit({
+      gateVisitId: uuidv7(),
+      gateInAt: todayAt('14:00'),
+      gateOutAt: null,
+      expectedReceiptIds: [expectedReceiptId],
+    });
+  }
 
   it('#1275 TC2 counts a receipt without inspection from gate-in to its confirmation', async () => {
     await confirmedReceipt();
@@ -241,5 +270,52 @@ describe('purchasing receiving measures', () => {
     await expect(
       readReceivingMeasures(readerOf(home()), { period: 'last_year' }),
     ).rejects.toMatchObject({ code: 'WRITE-001', fields: [{ field: 'period' }] });
+  });
+
+  it('#2108 TC6 measures each part of one expected receipt from its own visit', async () => {
+    const at = home();
+    const writer = { tenant: at.tenant, branchId: at.branch.id };
+    const expectedReceiptId = await readAs(at.user, (tx) => insertExpectedReceipt(tx, writer));
+    const firstId = await confirmedPartOf(expectedReceiptId, '10:00');
+    const secondId = await confirmedPartOf(expectedReceiptId, '15:00');
+    await readAs(at.user, async (tx) => {
+      await insertUnloadingEvent(tx, writer, { goodsReceiptId: firstId, at: todayAt('08:30') });
+      await insertUnloadingEvent(tx, writer, { goodsReceiptId: secondId, at: todayAt('14:30') });
+    });
+    addMorningAndAfternoonVisits(expectedReceiptId);
+    const { dockToStock } = await readReceivingMeasures(readerWithVisits(at), {
+      period: 'last_30_days',
+    });
+    expect(dockToStock.current).toEqual({ medianMinutes: 90, receiptCount: 2, waitingCount: 0 });
+  });
+
+  it('#2108 TC7 keeps the newest visit when the visits port is not wired', async () => {
+    const at = home();
+    const writer = { tenant: at.tenant, branchId: at.branch.id };
+    const expectedReceiptId = await readAs(at.user, (tx) => insertExpectedReceipt(tx, writer));
+    await confirmedPartOf(expectedReceiptId, '10:00');
+    addMorningAndAfternoonVisits(expectedReceiptId);
+    const { dockToStock } = await measuresOf();
+    expect(dockToStock.current).toEqual({ medianMinutes: null, receiptCount: 0, waitingCount: 0 });
+  });
+
+  it('#2108 TC8 leaves out a receipt whose unloading started before every gate-in', async () => {
+    const at = home();
+    const writer = { tenant: at.tenant, branchId: at.branch.id };
+    const expectedReceiptId = await readAs(at.user, (tx) => insertExpectedReceipt(tx, writer));
+    const goodsReceiptId = await confirmedPartOf(expectedReceiptId, '10:00');
+    await readAs(at.user, (tx) =>
+      insertUnloadingEvent(tx, writer, { goodsReceiptId, at: todayAt('07:00') }),
+    );
+    gate.addVisit({
+      gateVisitId: uuidv7(),
+      gateInAt: todayAt('08:00'),
+      gateOutAt: null,
+      expectedReceiptIds: [expectedReceiptId],
+    });
+    const { dockToStock } = await readReceivingMeasures(readerWithVisits(at), {
+      period: 'last_30_days',
+    });
+    expect(dockToStock.current).toEqual({ medianMinutes: null, receiptCount: 0, waitingCount: 0 });
   });
 });
