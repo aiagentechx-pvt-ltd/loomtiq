@@ -131,6 +131,21 @@ describe('a draft against what is still expected', () => {
     );
   });
 
+  it('#2095 TC6 adds up what the lots of one order line keep open', async () => {
+    const declared = await declareDelivery(['86']);
+    const orderLineId = declared.orderLineIds[0] ?? '';
+    const secondLotKeeps = (quantity: string) =>
+      saveCount(declared.expectedReceiptId, [
+        { orderLineId, counted: '43', shorts: [{ quantity: '30', disposition: 'keep_open' }] },
+        { orderLineId, counted: '10', shorts: [{ quantity, disposition: 'keep_open' }] },
+      ]);
+
+    await expect(secondLotKeeps('4')).rejects.toMatchObject(
+      refusalOf(purchasingCommandErrors.keepOpenBeyondShortage, 'lines.1.discrepancies.0.quantity'),
+    );
+    await expect(secondLotKeeps('3')).resolves.toEqual(expect.any(String));
+  });
+
   it('#2095 TC8 refuses a draft on a voided delivery, and the void of one with a part', async () => {
     const voidDelivery = async ({ expectedReceiptId }: Declared) =>
       executeCommand(await callerWith(home().user), voidExpectedReceiptCommand(hostOptions()), {
