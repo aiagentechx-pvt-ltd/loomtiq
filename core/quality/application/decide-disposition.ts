@@ -12,7 +12,12 @@ import {
 } from '@loomtiq/contracts';
 import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
+import {
+  deriveCommandId,
+  type AuditedRow,
+  type CommandDefinition,
+  type CommandSession,
+} from '@loomtiq/write';
 import { z } from 'zod';
 import { dispositionSave } from '../domain/permissions';
 import { awaitsRetest, type ReleaseToCheck } from '../infra/adjusted-lot-queries';
@@ -34,7 +39,7 @@ import { auditedDecision, heldStock, type HeldStock } from './disposition-suppor
 import { inspectMore } from './inspect-more';
 import { recordMeasuredValues } from './measured-attributes';
 import type { QualityPorts } from './ports';
-import { conflict, loadEarlierRounds, loadRequest, refuseField } from './request-to-decide';
+import { conflict, earlierRoundsToDecide, loadRequest, refuseField } from './request-to-decide';
 import { refuseReleaseOfSharedStock } from './shared-stock';
 import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
 
@@ -145,8 +150,8 @@ function assertAdjustable(
 
 /**
  * A failed lot releases no unit, not even a passed one: a partial release of a failed lot is a
- * concession, which needs approval and is not built (ADR-0026 decisions 6 and 8). A failed unit is
- * refused, whatever round it failed in, only when it is itself released; rejecting it is what a split is for. Reject is never
+ * concession, which needs approval and is not built (ADR-0026 decisions 6 and 8). Releasing a failed
+ * unit is refused, whatever round it failed in; rejecting it is what a split is for. Reject is never
  * blocked, and a request with no inspection has no result to refuse on, unless its stock was adjusted.
  */
 async function assertReleasable(
@@ -305,7 +310,10 @@ async function markDecidedAndCheckStock(
   await refuseShortStock(tx, ports, { branchId, moved: released, field });
 }
 
-type Decided = Awaited<ReturnType<CommandDefinition<DecisionInput, DispositionResult>['handle']>>;
+interface Decided {
+  readonly result: DispositionResult;
+  readonly auditedRows: readonly AuditedRow[];
+}
 
 /** Releases, rejects or adjusts the stock of a request, and stores the decision. */
 async function decideStock(
@@ -314,7 +322,7 @@ async function decideStock(
 ): Promise<Decided> {
   const { input, tx, stamp, actor } = session;
   const request = await loadRequest(tx, factory.branchId, input);
-  const earlierRounds = await loadEarlierRounds(tx, request);
+  const earlierRounds = await earlierRoundsToDecide(tx, request);
   const { planned, action } = planDecision(request, input);
   await assertReleasable(tx, { request, earlierRounds, planned }, input);
   const moved = planned.filter(isMoved);

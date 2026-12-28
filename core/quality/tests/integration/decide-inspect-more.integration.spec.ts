@@ -1,9 +1,11 @@
+import { setTimeout } from 'node:timers/promises';
 import { asc, eq } from 'drizzle-orm';
-import { inspectMoreAction, qualityDecisionErrors } from '@loomtiq/contracts';
+import { inspectMoreAction, qualityDecisionErrors, type ReceiptRejected } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { recordReceiptResultCommand } from '../../application/record-receipt-result';
+import { rejectReceiptCommand } from '../../application/reject-receipt';
 import { dispositionLine } from '../../infra/result-schema';
 import { inspectionRequest } from '../../infra/schema';
 import { auditedFields, clerk, refusalBody } from './capture-fixtures';
@@ -21,11 +23,14 @@ import {
   database,
   fakeStatusPort,
   home,
+  ports,
   requestBody,
 } from './request-fixtures';
 
 import { fourPass, oneOfFourFails, runRounds } from './round-fixtures';
 import { createLotsRequest, readRun, resetForSampling } from './start-sample-fixtures';
+
+const REACHES_THE_LOCK_MS = 500;
 
 /** A request whose inspection is finished has been stored, started and finished. */
 const FINISHED_VERSION = 3;
@@ -140,6 +145,27 @@ describe('deciding to inspect more units of a lot', () => {
     const outcomes = await Promise.allSettled([askMore(requestId), askMore(requestId)]);
     expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(await followUpsOf(requestId)).toHaveLength(1);
+  });
+
+  it('#2062 TC7 has its follow-up rejected with a receipt rejected at the same moment', async () => {
+    const [requestId = ''] = await runRounds([fourPass]);
+    const rejection = {
+      commandId: uuidv7(),
+      receipt: { module: 'purchasing', type: 'goods_receipt', id: 'GR-1' },
+      reasonCode: 'quality_reject',
+    };
+    const command = rejectReceiptCommand({ branchId: branchOf(home(), 0).id, ports: status });
+    const caller = await callerOf(clerk());
+    let rejecting: ReturnType<typeof executeCommand<unknown, ReceiptRejected>> | undefined;
+    // Asked for inside the decision, which holds the lock of the request by then.
+    const lookupStockPlaces: typeof ports.lookupStockPlaces = async (tx, stockKeyIds) => {
+      rejecting = executeCommand(caller, command, rejection);
+      await setTimeout(REACHES_THE_LOCK_MS);
+      return status.lookupStockPlaces?.(tx, stockKeyIds) ?? new Map();
+    };
+    const { data: decided } = await decideWith({ ...status, lookupStockPlaces }, bodyOf(requestId));
+    const outcome = await rejecting;
+    expect(outcome?.data.rejected.map((row) => row.requestId)).toEqual([decided.followUpRequestId]);
   });
 
   it('#2062 TC8 decides a request once', async () => {

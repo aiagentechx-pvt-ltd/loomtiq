@@ -58,6 +58,18 @@ export function findUnitsOfInspection(tx: AppDatabase, inspectionId: string) {
     .orderBy(asc(inspectionUnit.position));
 }
 
+/** The units of several inspections, in no order. */
+export function findUnitsOfInspections(tx: AppDatabase, inspectionIds: readonly string[]) {
+  return tx
+    .select({
+      id: inspectionUnit.id,
+      stockKeyId: inspectionUnit.stockKeyId,
+      state: inspectionUnit.state,
+    })
+    .from(inspectionUnit)
+    .where(inArray(inspectionUnit.inspectionId, [...inspectionIds]));
+}
+
 /** The measurements and defects of the units that no void row names: two statements however many units. */
 export async function findCurrentLinesOfUnits(tx: AppDatabase, unitIds: readonly string[]) {
   const measurements = await tx
