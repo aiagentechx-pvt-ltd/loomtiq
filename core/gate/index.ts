@@ -4,6 +4,10 @@ export { recordGateInCommand, type GateCommandOptions } from './application/gate
 export { recordGateOutCommand } from './application/gate-out';
 export { holdVehicleCommand } from './application/hold-vehicle';
 export type { ExpectedReceiptRecord, GatePorts, VehicleArrival } from './application/ports';
+export {
+  findGateVisitsOfReceipts,
+  type GateVisitOfReceipt,
+} from './application/visits-of-receipts';
 export { moduleName, postgresSchema } from './domain';
 export {
   gateStopEdit,

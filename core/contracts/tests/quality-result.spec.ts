@@ -4,6 +4,7 @@ import {
   dispositionMessages,
   dispositionResultSchema,
   dispositionStates,
+  inspectMoreDecisionSchema,
   recordReceiptResultSchema,
   rejectReceiptSchema,
   storedDispositionActions,
@@ -16,6 +17,46 @@ const id = '0199b2a0-7c31-7abc-8def-000000000010';
 const unitKey = '0199b2a0-7c31-7abc-8def-000000000011';
 const otherUnitKey = '0199b2a0-7c31-7abc-8def-000000000012';
 const decision = { commandId: id, requestId: id, expectedRequestVersion: 1, action: 'release' };
+
+describe('ask for further units', () => {
+  const inspectMore = { ...decision, action: 'inspect_more', furtherUnits: 5 };
+
+  function issuePaths(result: { error?: { issues: { path: PropertyKey[] }[] } }) {
+    return result.error?.issues.map((issue) => issue.path.join('.')) ?? [];
+  }
+
+  it('#2042 TC1 accepts the number of further units, with no reason', () => {
+    expect(inspectMoreDecisionSchema.parse(inspectMore)).toEqual({ ...inspectMore, reason: null });
+  });
+
+  it.each([undefined, 0, -1, 2.5])('#2042 TC1 refuses %j further units', (furtherUnits) => {
+    const result = inspectMoreDecisionSchema.safeParse({ ...inspectMore, furtherUnits });
+    expect(issuePaths(result)).toEqual(['furtherUnits']);
+  });
+
+  it('#2042 TC2 is refused by the schema of a decision that moves stock', () => {
+    expect(issuePaths(decideDispositionSchema.safeParse(inspectMore))).toEqual(['action']);
+  });
+
+  it('#2042 TC3 leaves the lists of actions that move or keep stock as they were', () => {
+    expect(dispositionActions).toEqual(['release', 'reject', 'adjust']);
+    expect(storedDispositionActions).toEqual(['release', 'reject', 'adjust', 'partial_release']);
+  });
+
+  it('#2042 TC4 leaves the shape of any other decision as it was', () => {
+    expect(decideDispositionSchema.parse(decision)).toEqual({
+      ...decision,
+      reason: null,
+      unitActions: [],
+    });
+  });
+
+  it('#2042 TC5 names no follow-up in a result from an older server', () => {
+    const result = { commandId: id, dispositionId: id, version: 1, state: 'recorded' };
+    const parsed = dispositionResultSchema.parse({ ...result, movementId: null });
+    expect(parsed.followUpRequestId).toBeNull();
+  });
+});
 
 describe('decide disposition', () => {
   it('DEMO-C1 TC5 refuses a reject with no reason, accepts a release with none, refuses hold', () => {

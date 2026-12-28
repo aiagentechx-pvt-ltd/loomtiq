@@ -2,9 +2,15 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
-## 0.8.0
+## 0.9.0
 
 - Gate: new topic `stop-reasons`. Five reasons to hold a vehicle or turn it away: papers missing, seal broken, not expected, outside receiving hours, other. "Other" needs a note. The same five as the apparel pack, because a stop is about the vehicle. A minor version: only new keys.
+
+## 0.8.0
+
+A minor version: only new keys.
+
+- Receiving: three reasons to close what is still expected on a delivery: the supplier will not deliver the rest, the buyer cancelled the rest, delivered another way (`purchasing/rest-closure.json`). They are examples until the client confirms them.
 
 ## 0.7.0
 

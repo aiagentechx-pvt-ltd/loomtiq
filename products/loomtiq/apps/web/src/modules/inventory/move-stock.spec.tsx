@@ -1,25 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  transferCommandSchema,
-  type HandlingUnitView,
-  type LedgerRow,
-  type MoveHandlingUnitsCommand,
-  type PlaceResult,
-  type StockLine,
-  type TransferCommand,
-} from '@loomtiq/contracts';
-import { subtractDecimal } from '@loomtiq/decimal';
-import {
-  httpHandlingUnitApi,
-  httpInventoryCommandApi,
-  inventorySample,
-  MemoryInventoryReadApi,
-  StockExplorer,
-  type StockMoveSetup,
-} from '@loomtiq/inventory/ui';
+import { transferCommandSchema } from '@loomtiq/contracts';
 import { quantityText } from '@loomtiq/ui/form';
 import {
   bodyOf,
@@ -28,136 +10,26 @@ import {
   unknownWords,
   type FetchStub,
 } from '../lost-answer-fixtures';
-import { SignedIn } from '../signed-in';
-
-const movedKeyId = '0199b2a0-7c31-7abc-8def-770000000001';
-const movementId = '0199b2a0-7c31-7abc-8def-770000000002';
-const lineId = '0199b2a0-7c31-7abc-8def-770000000003';
-const targetPlace = {
-  id: '0199b2a0-7c31-7abc-8def-770000000004',
-  code: 'B-07',
-  name: 'Bin 7',
-  type: 'storage',
-  path: 'WH1/B/07',
-};
+import {
+  changesOf,
+  changesOver,
+  dialog,
+  lineId,
+  looseLine,
+  looseName,
+  movedKeyId,
+  movementId,
+  openLine,
+  page,
+  stockTable,
+  StoreStock,
+  targetPlace,
+  unitCode,
+  unitLine,
+} from './stock-change-fixtures';
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
-
-function sampleLine(isWanted: (line: StockLine) => boolean): StockLine {
-  const line = inventorySample.lines.find(isWanted);
-  if (!line) throw new Error('The sample has no such stock line.');
-  return line;
-}
-
-const looseLine: StockLine = {
-  ...sampleLine((line) => line.handlingUnit === null && line.lot !== null),
-  status: 'available',
-  statusReason: null,
-  onHand: { value: '100', unit: 'MTR' },
-  reserved: { value: '0', unit: 'MTR' },
-};
-const unitLine: StockLine = {
-  ...sampleLine((line) => line.handlingUnit !== null),
-  status: 'available',
-  statusReason: null,
-};
-
-/** The stock of one branch: a move takes from the line and makes a new one, as on the server. */
-class StoreStock extends MemoryInventoryReadApi {
-  private readonly ledgerRows: Record<string, LedgerRow[]>;
-
-  constructor(
-    private readonly lines: StockLine[],
-    private readonly unitChange: Partial<HandlingUnitView> = {},
-  ) {
-    const ledger: Record<string, LedgerRow[]> = {};
-    super({ ...inventorySample, lines, ledger });
-    this.ledgerRows = ledger;
-  }
-
-  override async handlingUnit(handlingUnitId: string) {
-    const unit = await super.handlingUnit(handlingUnitId);
-    return unit && { ...unit, ...this.unitChange };
-  }
-
-  private take(stockKeyId: string, amount: string): PlaceResult {
-    const index = this.lines.findIndex((line) => line.stockKeyId === stockKeyId);
-    const from = this.lines[index];
-    if (from === undefined) throw new Error(`No stock line ${stockKeyId}.`);
-    const left = subtractDecimal(from.onHand.value, amount);
-    const kept = left === '0' ? [] : [{ ...from, onHand: { ...from.onHand, value: left } }];
-    const moved = {
-      ...from,
-      stockKeyId: movedKeyId,
-      location: targetPlace,
-      onHand: { ...from.onHand, value: amount },
-    };
-    this.lines.splice(index, 1, ...kept, moved);
-    const [sampleRow] = Object.values(inventorySample.ledger).flat();
-    if (sampleRow === undefined) throw new Error('The sample has no ledger.');
-    this.ledgerRows[movedKeyId] = [
-      { ...sampleRow, movementId, movementType: 'transfer', quantity: moved.onHand },
-    ];
-    return {
-      commandId: movedKeyId,
-      movementId,
-      lineIds: [lineId],
-      lines: [{ lineId, fromStockKeyId: stockKeyId, toStockKeyId: movedKeyId }],
-    };
-  }
-
-  transfer(command: TransferCommand): Promise<PlaceResult> {
-    const [line] = command.lines;
-    if (line === undefined) throw new Error('The command has no line.');
-    return Promise.resolve(this.take(line.stockKeyId, line.quantity.value));
-  }
-
-  async transferUnits(command: MoveHandlingUnitsCommand) {
-    const handlingUnitId = command.lines[0]?.handlingUnitId ?? '';
-    const line = this.lines.find((held) => held.handlingUnit?.id === handlingUnitId);
-    if (line === undefined) throw new Error(`No stock in the unit "${handlingUnitId}".`);
-    const result = this.take(line.stockKeyId, line.onHand.value);
-    return { ...result, lines: result.lines.map((moved) => ({ ...moved, handlingUnitId })) };
-  }
-}
-
-const findPlaces = () =>
-  Promise.resolve({
-    rows: [{ value: targetPlace.id, label: targetPlace.path }],
-    nextPageToken: null,
-  });
-
-function movesOf(store: StoreStock): StockMoveSetup {
-  return {
-    commands: { transfer: (command) => store.transfer(command) },
-    unitCommands: { transferUnits: (command) => store.transferUnits(command) },
-    findPlaces,
-  };
-}
-
-/** Commands sent over the network, so a test decides what each one is answered. */
-function movesOver(fetchImpl: FetchStub): StockMoveSetup {
-  return {
-    commands: httpInventoryCommandApi(fetchImpl),
-    unitCommands: httpHandlingUnitApi(fetchImpl),
-    findPlaces,
-  };
-}
-
-const page = (store: StoreStock, move?: StockMoveSetup): ReactNode => (
-  <SignedIn>
-    <StockExplorer api={store} move={move} />
-  </SignedIn>
-);
-
-const stockTable = () => screen.findByRole('table', { name: 'Stock' });
-const dialog = async () => within(await screen.findByRole('dialog'));
-
-async function openLine(name: string) {
-  fireEvent.click(within(await stockTable()).getByRole('button', { name: /^ITEM-/ }));
-  return within(await screen.findByRole('region', { name }));
-}
 
 async function openMoveDialog(name: string) {
   const card = await openLine(name);
@@ -176,13 +48,10 @@ async function pressMove() {
   fireEvent.click((await dialog()).getByRole('button', { name: /Move$/ }));
 }
 
-const looseName = looseLine.lot?.code ?? '';
-const unitCode = unitLine.handlingUnit?.code ?? '';
-
 describe('moving stock from the stock page', () => {
   it('#1765 TC1 moves part of a line', async () => {
     const store = new StoreStock([looseLine]);
-    render(page(store, movesOf(store)));
+    render(page(store, changesOf(store)));
 
     const form = await openMoveDialog(looseName);
     const quantity = form.getByRole('textbox', { name: /^Quantity/ });
@@ -211,22 +80,27 @@ describe('moving stock from the stock page', () => {
     expect(await within(history).findAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('#1765 TC1 fills in what is free: on hand without the reserved part', async () => {
-    const store = new StoreStock([{ ...looseLine, reserved: { value: '25', unit: 'MTR' } }]);
-    render(page(store, movesOf(store)));
+  it('#1765 TC1 fills in the available quantity the server gives, not one worked out here', async () => {
+    const line = {
+      ...looseLine,
+      reserved: { value: '25', unit: 'MTR' },
+      availableToPromise: { value: '70', unit: 'MTR' },
+    };
+    const store = new StoreStock([line]);
+    render(page(store, changesOf(store)));
 
     const form = await openMoveDialog(looseName);
 
-    expect(form.getByRole('textbox', { name: /^Quantity/ })).toHaveValue('75');
+    expect(form.getByRole('textbox', { name: /^Quantity/ })).toHaveValue('70');
     expect(form.getByText(/^On hand: 100.* Reserved: 25/)).toBeInTheDocument();
   });
 
   it('#1765 TC2 moves the whole unit', async () => {
     const parent = { id: movedKeyId, code: 'PAL-9', typeKey: 'pallet' };
     const store = new StoreStock([unitLine], { parent });
-    const moves = movesOf(store);
-    const transferUnits = vi.spyOn(moves.unitCommands, 'transferUnits');
-    render(page(store, moves));
+    const changes = changesOf(store);
+    const transferUnits = vi.spyOn(changes.unitCommands, 'transferUnits');
+    render(page(store, changes));
 
     const form = await openMoveDialog(unitCode);
     expect(
@@ -247,7 +121,7 @@ describe('moving stock from the stock page', () => {
     const fetchImpl: FetchStub = vi.fn(() =>
       Promise.resolve(refusalAt('lines.0.toLocationId', words)),
     );
-    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    render(page(new StoreStock([looseLine]), changesOver(fetchImpl)));
 
     const form = await openMoveDialog(looseName);
     await choosePlace();
@@ -261,7 +135,7 @@ describe('moving stock from the stock page', () => {
 
   it('#1765 TC4 locks a move without an answer and sends the same command again from the dialog', async () => {
     const fetchImpl: FetchStub = vi.fn(() => Promise.resolve(busyGateway()));
-    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    render(page(new StoreStock([looseLine]), changesOver(fetchImpl)));
 
     const form = await openMoveDialog(looseName);
     await choosePlace();
@@ -277,7 +151,7 @@ describe('moving stock from the stock page', () => {
   it('#1765 TC4 posts a repeated move once: the page sends the same command after the dialog is closed', async () => {
     const store = new StoreStock([looseLine]);
     const fetchImpl: FetchStub = vi.fn<typeof fetch>().mockResolvedValueOnce(busyGateway());
-    render(page(store, movesOver(fetchImpl)));
+    render(page(store, changesOver(fetchImpl)));
     const form = await openMoveDialog(looseName);
     await choosePlace();
     await pressMove();
@@ -295,7 +169,7 @@ describe('moving stock from the stock page', () => {
 
   it('#1765 keeps the dialog open while its move is on the way', async () => {
     const fetchImpl: FetchStub = vi.fn(() => new Promise<Response>(() => undefined));
-    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    render(page(new StoreStock([looseLine]), changesOver(fetchImpl)));
     const form = await openMoveDialog(looseName);
     await choosePlace();
     await pressMove();
@@ -312,7 +186,7 @@ describe('moving stock from the stock page', () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(busyGateway())
       .mockResolvedValueOnce(refusalAt('lines.0.quantity', words));
-    render(page(store, movesOver(fetchImpl)));
+    render(page(store, changesOver(fetchImpl)));
     const form = await openMoveDialog(looseName);
     await choosePlace();
     await pressMove();
@@ -329,14 +203,14 @@ describe('moving stock from the stock page', () => {
 
   it('#1765 TC4 offers a move without an answer again after a reload', async () => {
     const fetchImpl: FetchStub = vi.fn(() => Promise.resolve(busyGateway()));
-    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    render(page(new StoreStock([looseLine]), changesOver(fetchImpl)));
     const form = await openMoveDialog(looseName);
     await choosePlace();
     await pressMove();
     await form.findByText(unknownWords);
     cleanup();
 
-    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    render(page(new StoreStock([looseLine]), changesOver(fetchImpl)));
     fireEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
 
     await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
@@ -345,7 +219,7 @@ describe('moving stock from the stock page', () => {
 
   /** Leaves one move without an answer and closes the page; returns its entry in the browser. */
   async function leaveMoveUnanswered(fetchImpl: FetchStub) {
-    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    render(page(new StoreStock([looseLine]), changesOver(fetchImpl)));
     const form = await openMoveDialog(looseName);
     await choosePlace();
     await pressMove();
@@ -360,7 +234,7 @@ describe('moving stock from the stock page', () => {
     const { entryKey, entry } = await leaveMoveUnanswered(fetchImpl);
     localStorage.setItem(`${entryKey}-other-tab`, JSON.stringify(entry));
     const store = new StoreStock([looseLine]);
-    render(page(store, movesOf(store)));
+    render(page(store, changesOf(store)));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
 
@@ -373,7 +247,7 @@ describe('moving stock from the stock page', () => {
     const { entryKey } = await leaveMoveUnanswered(fetchImpl);
     const eightDaysAgo = new Date(Date.now() - 8 * 86_400_000).toISOString();
     localStorage.setItem(entryKey, JSON.stringify({ sentAt: eightDaysAgo }));
-    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    render(page(new StoreStock([looseLine]), changesOver(fetchImpl)));
     const form = await openMoveDialog(looseName);
     await choosePlace();
     await pressMove();
@@ -386,14 +260,14 @@ describe('moving stock from the stock page', () => {
 
   it('#1765 reads the open line again when its stock moves onto that same line', async () => {
     const store = new StoreStock([looseLine]);
-    const moves = movesOf(store);
-    vi.spyOn(moves.commands, 'transfer').mockResolvedValue({
+    const changes = changesOf(store);
+    vi.spyOn(changes.commands, 'transfer').mockResolvedValue({
       commandId: movedKeyId,
       movementId,
       lineIds: [lineId],
       lines: [{ lineId, fromStockKeyId: looseLine.stockKeyId, toStockKeyId: looseLine.stockKeyId }],
     });
-    render(page(store, moves));
+    render(page(store, changes));
     await openMoveDialog(looseName);
     await choosePlace();
     const readLine = vi.spyOn(store, 'stockLine');
@@ -429,7 +303,7 @@ describe('moving stock from the stock page', () => {
     },
   ])('#1765 leaves $stock that waits for quality where it is', async ({ name, store }) => {
     const stock = store();
-    render(page(stock, movesOf(stock)));
+    render(page(stock, changesOf(stock)));
 
     const move = (await openLine(name)).getByRole('button', { name: 'Move' });
 
@@ -439,7 +313,7 @@ describe('moving stock from the stock page', () => {
 
   it('#1765 does not send an amount that is not a number', async () => {
     const fetchImpl: FetchStub = vi.fn();
-    render(page(new StoreStock([looseLine]), movesOver(fetchImpl)));
+    render(page(new StoreStock([looseLine]), changesOver(fetchImpl)));
 
     const form = await openMoveDialog(looseName);
     await userEvent.type(form.getByRole('textbox', { name: /^Quantity/ }), 'x');
