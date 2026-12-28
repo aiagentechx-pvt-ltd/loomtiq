@@ -18,7 +18,7 @@ import {
 import type { PhotoList } from './photo-picker';
 import { issueReader, useSessionPhotos } from './receiving-session-photos';
 import { useReceiptNote, type ReceiptNote } from './receipt-note';
-import { applyDraft, linesFromExpected } from './receiving-draft';
+import { startingLines } from './receiving-draft';
 import { lineEditors } from './receiving-line-editors';
 import type { ReceivingLineState } from './receiving-line';
 import type { DraftPackageIssues } from './use-flag-package-issue';
@@ -140,8 +140,7 @@ function useLoadedReceiving(
           setLoadState({ kind: 'missing' });
           return;
         }
-        const fromExpected = linesFromExpected(value.expected, value.orders, defaultLocationId);
-        setLines(value.draft ? applyDraft(fromExpected, value.draft) : fromExpected);
+        setLines(startingLines(value, defaultLocationId));
         setLoadState({ kind: 'ready', value });
       },
       () => {

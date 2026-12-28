@@ -11,15 +11,37 @@ import type { ReceiptNote } from './receipt-note';
 import type { ReceivingLineState } from './receiving-line';
 import { partToleranceResult, stillExpectedOf } from './receiving-tolerance';
 
-/** The lines of a new draft: each line that still expects something, counted as all of it at first. */
+/**
+ * The lines the receiving page opens with: those of the open draft as saved, or of a new one. A line
+ * that expects nothing more is left out, unless the open draft already has goods on it.
+ */
+export function startingLines(
+  opened: {
+    expected: ExpectedReceiptDetail;
+    orders: Map<string, PurchaseOrderDetail>;
+    draft: GoodsReceiptDetail | null;
+  },
+  defaultLocationId: string,
+): ReceivingLineState[] {
+  const { expected, orders, draft } = opened;
+  const savedLineIds = draft?.lines.map((line) => line.purchaseOrderLineId) ?? [];
+  const lines = expected.lines.filter(
+    (line) =>
+      compareDecimal(stillExpectedOf(line).value, '0') > 0 ||
+      savedLineIds.includes(line.purchaseOrderLineId),
+  );
+  const fromExpected = linesFromExpected({ ...expected, lines }, orders, defaultLocationId);
+  return draft ? applyDraft(fromExpected, draft) : fromExpected;
+}
+
+/** Each line of the expected receipt, counted as all that is still expected at first. */
 export function linesFromExpected(
   expected: ExpectedReceiptDetail,
   orders: Map<string, PurchaseOrderDetail>,
   defaultLocationId: string,
 ): ReceivingLineState[] {
-  return expected.lines.flatMap((line) => {
+  return expected.lines.map((line) => {
     const expectedQuantity = stillExpectedOf(line);
-    if (compareDecimal(expectedQuantity.value, '0') === 0) return [];
     const orderLine = orders
       .get(line.purchaseOrder.id)
       ?.lines.find((row) => row.lineId === line.purchaseOrderLineId);
@@ -40,8 +62,6 @@ export function linesFromExpected(
       toLocationId: defaultLocationId,
       declaredUnits: line.units,
       discrepancies: [],
-      toleranceResult: 'within',
-      needsApproval: false,
     });
   });
 }
@@ -121,7 +141,9 @@ export function progressPercent(expectedValue: string, countedValue: string): nu
   }
 }
 
-export function withTolerance(next: ReceivingLineState): ReceivingLineState {
+export function withTolerance(
+  next: Omit<ReceivingLineState, 'toleranceResult' | 'needsApproval'>,
+): ReceivingLineState {
   const result = partToleranceResult({
     orderLineOpen: next.openQuantity,
     stillExpected: next.expectedQuantity,

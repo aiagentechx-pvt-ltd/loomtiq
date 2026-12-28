@@ -6,6 +6,7 @@ import {
   hasUnsavedChanges,
   linesFromExpected,
   progressPercent,
+  startingLines,
 } from './receiving-draft';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import {
@@ -13,6 +14,7 @@ import {
   createPurchasingReceivingSample,
   receivingSampleIds,
   receivingSamplePeople,
+  type PurchasingReceivingSample,
 } from './purchasing-receiving-sample';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import type { ReceivingLineState } from './receiving-line';
@@ -128,21 +130,32 @@ function changeFirstLine(
 }
 
 describe('a draft for the next part', () => {
-  const nextPart = () => {
-    const sample = createPartReceivedSample();
+  const linesOf = (sample: PurchasingReceivingSample, draft: GoodsReceiptDetail | null) => {
     const orders = new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]);
-    return linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location);
+    const opened = { expected: sample.expectedReceipt, orders, draft };
+    return startingLines(opened, receivingSampleIds.location);
   };
 
   it('#2113 TC5 keeps the quantity an open draft was saved with', async () => {
     const { saved } = await savedScreen();
 
-    expect(applyDraft(nextPart(), saved)).toMatchObject([{ countedValue: '100.000' }]);
+    expect(linesOf(createPartReceivedSample(), saved)).toMatchObject([{ countedValue: '100.000' }]);
+  });
+
+  it('#2113 TC5 keeps a saved line that expects nothing more', async () => {
+    const { saved } = await savedScreen();
+    const sample = createPartReceivedSample();
+    for (const line of sample.expectedReceipt.lines) {
+      line.progress = { declared: line.quantity, stillExpected: { value: '0', unit: 'PCS' } };
+    }
+
+    expect(linesOf(sample, saved)).toMatchObject([{ countedValue: '100.000' }]);
+    expect(linesOf(sample, null)).toEqual([]);
   });
 
   it('#2113 TC11 sends the counted quantity and no declared quantity', () => {
     const command = buildDraftCommand({
-      lines: changeFirstLine(nextPart(), { countedValue: '3' }),
+      lines: changeFirstLine(linesOf(createPartReceivedSample(), null), { countedValue: '3' }),
       expected: createPartReceivedSample().expectedReceipt,
       goodsReceiptId: null,
       version: null,
@@ -154,8 +167,17 @@ describe('a draft for the next part', () => {
     });
 
     if ('error' in command) throw new Error(command.error);
-    expect(command.lines).toMatchObject([{ countedQuantity: { value: '3', unit: 'PCS' } }]);
-    expect(JSON.stringify(command)).not.toContain('86');
+    expect(command.lines).toEqual([
+      {
+        lineId: null,
+        purchaseOrderLineId: receivingSampleIds.purchaseOrderLine,
+        toLocationId: receivingSampleIds.location,
+        countedQuantity: { value: '3', unit: 'PCS' },
+        lot: null,
+        units: expect.any(Array),
+        discrepancies: [],
+      },
+    ]);
   });
 });
 

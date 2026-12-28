@@ -82,8 +82,9 @@ export function partToleranceResult(part: {
   if (againstOrderLine === 'over' || stillExpected === null) {
     return againstOrderLine;
   }
+  const keptOpen = keptOpenValue(discrepancies);
   try {
-    const arrivedOrKeptOpen = addDecimal(countedValue, keptOpenValue(discrepancies));
+    const arrivedOrKeptOpen = addDecimal(countedValue, keptOpen);
     return toleranceResult(stillExpected, arrivedOrKeptOpen) === 'under' ? 'under' : 'within';
   } catch {
     // A count that is not a number yet is judged once it is one, as in toleranceResult.

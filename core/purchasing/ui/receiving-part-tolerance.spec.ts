@@ -8,7 +8,7 @@ import {
 } from './purchasing-receiving-sample';
 import { lineEditors } from './receiving-line-editors';
 import type { ReceivingLineState } from './receiving-line';
-import { linesFromExpected, withTolerance } from './receiving-draft';
+import { linesFromExpected, startingLines, withTolerance } from './receiving-draft';
 import { receivingStepStates } from './receiving-steps';
 import { partToleranceResult } from './receiving-tolerance';
 
@@ -142,8 +142,11 @@ describe('how the receiving screen judges a part', () => {
     expect(mirrorResult({ ...unnamed, counted: '96' })).toBe('within');
   });
 
-  it('gives no result for a count that is not a number yet', () => {
-    expect(screenLine({ countedValue: 'abc' }).toleranceResult).toBe('within');
+  it('does not ask for approval while the count is not a number yet', () => {
+    expect(screenLine({ countedValue: 'abc' })).toMatchObject({
+      toleranceResult: 'within',
+      needsApproval: false,
+    });
   });
 
   // The same figures as the server's rule in tests/receipt-rules.spec.ts, so the twins cannot drift.
@@ -179,9 +182,12 @@ describe('how the receiving screen judges a part', () => {
 
 describe('the lines of a draft for the next part', () => {
   const linesOf = (sample: ReturnType<typeof createPartReceivedSample>) =>
-    linesFromExpected(
-      sample.expectedReceipt,
-      new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]),
+    startingLines(
+      {
+        expected: sample.expectedReceipt,
+        orders: new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]),
+        draft: null,
+      },
       receivingSampleIds.location,
     );
 
