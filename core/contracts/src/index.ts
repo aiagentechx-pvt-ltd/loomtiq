@@ -1016,6 +1016,7 @@ export {
   expectedReceiptDetailSchema,
   expectedReceiptLineSchema,
   expectedReceiptStatuses,
+  lineProgressSchema,
   gateStopSummarySchema,
   inboundArrivalWindows,
   inboundBoardPageSchema,
@@ -1048,6 +1049,7 @@ export {
   submitterKinds,
   unitDecimalsSchema,
   type ExpectedReceiptDetail,
+  type LineProgress,
   type InboundBoardPage,
   type InboundBoardQuery,
   type GateStopSummary,
@@ -1201,12 +1203,14 @@ export {
 } from './purchasing-waiting-commands';
 
 export {
+  discrepancyDecisions,
   discrepancyDispositions,
   discrepancyKinds,
   goodsReceiptDetailSchema,
   goodsReceiptLineSchema,
   goodsReceiptResultSchema,
   goodsReceiptStatuses,
+  keepOpenDisposition,
   measuredAttributeSchema,
   palletRefSchema,
   toleranceResults,
@@ -1319,6 +1323,8 @@ export {
   dispositionMessages,
   dispositionResultSchema,
   dispositionStates,
+  inspectMoreAction,
+  inspectMoreDecisionSchema,
   postingStates,
   qualityCommandPaths,
   qualityDecisionErrors,
@@ -1339,6 +1345,7 @@ export {
   unitLastResultsSchema,
   type DecideDispositionInput,
   type DispositionResult,
+  type InspectMoreDecisionInput,
   type ReceiptRejected,
   type ReceiptResultRecorded,
   type ReceiptRef,
@@ -1454,6 +1461,34 @@ export {
 } from './gate-dock-door-commands';
 
 export {
+  dockScheduleQuerySchema,
+  dockScheduleSchema,
+  dockSlotLimits,
+  dockSlotMessages,
+  dockSlotReadPaths,
+  dockSlotSchema,
+  dockSlotStatuses,
+  plainTime,
+  plainTimePattern,
+  type DockSchedule,
+  type DockScheduleQuery,
+  type DockSlot,
+  type DockSlotStatus,
+} from './gate-dock-slot';
+
+export {
+  bookDockSlotSchema,
+  cancelDockSlotSchema,
+  changeDockSlotSchema,
+  dockSlotErrors,
+  dockSlotResultSchema,
+  type BookDockSlotInput,
+  type CancelDockSlotInput,
+  type ChangeDockSlotInput,
+  type DockSlotResult,
+} from './gate-dock-slot-commands';
+
+export {
   gatePassCode,
   gatePassErrors,
   gatePassLineSchema,
@@ -1542,6 +1577,18 @@ export {
 } from './purchasing-package-issue';
 
 export {
+  closeExpectedReceiptRestResultSchema,
+  closeExpectedReceiptRestSchema,
+  closeRestDecisions,
+  closeRestErrors,
+  restClosureReasonsSchema,
+  type CloseExpectedReceiptRestInput,
+  type CloseExpectedReceiptRestResult,
+  type CloseRestDecision,
+  type RestClosureReasons,
+} from './purchasing-close-rest';
+
+export {
   closePalletResultSchema,
   closePalletSchema,
   receivedPalletSchema,
@@ -1613,6 +1660,7 @@ export {
   capturePaths,
   captureResultSchema,
   defectLineSchema,
+  defectPhotoMessages,
   finishInspectionSchema,
   finishUnitSchema,
   inspectionRunSchema,
@@ -1633,6 +1681,48 @@ export {
   type Score,
   type VoidResultLineInput,
 } from './quality-capture';
+
+export {
+  inspectionSampleSchema,
+  onUnitFailActions,
+  removeSampleUnitResultSchema,
+  removeSampleUnitSchema,
+  sampleErrors,
+  sampleOrigins,
+  sampleRemovalSchema,
+  samplingBases,
+  samplingMessages,
+  samplingMethods,
+  samplingPaths,
+  samplingPercentageSchema,
+  samplingPlanSchema,
+  samplingSelections,
+  samplingTableSchema,
+  type InspectionSample,
+  type RemoveSampleUnitInput,
+  type RemoveSampleUnitResult,
+  type SampleOrigin,
+  type SamplingPlan,
+  type SamplingTable,
+} from './quality-sampling';
+
+export {
+  clearSamplingNumbersSchema,
+  samplingNumbersMessages,
+  samplingNumbersPaths,
+  samplingNumbersSchema,
+  setSamplingNumbersSchema,
+  standardPackSamplingListSchema,
+  standardPackSamplingSchema,
+  standardSamplingNumbersSchema,
+  tenantSamplingNumbersSchema,
+  type ClearSamplingNumbersInput,
+  type SamplingNumbers,
+  type SetSamplingNumbersInput,
+  type StandardPackSampling,
+  type StandardSamplingNumbers,
+  type TenantSamplingNumbers,
+} from './quality-sampling-numbers';
 
 export { inspectionPlaceSchema, type InspectionPlace } from './quality-request';
 

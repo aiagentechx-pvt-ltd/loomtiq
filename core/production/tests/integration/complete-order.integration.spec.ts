@@ -284,6 +284,26 @@ describe('closing an order', () => {
     });
   });
 
+  it('#1989 TC4 refuses an order whose main output was all reversed after the completion', async () => {
+    const { body } = await releaseNewOrder(wired);
+    const { orderId } = body;
+    const { data: reported } = await report(orderId);
+    await complete(nextStep(orderId, 3));
+    await floor(wired.ports).reversePosting(reporter(), {
+      commandId: uuidv7(),
+      businessDate: TODAY,
+      orderId,
+      movementId: reported.movementIds[0],
+      reasonCode: 'wrong_quantity',
+    });
+    const before = await storedEvents();
+    expect(await refusalOf(close(nextStep(orderId, 5)))).toMatchObject({
+      fields: [{ field: 'orderId', message: expect.stringContaining('has no output left') }],
+    });
+    expect(await storedEvents()).toEqual(before);
+    expect(await statusNow()).toEqual(['completed']);
+  });
+
   it('#1513 closes only an order that is completed', async () => {
     const { body } = await releaseNewOrder(wired);
     await report(body.orderId);

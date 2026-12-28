@@ -7,13 +7,13 @@ import {
   type ProductionOrderStatusResult,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { parseDecimal } from '@loomtiq/decimal';
 import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
-import { producedLinesOf, reportedOf, type PostedMovement } from '../domain';
+import { producedLinesOf, type PostedMovement } from '../domain';
 import { orderEdit } from '../domain/permissions';
 import { orderOutputsOf, type OrderRow } from '../infra/order-repository';
 import { holdOrderWithRequest, movementsOfOrder, ORDER_FIELD } from './held-order';
 import { itemText } from './item-lookup';
+import { mainOutputOf } from './order-figures';
 import { assertMayMove, endOrder } from './order-step';
 import { requireLot } from './packed-lines';
 import type { HeldRequest, LotOfOutput, ProductionPorts } from './ports';
@@ -32,11 +32,9 @@ async function assertMainOutputReported(
   order: OrderRow,
   movements: readonly PostedMovement[],
 ): Promise<void> {
-  const main = (await orderOutputsOf(tx, order.id)).find(({ role }) => role === 'main');
-  if (main === undefined) {
-    throw new Error(`Order ${order.id} has no main output.`);
-  }
-  if (parseDecimal(reportedOf(movements, main, main.expectedUnit).value).isZero()) {
+  const outputs = await orderOutputsOf(tx, order.id);
+  const { main, isReported } = mainOutputOf({ order, outputs, movements });
+  if (!isReported) {
     const { mainOutputNotReported } = productionOrderErrors;
     throw new ProductionRefusal(mainOutputNotReported, ORDER_FIELD, itemText(main));
   }
