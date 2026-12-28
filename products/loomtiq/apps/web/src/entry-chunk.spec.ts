@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { webAliases } from '../alias';
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(webRoot, '../../../..');
@@ -19,9 +20,14 @@ const aliases: Record<string, string> = {
   '@loomtiq/write/envelope': 'platform/write/src/envelope.ts',
 };
 
+const MESSAGE_CATALOGUE = '@loomtiq/i18n';
+
 function resolveImport(fromFile: string, spec: string): string | undefined {
   if (spec.startsWith('.')) {
     return existing(join(dirname(fromFile), spec));
+  }
+  if (spec === MESSAGE_CATALOGUE) {
+    return webAliases.find(({ find }) => find.test(spec))?.replacement;
   }
   const mapped = aliases[spec];
   return mapped ? existing(join(repoRoot, mapped)) : undefined;
@@ -107,6 +113,14 @@ describe('web entry chunk', () => {
     const routes = readFileSync(join(webRoot, 'src/modules/routes.tsx'), 'utf8');
     expect(routes).toContain("import('../shell/layout-screen-page')");
     expect(routes).not.toContain("from '../shell/layout-screen-page'");
+  });
+
+  it('#2228 TC1 loads the English words and no other language before sign-in', () => {
+    const messages = join(repoRoot, 'platform/i18n/src') + sep;
+    const loaded = [...staticGraph()]
+      .filter((file) => file.startsWith(messages))
+      .map((file) => file.slice(messages.length));
+    expect(loaded.sort()).toEqual(['en.ts', 'english.ts']);
   });
 
   it('loads the sign-in page but not its credential form', () => {

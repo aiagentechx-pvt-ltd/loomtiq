@@ -206,7 +206,7 @@ export function wordsByCode(
   return new Map(wordedReasons(packRoot, reasons, subject).map(({ code, label }) => [code, label]));
 }
 
-function wordedReasons(
+export function wordedReasons(
   packRoot: string,
   reasons: readonly { readonly code: string; readonly messageKey: string }[],
   subject: string,
