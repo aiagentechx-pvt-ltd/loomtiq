@@ -1,6 +1,7 @@
 import { keepOpenDisposition } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, useTestDatabase, type SeededTenant } from '@loomtiq/testing';
+import { insertPallet, insertReceivedUnit } from '../../infra/received-unit-repository';
 import type { goodsReceipt } from '../../infra/schema';
 import {
   insertDiscrepancy,
@@ -144,4 +145,30 @@ export async function insertPart(tx: AppDatabase, writer: Writer, part: NewPart)
     }
   }
   return goodsReceiptId;
+}
+
+/** Puts these declared packages on one pallet of the goods receipt, as a scan does. */
+export async function receivePackages(
+  tx: AppDatabase,
+  writer: Writer,
+  received: { goodsReceiptId: string; packageIds: readonly (string | undefined)[] },
+): Promise<void> {
+  const goodsReceipt = { id: received.goodsReceiptId, branchId: writer.branchId };
+  const by = { id: writer.tenant.users.corporate.id, name: 'Sample Clerk' };
+  const stamp = { tenantId: writer.tenant.id, actorId: by.id, at: new Date(), version: 1 };
+  const pallet = { code: 'PAL-1', typeKey: 'pallet' };
+  const goodsReceiptPalletId = await insertPallet(tx, { goodsReceipt, ...pallet, by, stamp });
+  for (const [index, packageId] of received.packageIds.entries()) {
+    await insertReceivedUnit(tx, {
+      goodsReceipt,
+      expectedReceiptUnitId: packageId ?? '',
+      goodsReceiptPalletId,
+      code: `UNIT-${index}`,
+      typeKey: 'roll',
+      quantity: { value: '10', unit: 'MTR' },
+      attributes: [],
+      by,
+      stamp,
+    });
+  }
 }

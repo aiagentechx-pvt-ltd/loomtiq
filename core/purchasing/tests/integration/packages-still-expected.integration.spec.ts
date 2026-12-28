@@ -2,10 +2,9 @@ import { eq } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { findPackagesStillExpected } from '../../infra/package-scan-queries';
-import { insertPallet, insertReceivedUnit } from '../../infra/received-unit-repository';
 import { expectedReceipt } from '../../infra/schema';
 import { database } from './command-fixture';
-import { insertExpectedReceiptWithLines, insertPart } from './parts-fixture';
+import { insertExpectedReceiptWithLines, insertPart, receivePackages } from './parts-fixture';
 import {
   insertDeclaredPackage,
   insertLineProgress,
@@ -72,31 +71,6 @@ async function keepProgress(
       closedValue: stillExpectedValue === '0' ? '10' : '0',
       stillExpectedValue,
       keptOpenSince: stillExpectedValue === '0' ? null : '2026-12-02',
-    });
-  }
-}
-
-async function receivePackages(
-  tx: AppDatabase,
-  writer: Writer,
-  received: { goodsReceiptId: string; packageIds: readonly (string | undefined)[] },
-): Promise<void> {
-  const goodsReceipt = { id: received.goodsReceiptId, branchId: writer.branchId };
-  const by = { id: writer.tenant.users.corporate.id, name: 'Sample Clerk' };
-  const stamp = { tenantId: writer.tenant.id, actorId: by.id, at: new Date(), version: 1 };
-  const pallet = { code: 'PAL-1', typeKey: 'pallet' };
-  const goodsReceiptPalletId = await insertPallet(tx, { goodsReceipt, ...pallet, by, stamp });
-  for (const [index, packageId] of received.packageIds.entries()) {
-    await insertReceivedUnit(tx, {
-      goodsReceipt,
-      expectedReceiptUnitId: packageId ?? '',
-      goodsReceiptPalletId,
-      code: `UNIT-${index}`,
-      typeKey: 'roll',
-      quantity: { value: '10', unit: 'MTR' },
-      attributes: [],
-      by,
-      stamp,
     });
   }
 }

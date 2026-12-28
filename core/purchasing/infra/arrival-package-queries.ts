@@ -1,21 +1,13 @@
-import { and, eq, notExists } from 'drizzle-orm';
+import { and, eq, not } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { expectedReceipt, goodsReceipt } from './schema';
+import { isFinished } from './read-stage-queries';
+import { expectedReceipt } from './schema';
 
 /**
- * The submitted expected receipts of a branch that have no confirmed goods receipt. The confirmed ones
- * are left out here, because their expected receipt keeps the status `submitted`.
+ * The submitted expected receipts of a branch that can still bring packages. A finished one can keep
+ * the status `submitted`: a delivery confirmed before progress was kept does.
  */
-export function findUnconfirmedReceipts(tx: AppDatabase, branchId: string) {
-  const confirmed = tx
-    .select({ id: goodsReceipt.id })
-    .from(goodsReceipt)
-    .where(
-      and(
-        eq(goodsReceipt.expectedReceiptId, expectedReceipt.id),
-        eq(goodsReceipt.status, 'confirmed'),
-      ),
-    );
+export function findUnfinishedReceipts(tx: AppDatabase, branchId: string) {
   return tx
     .select({ id: expectedReceipt.id, expectedArrivalDate: expectedReceipt.expectedArrivalDate })
     .from(expectedReceipt)
@@ -23,7 +15,7 @@ export function findUnconfirmedReceipts(tx: AppDatabase, branchId: string) {
       and(
         eq(expectedReceipt.branchId, branchId),
         eq(expectedReceipt.status, 'submitted'),
-        notExists(confirmed),
+        not(isFinished(tx)),
       ),
     );
 }
