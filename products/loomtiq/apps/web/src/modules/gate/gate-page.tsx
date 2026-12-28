@@ -1,56 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { waitingLimits } from '@loomtiq/contracts';
 import { LoadingState } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
-import { GateScreen, httpGateApi, type ExpectedReceiptChoice } from '@loomtiq/gate/ui';
+import { GateScreen, httpGateApi } from '@loomtiq/gate/ui';
 import { httpPurchasingApi, type PurchasingApi } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { usePostingState } from '../integration/posting-state';
 import { allows, allowsScreen } from '../registry';
 import { useWeightUnits } from '../weight-units';
 import { useActiveDoors } from './use-active-doors';
+import { useExpectedReceiptChoices } from './use-expected-receipt-choices';
 import { useStopReasons } from './use-stop-reasons';
-
-const EXPECTED_PAGE_SIZE = 50;
-
-function useExpectedReceiptChoices() {
-  const [choices, setChoices] = useState<readonly ExpectedReceiptChoice[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const api = httpPurchasingApi();
-    void api
-      .inboundBoard({ pageSize: EXPECTED_PAGE_SIZE, stage: 'expected' })
-      .then((page) => {
-        if (cancelled) return;
-        setChoices(
-          page.rows
-            .filter(
-              (
-                row,
-              ): row is typeof row & { expectedReceiptId: string; expectedReceiptNumber: string } =>
-                row.expectedReceiptId !== null &&
-                row.expectedReceiptNumber !== null &&
-                row.expectedReceiptNumber !== '',
-            )
-            .map((row) => ({
-              expectedReceiptId: row.expectedReceiptId,
-              expectedReceiptNumber: row.expectedReceiptNumber,
-              supplier: { code: row.supplier.code, name: row.supplier.name },
-              ...(row.gateStop && { newestStop: row.gateStop }),
-            })),
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setChoices([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return choices;
-}
 
 /** Reads the wait of any number of expected receipts, in groups of the size one read takes. */
 function useWaitingReads(purchasing: Pick<PurchasingApi, 'waitingStatus'>) {
