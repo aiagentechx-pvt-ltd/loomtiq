@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { siProduction } from './si-production';
 
 /** Sinhala, machine-drafted. Needs native review before go-live. */
 export const si: Catalogue = {
@@ -150,6 +151,7 @@ export const si: Catalogue = {
   'floor.lookup.hint': 'ඒකකයක් හෝ බින් එකක් ස්කෑන් කරන්න',
   'floor.lookup.status.available': 'ලබාගත හැකි',
   'floor.lookup.status.quality_hold': 'ගුණත්ව රඳවා තැබීම',
+  'floor.lookup.status.on_hold': 'රඳවා ඇත',
   'floor.lookup.status.blocked': 'අවහිර කළ',
   'floor.lookup.status.damaged': 'හානි වූ',
   'floor.lookup.lot': 'ලොට්',
@@ -159,8 +161,43 @@ export const si: Catalogue = {
   'floor.lookup.printLabel': 'ලේබලය මුද්‍රණය කරන්න',
   'floor.lookup.reportIssue': 'ගැටලුවක් වාර්තා කරන්න',
   'floor.lookup.history': 'ඉතිහාසය',
-  'floor.lookup.off.moveToBin': 'තොග බින් එකට ගෙන යාම තවම සාදා නැත',
-  'floor.lookup.off.putOnHold': 'තොග රඳවා තැබීම තවම සාදා නැත',
+  'floor.lookup.move.from': 'සිට',
+  'floor.lookup.move.to': 'වෙත',
+  'floor.lookup.move.scanBin': 'ඔබ ගෙන යන බින් එක ස්කෑන් කරන්න',
+  'floor.lookup.move.confirm': 'ගෙන යාම තහවුරු කරන්න',
+  'floor.lookup.move.done': 'ගෙන යන ලදී',
+  'floor.lookup.move.samePlace': 'එය දැනටමත් {place} හි ඇත. වෙනත් බින් එකක් ස්කෑන් කරන්න.',
+  'floor.lookup.move.zoneRefused':
+    '{place} හි කලාපය මෙම තොගය භාර නොගනී. වෙනත් බින් එකක් ස්කෑන් කරන්න.',
+  'floor.lookup.move.routeRefused': 'මෙම ඒකකයට {place} වෙත යා නොහැක. වෙනත් බින් එකක් ස්කෑන් කරන්න.',
+  'floor.lookup.move.unknown': 'ගෙන යාමේ ප්‍රතිඵලය නොදනී. නැවත තහවුරු කරන්න: නැවත යැවීම ආරක්ෂිතයි.',
+  'floor.lookup.move.forbidden': 'ඔබට තොග ගෙන යාමට අවසර නැත',
+  'floor.lookup.move.leavesParent': 'එය {parent} මත ඇත. ගෙන ගිය විට එයින් ඉවත් වේ.',
+  'floor.lookup.move.off.sending': 'ගෙන යාම යවමින්: පිළිතුර සඳහා රැඳී සිටින්න',
+  'floor.lookup.move.off.noPlace': 'මෙම ඒකකය හිස් ය, එබැවින් ගෙන යාමට ස්ථානයක් නැත',
+  'floor.lookup.move.off.quality':
+    'එය ගුණත්ව අංශය බලාපොරොත්තුවෙන් සිටී. පරීක්ෂණයේ තීරණයෙන් පසු එය ගෙන යා හැක',
+  'floor.lookup.move.off.noBranchDate': 'ඔබේ ශාඛාවේ දිනය සකසා නැත, එබැවින් කිසිවක් ගෙන යා නොහැක',
+  'floor.lookup.hold.reason': 'හේතුව',
+  'floor.lookup.hold.chooseReason': 'එය රඳවා තබන්නේ ඇයි දැයි තෝරන්න',
+  'floor.lookup.hold.confirm': 'රඳවා තැබීම තහවුරු කරන්න',
+  'floor.lookup.hold.done': 'රඳවා තබන ලදී',
+  'floor.lookup.hold.heldFor': 'රඳවා තැබීමට හේතුව',
+  'floor.lookup.hold.unknown':
+    'රඳවා තැබීමේ ප්‍රතිඵලය නොදනී. නැවත තහවුරු කරන්න: නැවත යැවීම ආරක්ෂිතයි.',
+  'floor.lookup.hold.forbidden': 'ඔබට තොග රඳවා තැබීමට අවසර නැත',
+  'floor.lookup.hold.off.sending': 'රඳවා තැබීම යවමින්: පිළිතුර සඳහා රැඳී සිටින්න',
+  'floor.lookup.hold.off.noBranchDate':
+    'ඔබේ ශාඛාවේ දිනය සකසා නැත, එබැවින් කිසිවක් රඳවා තැබිය නොහැක',
+  'floor.lookup.hold.off.empty': 'මෙම ඒකකයේ කිසිවක් නැත, එබැවින් රඳවා තැබීමට කිසිවක් නැත',
+  'floor.lookup.hold.off.quality': 'එය ගුණත්ව අංශයේ තීරණය බලාපොරොත්තුවෙන් සිටී',
+  'floor.lookup.hold.off.held': 'එය දැනටමත් රඳවා ඇත',
+  'floor.lookup.hold.off.notAvailable':
+    'එහි ලබා ගත හැකි කිසිවක් නැත, එබැවින් රඳවා තැබීමට කිසිවක් නැත',
+  'floor.lookup.hold.off.reasonsLoading': 'රඳවා තැබීමේ හේතු කියවමින්',
+  'floor.lookup.hold.off.reasonsFailed':
+    'රඳවා තැබීමේ හේතු කියවිය නොහැකි විය. ඒකකය නැවත ස්කෑන් කරන්න',
+  'floor.lookup.hold.off.noReasons': 'රඳවා තැබීමට හේතු කිසිවක් සකසා නැත',
   'floor.lookup.off.printLabel': 'ලේබල් මුද්‍රණය තවම සාදා නැත',
   'floor.lookup.off.reportIssue': 'ගැටලුවක් වාර්තා කිරීම තවම සාදා නැත',
   'floor.lookup.holdsUnits': 'මෙම ඒකකයේ ඒකක {count} ක් ඇත',
@@ -296,7 +333,36 @@ export const si: Catalogue = {
   'floor.receive.closeYes': 'වසන්න',
   'floor.receive.keepOpen': 'විවෘතව තබන්න',
   'floor.receive.palletClosed': 'පැලට් {pallet} ඒකක {count} සමඟ වසන ලදී',
-  'floor.receive.off.flag': 'ඒකකයක් සලකුණු කිරීම තවම සාදා නැත',
+  'floor.receive.flag.about': '{code} සඳහා සලකුණ',
+  'floor.receive.flag.why': '{code} හි ගැටලුව කුමක්ද?',
+  'floor.receive.flag.keep': 'සලකුණු නොකරන්න',
+  'floor.receive.flag.sendAgain': 'සලකුණ නැවත යවන්න',
+  'floor.receive.flag.forbidden': 'පැකේජ සලකුණු කිරීමට ඔබට අවසර නැත',
+  'floor.receive.flag.off.noReasons':
+    'සලකුණු කිරීමට හේතු සකසා නැත, එබැවින් කිසිවක් සලකුණු කළ නොහැක',
+  'floor.receive.flag.off.noPackage': 'පළමුව පැකේජය ස්කෑන් කරන්න',
+  'floor.receive.flag.off.reasonsLoading': 'සලකුණු කිරීමේ හේතු කියවමින්',
+  'floor.receive.flag.off.reasonsFailed': 'සලකුණු කිරීමේ හේතු කියවිය නොහැකි විය',
+  'floor.receive.flag.off.unanswered': 'සලකුණකට තවම පිළිතුරක් නැත. පළමුව එය නැවත යවන්න.',
+  'floor.receive.flag.send': 'සලකුණ යවන්න',
+  'floor.receive.flag.sending': 'යවමින්. අවසන් වන තෙක් මෙම තිරයේ සිටින්න.',
+  'floor.receive.flag.photo': 'ඡායාරූපය {number}',
+  'floor.receive.flag.photoCount': 'ඡායාරූප: {count}',
+  'floor.receive.flag.photoAdd': 'ඡායාරූපයක් එක් කරන්න',
+  'floor.receive.flag.photoTake': 'ඡායාරූපය ගන්න',
+  'floor.receive.flag.photoClose': 'කැමරාව වසන්න',
+  'floor.receive.flag.photoRemove': 'ඉවත් කිරීමට ඔබන්න',
+  'floor.receive.flag.photoRefused':
+    'යෙදුමට කැමරාව භාවිත කළ නොහැක. ඡායාරූපයක් නැතිව සලකුණ යැවිය හැක.',
+  'floor.receive.flag.photoNotTaken': 'ඡායාරූපය ගැනීමට නොහැකි විය. නැවත උත්සාහ කරන්න.',
+  'floor.receive.flag.photoFailed':
+    'ඡායාරූපය {number} යැවීමට නොහැකි විය, එබැවින් තවම කිසිවක් සලකුණු කර නැත. සලකුණ නැවත යවන්න, නැතහොත් පළමුව ඡායාරූපය ඉවත් කරන්න.',
+  'floor.receive.flag.photoTooLarge':
+    'ඡායාරූපය {number} ඉතා විශාලයි, එබැවින් තවම කිසිවක් සලකුණු කර නැත. එය ඉවත් කර වෙනත් එකක් ගන්න.',
+  'floor.receive.flag.off.started': 'පළමුව විවෘත සලකුණ යවන්න හෝ අත්හරින්න',
+  'floor.receive.flag.off.photosFull': 'මෙම සලකුණට තවත් ඡායාරූප එක් කළ නොහැක',
+  'floor.receive.flag.off.cameraStarting': 'කැමරාව ආරම්භ වෙමින්',
+  'floor.receive.flag.off.taking': 'ඡායාරූපය ගනිමින්',
   'floor.receive.off.noPalletInHand': 'අතේ පැලට් එකක් නැත',
   'floor.receive.off.palletEmpty': 'හිස් පැලට් එකක් වැසිය නොහැක',
   'floor.receive.off.hostSilent': 'මෙම ස්ථානයට පැලට් තවම සකසා නැත, එබැවින් කිසිවක් සටහන් කළ නොහැක',
@@ -314,4 +380,5 @@ export const si: Catalogue = {
   'floor.step.done': 'අවසන්',
   'floor.step.current': 'දැන්',
   'floor.step.waiting': 'රැඳී සිටී',
+  ...siProduction,
 };
