@@ -1,15 +1,18 @@
 import { dockDoorErrors, dockSlotErrors, gateCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { bookDockSlotCommand } from '../../index';
+import { lockDockDoor } from '../../infra/dock-door-repository';
 import { gateDockSlot, gateDockSlotExpectedReceipt } from '../../infra/schema';
-import { refusalOf, switchDoorOff } from './dock-door-fixture';
+import { refusalOf, switchDoorOff, TIME_TO_ASK_FOR_THE_LOCK_MS } from './dock-door-fixture';
 import {
   auditedValues,
   callerWith,
   database,
   ExpectedReceipts,
   home,
+  insertVisitIn,
   optionsFor,
   readAs,
   storeDoor,
@@ -134,6 +137,25 @@ describe('book a dock slot', () => {
     for (const id of [uuidv7(), receipts.add('submitted', home().otherBranch.id)]) {
       expect(await outcomeFor(id)).toBe(gateCommandErrors.expectedReceiptNotFound.code);
     }
+  });
+
+  it('#2029 refuses a receipt that is let in while the booking waits for the door', async () => {
+    const receipt = receipts.add('submitted');
+    let booked = Promise.resolve('');
+
+    await asUser(database, home().user, async (tx) => {
+      await lockDockDoor(tx, { branchId: home().branch.id, dockDoorId: door });
+      booked = outcomeOf({ expectedReceiptIds: [receipt] });
+      await new Promise((resolve) => setTimeout(resolve, TIME_TO_ASK_FOR_THE_LOCK_MS));
+      await insertVisitIn(tx, home().user, {
+        branchId: home().branch.id,
+        gateInAt: new Date(),
+        expectedReceiptIds: [receipt],
+      });
+    });
+
+    expect(await booked).toBe(gateCommandErrors.expectedReceiptOnSite.code);
+    expect(await storedSlots()).toEqual([]);
   });
 
   it('#2029 TC8 refuses a door that is switched off, unknown or of another branch', async () => {

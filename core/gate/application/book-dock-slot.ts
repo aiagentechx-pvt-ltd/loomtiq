@@ -8,7 +8,7 @@ import {
 import type { CommandDefinition } from '@loomtiq/write';
 import { gateDockSlotSave } from '../domain/permissions';
 import { insertDockSlot } from '../infra/dock-slot-repository';
-import { assertWindowFree, refuseSlottedReceipt } from './dock-slot-checks';
+import { assertWindowFree, saveOrRefuseSlottedReceipt } from './dock-slot-checks';
 import { assertBranchInScope, type GateCommandOptions } from './gate-in';
 import { assertReceiptsOutsideGate } from './receipts-outside-gate';
 import { lockActiveDoor } from './vehicle-door';
@@ -31,14 +31,15 @@ export function bookDockSlotCommand(
     handle: async ({ tx, input, scope, stamp, actor }) => {
       const { commandId, dockDoorId, slotDate, startTime, endTime, expectedReceiptIds } = input;
       assertBranchInScope(scope, branchId);
-      await assertReceiptsOutsideGate(options, tx, expectedReceiptIds);
       const door = await lockActiveDoor(tx, { branchId, dockDoorId });
       const window = { dockDoorId, slotDate, startTime, endTime };
       await assertWindowFree(tx, { branchId, window });
       const bookedBy = { id: actor.id, name: actor.label };
-      const dockSlotId = await refuseSlottedReceipt(expectedReceiptIds, () =>
+      const dockSlotId = await saveOrRefuseSlottedReceipt(expectedReceiptIds, () =>
         insertDockSlot(tx, { branchId, window, expectedReceiptIds, bookedBy, stamp }),
       );
+      // Last, so a gate-in of one of the receipts that this booking waited for is seen.
+      await assertReceiptsOutsideGate(options, tx, expectedReceiptIds);
       return {
         result: { commandId, dockSlotId, status: 'booked', version: 1 },
         auditedRows: [

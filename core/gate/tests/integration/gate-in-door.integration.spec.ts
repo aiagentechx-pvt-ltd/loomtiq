@@ -1,13 +1,12 @@
 import { dockDoorErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, countingDatabase } from '@loomtiq/testing';
+import { countingDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { readDockDoors } from '../../application/read-dock-doors';
 import { readGateVisit, readOnSiteVisits } from '../../application/read-gate-visit';
 import { assignDockDoorCommand, recordGateOutCommand } from '../../index';
-import { updateDockDoor } from '../../infra/dock-door-repository';
 import { gateVisitDoor } from '../../infra/schema';
-import { doorReader, giveDoor, stampOf, vehicleOnSite } from './dock-door-fixture';
+import { doorReader, giveDoor, switchDoorOff, vehicleOnSite } from './dock-door-fixture';
 import { auditedValues, callerWith, database, home, readAs, storeDoor } from './gate-fixture';
 import { gateIn, gateInBody, gateInOutcome, receipts, storedVisits } from './let-in-fixture';
 
@@ -70,13 +69,7 @@ describe('the door of a vehicle from gate-in to gate-out', () => {
 
   it('#2021 TC3 refuses a gate-in at an unknown door or one that is switched off', async () => {
     const off = await storeDoor('DOCK-1');
-    await asUser(database, home().user, (tx) =>
-      updateDockDoor(tx, {
-        dockDoorId: off,
-        values: { code: 'DOCK-1', name: 'Dock 1', status: 'inactive' },
-        stamp: { ...stampOf(home().user), version: 2 },
-      }),
-    );
+    await switchDoorOff(off);
 
     expect(await gateInOutcome(bodyFor(off))).toBe(dockDoorErrors.dockDoorInactive.code);
     expect(await gateInOutcome(bodyFor(uuidv7()))).toBe(dockDoorErrors.dockDoorNotFound.code);

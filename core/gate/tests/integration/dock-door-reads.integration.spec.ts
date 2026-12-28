@@ -1,19 +1,8 @@
-import { asUser } from '@loomtiq/testing';
 import { readDockDoors } from '../../application/read-dock-doors';
-import { updateDockDoor } from '../../infra/dock-door-repository';
-import { doorReader, giveDoor, leaveDoor, stampOf, vehicleOnSite } from './dock-door-fixture';
+import { doorReader, giveDoor, leaveDoor, switchDoorOff, vehicleOnSite } from './dock-door-fixture';
 import { database, home, storeDoor, VEHICLE_REF } from './gate-fixture';
 
 const read = (query: object = {}) => readDockDoors(doorReader(), home().branch.id, query);
-
-const switchOff = (dockDoorId: string, code: string) =>
-  asUser(database, home().user, (tx) =>
-    updateDockDoor(tx, {
-      dockDoorId,
-      values: { code, name: code, status: 'inactive' },
-      stamp: { ...stampOf(home().user), version: 2 },
-    }),
-  );
 
 const doorRow = (id: string, code: string) => ({
   id,
@@ -33,7 +22,7 @@ describe('the read of the dock doors', () => {
     const third = await storeDoor('DOCK-3');
     const first = await storeDoor('DOCK-1');
     const second = await storeDoor('DOCK-2');
-    await switchOff(third, 'DOCK-3');
+    await switchDoorOff(third, 'DOCK-3');
     const gateVisitId = await vehicleOnSite();
     await giveDoor(gateVisitId, second);
 
