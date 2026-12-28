@@ -40,7 +40,7 @@ export interface OpenUnit {
   readonly standardCode: string;
   readonly quantityValue: string;
   readonly quantityUnit: string;
-  /** The sampling plan its inspection started with, as stored; null without one. */
+  /** The sampling plan its inspection started with, as stored; null in a first round with no plan. */
   readonly samplingSnapshot: string | null;
 }
 
