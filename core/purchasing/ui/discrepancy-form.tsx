@@ -4,6 +4,7 @@ import {
   discrepancyKinds,
   purchasingLimits,
   purchasingMessages,
+  quantitySchema,
   unpostedDiscrepancyKinds,
   type GoodsReceiptLine,
   type Quantity,
@@ -119,6 +120,7 @@ function validateDiscrepancy(args: {
   note: string;
   unit: string;
   photoFileIds: string[];
+  t: ReturnType<typeof useMessages>;
 }): DiscrepancyDraft | { error: string } {
   if (
     args.disposition === 'accept' &&
@@ -129,9 +131,15 @@ function validateDiscrepancy(args: {
   if (args.quantityValue.trim() === '' || args.reasonCode === '') {
     return { error: purchasingMessages.reasonRequired };
   }
+  const quantity = { value: args.quantityValue.trim(), unit: args.unit };
+  // The page adds up what is recorded at once, before any save, so it can only take an exact number.
+  if (!quantitySchema.safeParse(quantity).success) {
+    const { value } = quantity;
+    return { error: args.t('purchasing.receiving.discrepancy.quantityInvalid', { value }) };
+  }
   return {
     kind: args.kind,
-    quantity: { value: args.quantityValue.trim(), unit: args.unit },
+    quantity,
     reasonCode: args.reasonCode,
     disposition: args.disposition,
     note: args.note.trim() === '' ? null : args.note.trim(),
@@ -185,7 +193,8 @@ export function DiscrepancyForm({
       title={t('purchasing.receiving.discrepancy.title')}
       confirmLabel={t('purchasing.receiving.discrepancy.add')}
       onConfirm={() => {
-        const result = validateDiscrepancy({ ...draft, unit, photoFileIds: photos.fileIds });
+        const entry = { ...draft, unit, photoFileIds: photos.fileIds, t };
+        const result = validateDiscrepancy(entry);
         if ('error' in result) {
           draft.setError(result.error);
           return;

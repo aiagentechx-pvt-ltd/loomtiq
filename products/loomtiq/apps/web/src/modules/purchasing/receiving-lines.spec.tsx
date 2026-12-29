@@ -217,4 +217,25 @@ describe('receiving lines table', () => {
       expect(result.violations).toEqual([]);
     },
   );
+
+  it.each([
+    { typed: '.5', kind: 'Damaged', disposition: 'Return' },
+    { typed: '1,5', kind: 'Damaged', disposition: 'Return' },
+    { typed: '05', kind: 'Short', disposition: 'Claim' },
+  ])(
+    '#2386 TC6 refuses $typed as the quantity of a discrepancy and keeps the counts',
+    async ({ typed, kind, disposition }) => {
+      renderReceiving(newApi());
+      await waitForLines();
+      fireEvent.change(countedInput(), { target: { value: '96.500' } });
+
+      await addDiscrepancy({ kind, quantity: typed, disposition });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        `"${typed}" is not a quantity. Enter a number such as 12.5.`,
+      );
+      expect(screen.queryByRole('region', { name: 'Discrepancies' })).toBeNull();
+      expect(screen.getByLabelText('Counted, line 1, ITEM-001')).toHaveValue('96.500');
+    },
+  );
 });
