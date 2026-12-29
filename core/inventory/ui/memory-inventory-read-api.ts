@@ -205,10 +205,12 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
   }
 
   movements(query: MovementListQuery): Promise<MovementPage> {
-    const { pageSize, pageToken } = movementListQuerySchema.parse(query);
-    const summaries = this.sample.movements.map((movement) =>
-      movementSummarySchema.parse(movement),
-    );
+    const { pageSize, pageToken, movementType, from, to } = movementListQuerySchema.parse(query);
+    const summaries = this.sample.movements
+      .filter((movement) => movementType === undefined || movement.movementType === movementType)
+      .filter((movement) => from === undefined || movement.businessDate >= from)
+      .filter((movement) => to === undefined || movement.businessDate <= to)
+      .map((movement) => movementSummarySchema.parse(movement));
     return Promise.resolve(memoryPage(summaries, pageToken, pageSize));
   }
 

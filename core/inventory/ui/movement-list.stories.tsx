@@ -42,3 +42,26 @@ export const Failed: Story = {
 export const Loading: Story = {
   args: { api: new FixedMovementListApi(() => new Promise<never>(() => undefined)) },
 };
+
+/** The list with the actions that start a transfer or a return, and the type and date filters. */
+export const WithActions: Story = {
+  args: {
+    actions: {
+      commands: {
+        transfer: () => Promise.reject(new Error('The story posts no transfer.')),
+        changeStatus: () => Promise.reject(new Error('The story changes no status.')),
+        returnFromProduction: () => Promise.reject(new Error('The story posts no return.')),
+      },
+      unitCommands: {
+        transferUnits: () => Promise.reject(new Error('The story moves no unit.')),
+        changeUnitStatus: () => Promise.reject(new Error('The story changes no unit.')),
+        returnUnitsFromProduction: () => Promise.reject(new Error('The story returns no unit.')),
+      },
+      findPlaces: () => Promise.resolve({ rows: [], nextPageToken: null }),
+      canTransfer: true,
+      canReturn: true,
+      onOpenCounts: () => undefined,
+      onFilterChange: () => undefined,
+    },
+  },
+};

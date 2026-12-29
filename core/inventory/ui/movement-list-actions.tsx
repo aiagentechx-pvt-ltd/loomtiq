@@ -1,0 +1,295 @@
+import { useState } from 'react';
+import type { MovementListQuery, StockLine } from '@loomtiq/contracts';
+import { InlineAlert, PlainDateField, Select, Stack } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
+import { FindStockField } from './find-stock-field';
+import type { HandlingUnitApi } from './http-handling-unit-api';
+import type { InventoryCommandApi } from './http-inventory-command-api';
+import type { InventoryReadApi } from './inventory-read-api';
+import { MoveStockDialog } from './move-stock-dialog';
+import { NewMovementMenu } from './new-movement-menu';
+import { ReturnFromProductionDialog } from './return-from-production-dialog';
+import type { ChosenStock } from './stock-change-commands';
+import { useMovementTypeWords, movementTypeWordKeys } from './use-movement-type-words';
+import type { PlaceFinder } from './use-place-search';
+import { useStockChange } from './use-stock-change';
+
+/** The type and business date the list is showing. One date sets `from` and `to`. */
+export type MovementListFilter = Pick<MovementListQuery, 'movementType' | 'from' | 'to'>;
+
+export interface MovementListActions {
+  commands: Pick<InventoryCommandApi, 'transfer' | 'changeStatus' | 'returnFromProduction'>;
+  unitCommands: Pick<
+    HandlingUnitApi,
+    'transferUnits' | 'changeUnitStatus' | 'returnUnitsFromProduction'
+  >;
+  findPlaces: PlaceFinder;
+  canTransfer: boolean;
+  canReturn: boolean;
+  onOpenCounts: () => void;
+  onFilterChange: (filter: MovementListFilter) => void;
+}
+
+async function chosenStockOf(
+  api: InventoryReadApi,
+  line: StockLine,
+): Promise<ChosenStock | null> {
+  if (line.handlingUnit === null) return { line, unit: null };
+  const unit = await api.handlingUnit(line.handlingUnit.id);
+  return unit === null ? null : { line, unit };
+}
+
+function filterOf(movementType: string, businessDate: string): MovementListFilter {
+  return {
+    ...(movementType === '' ? {} : { movementType }),
+    ...(businessDate === '' ? {} : { from: businessDate, to: businessDate }),
+  };
+}
+
+function MovementFilters({
+  movementType,
+  businessDate,
+  onTypeChange,
+  onDateChange,
+}: {
+  movementType: string;
+  businessDate: string;
+  onTypeChange: (movementType: string) => void;
+  onDateChange: (businessDate: string) => void;
+}) {
+  const t = useMessages();
+  const movementTypeWords = useMovementTypeWords();
+  const options = [
+    { value: '', label: t('inventory.movementList.filter.allTypes') },
+    ...[...movementTypeWordKeys.keys()].map((value) => ({
+      value,
+      label: movementTypeWords(value),
+    })),
+  ];
+  return (
+    <Stack gap="small">
+      <label className="lq-field-label" htmlFor="movement-list-type">
+        {t('inventory.movementList.filter.type')}
+      </label>
+      <Select
+        id="movement-list-type"
+        aria-label={t('inventory.movementList.filter.type')}
+        value={movementType}
+        options={options}
+        onChange={onTypeChange}
+      />
+      <PlainDateField
+        labelKey="inventory.movementList.filter.date"
+        name="movement-date"
+        optional
+        value={businessDate}
+        onChange={(next) => onDateChange(next ?? '')}
+      />
+    </Stack>
+  );
+}
+
+function MovementNotices({
+  movedName,
+  returnedName,
+  onDismissMove,
+  onDismissReturn,
+}: {
+  movedName: string | null;
+  returnedName: string | null;
+  onDismissMove: () => void;
+  onDismissReturn: () => void;
+}) {
+  const t = useMessages();
+  return (
+    <>
+      {movedName === null ? null : (
+        <InlineAlert
+          tone="success"
+          title={t('inventory.detail.move.done', { name: movedName })}
+          onDismiss={onDismissMove}
+        />
+      )}
+      {returnedName === null ? null : (
+        <InlineAlert
+          tone="success"
+          title={t('inventory.movementList.returnDone', { name: returnedName })}
+          onDismiss={onDismissReturn}
+        />
+      )}
+    </>
+  );
+}
+
+function FoundStock({
+  api,
+  finding,
+  onChoose,
+}: {
+  api: InventoryReadApi;
+  finding: 'transfer' | 'return' | null;
+  onChoose: (line: StockLine) => Promise<void>;
+}) {
+  if (finding === null) return null;
+  return (
+    <FindStockField
+      api={api}
+      keepLine={finding === 'return' ? (line) => line.location.type === 'production' : undefined}
+      onChoose={(line) => void onChoose(line)}
+    />
+  );
+}
+
+function MovementActionDialogs({
+  actions,
+  changer,
+  returning,
+  onCloseReturn,
+  onReturned,
+}: {
+  actions: MovementListActions;
+  changer: ReturnType<typeof useStockChange>;
+  returning: ChosenStock | null;
+  onCloseReturn: () => void;
+  onReturned: (name: string) => void;
+}) {
+  return (
+    <>
+      {changer.opened?.action === 'move' ? (
+        <MoveStockDialog
+          changer={changer}
+          stock={changer.opened.stock}
+          findPlaces={actions.findPlaces}
+        />
+      ) : null}
+      {returning === null ? null : (
+        <ReturnFromProductionDialog
+          stock={returning}
+          commands={actions.commands}
+          unitCommands={actions.unitCommands}
+          findPlaces={actions.findPlaces}
+          onClose={onCloseReturn}
+          onReturned={onReturned}
+        />
+      )}
+    </>
+  );
+}
+
+function useMovementStart(api: InventoryReadApi, actions: MovementListActions, onPosted: () => void) {
+  const [finding, setFinding] = useState<'transfer' | 'return' | null>(null);
+  const [returning, setReturning] = useState<ChosenStock | null>(null);
+  const [returnedName, setReturnedName] = useState<string | null>(null);
+  const changer = useStockChange({
+    apis: { commands: actions.commands, unitCommands: actions.unitCommands },
+    onChanged: () => onPosted(),
+    onRefused: () => onPosted(),
+  });
+
+  async function chooseLine(line: StockLine) {
+    const stock = await chosenStockOf(api, line);
+    if (stock === null) return;
+    if (finding === 'return') setReturning(stock);
+    else changer.open('move', stock);
+    setFinding(null);
+  }
+
+  return {
+    finding,
+    returning,
+    returnedName,
+    changer,
+    setFinding,
+    setReturning,
+    setReturnedName,
+    chooseLine,
+  };
+}
+
+/** Starts a transfer or a return, filters the list, and opens the counts. */
+export function MovementListActionsPanel({
+  api,
+  actions,
+  filter,
+  onFilter,
+  onPosted,
+}: {
+  api: InventoryReadApi;
+  actions: MovementListActions;
+  filter: MovementListFilter;
+  onFilter: (filter: MovementListFilter) => void;
+  onPosted: () => void;
+}) {
+  const start = useMovementStart(api, actions, onPosted);
+  return (
+    <MovementActionsView
+      api={api}
+      actions={actions}
+      filter={filter}
+      start={start}
+      onFilter={onFilter}
+      onPosted={onPosted}
+    />
+  );
+}
+
+function MovementActionsView({
+  api,
+  actions,
+  filter,
+  start,
+  onFilter,
+  onPosted,
+}: {
+  api: InventoryReadApi;
+  actions: MovementListActions;
+  filter: MovementListFilter;
+  start: ReturnType<typeof useMovementStart>;
+  onFilter: (filter: MovementListFilter) => void;
+  onPosted: () => void;
+}) {
+  const movementType = filter.movementType ?? '';
+  const businessDate = filter.from ?? '';
+
+  function changeFilter(nextType: string, nextDate: string) {
+    const next = filterOf(nextType, nextDate);
+    onFilter(next);
+    actions.onFilterChange(next);
+  }
+
+  return (
+    <Stack gap="small">
+      <NewMovementMenu
+        canTransfer={actions.canTransfer}
+        canReturn={actions.canReturn}
+        onBinTransfer={() => start.setFinding('transfer')}
+        onReturn={() => start.setFinding('return')}
+        onCycleCount={actions.onOpenCounts}
+      />
+      <MovementFilters
+        movementType={movementType}
+        businessDate={businessDate}
+        onTypeChange={(next) => changeFilter(next, businessDate)}
+        onDateChange={(next) => changeFilter(movementType, next)}
+      />
+      <FoundStock api={api} finding={start.finding} onChoose={start.chooseLine} />
+      <MovementActionDialogs
+        actions={actions}
+        changer={start.changer}
+        returning={start.returning}
+        onCloseReturn={() => start.setReturning(null)}
+        onReturned={(name) => {
+          start.setReturning(null);
+          start.setReturnedName(name);
+          onPosted();
+        }}
+      />
+      <MovementNotices
+        movedName={start.changer.outcome?.kind === 'done' ? start.changer.outcome.name : null}
+        returnedName={start.returnedName}
+        onDismissMove={start.changer.dismissOutcome}
+        onDismissReturn={() => start.setReturnedName(null)}
+      />
+    </Stack>
+  );
+}
