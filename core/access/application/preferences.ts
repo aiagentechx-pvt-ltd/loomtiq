@@ -138,6 +138,7 @@ function preferencesFromStored(stored: Record<string, unknown> | null): UserPref
   const quickAccess = userPreferencesSchema.shape.quickAccess.safeParse(stored.quickAccess);
   const pinnedModules = userPreferencesSchema.shape.pinnedModules.safeParse(stored.pinnedModules);
   const shellLayout = userPreferencesSchema.shape.shellLayout.safeParse(stored.shellLayout);
+  const savedViews = userPreferencesSchema.shape.savedViews.safeParse(stored.savedViews);
   return {
     startOn: Object.hasOwn(stored, 'startOn') && startOn.success ? startOn.data : null,
     home: Object.hasOwn(stored, 'home') && home.success ? home.data : null,
@@ -145,8 +146,7 @@ function preferencesFromStored(stored: Record<string, unknown> | null): UserPref
     pinnedModules:
       Object.hasOwn(stored, 'pinnedModules') && pinnedModules.success ? pinnedModules.data : null,
     shellLayout: Object.hasOwn(stored, 'shellLayout') && shellLayout.success ? shellLayout.data : null,
-    // Storing views is #1837. Until then a read answers null, including older rows.
-    savedViews: null,
+    savedViews: Object.hasOwn(stored, 'savedViews') && savedViews.success ? savedViews.data : null,
   };
 }
 
@@ -169,6 +169,8 @@ function auditFieldName(key: string): string {
       return 'shell_layout';
     case 'home':
       return 'home';
+    case 'savedViews':
+      return 'saved_views';
     default:
       return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
   }

@@ -84,6 +84,6 @@ export const userPreferencesSchema = userPreferencesFields.extend({
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 
 /** `PATCH /auth/preferences`: a partial write. `null` resets a key; an unknown key is refused (WRITE-001). */
-export const updatePreferencesSchema = userPreferencesFields.omit({ savedViews: true }).partial().strict();
+export const updatePreferencesSchema = userPreferencesFields.partial().strict();
 
 export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;

@@ -64,7 +64,7 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 
 | Term | Meaning |
 | --- | --- |
-| preferences | The signed-in user's My Home arrangement, Quick access, pinned modules and start page (`GET`/`PATCH /auth/preferences`). One `user_preference` row per user; `shellLayout` is refused until ADR-0015 |
+| preferences | The signed-in user's My Home arrangement, Quick access, pinned modules, saved stock views and start page (`GET`/`PATCH /auth/preferences`). One `user_preference` row per user; `shellLayout` is refused until ADR-0015 |
 | session pass | The hourly job (`SessionEndPass`) that ends sessions past their longest time that nobody used again, and the refresh tokens that ended sessions still hold |
 | push device | One install of the field app that a person signed in on: `push_device`, keyed by `device_install_id`, holding the person's push token |
 | supplier user | A user whose `user_kind` is `supplier`: a person at a supplier who acts only for that supplier, named by `party_id` (ADR-0031 D1) |
