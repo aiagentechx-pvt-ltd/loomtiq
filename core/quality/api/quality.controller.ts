@@ -21,6 +21,7 @@ import {
   writeErrorMessage,
   type WriteCaller,
 } from '@loomtiq/write';
+import { assignInspectionRequestCommand } from '../application/assign-request';
 import { decideDispositionCommand } from '../application/decide-disposition';
 import { finishInspectionCommand } from '../application/finish-inspection';
 import { finishUnitCommand } from '../application/finish-unit';
@@ -45,6 +46,7 @@ import {
   inspectionMoveSave,
   inspectionSave,
   inspectionView,
+  requestAssign,
   requestView,
 } from '../domain/permissions';
 import type { QualityDeps } from './deps';
@@ -139,6 +141,23 @@ export class QualityController {
         ports: this.deps.ports,
         ...(businessDate === undefined ? {} : { businessDate }),
       }),
+      body,
+    );
+  }
+
+  @Post('requests/:requestId/assignment')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(requestAssign))
+  async assign(
+    @Req() request: QualityRequest,
+    @Param('requestId') requestId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameRequestId(body, requestId);
+    return executeCommand(
+      await this.callerOf(principal),
+      assignInspectionRequestCommand({ branchId: principal.branchId, ports: this.deps.ports }),
       body,
     );
   }
