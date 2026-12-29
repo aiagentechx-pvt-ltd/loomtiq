@@ -5217,6 +5217,8 @@ export const en = {
   'settings.shelfLife.receiptShortLife': 'Short life at receipt',
   'settings.shelfLife.dispatchMinLifeAmount': 'Least life left at dispatch',
   'settings.shelfLife.dispatchMinLifeUnit': 'Unit of the least life at dispatch',
+  'settings.qualityWorklist': 'Inspection worklist',
+  'settings.qualityWorklist.turnaroundWindowDays': 'Days the median turnaround covers',
   'production.recipes.title': 'Recipes',
   'production.recipes.subtitle': 'What each item is made from. A published version never changes.',
   'production.recipes.new': 'New recipe',

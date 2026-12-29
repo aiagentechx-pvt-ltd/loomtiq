@@ -76,6 +76,8 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 `shelf-life.ts` declares what a tenant requires of a lot's life (ADR-0038 D4): warn or refuse at receipt, and the least life at dispatch, where an amount of 0 means none. `shelfLifeRulesPort` answers inventory's port and shipping's `dispatchMinimumLife` from it. Inventory's `branchToday` port is `branchTodayInTransaction` (`src/business-date.ts`), which reads in the command's own transaction: never wire `businessDateAtBranch` there, because it opens a second connection.
 
+`quality-worklist.ts` declares how many days the median turnaround covers: 30 when the tenant sets nothing, and a whole number from 1 to 365. `turnaroundWindowPort` answers quality's `turnaroundWindowDays`. The summary asks before its own transaction opens, so the port opens one of its own as the signed-in caller.
+
 ## Production over inventory
 
 `src/modules/production-ports.ts` wires the commands of inventory and quality that production nests.
