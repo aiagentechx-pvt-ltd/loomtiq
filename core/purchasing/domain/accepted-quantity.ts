@@ -38,6 +38,13 @@ export function postedExcess(discrepancies: readonly DiscrepancyLine[]): string 
   );
 }
 
+/** The missing goods that the supplier is asked for. */
+export function claimedShortage(discrepancies: readonly DiscrepancyLine[]): string {
+  return plainString(
+    sumOf(discrepancies.filter((entry) => entry.kind === 'short' && entry.disposition === 'claim')),
+  );
+}
+
 /** True when the discrepancies take off more goods than were counted. */
 export function takesOffMoreThanCounted(
   counted: string,

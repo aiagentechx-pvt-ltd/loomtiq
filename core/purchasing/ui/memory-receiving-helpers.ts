@@ -260,6 +260,18 @@ function acceptsTooMuchUnexplained(limit: Quantity, lots: readonly GoodsReceiptL
   return compareDecimal(postedExcess, subtractDecimal(accepted, limit.value)) < 0;
 }
 
+/** Mirrors `claimsMoreThanMissing` in domain/line-difference.ts. */
+function claimsMoreThanMissing(expected: Quantity, lots: readonly GoodsReceiptLine[]): boolean {
+  const claimed = sumDiscrepancies(
+    lots,
+    (entry) => entry.kind === 'short' && entry.disposition === 'claim',
+  );
+  const notAccepted = subtractDecimal(expected.value, acceptedOfLots(lots));
+  const keptOpen = keptOpenValue(lots.flatMap((lot) => lot.discrepancies));
+  const missing = subtractDecimal(notAccepted, keptOpen);
+  return compareDecimal(claimed, '0') > 0 && compareDecimal(claimed, missing) > 0;
+}
+
 function acceptedOfLots(lots: readonly GoodsReceiptLine[]): string {
   return sumOfCounts(lots.map(({ acceptedQuantity }) => acceptedQuantity.value));
 }
@@ -268,17 +280,20 @@ function acceptedOfLots(lots: readonly GoodsReceiptLine[]): string {
 const NEEDS_DISCREPANCY = 'A difference from the expected quantity needs a discrepancy.';
 const NEEDS_EXCESS =
   'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
+const CLAIMS_TOO_MUCH =
+  'More is claimed as short than is missing now. Accept the shortage instead of claiming it, or discard the draft and count again.';
 
 export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
   for (const line of receipt.lines) {
     const lots = lotsOfOrderLine(receipt.lines, line.purchaseOrderLineId);
     const counted = sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value));
     const discrepancies = lots.flatMap((lot) => lot.discrepancies);
-    if (compareDecimal(counted, line.expectedQuantity.value) === 0) continue;
-    if (discrepancies.length === 0) {
+    const isDifferent = compareDecimal(counted, line.expectedQuantity.value) !== 0;
+    if (isDifferent && discrepancies.length === 0) {
       return { code: 'WRITE-001', message: NEEDS_DISCREPANCY };
     }
     if (
+      isDifferent &&
       line.toleranceCheck.result === 'under' &&
       !discrepancies.some((row) => row.kind === 'short')
     ) {
@@ -290,6 +305,9 @@ export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
       )
     ) {
       return { code: 'WRITE-001', message: NEEDS_EXCESS };
+    }
+    if (claimsMoreThanMissing(line.expectedQuantity, lots)) {
+      return { code: 'WRITE-001', message: CLAIMS_TOO_MUCH };
     }
   }
   return null;
