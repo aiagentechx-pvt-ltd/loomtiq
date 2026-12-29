@@ -65,10 +65,6 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     }
   }
 
-  request(requestId: string): Promise<WorklistRow | null> {
-    return Promise.resolve(this.findRow(requestId) ?? null);
-  }
-
   findings(requestId: string): Promise<ReceivingFindings> {
     const isReady = requestId === readyRequestSample.requestId;
     return Promise.resolve(isReady ? readyRequestFindingsSample : { rows: [] });
@@ -138,6 +134,8 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
         number: `${row.number}-2`,
         version: 1,
         state: 'ready',
+        previousRequestId: row.requestId,
+        round: (row.round ?? 1) + 1,
       },
     ]);
     return {

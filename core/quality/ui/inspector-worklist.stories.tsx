@@ -5,6 +5,7 @@ import { inspectionSetupSample } from './inspection-sample';
 import { MemoryInspectionApi } from './memory-inspection-api';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
 import { InspectorWorklist } from './inspector-worklist';
+import { sampledRunSample } from './quality-decision-sample';
 import { inspectionPlacesSample, qualitySample } from './quality-sample';
 
 /** Every column read fails. */
@@ -33,6 +34,16 @@ function withInspectionProgress(row: WorklistRow, position: number): WorklistRow
     inspection: { unitsFinished: position % SAMPLE_UNITS_TOTAL, unitsTotal: SAMPLE_UNITS_TOTAL },
     ...(inspectionStandard === undefined ? {} : { inspectionStandard }),
   };
+}
+
+/** Makes the first ready request the second round of the first decided one. */
+function withFurtherRound(rows: readonly WorklistRow[]): WorklistRow[] {
+  const followed = rows.find((row) => row.state === 'decided');
+  const further = rows.find((row) => row.state === 'ready');
+  if (!followed || !further) throw new Error('The sample needs a decided and a ready request.');
+  return rows.map((row) =>
+    row === further ? { ...row, previousRequestId: followed.requestId, round: 2 } : row,
+  );
 }
 
 const meta = {
@@ -70,6 +81,17 @@ export const CanInspect: Story = {
     canDecide: true,
     inspectionApi: new MemoryInspectionApi(),
     onOpenInspection: () => undefined,
+  },
+};
+
+/** The first ready request is the second round of a lot: its card says so and names the request it follows. */
+export const FurtherRound: Story = {
+  args: {
+    ...CanInspect.args,
+    api: new MemoryQualityReadApi(withFurtherRound(qualitySample)),
+    inspectionApi: Object.assign(new MemoryInspectionApi(), {
+      run: () => Promise.resolve(sampledRunSample),
+    }),
   },
 };
 
