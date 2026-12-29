@@ -53,7 +53,7 @@ export function claimedShortageValue(discrepancies: readonly RecordedDiscrepancy
 }
 
 /** What is claimed of the goods that came: damaged, wrong or too many. */
-function claimedArrivalsValue(discrepancies: readonly RecordedDiscrepancy[]): string {
+export function claimedArrivalsValue(discrepancies: readonly RecordedDiscrepancy[]): string {
   return sumOf(
     discrepancies.filter(({ kind, disposition }) => kind !== 'short' && disposition === 'claim'),
   );

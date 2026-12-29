@@ -425,6 +425,26 @@ describe('the tolerance of a part', () => {
       expect(postedQuantities(inventory)).toEqual(['80']);
     });
 
+    it('#2360 TC1 refuses one lot that claims more goods than it counted', async () => {
+      const id = await saveLots({ counted: '86', damagedAndClaimed: '86', wrongAndClaimed: '86' });
+
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
+        fields: [
+          {
+            field: 'lines.0.discrepancies',
+            message: expect.stringContaining('172 EA claimed, 86 EA counted'),
+          },
+        ],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2360 TC1 confirms one lot that claims all it counted', async () => {
+      const id = await saveLots({ counted: '86', damagedAndClaimed: '86' });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+    });
+
     it('#2359 TC2 refuses to claim damaged goods once more as short', async () => {
       const shorts = [{ quantity: '6', disposition: 'claim' as const }];
       const id = await saveLots({ counted: '86', damagedAndClaimed: '6', shorts });

@@ -198,6 +198,24 @@ describe('the in-memory accepted quantity', () => {
     });
   });
 
+  it('#2360 TC1 refuses a lot that claims more goods over its entries than it counted', async () => {
+    const damaged: DiscrepancyDraft = { ...excessOf('claim'), kind: 'damaged' };
+    const wrong: DiscrepancyDraft = { ...excessOf('claim'), kind: 'wrong_item' };
+    const { api, receipt } = await saveCountOf('5.000', [damaged, wrong]);
+
+    const refused = await api.confirmGoodsReceipt({
+      commandId: CONFIRM_COMMAND_ID,
+      businessDate: BUSINESS_DATE,
+      goodsReceiptId: receipt.goodsReceiptId,
+      expectedVersion: receipt.version,
+    });
+
+    expect(refused).toMatchObject({
+      ok: false,
+      failure: { message: expect.stringContaining('6 PCS claimed, 5 PCS counted') },
+    });
+  });
+
   it('#2359 TC2 refuses to claim damaged goods once more as short', async () => {
     const damaged: DiscrepancyDraft = { ...excessOf('claim'), kind: 'damaged' };
     const short: DiscrepancyDraft = { ...excessOf('claim'), kind: 'short' };
