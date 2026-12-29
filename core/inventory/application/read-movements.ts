@@ -12,7 +12,13 @@ export async function readMovements(
   const parsed = parseQuery(movementListQuerySchema, query);
   const after = decodeMovementCursor(parsed.pageToken);
   return readInScope(reader, async (tx) => {
-    const found = await pageMovements(tx, { after, limit: parsed.pageSize + 1 });
+    const found = await pageMovements(tx, {
+      after,
+      limit: parsed.pageSize + 1,
+      movementType: parsed.movementType,
+      from: parsed.from,
+      to: parsed.to,
+    });
     const page = found.slice(0, parsed.pageSize);
     const lineCounts = await lineCountsByMovement(
       tx,
