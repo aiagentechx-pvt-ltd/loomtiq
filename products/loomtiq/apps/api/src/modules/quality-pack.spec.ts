@@ -2,18 +2,14 @@ import { fourPointMethod } from '@loomtiq/fabric-inspection';
 import { createScoringRegistry } from '@loomtiq/quality';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { editedApparelPack, type PackEdit } from './edited-pack-support';
+import {
+  editedApparelPack,
+  PERCENTAGE_PLAN,
+  withSamplingPlan,
+  type PackEdit,
+} from './edited-pack-support';
 import { loadQualityPack } from './quality-pack';
 
-const PERCENTAGE_PLAN = {
-  method: 'percentage',
-  basis: 'units',
-  selection: 'systematic',
-  percentage: '10',
-  minimum: 3,
-  flaggedUnitsJoin: true,
-  onUnitFail: { action: 'raise', raisedPercentage: '20' },
-};
 const TABLE_PLAN = {
   method: 'acceptance_table',
   basis: 'units',
@@ -21,7 +17,7 @@ const TABLE_PLAN = {
   tableCode: 'table_a',
   flaggedUnitsJoin: false,
   onUnitFail: { action: 'none' },
-};
+} as const;
 const TABLE = {
   code: 'table_a',
   labelKey: 'pack.apparel.sampling.table_a',
@@ -40,14 +36,6 @@ const TABLE = {
     },
   ],
 };
-
-function standardWithPlan(plan: object): PackEdit {
-  return {
-    file: 'quality/standards.json',
-    was: '"minimumUnits": 1,',
-    now: `"minimumUnits": 1, "sampling": ${JSON.stringify(plan)},`,
-  };
-}
 
 const TABLE_WORDS: PackEdit = {
   file: 'i18n/en.json',
@@ -82,7 +70,7 @@ describe('#2066 the quality files of a pack', () => {
   it('#2066 TC1 #2066 TC3 a standard carries its plan, without a file of tables', () => {
     const unchanged = loadEdited([])?.standards[0];
 
-    const planned = loadEdited([standardWithPlan(PERCENTAGE_PLAN)])?.standards[0];
+    const planned = loadEdited([withSamplingPlan(PERCENTAGE_PLAN)])?.standards[0];
 
     expect(planned?.standard.sampling).toEqual(PERCENTAGE_PLAN);
     expect(planned?.standard.samplingTable).toBeNull();
@@ -90,7 +78,7 @@ describe('#2066 the quality files of a pack', () => {
   });
 
   it('#2066 TC2 a standard carries the table its plan names, in English', () => {
-    const edits = [standardWithPlan(TABLE_PLAN), SCORED_BY_ACCEPTANCE_COUNT, TABLE_WORDS];
+    const edits = [withSamplingPlan(TABLE_PLAN), SCORED_BY_ACCEPTANCE_COUNT, TABLE_WORDS];
 
     const pack = loadEdited(edits, [TABLE]);
 
@@ -118,7 +106,7 @@ describe('#2066 the quality files of a pack', () => {
   });
 
   it('#2066 TC2 the parameters stay as the pack wrote them, for the start to fill in', () => {
-    const edits = [standardWithPlan(TABLE_PLAN), SCORED_BY_ACCEPTANCE_COUNT, TABLE_WORDS];
+    const edits = [withSamplingPlan(TABLE_PLAN), SCORED_BY_ACCEPTANCE_COUNT, TABLE_WORDS];
 
     const pack = loadEdited(edits, [TABLE]);
 
@@ -126,7 +114,7 @@ describe('#2066 the quality files of a pack', () => {
   });
 
   it('#2066 TC4 a plan that names a missing table stops the load, naming the file and the code', () => {
-    const edits = [standardWithPlan(TABLE_PLAN), SCORED_BY_ACCEPTANCE_COUNT];
+    const edits = [withSamplingPlan(TABLE_PLAN), SCORED_BY_ACCEPTANCE_COUNT];
 
     expect(() => loadEdited(edits)).toThrow(/quality\/standards\.json.*"table_a"/);
   });
@@ -149,7 +137,7 @@ describe('#2066 the quality files of a pack', () => {
       ...TABLE,
       bands: [{ ...band, classes: { points_3: { accept: 0, reject: 1 } } }],
     };
-    const edits = [standardWithPlan(TABLE_PLAN), SCORED_BY_ACCEPTANCE_COUNT, TABLE_WORDS];
+    const edits = [withSamplingPlan(TABLE_PLAN), SCORED_BY_ACCEPTANCE_COUNT, TABLE_WORDS];
 
     expect(() => loadEdited(edits, [table])).toThrow(
       /standards\.json.*standards\.0\.parameters\.classes.*"points_3"/,
@@ -188,7 +176,7 @@ describe('#2066 the quality files of a pack', () => {
   });
 
   it('#2066 TC8 a table plan on another scoring method stops the load, naming the standard', () => {
-    const edits = [standardWithPlan(TABLE_PLAN), TABLE_WORDS];
+    const edits = [withSamplingPlan(TABLE_PLAN), TABLE_WORDS];
 
     expect(() => loadEdited(edits, [TABLE])).toThrow(
       /Standard "four_point_woven".*acceptance_count, not four_point/,
