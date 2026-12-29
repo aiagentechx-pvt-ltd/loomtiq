@@ -13,6 +13,7 @@ const fieldLabelKeys = {
   status: 'purchasing.history.field.status',
   line_count: 'purchasing.history.field.line_count',
   note: 'purchasing.history.field.note',
+  removed_discrepancies: 'purchasing.history.field.removed_discrepancies',
   number: 'purchasing.history.field.number',
   reason: 'purchasing.history.field.reason',
   movement_id: 'purchasing.history.field.movement_id',
