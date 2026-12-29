@@ -1,8 +1,10 @@
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, ne, notExists, or } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { expectedReceiptUnit, expectedReceiptUnitAttribute } from './declared-package-schema';
+import { expectedReceiptLineProgress } from './line-progress-schema';
+import { confirmedReceiptsOf } from './open-line-queries';
 import { goodsReceiptPallet, goodsReceiptReceivedUnit } from './received-unit-schema';
-import { expectedReceiptLine, goodsReceipt, purchaseOrderLine } from './schema';
+import { expectedReceipt, expectedReceiptLine, goodsReceipt, purchaseOrderLine } from './schema';
 
 type SupplierAttributeRow = typeof expectedReceiptUnitAttribute.$inferSelect;
 
@@ -110,4 +112,60 @@ export async function findEarlierReceiptOfPackage(
     )
     .limit(1);
   return row ?? null;
+}
+
+/** A goods receipt that is not discarded holds a unit of the package (inside a subquery). */
+function receivedUnitsOfPackage(tx: AppDatabase) {
+  return tx
+    .select({ id: goodsReceiptReceivedUnit.id })
+    .from(goodsReceiptReceivedUnit)
+    .innerJoin(goodsReceipt, eq(goodsReceipt.id, goodsReceiptReceivedUnit.goodsReceiptId))
+    .where(
+      and(
+        eq(goodsReceiptReceivedUnit.expectedReceiptUnitId, expectedReceiptUnit.id),
+        ne(goodsReceipt.status, 'discarded'),
+      ),
+    );
+}
+
+/**
+ * The packages of these expected receipts that can still come: not received yet, and on a line that
+ * still expects something. A line counted without scanning keeps all its packages until nothing is
+ * expected on it, so the quantity decides, not the number of packages. A voided receipt and one
+ * confirmed before the progress of its lines was kept expect none.
+ */
+export function findPackagesStillExpected(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<{ id: string; expectedReceiptId: string; label: string }[]> {
+  if (expectedReceiptIds.length === 0) {
+    return Promise.resolve([]);
+  }
+  return tx
+    .select({
+      id: expectedReceiptUnit.id,
+      expectedReceiptId: expectedReceiptUnit.expectedReceiptId,
+      label: expectedReceiptUnit.label,
+    })
+    .from(expectedReceiptUnit)
+    .innerJoin(expectedReceipt, eq(expectedReceipt.id, expectedReceiptUnit.expectedReceiptId))
+    .leftJoin(
+      expectedReceiptLineProgress,
+      eq(
+        expectedReceiptLineProgress.expectedReceiptLineId,
+        expectedReceiptUnit.expectedReceiptLineId,
+      ),
+    )
+    .where(
+      and(
+        inArray(expectedReceiptUnit.expectedReceiptId, [...expectedReceiptIds]),
+        ne(expectedReceipt.status, 'voided'),
+        or(
+          gt(expectedReceiptLineProgress.stillExpectedValue, '0'),
+          and(isNull(expectedReceiptLineProgress.id), notExists(confirmedReceiptsOf(tx))),
+        ),
+        notExists(receivedUnitsOfPackage(tx)),
+      ),
+    )
+    .orderBy(asc(expectedReceiptUnit.id));
 }
