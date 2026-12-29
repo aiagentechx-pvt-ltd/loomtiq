@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { identityCheckSchema, temporaryPasswordIssueSchema, userDisplayName } from './access';
 import { commandId } from './inventory-commands';
 import { packingListImportSchema } from './purchasing-import';
+import { unitPriceSchema } from './money';
 import { expectedReceiptStatuses, purchaseOrderLineSchema } from './purchasing-read';
 import { count, date, id, namedRef } from './purchasing-refs';
 
@@ -109,20 +110,26 @@ export const supplierPortalOrderSchema = z.object({
 });
 
 /**
- * A line as the supplier sees it. It names each field it takes from the buyer's line, so a price, or
- * a note that the buyer wrote for its own staff, never reaches the portal.
+ * A line as the supplier sees it. The price of the supplier's own line reaches the portal
+ * (ADR-0031, amendment of 26 Dec 2026). A note the buyer wrote for its staff still does not.
+ * A missing price reads as null, so an older server still parses.
  */
-export const supplierPortalOrderLineSchema = purchaseOrderLineSchema.pick({
-  lineId: true,
-  lineNumber: true,
-  item: true,
-  variant: true,
-  orderedQuantity: true,
-  receivedQuantity: true,
-  openQuantity: true,
-  expectedDate: true,
-  status: true,
-});
+export const supplierPortalOrderLineSchema = purchaseOrderLineSchema
+  .pick({
+    lineId: true,
+    lineNumber: true,
+    item: true,
+    variant: true,
+    orderedQuantity: true,
+    receivedQuantity: true,
+    openQuantity: true,
+    expectedDate: true,
+    status: true,
+    unitPrice: true,
+  })
+  .extend({
+    unitPrice: unitPriceSchema.nullable().default(null),
+  });
 
 /** One confirmed order of the signed-in supplier. */
 export const supplierPortalOrderDetailSchema = z.object({

@@ -69,6 +69,7 @@ const meta = {
     api: new FixedOnSiteApi({ rows: visits, nextPageToken: null, total: visits.length }),
     expectedReceiptChoices: [sample.choice],
     loadWaiting,
+    dockDoors: [],
     canRecordGateIn: true,
     canRecordGateOut: true,
   },
@@ -78,6 +79,14 @@ type Story = StoryObj<typeof meta>;
 
 /** Every vehicle on site fits on the first page: the count is the plain number. */
 export const OnSiteComplete: Story = {};
+
+/** The dock doors could not be read: one error with its retry, and Assign dock is off. */
+export const DoorsNotRead: Story = { args: { hasDoorsReadFailed: true } };
+
+/** The stop reasons could not be read: the hold card says so, with its retry. */
+export const StopReasonsNotRead: Story = {
+  args: { canHold: true, stopReasonsFailed: { onRetry: () => undefined } },
+};
 
 /** More vehicles are on site: the count reads "or more" and the list ends with Load more. */
 export const OnSiteMore: Story = {

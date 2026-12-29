@@ -50,6 +50,7 @@ export function productionApiWith(replaced: Partial<ProductionApi> = {}): Produc
     closeOrder: (command) => memory.closeOrder(command),
     cancelOrder: (command) => memory.cancelOrder(command),
     acceptDeviation: (command) => memory.acceptDeviation(command),
+    finishLine: (command) => memory.finishLine(command),
     reversePosting: (command) => memory.reversePosting(command),
     ...replaced,
   };

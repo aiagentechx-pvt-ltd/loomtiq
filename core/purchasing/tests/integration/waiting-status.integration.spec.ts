@@ -43,9 +43,11 @@ function instant(time: string): Date {
   return new Date(`2026-12-07T${time}:00Z`);
 }
 
+/** As the app wires it: the gate gives the newest visit and the list of every visit. */
 function readerAt(gate: FakeGate, user = home().user): PurchasingReadCaller {
   const base = readerFor(user, directory);
-  return { ...base, ports: { ...base.ports, ...gate.ports() }, now: () => NOW };
+  const ports = { ...base.ports, ...gate.ports(), ...gate.visitsPorts() };
+  return { ...base, ports, now: () => NOW };
 }
 
 function statusOf(gate: FakeGate, expectedReceiptIds: string[], user = home().user) {
@@ -122,8 +124,11 @@ async function confirm(goodsReceiptId: string, gate: FakeGate): Promise<void> {
   );
 }
 
-/** An expected receipt whose first vehicle came at 06:00 and was received by 07:00, and whose second came at 08:30. */
-async function expectedOnSecondVisit(gate: FakeGate): Promise<string> {
+/** An expected receipt whose first vehicle came at 06:00 and was unloaded from 06:20, and whose second came at 08:30. */
+async function expectedOnSecondVisit(
+  gate: FakeGate,
+  { firstPartConfirmedAt } = { firstPartConfirmedAt: '07:00' },
+): Promise<string> {
   const lineIds = await placeOrder(directory, parties);
   const expectedReceiptId = await submitExpected(directory, parties, {
     lineIds,
@@ -140,7 +145,7 @@ async function expectedOnSecondVisit(gate: FakeGate): Promise<string> {
   await keepRestOpen(expectedReceiptId);
   const firstPart = await receiptOf(expectedReceiptId, {
     status: 'confirmed',
-    confirmedAt: instant('07:00'),
+    confirmedAt: instant(firstPartConfirmedAt),
     confirmedOn: '2026-12-07',
   });
   await startUnloading(firstPart, '06:20');
@@ -420,6 +425,52 @@ describe('purchasing waiting charge and status reads', () => {
       phase: 'waiting',
       waitingSeconds: 3600,
     });
+  });
+
+  it('#2272 TC1 waits for the second vehicle though the first part is confirmed after it came in', async () => {
+    const expectedId = await expectedOnSecondVisit(gate, { firstPartConfirmedAt: '08:45' });
+
+    expect(await statusRowOf(gate, expectedId)).toMatchObject({
+      phase: 'waiting',
+      waitingSeconds: 1800,
+    });
+  });
+
+  it('#2272 TC2 says the second vehicle is unloaded once its own part is confirmed too', async () => {
+    const expectedId = await expectedOnSecondVisit(gate, { firstPartConfirmedAt: '08:45' });
+    const secondPart = await receiptOf(expectedId, {
+      status: 'confirmed',
+      confirmedAt: instant('08:55'),
+      confirmedOn: '2026-12-07',
+    });
+    await startUnloading(secondPart, '08:40');
+
+    expect(await statusRowOf(gate, expectedId)).toMatchObject({ phase: 'unloaded' });
+  });
+
+  it('#2272 TC3 says an only vehicle is unloaded though its timer started before the gate-in', async () => {
+    const [expectedId = ''] = await expectedOnVisit(gate);
+    const onlyPart = await receiptOf(expectedId, {
+      status: 'confirmed',
+      confirmedAt: instant('08:50'),
+      confirmedOn: '2026-12-07',
+    });
+    await startUnloading(onlyPart, '07:50');
+
+    expect(await statusRowOf(gate, expectedId)).toMatchObject({ phase: 'unloaded' });
+  });
+
+  it('#2272 TC4 counts a late confirmation when the host gives only the newest visit', async () => {
+    const expectedId = await expectedOnSecondVisit(gate, { firstPartConfirmedAt: '08:45' });
+    const reader = readerAt(gate);
+    const ports = { ...reader.ports, findGateVisitsOfReceipts: undefined };
+
+    const { rows } = await readWaitingStatus(
+      { ...reader, ports },
+      { expectedReceiptIds: [expectedId] },
+    );
+
+    expect(rows[0]).toMatchObject({ phase: 'unloaded' });
   });
 
   it('#2111 TC7 ends the waiting at the start that the confirm charges', async () => {

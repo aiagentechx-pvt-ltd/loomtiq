@@ -83,6 +83,7 @@ describe('http production api', () => {
     ['closeOrder', productionOrderPaths.close],
     ['cancelOrder', productionOrderPaths.cancel],
     ['acceptDeviation', productionFloorPaths.acceptDeviation],
+    ['finishLine', productionFloorPaths.finishLine],
     ['reversePosting', productionFloorPaths.reversePosting],
   ] as const)('#1523 TC5 sends the command of %s to %s', async (command, path) => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply(refusal, 409));
@@ -98,6 +99,8 @@ describe('http production api', () => {
           limit: { side: 'upper', quantity: { value: '2', unit: 'KGM' } },
           reason: 'A wet batch',
         }),
+      finishLine: () =>
+        api.finishLine({ commandId: change.commandId, orderLineId: orderChange.orderId }),
       reversePosting: () =>
         api.reversePosting({
           commandId: change.commandId,

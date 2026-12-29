@@ -3525,6 +3525,7 @@ export const en = {
   'gate.stop.loadFailed': 'The vehicles held at the gate could not be loaded.',
   'gate.stop.noReasons':
     'No stop reasons are available, so a vehicle cannot be held or rejected here.',
+  'gate.stop.reasonsReadFailed': 'The stop reasons could not be read.',
   'gate.stop.reason': 'Reason',
   'gate.stop.reasonNeeded': 'Choose a reason.',
   'gate.stop.note': 'Note',
@@ -3586,6 +3587,8 @@ export const en = {
     'Dock {code} was given to another vehicle meanwhile, so nothing was saved. Choose another dock.',
   'gate.dock.none': 'No docks set up',
   'gate.dock.reason': 'Docks are not set up yet, so none can be assigned.',
+  'gate.dock.notRead': 'Could not be read',
+  'gate.dock.readFailed': 'The dock doors could not be read, so no dock can be assigned.',
   'gate.schedule.title': 'Dock schedule — {date}',
   'gate.schedule.titleToday': 'Dock schedule — today',
   'gate.schedule.doors': 'Doors by hour',
@@ -5490,6 +5493,13 @@ export const en = {
     'Enter the limit in digits, with a point before decimals. An upper limit is above zero. Keep the reason short.',
   'production.order.deviation.lower': 'New lower limit',
   'production.order.deviation.upper': 'New upper limit',
+  'production.order.finishLine.title': 'Finish line {line}',
+  'production.order.finishLine.body':
+    '{dispensed} was dispensed. The limits are {lower} and {upper}. Nothing more can be dispensed against this line afterwards, and it takes no new limit.',
+  'production.order.finishLine.body.noLimits':
+    '{dispensed} was dispensed. This line has no limits. Nothing more can be dispensed against it afterwards.',
+  'production.order.finishLine.body.packing':
+    'Packing uses this material, so nothing is dispensed against this line. It has to be finished before the order can be completed. This cannot be undone.',
   'production.order.reverse': 'Reverse',
   'production.order.reverse.title': 'Reverse this stock movement',
   'production.order.reverse.body': 'The movement stays in the history, and a second one undoes it.',

@@ -3,6 +3,7 @@ import type {
   CancelProductionOrderCommand,
   CloseProductionOrderCommand,
   CompleteProductionOrderCommand,
+  FinishLineCommand,
   OrderLineResult,
   ProductionOrder,
   ProductionOrderListQuery,
@@ -62,6 +63,7 @@ export interface ProductionApi {
     command: CancelProductionOrderCommand,
   ): Promise<ProductionWriteResult<ProductionOrderStatusResult>>;
   acceptDeviation(command: AcceptDeviationCommand): Promise<ProductionWriteResult<OrderLineResult>>;
+  finishLine(command: FinishLineCommand): Promise<ProductionWriteResult<OrderLineResult>>;
   reversePosting(
     command: ReverseOrderPostingCommand,
   ): Promise<ProductionWriteResult<ReverseOrderPostingResult>>;

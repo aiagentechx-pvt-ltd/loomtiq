@@ -24,6 +24,8 @@ interface PlacedLine {
   received?: string;
   /** Accepted on a goods receipt that is still a draft. */
   receivedOnDraft?: string;
+  unitPriceAmount?: string;
+  unitPriceCurrency?: string;
 }
 
 interface PlacedOrder {
@@ -55,6 +57,8 @@ function placeOrder(placed: PlacedOrder = {}): Promise<string> {
         orderedUnit: 'KGM',
         expectedDate: '2026-12-10',
         note: 'Second source if late',
+        unitPriceAmount: line.unitPriceAmount,
+        unitPriceCurrency: line.unitPriceCurrency,
       });
       const receipts = [
         { status: 'confirmed', acceptedValue: line.received },
@@ -125,12 +129,22 @@ describe('one order on the supplier portal', () => {
     });
   });
 
-  it("#1815 TC1 leaves out the buyer's prices and notes", async () => {
+  it("#1815 TC1 shows the line price and leaves out the buyer's notes", async () => {
     const user = await userOfSupplier(ownSupplier);
-    const order = await readAsSupplier(user, await placeOrder());
+    const order = await readAsSupplier(
+      user,
+      await placeOrder({
+        lines: [{ orderedValue: '100', unitPriceAmount: '12.500000', unitPriceCurrency: 'EUR' }],
+      }),
+    );
 
     expect(Object.keys(order).sort()).toEqual(['branchId', 'lines', 'orderDate', 'purchaseOrder']);
-    expect(JSON.stringify(order)).not.toMatch(/price|Pay late|Second source/i);
+    expect(order.lines[0]?.unitPrice).toEqual({
+      amount: '12.500000',
+      currency: 'EUR',
+      unit: 'KGM',
+    });
+    expect(JSON.stringify(order)).not.toMatch(/Pay late|Second source/i);
   });
 
   it('#1815 TC1 runs as many selects for one line as for three', async () => {

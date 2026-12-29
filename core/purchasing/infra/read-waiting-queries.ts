@@ -1,4 +1,4 @@
-import { and, eq, inArray, max, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { type Money, money } from '@loomtiq/money';
 import type { UnloadingFact } from '../domain/unloading-state';
@@ -93,15 +93,22 @@ export async function findUnloadingStartsByExpectedReceipt(
   return starts;
 }
 
-/** When a goods receipt of each expected receipt was last confirmed. One without a confirmed goods receipt is left out. */
-export async function findLastConfirmations(
+export interface ReceiptConfirmation {
+  readonly goodsReceiptId: string;
+  readonly expectedReceiptId: string;
+  readonly confirmedAt: Date;
+}
+
+/** The confirmed goods receipts of these expected receipts. */
+export async function findConfirmations(
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
-): Promise<ReadonlyMap<string, Date>> {
+): Promise<ReceiptConfirmation[]> {
   const rows = await tx
     .select({
+      goodsReceiptId: goodsReceipt.id,
       expectedReceiptId: goodsReceipt.expectedReceiptId,
-      confirmedAt: max(goodsReceipt.confirmedAt),
+      confirmedAt: goodsReceipt.confirmedAt,
     })
     .from(goodsReceipt)
     .where(
@@ -109,13 +116,12 @@ export async function findLastConfirmations(
         inArray(goodsReceipt.expectedReceiptId, [...expectedReceiptIds]),
         eq(goodsReceipt.status, 'confirmed'),
       ),
-    )
-    .groupBy(goodsReceipt.expectedReceiptId);
-  const confirmations = new Map<string, Date>();
-  for (const { expectedReceiptId, confirmedAt } of rows) {
-    if (expectedReceiptId !== null && confirmedAt !== null) {
-      confirmations.set(expectedReceiptId, confirmedAt);
+    );
+  return rows.map(({ goodsReceiptId, expectedReceiptId, confirmedAt }) => {
+    // The columns are nullable for other receipts: the query asks for confirmed ones of these ids.
+    if (expectedReceiptId === null || confirmedAt === null) {
+      throw new Error(`Confirmed goods receipt ${goodsReceiptId} has no confirm instant.`);
     }
-  }
-  return confirmations;
+    return { goodsReceiptId, expectedReceiptId, confirmedAt };
+  });
 }

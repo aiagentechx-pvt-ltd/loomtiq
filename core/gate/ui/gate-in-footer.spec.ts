@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { DockSelectOff } from './gate-in-door';
 import { GateInFooter } from './gate-in-footer';
 
 afterEach(cleanup);
@@ -12,7 +13,11 @@ function renderFooter(onGateIn: () => void, scheme: 'light' | 'dark' = 'light', 
     createElement(UiKitProvider, {
       timeZone: 'UTC',
       colorScheme: scheme,
-      children: createElement(GateInFooter, { busy, onGateIn }),
+      children: createElement(GateInFooter, {
+        busy,
+        onGateIn,
+        dockSelect: createElement(DockSelectOff, { hasReadFailed: false }),
+      }),
     }),
   );
 }

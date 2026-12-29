@@ -3,6 +3,7 @@ import type {
   CancelProductionOrderCommand,
   CloseProductionOrderCommand,
   CompleteProductionOrderCommand,
+  FinishLineCommand,
   OrderLineResult,
   ProductionOrder,
   ProductionOrderListQuery,
@@ -142,6 +143,14 @@ export class MemoryProductionApi implements ProductionApi {
     commandId,
     orderLineId,
   }: AcceptDeviationCommand): Promise<ProductionWriteResult<OrderLineResult>> {
+    return accepted({ commandId, orderId: crypto.randomUUID(), orderLineId });
+  }
+
+  /** Answers as if the line was finished. The order it shows stays as it is. */
+  finishLine({
+    commandId,
+    orderLineId,
+  }: FinishLineCommand): Promise<ProductionWriteResult<OrderLineResult>> {
     return accepted({ commandId, orderId: crypto.randomUUID(), orderLineId });
   }
 

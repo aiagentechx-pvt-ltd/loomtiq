@@ -5,15 +5,19 @@ import {
   dispatchLookupQuerySchema,
   dispatchLookupSchema,
   dispatchSheetSchema,
+  readyDispatchesQuerySchema,
+  readyDispatchesSchema,
   type DispatchList,
   type DispatchLookup,
   type DispatchSheet,
+  type ReadyDispatches,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   countDispatchLines,
   findDispatchById,
   findDispatchesByCode,
+  findReadyDispatchesOfStock,
   loadDispatchLines,
   pageDispatches,
   type DispatchLineRow,
@@ -182,4 +186,23 @@ export async function lookupDispatch(
       dispatch: match === undefined ? null : (await sheetsOf(tx, reader, [match]))[0],
     });
   });
+}
+
+/**
+ * The ready dispatches in the caller's scope with a line of this stock key, newest first, at most
+ * `listMax`. A caller warns with it before that stock moves; for a whole unit it asks for each key inside.
+ */
+export async function readReadyDispatchesOfStock(
+  reader: ShippingReader,
+  query: unknown,
+): Promise<ReadyDispatches> {
+  const { stockKeyId } = parseQuery(readyDispatchesQuerySchema, query);
+  return readInScope(reader, async (tx) =>
+    readyDispatchesSchema.parse({
+      dispatches: await findReadyDispatchesOfStock(tx, {
+        stockKeyId,
+        limit: dispatchLimits.listMax,
+      }),
+    }),
+  );
 }

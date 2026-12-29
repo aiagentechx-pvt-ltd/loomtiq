@@ -45,8 +45,9 @@ export default function GatePage() {
   const menu = session.menu;
   const { postings, onOpenPostings } = usePostingState(menu);
   const canViewStops = allows(menu, 'gate.stop.view');
-  const stopReasons = useStopReasons(api, canViewStops);
-  const { doors, refreshDoors } = useActiveDoors(api, allows(menu, 'gate.dock-door.view'));
+  const { stopReasons, stopReasonsFailed } = useStopReasons(api, canViewStops);
+  const canViewDoors = allows(menu, 'gate.dock-door.view');
+  const { doors, hasDoorsReadFailed, refreshDoors } = useActiveDoors(api, canViewDoors);
 
   if (!menu || !allowsScreen(menu, 'gate.visit.view')) {
     return <AccessDenied code="AUTH-005" />;
@@ -76,10 +77,13 @@ export default function GatePage() {
       canRecordGateIn={allows(menu, 'gate.visit.save')}
       canRecordGateOut={allows(menu, 'gate.visit.edit')}
       stopReasons={stopReasons}
+      stopReasonsFailed={stopReasonsFailed}
       canViewStops={canViewStops}
-      canHold={allows(menu, 'gate.stop.save')}
-      canTurnAway={allows(menu, 'gate.stop.edit')}
-      dockDoors={doors}
+      // Without the key the reasons are not asked for, and nobody can stop a vehicle without one.
+      canHold={canViewStops && allows(menu, 'gate.stop.save')}
+      canTurnAway={canViewStops && allows(menu, 'gate.stop.edit')}
+      dockDoors={canViewDoors ? doors : undefined}
+      hasDoorsReadFailed={hasDoorsReadFailed}
       canAssignDoor={allows(menu, 'gate.visit.edit')}
       onRefreshDoors={refreshDoors}
     />
