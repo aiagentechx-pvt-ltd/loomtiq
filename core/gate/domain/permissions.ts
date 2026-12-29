@@ -60,6 +60,26 @@ export const gateStopEdit = {
   moduleLabel: 'Gate',
 } as const satisfies PermissionDefinition;
 
+export const gateDockDoorView = {
+  module: 'gate',
+  menu: 'dock-door',
+  action: 'view',
+  label: 'View dock doors',
+  group: 'master',
+  menuLabel: 'Dock doors',
+  moduleLabel: 'Gate',
+} as const satisfies PermissionDefinition;
+
+export const gateDockDoorSave = {
+  module: 'gate',
+  menu: 'dock-door',
+  action: 'save',
+  label: 'Add, change or switch off a dock door',
+  group: 'master',
+  menuLabel: 'Dock doors',
+  moduleLabel: 'Gate',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   gateVisitView,
@@ -68,4 +88,6 @@ export const permissions = [
   gateStopView,
   gateStopSave,
   gateStopEdit,
+  gateDockDoorView,
+  gateDockDoorSave,
 ];
