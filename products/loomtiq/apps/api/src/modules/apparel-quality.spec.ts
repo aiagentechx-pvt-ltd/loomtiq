@@ -5,7 +5,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { editedApparelPack } from './edited-pack-support';
 import { DEFAULT_EDITION } from './edition';
-import { loadQualityPack } from './pack-source';
+import { loadQualityPack } from './quality-pack';
 
 function registryWithFourPoint(): ScoringRegistry {
   const registry = createScoringRegistry();

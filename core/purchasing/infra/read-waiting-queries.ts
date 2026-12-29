@@ -1,6 +1,7 @@
-import { and, eq, inArray, min, ne } from 'drizzle-orm';
+import { and, eq, inArray, max, ne } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { type Money, money } from '@loomtiq/money';
+import type { UnloadingFact } from '../domain/unloading-state';
 import { expectedReceipt, goodsReceipt, goodsReceiptWaitingCharge } from './schema';
 import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
@@ -63,15 +64,16 @@ export function findExpectedReceiptParties(tx: AppDatabase, expectedReceiptIds: 
     .where(inArray(expectedReceipt.id, [...expectedReceiptIds]));
 }
 
-/** The earliest unloading start of the goods receipts, not discarded, of each expected receipt. */
-export async function findFirstUnloadingStarts(
+/** The unloading starts on the goods receipts, not discarded, of each expected receipt. */
+export async function findUnloadingStartsByExpectedReceipt(
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
-): Promise<Map<string, Date>> {
+): Promise<ReadonlyMap<string, UnloadingFact[]>> {
   const rows = await tx
     .select({
       expectedReceiptId: goodsReceipt.expectedReceiptId,
-      firstStartAt: min(goodsReceiptUnloadingEvent.at),
+      action: goodsReceiptUnloadingEvent.action,
+      at: goodsReceiptUnloadingEvent.at,
     })
     .from(goodsReceiptUnloadingEvent)
     .innerJoin(goodsReceipt, eq(goodsReceipt.id, goodsReceiptUnloadingEvent.goodsReceiptId))
@@ -81,30 +83,39 @@ export async function findFirstUnloadingStarts(
         ne(goodsReceipt.status, 'discarded'),
         eq(goodsReceiptUnloadingEvent.action, 'start'),
       ),
-    )
-    .groupBy(goodsReceipt.expectedReceiptId);
-  const starts = new Map<string, Date>();
-  for (const { expectedReceiptId, firstStartAt } of rows) {
-    if (expectedReceiptId !== null && firstStartAt !== null) {
-      starts.set(expectedReceiptId, firstStartAt);
+    );
+  const starts = new Map<string, UnloadingFact[]>();
+  for (const { expectedReceiptId, ...start } of rows) {
+    if (expectedReceiptId !== null) {
+      starts.set(expectedReceiptId, [...(starts.get(expectedReceiptId) ?? []), start]);
     }
   }
   return starts;
 }
 
-/** The ids, among these expected receipts, that have a confirmed goods receipt. */
-export async function findConfirmedExpectedReceiptIds(
+/** When a goods receipt of each expected receipt was last confirmed. One without a confirmed goods receipt is left out. */
+export async function findLastConfirmations(
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
-): Promise<Set<string>> {
+): Promise<ReadonlyMap<string, Date>> {
   const rows = await tx
-    .selectDistinct({ expectedReceiptId: goodsReceipt.expectedReceiptId })
+    .select({
+      expectedReceiptId: goodsReceipt.expectedReceiptId,
+      confirmedAt: max(goodsReceipt.confirmedAt),
+    })
     .from(goodsReceipt)
     .where(
       and(
         inArray(goodsReceipt.expectedReceiptId, [...expectedReceiptIds]),
         eq(goodsReceipt.status, 'confirmed'),
       ),
-    );
-  return new Set(rows.flatMap(({ expectedReceiptId }) => expectedReceiptId ?? []));
+    )
+    .groupBy(goodsReceipt.expectedReceiptId);
+  const confirmations = new Map<string, Date>();
+  for (const { expectedReceiptId, confirmedAt } of rows) {
+    if (expectedReceiptId !== null && confirmedAt !== null) {
+      confirmations.set(expectedReceiptId, confirmedAt);
+    }
+  }
+  return confirmations;
 }

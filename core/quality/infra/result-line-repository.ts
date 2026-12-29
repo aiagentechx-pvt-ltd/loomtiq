@@ -29,13 +29,22 @@ export interface NewVoid {
 
 export interface UnitToCapture {
   readonly id: string;
+  readonly label: string;
   readonly branchId: string;
   readonly state: string;
   readonly version: number;
   readonly inspectionId: string;
+  readonly requestId: string;
+  readonly stockKeyId: string;
+  readonly quantityValue: string;
+  readonly quantityUnit: string;
 }
 
-/** Locks the unit row until the transaction ends, so two captures on one unit run one after the other. */
+/**
+ * Locks the unit row until the transaction ends, so two captures on one unit run one after the
+ * other. The lock lets other transactions refer to the unit: a unit that fails adds sample rows for
+ * other units, and with a full lock two of them could each wait for the other.
+ */
 export async function lockUnitToCapture(
   tx: AppDatabase,
   unitId: string,
@@ -43,24 +52,33 @@ export async function lockUnitToCapture(
   const [found] = await tx
     .select({
       id: inspectionUnit.id,
+      label: inspectionUnit.label,
       branchId: inspectionUnit.branchId,
       state: inspectionUnit.state,
       version: inspectionUnit.version,
       inspectionId: inspectionUnit.inspectionId,
+      requestId: inspectionUnit.requestId,
+      stockKeyId: inspectionUnit.stockKeyId,
+      quantityValue: inspectionUnit.quantityValue,
+      quantityUnit: inspectionUnit.quantityUnit,
     })
     .from(inspectionUnit)
     .where(eq(inspectionUnit.id, unitId))
     .limit(1)
-    .for('update');
+    .for('no key update');
   return found ?? null;
 }
 
 export async function findInspectionToCapture(
   tx: AppDatabase,
   inspectionId: string,
-): Promise<{ state: string; standardCode: string } | null> {
+): Promise<{ state: string; standardCode: string; samplingSnapshot: string | null } | null> {
   const [found] = await tx
-    .select({ state: inspection.state, standardCode: inspection.standardCode })
+    .select({
+      state: inspection.state,
+      standardCode: inspection.standardCode,
+      samplingSnapshot: inspection.samplingSnapshot,
+    })
     .from(inspection)
     .where(eq(inspection.id, inspectionId))
     .limit(1);
@@ -78,6 +96,21 @@ export async function findCurrentCharacteristicCodes(
     .leftJoin(resultVoid, eq(resultVoid.characteristicResultId, characteristicResult.id))
     .where(and(eq(characteristicResult.unitId, unitId), isNull(resultVoid.id)));
   return rows.map((row) => row.code);
+}
+
+/** Whether the unit has any line, voided or not. */
+export async function unitHasLines(tx: AppDatabase, unitId: string): Promise<boolean> {
+  const [measurement] = await tx
+    .select({ id: characteristicResult.id })
+    .from(characteristicResult)
+    .where(eq(characteristicResult.unitId, unitId))
+    .limit(1);
+  const [defect] = await tx
+    .select({ id: defectRecord.id })
+    .from(defectRecord)
+    .where(eq(defectRecord.unitId, unitId))
+    .limit(1);
+  return measurement !== undefined || defect !== undefined;
 }
 
 /** The line, when it belongs to the unit, and whether a void row names it; null for any other line. */

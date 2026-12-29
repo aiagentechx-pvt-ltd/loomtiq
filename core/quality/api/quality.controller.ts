@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
@@ -26,6 +27,7 @@ import { finishUnitCommand } from '../application/finish-unit';
 import { moveToInspectionCommand } from '../application/move-to-inspection';
 import { readInspectionRun } from '../application/read-inspection-run';
 import { readInspectionSetup } from '../application/read-inspection-setup';
+import { readDefectPhoto } from '../application/read-defect-photo';
 import { recordDefectCommand } from '../application/record-defect';
 import { recordReceiptResultCommand } from '../application/record-receipt-result';
 import { rejectReceiptCommand } from '../application/reject-receipt';
@@ -33,10 +35,12 @@ import { recordResultCommand } from '../application/record-result';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
 import { readWorklist, type QualityReader } from '../application/read-worklist';
+import { removeSampleUnitCommand } from '../application/remove-sample-unit';
 import { startInspectionCommand } from '../application/start-inspection';
 import { voidResultLineCommand } from '../application/void-result-line';
 import {
   dispositionSave,
+  inspectionApprove,
   inspectionMoveSave,
   inspectionSave,
   inspectionView,
@@ -46,6 +50,7 @@ import type { QualityDeps } from './deps';
 import { readerOf } from './read-session';
 import { signedInWithBranch, type QualityRequest, type SignedIn } from './request';
 import { QUALITY_DEPS } from './tokens';
+import { sendPhoto, type PhotoResponse } from './send-photo';
 import { WriteErrorFilter } from './write-error.filter';
 
 @UseFilters(new WriteErrorFilter())
@@ -90,6 +95,7 @@ export class QualityController {
       branchId: principal.branchId,
       companyId,
       ports,
+      mayApprove: principal.permissions.has(permissionKey(inspectionApprove)),
       ...(businessDate === undefined ? {} : { businessDate }),
     });
     return executeCommand(
@@ -216,6 +222,21 @@ export class QualityController {
     );
   }
 
+  /** Sends the bytes of one photo with the shared headers of a stored file, never a link to it. */
+  @Get('inspection-units/:inspectionUnitId/defects/:lineId/photos/:fileId')
+  @RequirePermission(permissionKey(inspectionView))
+  async defectPhoto(
+    @Req() request: QualityRequest,
+    @Param() address: unknown,
+    @Res() response: PhotoResponse,
+  ): Promise<void> {
+    const { storage } = this.deps;
+    if (!storage) {
+      throw new Error('Reading a photo needs the storage option, and the host did not pass it.');
+    }
+    sendPhoto(response, await readDefectPhoto(this.reader(request), storage, address));
+  }
+
   @Post('inspection-units/:inspectionUnitId/voids')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(inspectionSave))
@@ -229,6 +250,23 @@ export class QualityController {
     return executeCommand(
       await this.callerOf(principal),
       voidResultLineCommand({ branchId: principal.branchId }),
+      body,
+    );
+  }
+
+  @Post('inspection-units/:inspectionUnitId/sample-removal')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionSave))
+  async removeSampleUnit(
+    @Req() request: QualityRequest,
+    @Param('inspectionUnitId') inspectionUnitId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameUnitId(body, inspectionUnitId);
+    return executeCommand(
+      await this.callerOf(principal),
+      removeSampleUnitCommand({ branchId: principal.branchId, ports: this.deps.ports }),
       body,
     );
   }
