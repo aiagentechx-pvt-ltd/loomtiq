@@ -228,6 +228,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
 
   const gateGuardKeys = [
     'gate.dock-door.view',
+    'gate.dock-slot.view',
     'gate.stop.save',
     'gate.stop.view',
     'gate.visit.edit',
@@ -271,8 +272,33 @@ describe('HOST-2 demo seed contracts and grants', () => {
     ]);
   });
 
-  it('#2022 TC6 a supplier holds no key of the stops or the doors', () => {
-    expect(supplierRoleKeys.filter((key) => /^gate\.(stop|dock-door)\./.test(key))).toEqual([]);
+  it('#2033 TC4 only the receiving clerk books slots, and the gate sees them', () => {
+    const slotRoles = demoRoles.filter((role) =>
+      role.permissionKeys.some((key) => key.startsWith('gate.dock-slot.')),
+    );
+    expect(slotRoles.map((role) => role.code)).toEqual([
+      'receiving-clerk',
+      'gate-guard',
+      'gate-supervisor',
+    ]);
+    const slotKeysOf = (code: string) =>
+      demoRoles
+        .find((role) => role.code === code)
+        ?.permissionKeys.filter((key) => key.startsWith('gate.dock-slot.'));
+    expect(slotKeysOf('receiving-clerk')).toEqual([
+      'gate.dock-slot.view',
+      'gate.dock-slot.save',
+      'gate.dock-slot.edit',
+      'gate.dock-slot.cancel',
+    ]);
+    expect(slotKeysOf('gate-guard')).toEqual(['gate.dock-slot.view']);
+    expect(slotKeysOf('gate-supervisor')).toEqual(['gate.dock-slot.view']);
+  });
+
+  it('#2022 TC6 #2033 TC7 a supplier holds no key of the stops, the doors or the slots', () => {
+    expect(
+      supplierRoleKeys.filter((key) => /^gate\.(stop|dock-door|dock-slot)\./.test(key)),
+    ).toEqual([]);
   });
 
   it('SUP-H01 TC3 the supplier role holds exactly the portal role keys, all registered', () => {

@@ -1,7 +1,7 @@
 import { readBranch } from '@loomtiq/org';
 import { createDatabase, createPool } from '@loomtiq/db';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
-import { businessDateAtBranch } from './business-date';
+import { branchClockAtBranch, businessDateAtBranch } from './business-date';
 
 vi.mock('@loomtiq/org', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/org')>()),
@@ -79,6 +79,46 @@ describe('#383 the business date at a branch', () => {
       () => instant,
     );
     await expect(dateOf(BRANCH_ID)).rejects.toThrow(BRANCH_ID);
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('#2033 the clock of a branch', () => {
+  beforeEach(() => read.mockReset());
+
+  const clockAt = (at: string) =>
+    branchClockAtBranch(
+      env,
+      () => auth,
+      () => new Date(at),
+    );
+
+  it('#2033 TC1 gives the date and the time of a branch at UTC+6, also just after midnight', async () => {
+    read.mockResolvedValue(branchWithZone('Asia/Dhaka'));
+
+    await expect(clockAt('2026-12-26T21:30:00Z')(BRANCH_ID)).resolves.toEqual({
+      date: '2026-12-27',
+      time: '03:30',
+    });
+    await expect(clockAt('2026-12-26T18:05:00Z')(BRANCH_ID)).resolves.toEqual({
+      date: '2026-12-27',
+      time: '00:05',
+    });
+  });
+
+  it('#2033 TC2 gives the UTC date and time for a branch with no time zone', async () => {
+    read.mockResolvedValue(branchWithZone(null));
+
+    await expect(clockAt('2026-12-26T21:30:00Z')(BRANCH_ID)).resolves.toEqual({
+      date: '2026-12-26',
+      time: '21:30',
+    });
+  });
+
+  it('#2033 TC3 refuses, naming the branch, when no caller is signed in', async () => {
+    const clockOf = branchClockAtBranch(env, () => null);
+
+    await expect(clockOf(BRANCH_ID)).rejects.toThrow(BRANCH_ID);
     expect(read).not.toHaveBeenCalled();
   });
 });
