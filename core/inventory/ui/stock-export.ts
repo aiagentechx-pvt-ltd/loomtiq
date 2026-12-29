@@ -1,9 +1,10 @@
-import { inventoryReadLimits, type StockLine, type StockQuery } from '@loomtiq/contracts';
+import { inventoryReadLimits, type StockLine } from '@loomtiq/contracts';
 import { toCsv } from '@loomtiq/csv';
 import type { MessageKey, useMessages } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { StateLabels } from './state-chip';
 import type { StockFilterValues } from './stock-filters';
+import { stockQuery } from './stock-query';
 
 type Messages = ReturnType<typeof useMessages>;
 
@@ -15,22 +16,6 @@ const exportPageSize = inventoryReadLimits.pageSizeMax;
 export type StockExportRead =
   { readonly kind: 'ready'; readonly lines: readonly StockLine[] } | { readonly kind: 'overLimit' };
 
-/** The stock query for one export page: the current filters, at the largest page. */
-export function stockExportQuery(
-  filters: StockFilterValues,
-  pageToken: string | undefined,
-): StockQuery {
-  const search = filters.search.trim();
-  return {
-    pageSize: exportPageSize,
-    ...(search === '' ? {} : { search }),
-    ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
-    ...(filters.status === '' ? {} : { status: filters.status }),
-    ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
-    ...(pageToken === undefined ? {} : { pageToken }),
-  };
-}
-
 /** Every line that matches the filters, or a stop when there are more than the limit. */
 export async function readStockForExport(
   api: Pick<InventoryReadApi, 'stock'>,
@@ -39,7 +24,7 @@ export async function readStockForExport(
   const lines: StockLine[] = [];
   let pageToken: string | undefined;
   for (;;) {
-    const page = await api.stock(stockExportQuery(filters, pageToken));
+    const page = await api.stock(stockQuery(filters, { pageSize: exportPageSize, pageToken }));
     lines.push(...page.rows);
     if (lines.length > stockExportLimit) {
       return { kind: 'overLimit' };
