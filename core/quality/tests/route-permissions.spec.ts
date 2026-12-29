@@ -16,6 +16,7 @@ describe('quality routes check their own action', () => {
     ['decide', 'quality.disposition.save'],
     ['recordReceiptResult', 'quality.disposition.save'],
     ['rejectReceipt', 'quality.disposition.save'],
+    ['assign', 'quality.request.edit'],
     ['moveToInspection', 'quality.inspection-move.save'],
   ])('QA-T03 TC9 %s requires %s', (method, key) => {
     expect(permissionOf(method)).toBe(key);
@@ -89,6 +90,7 @@ describe('quality routes check their own action', () => {
       (name) => name !== 'constructor' && name !== 'reader' && name !== 'callerOf',
     );
     expect(handlers.sort()).toEqual([
+      'assign',
       'decide',
       'defectPhoto',
       'findings',

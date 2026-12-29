@@ -1,4 +1,8 @@
 export { QualityModule, type QualityModuleOptions } from './api';
+export {
+  assignInspectionRequestCommand,
+  type AssignRequestFactoryInput,
+} from './application/assign-request';
 export { confirmRelease } from './application/confirm-release';
 export {
   createInspectionRequestCommand,
@@ -55,6 +59,7 @@ export {
   inspectionSave,
   inspectionView,
   permissions,
+  requestAssign,
   requestSave,
   requestView,
   inspectionApprove,
