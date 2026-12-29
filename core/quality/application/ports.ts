@@ -100,15 +100,15 @@ export interface QualityPorts {
    */
   readonly inspectionRequested?: (request: InspectionRequested) => Promise<void>;
   /**
-   * The display names of these people who may take a request: holders of `quality.inspection.save`
-   * at the branch. An unknown id, or a person without that right, is left out. Without it, a request
-   * cannot be given to anyone, and the worklist shows an assignee by id.
-   */
-  /**
    * How many days back the worklist summary takes first decisions for the median turnaround.
    * Without it, the summary cannot be read.
    */
   readonly turnaroundWindowDays?: (branchId: string) => Promise<number>;
+  /**
+   * The display names of these people who may take a request: holders of `quality.inspection.save`
+   * at the branch. An unknown id, or a person without that right, is left out. Without it, a request
+   * cannot be given to anyone, and the worklist shows an assignee by id.
+   */
   readonly lookupPeople?: (
     tx: AppDatabase,
     branchId: string,

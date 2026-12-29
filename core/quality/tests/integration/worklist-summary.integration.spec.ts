@@ -1,17 +1,16 @@
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, countingDatabase } from '@loomtiq/testing';
 import { readWorklistSummary } from '../../application/read-worklist-summary';
-import type { QualityReader } from '../../application/read-worklist';
 import { insertDisposition } from '../../infra/disposition-repository';
 import { insertInspectionRequest } from '../../infra/request-repository';
 import {
   branchOf,
+  clerkReader,
   create,
   createSeries,
   database,
   home,
   itemId,
-  ports,
   requestBody,
   stampFor,
 } from './request-fixtures';
@@ -29,17 +28,6 @@ describe('the figures above the worklist', () => {
     await createSeries(clerk(), branchOf(home(), 0).companyId);
     lineNumber = 0;
   });
-
-  function reader(db: QualityReader['db'] = database.app): QualityReader {
-    const { tenantId, id: userId, assignment } = clerk();
-    return {
-      ports,
-      branchId: branchOf(home(), 0).id,
-      db,
-      resolver: database.resolver,
-      auth: { tenantId, userId, assignment },
-    };
-  }
 
   async function openRequest(dueDate: string) {
     lineNumber += 1;
@@ -100,7 +88,7 @@ describe('the figures above the worklist', () => {
     const overdue = await openRequest('2026-12-21');
     await openRequest(TODAY);
     await openRequest('2026-12-23');
-    const summary = await readWorklistSummary(reader(), TODAY, WINDOW_DAYS);
+    const summary = await readWorklistSummary(clerkReader(), TODAY, WINDOW_DAYS);
     expect(summary.overdue).toBe(1);
     expect(summary.dueToday).toBe(1);
     expect(summary.oldestOverdue).toMatchObject({
@@ -131,12 +119,12 @@ describe('the figures above the worklist', () => {
       decidedAt: new Date('2026-10-01T18:00:00.000Z'),
       decidedOn: '2026-10-01',
     });
-    const summary = await readWorklistSummary(reader(), TODAY, WINDOW_DAYS);
+    const summary = await readWorklistSummary(clerkReader(), TODAY, WINDOW_DAYS);
     expect(summary.turnaround).toEqual({ medianMinutes: 20, windowDays: WINDOW_DAYS });
   });
 
   it('#1820 TC3 has no median without decisions', async () => {
-    const summary = await readWorklistSummary(reader(), TODAY, WINDOW_DAYS);
+    const summary = await readWorklistSummary(clerkReader(), TODAY, WINDOW_DAYS);
     expect(summary).toMatchObject({
       dueToday: 0,
       overdue: 0,
@@ -150,7 +138,7 @@ describe('the figures above the worklist', () => {
     const counting = countingDatabase(database.appUrl, 2);
     const statementsNow = async () => {
       counting.reset();
-      await readWorklistSummary(reader(counting.db), TODAY, WINDOW_DAYS);
+      await readWorklistSummary(clerkReader(counting.db), TODAY, WINDOW_DAYS);
       return counting.statements();
     };
     try {
