@@ -19,8 +19,12 @@ export interface WorklistColumnProps {
   onMove: (row: WorklistRow) => void;
   canDecide?: boolean;
   canInspect?: boolean;
+  canAssign?: boolean;
   onStart: (row: WorklistRow) => void;
   onOpenInspection: (row: WorklistRow) => void;
+  onAssign: (row: WorklistRow) => void;
+  /** My work: only requests assigned to the caller or started by them. */
+  mine?: boolean;
 }
 
 /** The ready column reads "Ready to inspect"; the other columns use the state's own word. */
@@ -28,29 +32,53 @@ function columnTitleKey(state: BoardState): MessageKey {
   return state === 'ready' ? 'quality.column.ready' : `quality.state.${state}`;
 }
 
-/** One state of the board, with its own read, its own failure and its own Load more. */
-export function WorklistColumn({
+interface ColumnCardsProps extends WorklistColumnProps {
+  rows: readonly WorklistRow[];
+}
+
+/** The cards of one loaded column. */
+function ColumnCards({
   api,
-  state: requestState,
-  filters,
-  count,
-  onCounts,
+  rows,
   onOpenRequest,
   canMove,
   onMove,
   canDecide = false,
   canInspect = false,
+  canAssign = false,
   onStart,
   onOpenInspection,
-}: WorklistColumnProps) {
+  onAssign,
+}: ColumnCardsProps) {
+  return rows.map((row) => (
+    <WorklistCard
+      api={api}
+      key={row.requestId}
+      row={row}
+      onOpenRequest={onOpenRequest}
+      canMove={canMove}
+      onMove={onMove}
+      canDecide={canDecide}
+      canInspect={canInspect}
+      canAssign={canAssign}
+      onStart={onStart}
+      onOpenInspection={onOpenInspection}
+      onAssign={onAssign}
+    />
+  ));
+}
+
+/** One state of the board, with its own read, its own failure and its own Load more. */
+export function WorklistColumn(props: WorklistColumnProps) {
+  const { api, state: requestState, filters, count, onCounts, mine = false } = props;
   const t = useMessages();
   const fetchPage = useCallback(
     async (pageToken: string | undefined) => {
-      const page = await api.worklist(columnQuery(requestState, filters, pageToken));
+      const page = await api.worklist(columnQuery(requestState, { ...filters, mine }, pageToken));
       onCounts(page.countsByState);
       return page;
     },
-    [api, requestState, filters, onCounts],
+    [api, requestState, filters, mine, onCounts],
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
 
@@ -63,22 +91,7 @@ export function WorklistColumn({
       {state.kind === 'ready' && state.rows.length === 0 ? (
         <p>{t('quality.column.empty')}</p>
       ) : null}
-      {state.kind === 'ready'
-        ? state.rows.map((row) => (
-            <WorklistCard
-              api={api}
-              key={row.requestId}
-              row={row}
-              onOpenRequest={onOpenRequest}
-              canMove={canMove}
-              onMove={onMove}
-              canDecide={canDecide}
-              canInspect={canInspect}
-              onStart={onStart}
-              onOpenInspection={onOpenInspection}
-            />
-          ))
-        : null}
+      {state.kind === 'ready' ? <ColumnCards {...props} rows={state.rows} /> : null}
       {state.kind === 'ready' ? (
         <LoadMore
           nextPageToken={state.nextPageToken}

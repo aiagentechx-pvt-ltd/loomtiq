@@ -1,7 +1,10 @@
 import type {
+  AssignInspectionRequestInput,
   DecideDispositionInput,
   DispositionResult,
   InspectMoreDecisionInput,
+  InspectionAssignees,
+  InspectionRequestResult,
   MoveToInspectionInput,
   MoveToInspectionResult,
   ReceiptRejected,
@@ -26,6 +29,10 @@ export interface QualityReadApi {
   measures(query: ReportPeriodQuery): Promise<QualityMeasures>;
   /** A refusal comes back as a failure with the server's message. A send that was not judged throws. */
   moveToInspection(command: MoveToInspectionInput): Promise<MoveOutcome>;
+  /** The people a request of the branch can be given to. A failed read throws. */
+  assignees(): Promise<InspectionAssignees>;
+  /** A refusal comes back as a failure. A send that was not judged throws. */
+  assign(command: AssignInspectionRequestInput): Promise<AssignOutcome>;
 }
 
 /** A decision on a request: on its stock, or to inspect further units of it first. */
@@ -39,6 +46,9 @@ export type DecisionOutcome =
 
 export type MoveOutcome =
   { ok: true; result: MoveToInspectionResult } | { ok: false; failure: DecisionFailure };
+
+export type AssignOutcome =
+  { ok: true; result: InspectionRequestResult } | { ok: false; failure: DecisionFailure };
 
 export type ReceiptResultOutcome =
   { ok: true; result: ReceiptResultRecorded } | { ok: false; failure: DecisionFailure };

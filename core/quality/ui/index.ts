@@ -1,6 +1,6 @@
 export { InspectorWorklist, type InspectorWorklistProps } from './inspector-worklist';
 export type { QualityReadApi } from './quality-read-api';
-export { MemoryQualityReadApi } from './memory-quality-read-api';
+export { MemoryQualityReadApi, memoryLead, memoryViewer } from './memory-quality-read-api';
 export type { InspectionReads } from './inspection-view';
 export { lotNames } from './lot-names';
 export { DispositionScreen, type DispositionScreenProps } from './disposition-screen';
@@ -51,5 +51,6 @@ export type {
   DecisionFailure,
   DecisionOutcome,
   MoveOutcome,
+  AssignOutcome,
   QualityDecisionApi,
 } from './quality-read-api';

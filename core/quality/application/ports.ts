@@ -99,6 +99,11 @@ export interface QualityPorts {
    * replay. Without it nobody is told.
    */
   readonly inspectionRequested?: (request: InspectionRequested) => Promise<void>;
+  /** The people who can take a request of this branch, by name. Without it, the list is empty. */
+  readonly listAssignees?: (
+    tx: AppDatabase,
+    branchId: string,
+  ) => Promise<readonly { id: string; name: string }[]>;
   /**
    * The display names of these people. An unknown id is left out. Without it, a request cannot be
    * given to anyone, and the worklist shows an assignee by id.

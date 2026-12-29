@@ -73,7 +73,7 @@ import {
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
-import { lookupPeopleWhoCanAssign } from './quality-people';
+import { listPeopleWhoCanAssign, lookupPeopleWhoCanAssign } from './quality-people';
 import { loadQualityPack, type ResolvedQualityPack } from './quality-pack';
 import { loadRestClosureReasons } from './rest-closure-pack-source';
 import { loadPlaceZoneLabels } from './place-zone-labels';
@@ -348,6 +348,7 @@ function qualityPorts(
     lookupVariants,
     lookupSuppliers: namedParties,
     lookupPeople: lookupPeopleWhoCanAssign,
+    listAssignees: listPeopleWhoCanAssign,
     lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>
       call.executeNested(

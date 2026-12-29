@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { WorklistRow } from '@loomtiq/contracts';
 import { Board, EmptyState, InlineAlert, type SelectOption } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { AssignRequestDialog } from './assign-request-dialog';
 import { MoveToInspectionDialog } from './move-to-inspection-dialog';
 import type { QualityInspectionApi } from './quality-inspection-api';
 import type { QualityReadApi } from './quality-read-api';
@@ -24,6 +25,8 @@ export interface InspectorWorklistProps {
   canDecide?: boolean;
   /** The user holds `quality.inspection.save`. Start and Continue also need `inspectionApi` and `onOpenInspection`. */
   canInspect?: boolean;
+  /** The user holds `quality.request.edit`. */
+  canAssign?: boolean;
   /** Opens the capture screen of an inspection that is under way. */
   onOpenInspection?: (row: WorklistRow) => void;
   /** Reads the standards and starts inspections. */
@@ -40,7 +43,7 @@ const worklistCrumbs: Crumb[] = [
 /** Stands in while inspection is off: no card offers Continue then. */
 function ignoreOpen(): void {}
 
-type CardDialog = { kind: 'move' | 'start'; row: WorklistRow };
+type CardDialog = { kind: 'move' | 'start' | 'assign'; row: WorklistRow };
 
 /** The dialog open on a card, and the reload that follows: the card changes and may change column. */
 function useCardDialog(setCounts: (counts: CountsByState) => void) {
@@ -54,12 +57,19 @@ function useCardDialog(setCounts: (counts: CountsByState) => void) {
     startInspection: (row: WorklistRow) => {
       setDialog({ kind: 'start', row });
     },
+    startAssign: (row: WorklistRow) => {
+      setDialog({ kind: 'assign', row });
+    },
     cancel: () => {
       setDialog(null);
     },
     loadCount,
     finish: () => {
       setDialog(null);
+      setCounts([]);
+      setLoadCount((count) => count + 1);
+    },
+    reload: () => {
       setCounts([]);
       setLoadCount((count) => count + 1);
     },
@@ -101,6 +111,17 @@ function DialogSlot({ cardDialog, api, inspectionApi, inspectionPlaces }: Dialog
       />
     ) : null;
   }
+  if (dialog.kind === 'assign') {
+    return (
+      <AssignRequestDialog
+        api={api}
+        row={dialog.row}
+        onClose={cardDialog.cancel}
+        onAssigned={cardDialog.finish}
+        onConflict={cardDialog.reload}
+      />
+    );
+  }
   return (
     <MoveToInspectionDialog
       api={api}
@@ -116,6 +137,8 @@ interface TeamBoardProps extends Pick<InspectorWorklistProps, 'api' | 'onOpenReq
   canMove: boolean;
   canDecide: boolean;
   canInspect: boolean;
+  canAssign: boolean;
+  mine: boolean;
   onOpenInspection: (row: WorklistRow) => void;
   filters: WorklistFilterValues;
   onFilters: (filters: WorklistFilterValues) => void;
@@ -147,22 +170,67 @@ function EmptyBoard({ filters, onFilters }: EmptyBoardProps) {
   );
 }
 
-/** The filters, the no-standard alert and the four columns, or the empty state that replaces them. */
-function TeamBoard({
+interface BoardColumnsProps extends TeamBoardProps {
+  isBoardEmpty: boolean;
+}
+
+/** The four columns, or the empty state that replaces them. */
+function BoardColumns({
   api,
   onOpenRequest,
   canMove,
   canDecide,
   canInspect,
+  canAssign,
+  mine,
   onOpenInspection,
   filters,
   onFilters,
-  standards,
   counts,
   onCounts,
   cardDialog,
-}: TeamBoardProps) {
+  isBoardEmpty,
+}: BoardColumnsProps) {
   const t = useMessages();
+  if (isBoardEmpty && mine) {
+    return <EmptyState kind="nothing-yet" titleKey="quality.scope.mineEmpty" />;
+  }
+  if (isBoardEmpty) {
+    return <EmptyBoard filters={filters} onFilters={onFilters} />;
+  }
+  return (
+    <>
+      <h2 className="lq-sr-only">{t('quality.board.heading')}</h2>
+      <Board>
+        {boardStates.map((state) => (
+          <WorklistColumn
+            key={`${state}-${String(cardDialog.loadCount)}`}
+            api={api}
+            state={state}
+            filters={filters}
+            count={countOf(counts, state)}
+            onCounts={onCounts}
+            onOpenRequest={onOpenRequest}
+            canMove={canMove}
+            onMove={cardDialog.startMove}
+            canDecide={canDecide}
+            canInspect={canInspect}
+            canAssign={canAssign}
+            mine={mine}
+            onStart={cardDialog.startInspection}
+            onOpenInspection={onOpenInspection}
+            onAssign={cardDialog.startAssign}
+          />
+        ))}
+      </Board>
+    </>
+  );
+}
+
+/** The filters, the no-standard alert and the four columns, or the empty state that replaces them. */
+function TeamBoard(props: TeamBoardProps) {
+  const t = useMessages();
+  const { filters, onFilters, standards, counts, mine } = props;
   const noStandardCount = countOf(counts, 'needs_standard') ?? 0;
   const isBoardEmpty =
     counts.length > 0 && boardStates.every((state) => countOf(counts, state) === 0);
@@ -175,31 +243,7 @@ function TeamBoard({
       {noStandardCount > 0 ? (
         <InlineAlert tone="info" title={t('quality.noStandardAlert', { count: noStandardCount })} />
       ) : null}
-      {isBoardEmpty ? <EmptyBoard filters={filters} onFilters={onFilters} /> : null}
-      {isBoardEmpty ? null : (
-        <>
-          <h2 className="lq-sr-only">{t('quality.board.heading')}</h2>
-          <Board>
-            {boardStates.map((state) => (
-              <WorklistColumn
-                key={`${state}-${String(cardDialog.loadCount)}`}
-                api={api}
-                state={state}
-                filters={filters}
-                count={countOf(counts, state)}
-                onCounts={onCounts}
-                onOpenRequest={onOpenRequest}
-                canMove={canMove}
-                onMove={cardDialog.startMove}
-                canDecide={canDecide}
-                canInspect={canInspect}
-                onStart={cardDialog.startInspection}
-                onOpenInspection={onOpenInspection}
-              />
-            ))}
-          </Board>
-        </>
-      )}
+      <BoardColumns {...props} isBoardEmpty={isBoardEmpty} mine={mine} />
     </>
   );
 }
@@ -211,6 +255,7 @@ export function InspectorWorklist({
   canMove = false,
   canDecide = false,
   canInspect = false,
+  canAssign = false,
   onOpenInspection,
   inspectionApi,
   inspectionPlaces = [],
@@ -235,27 +280,23 @@ export function InspectorWorklist({
       actions={<WorklistHeaderActions scope={scope} onScopeChange={changeScope} />}
     >
       {/* A Team read still running when My work is chosen may report its counts after the switch. */}
-      <WorklistTiles
-        awaitingDecision={tileFigure(scope === 'team' ? counts : [], 'awaiting_decision')}
+      <WorklistTiles awaitingDecision={tileFigure(counts, 'awaiting_decision')} />
+      <TeamBoard
+        api={api}
+        onOpenRequest={onOpenRequest}
+        canMove={canMove}
+        canDecide={canDecide}
+        canInspect={canInspect && inspectionApi !== undefined && onOpenInspection !== undefined}
+        canAssign={canAssign}
+        mine={scope === 'mine'}
+        onOpenInspection={onOpenInspection ?? ignoreOpen}
+        filters={board.filters}
+        onFilters={board.change}
+        standards={standards}
+        counts={counts}
+        onCounts={setCounts}
+        cardDialog={cardDialog}
       />
-      {scope === 'mine' ? (
-        <EmptyState kind="nothing-yet" titleKey="quality.scope.mineEmpty" />
-      ) : (
-        <TeamBoard
-          api={api}
-          onOpenRequest={onOpenRequest}
-          canMove={canMove}
-          canDecide={canDecide}
-          canInspect={canInspect && inspectionApi !== undefined && onOpenInspection !== undefined}
-          onOpenInspection={onOpenInspection ?? ignoreOpen}
-          filters={board.filters}
-          onFilters={board.change}
-          standards={standards}
-          counts={counts}
-          onCounts={setCounts}
-          cardDialog={cardDialog}
-        />
-      )}
       <DialogSlot
         cardDialog={cardDialog}
         api={api}

@@ -11,6 +11,7 @@ function permissionOf(method: string): unknown {
 describe('quality routes check their own action', () => {
   it.each([
     ['worklist', 'quality.request.view'],
+    ['assignees', 'quality.request.view'],
     ['request', 'quality.request.view'],
     ['findings', 'quality.request.view'],
     ['decide', 'quality.disposition.save'],
@@ -87,6 +88,7 @@ describe('quality routes check their own action', () => {
     );
     expect(handlers.sort()).toEqual([
       'assign',
+      'assignees',
       'decide',
       'defectPhoto',
       'findings',

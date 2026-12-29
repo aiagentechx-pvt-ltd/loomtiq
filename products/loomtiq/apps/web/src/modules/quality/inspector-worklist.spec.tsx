@@ -12,6 +12,8 @@ import {
   InspectorWorklist,
   inspectionPlacesSample,
   MemoryQualityReadApi,
+  memoryLead,
+  memoryViewer,
   type QualityReadApi,
 } from '@loomtiq/quality/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
@@ -166,28 +168,24 @@ describe('inspector worklist', () => {
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(boardColumns.length);
   });
 
-  it('INS-U5 TC2 starts on Team, shows a message with no columns and no read on My work, and Team brings the board back', async () => {
+  it('INS-U5 TC2 starts on Team, reads My work with mine, and Team brings the full board back', async () => {
     const api = new MemoryQualityReadApi();
     const read = vi.spyOn(api, 'worklist');
     renderWorklist(api);
     await boardLoaded();
     const team = screen.getByRole('radio', { name: 'Team' });
     expect(team).toBeChecked();
-    const readsAtLoad = read.mock.calls.length;
 
     fireEvent.click(screen.getByRole('radio', { name: 'My work' }));
+    await boardLoaded();
 
-    expect(screen.getByText('Requests are not assigned to inspectors yet.')).toBeInTheDocument();
-    expect(screen.queryByRole('region')).not.toBeInTheDocument();
-    expect(read).toHaveBeenCalledTimes(readsAtLoad);
+    expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
+    expect(read.mock.calls.some(([query]) => query.mine === true)).toBe(true);
 
     fireEvent.click(screen.getByRole('radio', { name: 'Team' }));
     await waitFor(() => {
       expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
     });
-    expect(
-      screen.queryByText('Requests are not assigned to inspectors yet.'),
-    ).not.toBeInTheDocument();
   });
 
   it('INS-U5 TC3 turns Request material to inspection off and says why', async () => {
@@ -758,5 +756,92 @@ describe('inspector worklist', () => {
     });
     expect(move).toHaveBeenCalledTimes(2);
     expect(move.mock.calls[1]?.[0].commandId).toBe(move.mock.calls[0]?.[0].commandId);
+  });
+
+  it('#1821 TC1 shows who has it after a lead assigns the request', async () => {
+    const requested = { ...(await heldRow('requested', 'QR-ASSIGN')), assignee: null };
+    const api = new MemoryQualityReadApi([requested]);
+    render(
+      <UiKitProvider timeZone="UTC">
+        <InspectorWorklist api={api} onOpenRequest={vi.fn()} canAssign />
+      </UiKitProvider>,
+    );
+    await boardLoaded();
+
+    fireEvent.click(within(cardOf('QR-ASSIGN')).getByRole('button', { name: 'Assign' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByLabelText('Person'));
+    fireEvent.click(await screen.findByTitle(memoryLead.name));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await boardLoaded();
+    expect(cardOf('QR-ASSIGN')).toHaveTextContent(`Assigned to ${memoryLead.name}`);
+  });
+
+  it('#1821 TC2 needs the permission: a card without it offers no Assign', async () => {
+    const requested = await heldRow('requested', 'QR-NO-ASSIGN');
+    renderWorklist(new MemoryQualityReadApi([requested]));
+    await boardLoaded();
+
+    expect(
+      within(cardOf('QR-NO-ASSIGN')).queryByRole('button', { name: 'Assign' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('#1821 TC3 uses the assignment for my work: assigned to me or started by me', async () => {
+    const assigned = {
+      ...(await heldRow('requested', 'QR-MINE-ASSIGNED')),
+      assignee: memoryViewer,
+      inspector: null,
+    };
+    const started = {
+      ...(await heldRow('in_progress', 'QR-MINE-STARTED')),
+      assignee: null,
+      inspector: memoryViewer,
+    };
+    const other = {
+      ...(await heldRow('requested', 'QR-OTHER')),
+      assignee: memoryLead,
+      inspector: null,
+    };
+    renderWorklist(new MemoryQualityReadApi([assigned, started, other]));
+    await boardLoaded();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'My work' }));
+    await boardLoaded();
+
+    expect(screen.getByRole('button', { name: 'QR-MINE-ASSIGNED' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'QR-MINE-STARTED' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'QR-OTHER' })).not.toBeInTheDocument();
+  });
+
+  it('#1821 TC4 recovers from a conflict: the card is read again and the worklist says so', async () => {
+    const requested = { ...(await heldRow('requested', 'QR-CONFLICT')), assignee: null };
+    const api = new MemoryQualityReadApi([requested]);
+    const read = vi.spyOn(api, 'request');
+    vi.spyOn(api, 'assign').mockResolvedValue({
+      ok: false,
+      failure: { code: 'WRITE-003', message: 'Your save was not applied.' },
+    });
+    render(
+      <UiKitProvider timeZone="UTC">
+        <InspectorWorklist api={api} onOpenRequest={vi.fn()} canAssign />
+      </UiKitProvider>,
+    );
+    await boardLoaded();
+
+    fireEvent.click(within(cardOf('QR-CONFLICT')).getByRole('button', { name: 'Assign' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByLabelText('Person'));
+    fireEvent.click(await screen.findByTitle(memoryLead.name));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }));
+
+    expect(
+      await within(dialog).findByText('This request changed. It was read again.'),
+    ).toBeInTheDocument();
+    expect(read).toHaveBeenCalledWith(requested.requestId);
   });
 });

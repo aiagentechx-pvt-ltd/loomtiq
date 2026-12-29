@@ -10,7 +10,7 @@ export type BoardState = (typeof boardStates)[number];
 
 export function columnQuery(
   state: BoardState,
-  filters: WorklistFilterValues,
+  filters: WorklistFilterValues & { readonly mine?: boolean },
   pageToken: string | undefined,
 ): WorklistQuery {
   const search = filters.search.trim();
@@ -21,6 +21,7 @@ export function columnQuery(
     ...(filters.kind === '' ? {} : { kind: filters.kind }),
     ...(filters.standardCode === '' ? {} : { standardCode: filters.standardCode }),
     ...(pageToken === undefined ? {} : { pageToken }),
+    ...(filters.mine === true ? { mine: true } : {}),
   };
 }
 

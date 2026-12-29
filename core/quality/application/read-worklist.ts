@@ -51,6 +51,7 @@ export interface QualityReader {
     | 'receivingFindings'
     | 'lookupStockPlaces'
     | 'lookupPeople'
+    | 'listAssignees'
     | 'standards'
     | 'scoringMethods'
     | 'defectCatalogue'
