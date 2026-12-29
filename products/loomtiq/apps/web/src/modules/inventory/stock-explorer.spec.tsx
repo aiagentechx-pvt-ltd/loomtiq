@@ -898,7 +898,9 @@ describe('stock explorer', () => {
         await screen.findByText('The view could not be saved. The filters are unchanged.'),
       ).toBeVisible();
       expect(screen.getByLabelText('Search item, handling unit or lot')).toHaveValue('ITEM-100');
-      expect(await screen.findByRole('button', { name: 'Open ITEM-100 · LOT-0' })).toBeVisible();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Open ITEM-100 · LOT-0' })).toBeVisible(),
+      );
     });
 
     it('#1838 TC3 works without views', async () => {
