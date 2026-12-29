@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { productionOrderPaths } from '@loomtiq/contracts';
 import { useTestDatabase } from '@loomtiq/testing';
 import { BULK_ITEM, FINISHED_ITEM } from '../demo/seed-paints-data';
-import { fillPacks, makeReleasedBatch } from './paints-batch-support';
+import { dispenseAndFinishLines, fillPacks, makeReleasedBatch } from './paints-batch-support';
 import {
   kilograms,
   pieces,
@@ -86,6 +86,7 @@ describe('PP4 filling a batch by volume', () => {
 
   it('PP4 TC4 loss and yield show on the closed order and post no stock', async () => {
     const { plant, orderId } = await fillBatch();
+    await dispenseAndFinishLines(plant, orderId);
     const stock = await readPlantStock(plant);
     const { postings } = await readOrder(plant, orderId);
     await completeAndClose(plant, orderId);

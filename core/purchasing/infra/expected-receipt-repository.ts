@@ -108,7 +108,7 @@ export async function findExpectedReceiptForUpdate(
 }
 
 /** Moves the receipt to a status, only if the stored version is still the one read. */
-async function changeExpectedReceiptRow(
+export async function changeExpectedReceiptRow(
   tx: AppDatabase,
   input: {
     current: { id: string; version: number };
