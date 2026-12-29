@@ -17,6 +17,16 @@ export function plainDateIn(timeZone: string | null, at: Date): string {
   }).format(at);
 }
 
+/** The local time of an instant in a time zone as `HH:MM` on a 24-hour clock, or in UTC when there is none. */
+function plainTimeIn(timeZone: string | null, at: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: timeZone ?? 'UTC',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at);
+}
+
 /**
  * The access module's business date (rule 4), from org's public reads. With an active branch it
  * is the date in that branch's time zone. Without one it is the earliest date across the time
@@ -57,16 +67,44 @@ export function branchTodayInTransaction(
  * as many commands as the pool has connections would wait for each other.
  */
 export function businessDateAtBranch(
-  env: { db: AppDatabase; resolver: ScopeResolver },
+  env: BranchReadEnv,
   signedInAuth: () => VerifiedAuthContext | null,
   now: () => Date = () => new Date(),
 ): (branchId: string) => Promise<string> {
+  return async (branchId) => plainDateIn(await zoneAsSignedIn(env, signedInAuth, branchId), now());
+}
+
+/**
+ * The date and the local time (`HH:MM`) at one branch now, for gate's dock schedule. It reads the
+ * branch as `businessDateAtBranch` does, with the same limits.
+ */
+export function branchClockAtBranch(
+  env: BranchReadEnv,
+  signedInAuth: () => VerifiedAuthContext | null,
+  now: () => Date = () => new Date(),
+): (branchId: string) => Promise<{ date: string; time: string }> {
   return async (branchId) => {
-    const auth = signedInAuth();
-    if (!auth) {
-      throw new Error(`No signed-in caller to read the time zone of branch ${branchId} as.`);
-    }
-    const branch = await readBranch({ db: env.db, auth, resolver: env.resolver }, branchId);
-    return plainDateIn(branchTimeZone(branch), now());
+    const timeZone = await zoneAsSignedIn(env, signedInAuth, branchId);
+    const at = now();
+    return { date: plainDateIn(timeZone, at), time: plainTimeIn(timeZone, at) };
   };
+}
+
+interface BranchReadEnv {
+  readonly db: AppDatabase;
+  readonly resolver: ScopeResolver;
+}
+
+/** The time zone stored on the branch, read as the signed-in caller; null when it has none. */
+async function zoneAsSignedIn(
+  env: BranchReadEnv,
+  signedInAuth: () => VerifiedAuthContext | null,
+  branchId: string,
+): Promise<string | null> {
+  const auth = signedInAuth();
+  if (!auth) {
+    throw new Error(`No signed-in caller to read the time zone of branch ${branchId} as.`);
+  }
+  const branch = await readBranch({ db: env.db, auth, resolver: env.resolver }, branchId);
+  return branchTimeZone(branch);
 }
