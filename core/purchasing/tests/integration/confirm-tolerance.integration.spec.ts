@@ -453,6 +453,37 @@ describe('the tolerance of a part', () => {
       expect(postedQuantities(inventory)).toEqual([]);
     });
 
+    it('#2364 TC1 refuses a clerk who claims goods as short that came and are sent back as excess', async () => {
+      const shorts = [{ quantity: '3', disposition: 'claim' as const }];
+      const id = await saveLots({ counted: '86', returned: '3', shorts });
+
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
+        fields: [{ message: expect.stringContaining('3 EA claimed, at most 0 EA possible') }],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it.each([
+      {
+        fault: 'an excess that is too small',
+        lot: { counted: '100', excess: '1' },
+        message:
+          'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much: 13 EA more.',
+      },
+      {
+        fault: 'a claim that is too large',
+        lot: { counted: '80', shorts: [{ quantity: '7', disposition: 'claim' as const }] },
+        message:
+          'More is claimed as short than is missing now: 7 EA claimed, at most 6 EA possible. Accept that shortage instead of claiming it, then claim only what is still missing.',
+      },
+    ])('#2359 TC3 #2364 TC3 refuses $fault with its quantities and unit', async (refused) => {
+      const id = await saveLots(refused.lot);
+
+      await expect(confirmCount(id, { user: approver(), inventory })).rejects.toMatchObject({
+        fields: [{ field: 'lines.0.discrepancies', message: refused.message }],
+      });
+    });
+
     it('#2348 TC5 confirms a shortage that is accepted and no longer missing', async () => {
       const id = await saveLots({
         counted: '86',

@@ -9,15 +9,17 @@ export interface DiscrepancyLine {
 
 const removedDispositions: readonly string[] = ['return', 'claim'];
 
+/** Damaged goods and goods of another item: they came, but not as what was ordered. */
+function isDamagedOrWrong({ kind }: DiscrepancyLine): boolean {
+  return unpostedDiscrepancyKinds.some((unposted) => unposted === kind);
+}
+
 /** A short discrepancy is goods that never arrived, so they are not in the counted quantity. */
 function isRemoved(discrepancy: DiscrepancyLine): boolean {
   if (discrepancy.kind === 'short') {
     return false;
   }
-  return (
-    unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind) ||
-    removedDispositions.includes(discrepancy.disposition)
-  );
+  return isDamagedOrWrong(discrepancy) || removedDispositions.includes(discrepancy.disposition);
 }
 
 function sumOf(discrepancies: readonly DiscrepancyLine[]) {
@@ -36,6 +38,23 @@ export function postedExcess(discrepancies: readonly DiscrepancyLine[]): string 
   return plainString(
     sumOf(discrepancies.filter((entry) => entry.kind === 'excess' && !isRemoved(entry))),
   );
+}
+
+/** The goods on record as excess that are not posted: sent back or claimed. */
+export function removedExcess(discrepancies: readonly DiscrepancyLine[]): string {
+  return plainString(
+    sumOf(discrepancies.filter((entry) => entry.kind === 'excess' && isRemoved(entry))),
+  );
+}
+
+/** The damaged and wrong goods, whatever is decided about them. */
+export function damagedOrWrongGoods(discrepancies: readonly DiscrepancyLine[]): string {
+  return plainString(sumOf(discrepancies.filter(isDamagedOrWrong)));
+}
+
+/** The damaged and wrong goods that the supplier is asked for. */
+export function claimedDamagedOrWrongGoods(discrepancies: readonly DiscrepancyLine[]): string {
+  return damagedOrWrongGoods(discrepancies.filter(({ disposition }) => disposition === 'claim'));
 }
 
 /** The missing goods that the supplier is asked for. */

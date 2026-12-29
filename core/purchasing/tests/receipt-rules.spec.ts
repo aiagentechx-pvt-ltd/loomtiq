@@ -279,18 +279,37 @@ describe('line difference', () => {
     expect(claimableShortage('86', { counted: '80', discrepancies })).toBe('2');
   });
 
-  it.each(['damaged', 'wrong_item', 'excess'])(
-    '#2359 TC2 lets the goods of a %s entry be claimed as short only when it is not claimed',
+  /** What can be claimed as short of 86 due. */
+  const claimableOf = (counted: string, ...discrepancies: DiscrepancyLine[]) =>
+    claimableShortage('86', { counted, discrepancies });
+
+  it.each(['damaged', 'wrong_item'])(
+    '#2359 TC2 #2364 TC1 lets the goods of a %s entry be claimed as short only when it is not claimed',
     (kind) => {
-      const claimableWith = (disposition: string) =>
-        claimableShortage('86', {
-          counted: '86',
-          discrepancies: [discrepancy(kind, '6', disposition)],
-        });
-      expect(claimableWith('claim')).toBe('0');
-      expect(claimableWith('return')).toBe('6');
+      expect(claimableOf('86', discrepancy(kind, '6', 'claim'))).toBe('0');
+      expect(claimableOf('86', discrepancy(kind, '6', 'return'))).toBe('6');
     },
   );
+
+  it.each(['return', 'claim'])(
+    '#2364 TC1 lets nothing be claimed as short for an excess with the decision %s',
+    (disposition) => {
+      expect(claimableOf('86', discrepancy('excess', '3', disposition))).toBe('0');
+      expect(claimableOf('89', discrepancy('excess', '6', disposition))).toBe('0');
+    },
+  );
+
+  it.each(['return', 'claim'])(
+    '#2364 TC2 lets damaged goods be claimed as short beside an excess with the decision %s',
+    (disposition) => {
+      const excess = discrepancy('excess', '14', disposition);
+      expect(claimableOf('100', excess, discrepancy('damaged', '10', 'return'))).toBe('10');
+    },
+  );
+
+  it('#2364 lets no more than what is due be claimed when more is damaged than was counted', () => {
+    expect(claimableOf('3', discrepancy('damaged', '5', 'return'))).toBe('86');
+  });
 
   it('#2347 TC4 takes no returned excess as the reason for what is still accepted', () => {
     expect(isUnexplained('86', '100', discrepancy('excess', '1', 'return'))).toBe(true);

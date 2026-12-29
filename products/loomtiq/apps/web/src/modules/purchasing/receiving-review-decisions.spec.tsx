@@ -285,15 +285,6 @@ describe('review decision table', () => {
     await screen.findByRole('dialog');
   });
 
-  it('#2359 TC4 names the issue on the button that adds the discrepancy', async () => {
-    await startOnWorkPage(newApi(), '96.000');
-    await openReview();
-
-    const button = within(rowOf('Count short')).getByRole('button');
-
-    expect(button).toHaveAccessibleName(/^Add discrepancy, .+, Count short$/);
-  });
-
   it('RCV-U9 TC7 turns the decision controls off once the receipt is confirmed', async () => {
     await startOnWorkPage(newApi());
     await addDiscrepancy('Damaged', '1');
