@@ -1,5 +1,6 @@
 import { defineGroup, TENANT_LEVEL, type GroupDefinition } from '@loomtiq/settings';
 import { unitLevels } from '@loomtiq/contracts';
+import { qualityWorklistGroup } from './quality-worklist';
 import { shelfLifeGroup } from './shelf-life';
 import { samplingNumbersGroup, type StandardWithPlan } from './sampling-numbers';
 import { standardLimitsGroup, type StandardWithLimits } from './standard-limits';
@@ -38,5 +39,6 @@ export function declaredGroups(
     ...(standardsWithLimits.length > 0 ? [standardLimitsGroup(standardsWithLimits)] : []),
     ...(standardsWithPlan.length > 0 ? [samplingNumbersGroup(standardsWithPlan)] : []),
     shelfLifeGroup,
+    qualityWorklistGroup,
   ];
 }

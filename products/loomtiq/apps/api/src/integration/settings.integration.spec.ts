@@ -8,6 +8,7 @@ import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenanc
 import { orgScopeResolver } from '@loomtiq/org';
 import { branchTodayInTransaction } from '../business-date';
 import { buildModulePorts } from '../modules/ports';
+import { turnaroundWindowPort } from '../settings/quality-worklist';
 import { settingsPermissions } from '../settings/permissions';
 import { SettingsController } from '../settings/settings.controller';
 import type { SettingsHost } from '../settings/signed-in';
@@ -108,6 +109,7 @@ describe('settings API over the real organisation', () => {
       'negative_stock',
       'inspection_standard_limits',
       'shelf_life',
+      'quality_worklist',
     ]);
     expect(data[0]?.attributes[0]).toMatchObject({ key: 'allowed', default: false });
   });
@@ -273,6 +275,57 @@ describe('settings API over the real organisation', () => {
       } finally {
         await pool.end();
       }
+    });
+  });
+
+  describe('#1825 the turnaround window of the worklist summary', () => {
+    const windowOf = () =>
+      turnaroundWindowPort(
+        { db: database.app, resolver: orgScopeResolver(database.app), settings },
+        () => request(corporate).accessPrincipal.auth,
+      )(branchId);
+
+    it('#1825 TC1 has a default', async () => {
+      expect(await windowOf()).toBe(30);
+    });
+
+    it('#1825 TC2 uses the tenant days', async () => {
+      await controller.set(
+        request(corporate),
+        'quality_worklist',
+        'turnaround_window_days',
+        'tenant',
+        {
+          commandId: uuidv7(),
+          value: 60,
+          version: null,
+        },
+      );
+
+      expect(await windowOf()).toBe(60);
+    });
+
+    it('#1825 TC3 refuses a window out of range', async () => {
+      await expect(
+        controller.set(request(corporate), 'quality_worklist', 'turnaround_window_days', 'tenant', {
+          commandId: uuidv7(),
+          value: 0,
+          version: null,
+        }),
+      ).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [{ field: 'value', message: 'settings.value.range' }],
+      });
+      await expect(
+        controller.set(request(corporate), 'quality_worklist', 'turnaround_window_days', 'tenant', {
+          commandId: uuidv7(),
+          value: 366,
+          version: null,
+        }),
+      ).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [{ field: 'value', message: 'settings.value.range' }],
+      });
     });
   });
 });
