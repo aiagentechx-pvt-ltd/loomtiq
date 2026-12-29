@@ -35,7 +35,8 @@ export const closeExpectedReceiptRestSchema = z.object({
   expectedReceiptId: id,
   expectedVersion: version,
   lines: linesOf(closedLine).refine(
-    (lines) => new Set(lines.map((line) => line.expectedReceiptLineId)).size === lines.length,
+    (lines) =>
+      new Set(lines.map((line) => line.expectedReceiptLineId.toLowerCase())).size === lines.length,
     { message: purchasingMessages.duplicateLine },
   ),
 });

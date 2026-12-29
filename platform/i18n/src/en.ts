@@ -2998,6 +2998,10 @@ export const en = {
   'purchasing.error.gross_below_net': 'The gross weight is less than the net weight.',
   'purchasing.error.keep_open_beyond_shortage': 'More is kept open than is missing on this line.',
   'purchasing.error.nothing_still_expected': 'Nothing is still expected on this expected receipt.',
+  'purchasing.error.rest_does_not_match':
+    'What is still expected has changed. Reload it, then close all of it.',
+  'purchasing.error.rest_reason_unknown':
+    'This reason to close a rest is not set up for the edition.',
   'purchasing.importFile.choose': 'Choose file',
   'purchasing.importMissing.unitPrice': 'Rows without a unit price: {count}',
   'purchasing.importMissing.currency':
