@@ -193,7 +193,7 @@ describe('record gate-in command', () => {
     ).rejects.toBe(failure);
   });
 
-  it('#2002 TC11 keeps the fingerprint of a body sent before a gate-in could name a stop', async () => {
+  it('#2002 TC11 #2021 TC8 keeps the fingerprint of a body sent before a gate-in could name a stop or a door', async () => {
     vi.mocked(insertGateVisit).mockResolvedValue(visitId);
     const command = recordGateInCommand({ branchId, ports: portsKnowing(submitted) });
 

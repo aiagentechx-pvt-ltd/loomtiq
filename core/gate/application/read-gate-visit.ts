@@ -26,6 +26,7 @@ import {
   findVisitPhotos,
   type VisitRow,
 } from '../infra/gate-visit-repository';
+import { findDoorsOfVisits, type DoorOfVisitRow } from '../infra/visit-door-repository';
 import type { GatePorts } from './ports';
 import { parseReadQuery } from './read-query';
 import { GateRefusal } from './refusal';
@@ -83,6 +84,17 @@ function visitStopOf(
   };
 }
 
+/** The door the vehicle is on, or the last one it had once it left. */
+function dockDoorOf(visitId: string, doors: readonly DoorOfVisitRow[]): GateVisit['dockDoor'] {
+  // The current door comes first, then the newest.
+  const door = doors.find((given) => given.gateVisitId === visitId);
+  if (!door) {
+    return null;
+  }
+  const { dockDoorId, code, name, assignedAt } = door;
+  return { id: dockDoorId, code, name, assignedAt: assignedAt.toISOString() };
+}
+
 /** Each visit with the numbers of its expected receipts: one query for each child list and one port call for all. */
 async function withReceiptNumbers(
   tx: AppDatabase,
@@ -97,6 +109,7 @@ async function withReceiptNumbers(
   const checks = await findVisitChecks(tx, visitIds);
   const photos = await findVisitPhotos(tx, visitIds);
   const stops = await stopsOfVisits(tx, visits);
+  const doors = await findDoorsOfVisits(tx, visitIds);
   const receipts = await ports.lookupExpectedReceipts(
     tx,
     links.map((link) => link.expectedReceiptId),
@@ -119,6 +132,7 @@ async function withReceiptNumbers(
           .map((photo) => photo.attachmentId),
       },
       stop: visitStopOf(visit, stops),
+      dockDoor: dockDoorOf(visit.id, doors),
       expectedReceipts: links
         .filter((link) => link.gateVisitId === visit.id)
         .map((link) => {

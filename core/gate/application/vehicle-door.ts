@@ -21,6 +21,17 @@ export async function lockActiveDoor(
   return door;
 }
 
+/** The locked door a gate-in names; null when the vehicle waits for one. */
+export function lockNamedDoor(
+  tx: AppDatabase,
+  branchId: string,
+  dockDoorId: string | undefined,
+): Promise<DockDoorRow | null> {
+  return dockDoorId === undefined
+    ? Promise.resolve(null)
+    : lockActiveDoor(tx, { branchId, dockDoorId });
+}
+
 /** Puts the vehicle on the door. The one-vehicle index decides whether the door is free. */
 export async function putVehicleOnDoor(
   tx: AppDatabase,
