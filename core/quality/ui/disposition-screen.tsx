@@ -24,6 +24,7 @@ import {
   type DecisionSubtitleText,
 } from './decision-header-facts';
 import { lotNames } from './lot-names';
+import { useInspectMore, validFurtherUnits, type InspectMore } from './inspect-more';
 import { useInspectionView, type InspectionReads, type InspectionView } from './inspection-view';
 import { usePartialRelease, type PartialBlock } from './partial-release';
 import type { QualityDecisionApi } from './quality-read-api';
@@ -40,6 +41,10 @@ export interface DispositionScreenProps {
   onDecided: (result: DispositionResult) => void;
   /** The inspection reads; without them the screen shows no results, as before inspections existed. */
   inspectionApi?: InspectionReads;
+  /** The user's `quality.inspection.approve` right: only then can more units be asked for of a lot that failed. */
+  canApprove?: boolean;
+  /** Opens the request that a decision to inspect more made. */
+  onFollowUp?: (requestId: string) => void;
 }
 
 const releaseBlockWords = {
@@ -71,6 +76,8 @@ interface DecisionColumnsProps {
   units: readonly InspectionUnitView[];
   rejectedStockKeys: readonly string[];
   onRejectToggle: (stockKeyId: string, isRejected: boolean) => void;
+  inspectMore: InspectMore;
+  onFollowUp: DispositionScreenProps['onFollowUp'];
   isDecidedHere: boolean;
   onDecided: (result: DispositionResult) => void;
 }
@@ -88,6 +95,7 @@ function DecisionColumns({ isDecidedHere, canDecide, ...formProps }: DecisionCol
             choice={choice}
             rejectedCount={rejected.length}
             unitTotal={Math.max(row.unitCount ?? units.length, rejected.length)}
+            furtherUnits={validFurtherUnits(formProps.inspectMore)}
           />
         )
       }
@@ -167,6 +175,8 @@ interface DispositionStackProps {
   partialBlockedWords: string | null;
   rejectedStockKeys: readonly string[];
   onRejectToggle: (stockKeyId: string, isRejected: boolean) => void;
+  inspectMore: InspectMore;
+  onFollowUp: DispositionScreenProps['onFollowUp'];
   decidedHere: boolean;
   onDecided: (result: DispositionResult) => void;
   onReceiptChanged: () => void;
@@ -213,6 +223,8 @@ function DispositionStack({
           units={units}
           rejectedStockKeys={props.rejectedStockKeys}
           onRejectToggle={props.onRejectToggle}
+          inspectMore={props.inspectMore}
+          onFollowUp={props.onFollowUp}
           isDecidedHere={props.decidedHere}
           onDecided={props.onDecided}
         />
@@ -221,23 +233,20 @@ function DispositionStack({
   );
 }
 
-function DispositionBody({
-  api,
-  row,
-  canDecide,
-  onDecided,
-  onReceiptChanged,
-  refreshFailed,
-  inspectionApi,
-}: {
-  api: QualityDecisionApi;
+type DispositionBodyProps = Omit<DispositionScreenProps, 'requestId'> & {
   row: WorklistRow;
-  canDecide: boolean;
-  onDecided: (result: DispositionResult) => void;
   onReceiptChanged: () => void;
   refreshFailed: boolean;
-  inspectionApi: InspectionReads | undefined;
-}) {
+};
+
+function DispositionBody({
+  row,
+  onDecided,
+  inspectionApi,
+  canApprove = false,
+  onFollowUp,
+  ...stack
+}: DispositionBodyProps) {
   const t = useMessages();
   const inspection = useInspectionView(inspectionApi, row.requestId);
   const view = inspection.kind === 'ready' ? inspection.view : null;
@@ -247,6 +256,7 @@ function DispositionBody({
   const [decidedHere, setDecidedHere] = useState(false);
   const [choice, setChoice] = useChoice(block, receiptFailed(row));
   const partial = usePartialRelease(view?.run ?? null);
+  const inspectMore = useInspectMore(view?.run ?? null, canApprove);
   return (
     <PageFrame
       crumbs={[...dispositionCrumbs, { label: row.number }]}
@@ -258,9 +268,8 @@ function DispositionBody({
       actions={<HeaderChips row={row} decidedHere={decidedHere} />}
     >
       <DispositionStack
-        api={api}
+        {...stack}
         row={row}
-        canDecide={canDecide}
         view={view}
         inspection={inspection}
         choice={choice}
@@ -269,9 +278,9 @@ function DispositionBody({
         partialBlockedWords={partialBlockedMessage(row, partial.block, t)}
         rejectedStockKeys={partial.rejectedStockKeys}
         onRejectToggle={partial.toggleReject}
+        inspectMore={inspectMore}
+        onFollowUp={onFollowUp}
         decidedHere={decidedHere}
-        onReceiptChanged={onReceiptChanged}
-        refreshFailed={refreshFailed}
         onDecided={(result) => {
           setDecidedHere(true);
           onDecided(result);
@@ -285,17 +294,8 @@ function RefreshedDispositionBody({
   api,
   requestId,
   initialRow,
-  canDecide,
-  onDecided,
-  inspectionApi,
-}: {
-  api: QualityDecisionApi;
-  requestId: string;
-  initialRow: WorklistRow;
-  canDecide: boolean;
-  onDecided: (result: DispositionResult) => void;
-  inspectionApi: InspectionReads | undefined;
-}) {
+  ...screen
+}: DispositionScreenProps & { initialRow: WorklistRow }) {
   const [row, setRow] = useState(initialRow);
   const [refreshFailed, setRefreshFailed] = useState(false);
   useEffect(() => {
@@ -318,25 +318,18 @@ function RefreshedDispositionBody({
   }, [api, requestId]);
   return (
     <DispositionBody
+      {...screen}
       api={api}
       row={row}
-      canDecide={canDecide}
-      onDecided={onDecided}
       onReceiptChanged={refreshRow}
       refreshFailed={refreshFailed}
-      inspectionApi={inspectionApi}
     />
   );
 }
 
-/** One inspection request and the decision on it: release the lot, or reject it with a reason. */
-export function DispositionScreen({
-  api,
-  requestId,
-  canDecide,
-  onDecided,
-  inspectionApi,
-}: DispositionScreenProps) {
+/** One inspection request and the decision on it: release the lot, reject it with a reason, or inspect more of it first. */
+export function DispositionScreen(props: DispositionScreenProps) {
+  const { api, requestId } = props;
   const load = useCallback(() => api.request(requestId), [api, requestId]);
   const loaded = useLoaded(load);
   if (loaded.kind === 'loading') {
@@ -361,14 +354,5 @@ export function DispositionScreen({
       </PageFrame>
     );
   }
-  return (
-    <RefreshedDispositionBody
-      api={api}
-      requestId={requestId}
-      initialRow={row}
-      canDecide={canDecide}
-      onDecided={onDecided}
-      inspectionApi={inspectionApi}
-    />
-  );
+  return <RefreshedDispositionBody {...props} initialRow={row} />;
 }
