@@ -1,5 +1,4 @@
 import {
-  addDecimal,
   compareDecimal,
   ExactDecimal,
   parseDecimal,
@@ -8,7 +7,6 @@ import {
   toFixedString,
 } from '@loomtiq/decimal';
 import {
-  keepOpenDisposition,
   purchasingCommandErrors,
   unpostedDiscrepancyKinds,
   type ExpectedReceiptDetail,
@@ -22,7 +20,13 @@ import {
 import { writeRefusal } from '@loomtiq/write/envelope';
 import { receivingSampleLocations, receivingSamplePeople } from './purchasing-receiving-sample';
 import type { PurchasingWriteResult } from './purchasing-read-api';
-import { SAMPLE_OVER_PERCENT, SAMPLE_UNDER_PERCENT, toleranceResult } from './receiving-tolerance';
+import {
+  keptOpenValue,
+  partToleranceResult,
+  SAMPLE_OVER_PERCENT,
+  SAMPLE_UNDER_PERCENT,
+  stillExpectedOf,
+} from './receiving-tolerance';
 
 export type Person = { id: string; name: string };
 export type OpenLine = { order: PurchaseOrderDetail; line: PurchaseOrderDetail['lines'][number] };
@@ -105,20 +109,12 @@ export function progressAfterPart(
     (left, { countedQuantity }) => subtractDecimal(left, countedQuantity.value),
     before.value,
   );
-  const keptOpen = counts
-    .flatMap(({ discrepancies }) => discrepancies)
-    .filter(({ disposition }) => disposition === keepOpenDisposition)
-    .reduce((total, { quantity }) => addDecimal(total, quantity.value), '0');
+  const keptOpen = keptOpenValue(counts.flatMap(({ discrepancies }) => discrepancies));
   const left = ExactDecimal.max(0, ExactDecimal.min(parseDecimal(missing), parseDecimal(keptOpen)));
   return {
     declared: line.quantity,
     stillExpected: { value: plainString(left), unit: line.quantity.unit },
   };
-}
-
-/** What the next part of a line is compared with: the declared quantity until a part arrived. */
-function stillExpectedOf(line: ExpectedLine): Quantity {
-  return line.progress?.stillExpected ?? line.quantity;
 }
 
 function locationCode(locationId: string): string {
@@ -135,7 +131,6 @@ export function draftLineFromInput(args: {
 }): GoodsReceiptLine {
   const { lineInput, index, found, expected } = args;
   const openQuantity = found.line.openQuantity;
-  const result = toleranceResult(openQuantity, lineInput.countedQuantity.value);
   const discrepancies = lineInput.discrepancies.map((discrepancy) => ({
     discrepancyId: nextId(40, args.nextDiscrepancy()),
     ...discrepancy,
@@ -143,7 +138,13 @@ export function draftLineFromInput(args: {
   const expectedLine = expected?.lines.find(
     (row) => row.purchaseOrderLineId === lineInput.purchaseOrderLineId,
   );
-  const expectedQuantity = expectedLine ? stillExpectedOf(expectedLine) : openQuantity;
+  const stillExpected = expectedLine ? stillExpectedOf(expectedLine) : null;
+  const result = partToleranceResult({
+    orderLineOpen: openQuantity,
+    stillExpected,
+    countedValue: lineInput.countedQuantity.value,
+    discrepancies,
+  });
   return {
     lineId: lineInput.lineId ?? nextId(30, args.nextLine()),
     lineNumber: index + 1,
@@ -151,7 +152,7 @@ export function draftLineFromInput(args: {
     purchaseOrderLineId: lineInput.purchaseOrderLineId,
     item: found.line.item,
     variant: found.line.variant,
-    expectedQuantity,
+    expectedQuantity: stillExpected ?? openQuantity,
     countedQuantity: lineInput.countedQuantity,
     acceptedQuantity: acceptedFrom(lineInput.countedQuantity, discrepancies),
     toLocation: { id: lineInput.toLocationId, code: locationCode(lineInput.toLocationId) },

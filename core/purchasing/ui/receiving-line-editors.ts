@@ -8,7 +8,7 @@ import { withDisposition, type DiscrepancyDisposition } from './review-decision-
 export function lineEditors(
   lines: ReceivingLineState[],
   storeLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void,
-  ui: ReturnType<typeof useReceivingUiState>,
+  ui: Pick<ReturnType<typeof useReceivingUiState>, 'setShortLifeRefusal' | 'setDiscrepancyLineId'>,
 ) {
   const setLines: typeof storeLines = (update) => {
     // What a person accepted was judged on the lines as they were.
@@ -37,7 +37,7 @@ export function lineEditors(
     setLines((current) =>
       current.map((line) =>
         line.purchaseOrderLineId === lineId
-          ? withDisposition(line, discrepancyIndex, disposition)
+          ? withTolerance(withDisposition(line, discrepancyIndex, disposition))
           : line,
       ),
     );
