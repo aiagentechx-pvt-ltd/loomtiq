@@ -29,6 +29,7 @@ import {
   SAMPLE_OVER_PERCENT,
   SAMPLE_UNDER_PERCENT,
   stillExpectedOf,
+  toleranceResult,
 } from './receiving-tolerance';
 
 export type Person = { id: string; name: string };
@@ -240,6 +241,10 @@ export function approvalFailure(
   return null;
 }
 
+function acceptedOfLots(lots: readonly GoodsReceiptLine[]): string {
+  return sumOfCounts(lots.map(({ acceptedQuantity }) => acceptedQuantity.value));
+}
+
 export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
   for (const line of receipt.lines) {
     const lots = lotsOfOrderLine(receipt.lines, line.purchaseOrderLineId);
@@ -259,12 +264,12 @@ export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
       return { code: 'WRITE-001', message: 'A short count needs a short discrepancy.' };
     }
     if (
-      line.toleranceCheck.result === 'over' &&
+      toleranceResult(line.toleranceCheck.openQuantity, acceptedOfLots(lots)) === 'over' &&
       !discrepancies.some((row) => row.kind === 'excess')
     ) {
       return {
         code: 'WRITE-001',
-        message: 'A count that is too high needs an excess discrepancy.',
+        message: 'Accepting too much needs an excess discrepancy.',
       };
     }
   }
