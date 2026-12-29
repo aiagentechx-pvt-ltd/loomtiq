@@ -25,7 +25,12 @@ function eventsBefore(
   return before.map(({ event }) => event);
 }
 
-/** Worked out by the same fold that writes the progress, so the two cannot disagree. */
+/**
+ * Uses the fold that writes the progress, so both add up shortages the same way. A confirm judges in
+ * the order in which it gets the lock. A later read orders the parts by the instant their confirm
+ * started, so for two confirms that overlapped it can show another part as the one that needed
+ * approval.
+ */
 export async function findClosedShortages(
   tx: AppDatabase,
   receipt: Pick<GoodsReceiptRecord, 'id' | 'expectedReceiptId'>,

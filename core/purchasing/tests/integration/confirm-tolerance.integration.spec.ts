@@ -286,6 +286,14 @@ describe('the tolerance of a part', () => {
       expect(postedQuantities(inventory)).toEqual([]);
     });
 
+    it('#2295 TC1 #2326 TC6 posts both lots of 82 once a second person confirms', async () => {
+      const id = await saveLots({ counted: '82', excess: '78' }, { counted: '82' });
+
+      await confirmCount(id, { user: approver(), inventory });
+
+      expect(postedQuantities(inventory)).toEqual(['82', '82']);
+    });
+
     it('#2295 TC2 TC4 needs no second person for two lots of 43 for 86, as the read says', async () => {
       const id = await saveTwoLots('43', '43');
 
