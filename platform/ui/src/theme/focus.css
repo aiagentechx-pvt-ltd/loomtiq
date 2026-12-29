@@ -156,7 +156,9 @@
   padding: 12px 16px;
 }
 
+/* Positioned, so hidden text in a cell scrolls with the table and does not widen the page. */
 .lq-list-card > .lq-plan-table-scroll {
+  position: relative;
   overflow-x: auto;
 }
 
