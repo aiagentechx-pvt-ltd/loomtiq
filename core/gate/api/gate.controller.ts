@@ -29,8 +29,9 @@ import {
   readOnSiteVisits,
   type GateReadCaller,
 } from '../application/read-gate-visit';
+import { holdVehicleCommand } from '../application/hold-vehicle';
 import { moduleName, postgresSchema } from '../domain/name';
-import { gateVisitEdit, gateVisitSave, gateVisitView } from '../domain/permissions';
+import { gateStopSave, gateVisitEdit, gateVisitSave, gateVisitView } from '../domain/permissions';
 import type { GateDeps } from './deps';
 import { activeBranch, signedIn, type GateRequest, type SignedIn } from './request';
 import { GATE_DEPS } from './tokens';
@@ -38,7 +39,7 @@ import { WriteErrorFilter } from './write-error.filter';
 
 const gateLogger = new Logger('gate');
 
-/** Gate routes. Each holds a `gate.visit.<action>` key; a command runs at the active branch. */
+/** Gate routes. Each holds a `gate.visit.<action>` or `gate.stop.<action>` key; a command runs at the active branch. */
 @UseFilters(new WriteErrorFilter())
 @Controller('gate')
 export class GateController {
@@ -104,6 +105,17 @@ export class GateController {
   @RequirePermission(permissionKey(gateVisitView))
   async visit(@Req() request: GateRequest, @Param('id') id: string) {
     return { ['data']: await readGateVisit(this.reader(request), id) };
+  }
+
+  @Post('stops')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateStopSave))
+  async holdVehicle(@Req() request: GateRequest, @Body() body: unknown) {
+    return this.runCommand(
+      request,
+      (branchId) => holdVehicleCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
   }
 
   private reader(request: GateRequest): GateReadCaller {

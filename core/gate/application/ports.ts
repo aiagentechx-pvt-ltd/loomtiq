@@ -1,4 +1,5 @@
 import type { AppDatabase } from '@loomtiq/db';
+import type { GateStopReasonEntry } from '../pack/stop-reasons-topic';
 
 /** What the owner of expected receipts tells gate about one id. */
 export interface ExpectedReceiptRecord {
@@ -32,4 +33,8 @@ export interface GatePorts {
    * visit, and the host sends nothing new for it.
    */
   readonly vehicleArrived?: (arrival: VehicleArrival) => Promise<void>;
+  /** Why a vehicle may be stopped, from the edition's pack. With none, every reason is refused. */
+  readonly stopReasons?: () => readonly GateStopReasonEntry[];
+  /** The words of each reason code. A screen shows the code of one that has none. */
+  readonly stopReasonLabels?: ReadonlyMap<string, string>;
 }
