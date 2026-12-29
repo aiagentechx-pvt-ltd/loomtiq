@@ -155,6 +155,20 @@ async function chooseBin(placeName: 'Move to' | 'Return to') {
 
 const openDialog = () => within(screen.getByRole('dialog'));
 
+const lostAnswer = () => Promise.reject(new Error('The network is gone.'));
+const settleFirst = 'The result of the last change is not known. Send it again first.';
+
+async function loseTheAnswerOfAReturn(quantity: string) {
+  await startOn('Return', productionLine);
+  await chooseBin('Return to');
+  fireEvent.change(openDialog().getByRole('textbox', { name: /Quantity/ }), {
+    target: { value: quantity },
+  });
+  fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
+  await openDialog().findByRole('alert');
+  fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+}
+
 describe('starting a movement from the list', () => {
   it('#1829 TC1 starts a transfer', async () => {
     renderActions(looseLine);
@@ -351,30 +365,69 @@ describe('starting a movement from the list', () => {
     expect(await screen.findByText(`${looseLine.lot?.code} was moved`)).toBeInTheDocument();
   });
 
-  it('#1829 TC12 offers a return without an answer only for its own stock', async () => {
+  it('#1829 TC12 starts no other return or transfer while a return has no answer', async () => {
+    const returnFromProduction = vi.fn(lostAnswer);
+    const transfer = vi.fn(() => Promise.resolve(moved));
     renderActions([productionLine, otherProductionLine], {
-      commands: commandsWith({
-        returnFromProduction: () => Promise.reject(new Error('The network is gone.')),
-      }),
+      commands: commandsWith({ returnFromProduction, transfer }),
     });
+    await loseTheAnswerOfAReturn('1');
 
-    await startOn('Return', productionLine);
-    await chooseBin('Return to');
-    fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
+    for (const [action, line] of [
+      ['Bin transfer', productionLine],
+      ['Return', productionLine],
+      ['Return', otherProductionLine],
+    ] as const) {
+      await startOn(action, line);
+      expect(await screen.findByText(settleFirst)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+    expect(returnFromProduction).toHaveBeenCalledTimes(1);
+    expect(transfer).not.toHaveBeenCalled();
+  });
+
+  it('#1829 TC13 starts no return while a transfer has no answer', async () => {
+    const returnFromProduction = vi.fn(() => Promise.resolve(moved));
+    renderActions(productionLine, {
+      commands: commandsWith({ transfer: lostAnswer, returnFromProduction }),
+    });
+    await startOn('Bin transfer', productionLine);
+    await chooseBin('Move to');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Move' }));
     await openDialog().findByRole('alert');
     fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
 
-    await startOn('Return', otherProductionLine);
-    expect(await screen.findByRole('dialog', { name: 'Return LOT-OTHER' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
-    fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
-
     await startOn('Return', productionLine);
-    expect(await screen.findByRole('button', { name: 'Send it again' })).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(`^${productionLine.lot?.code} · `))).toBeInTheDocument();
+
+    expect(await screen.findByText(settleFirst)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(returnFromProduction).not.toHaveBeenCalled();
   });
 
-  it('#1829 TC13 keeps the last choice when the unit of an earlier one is read late', async () => {
+  it('#1829 TC14 names what a return without an answer sends again, also after a reload', async () => {
+    const returnFromProduction = vi
+      .fn((_command: ReturnFromProductionCommand) => Promise.resolve(moved))
+      .mockImplementationOnce(lostAnswer);
+    const overrides = { commands: commandsWith({ returnFromProduction }) };
+    renderActions(productionLine, overrides);
+    await loseTheAnswerOfAReturn('1');
+    const whatIsSent = new RegExp(`It returns 1 \\S+ to ${bin.path}`);
+    expect(await screen.findByText(whatIsSent)).toBeInTheDocument();
+
+    cleanup();
+    renderActions(productionLine, overrides);
+    expect(await screen.findByText(whatIsSent)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
+
+    expect(await screen.findByText(`${productionLine.lot?.code} was returned`)).toBeInTheDocument();
+    expect(returnFromProduction.mock.calls[1]?.[0]).toEqual(
+      returnFromProduction.mock.calls[0]?.[0],
+    );
+    await startOn('Bin transfer', productionLine);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('#1829 TC15 keeps the last choice when the unit of an earlier one is read late', async () => {
     const { api } = renderActions([unitProductionLine, productionLine]);
     const readUnit = api.handlingUnit.bind(api);
     let answerUnit: (answer: null) => void = () => undefined;
