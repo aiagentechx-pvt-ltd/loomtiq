@@ -10,6 +10,7 @@ import {
   type DispatchList,
   type DispatchResult,
   type DispatchSheet,
+  type ReadyDispatches,
   type RecordDispatchGateOutInput,
 } from '@loomtiq/contracts';
 import {
@@ -102,9 +103,8 @@ export class MemoryShippingApi implements ShippingApi {
 
   /** Newest first. */
   dispatches(status?: DispatchStatus): Promise<DispatchList> {
-    const rows = [...this.sheets.values()]
+    const rows = this.newestFirst()
       .filter((sheet) => status === undefined || sheet.status === status)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.number.localeCompare(a.number))
       .map((sheet) => ({
         dispatchId: sheet.dispatchId,
         number: sheet.number,
@@ -136,6 +136,19 @@ export class MemoryShippingApi implements ShippingApi {
         candidate.number === wanted,
     );
     return Promise.resolve(sheet ? structuredClone(sheet) : null);
+  }
+
+  readyDispatchesOfStock(stockKeyId: string): Promise<ReadyDispatches['dispatches']> {
+    const holding = this.newestFirst()
+      .filter((sheet) => sheet.status === 'ready')
+      .filter((sheet) => sheet.lines.some((line) => line.stockKeyId === stockKeyId));
+    return Promise.resolve(holding.map(({ dispatchId, number }) => ({ dispatchId, number })));
+  }
+
+  private newestFirst(): DispatchSheet[] {
+    return [...this.sheets.values()].sort(
+      (a, b) => b.createdAt.localeCompare(a.createdAt) || b.number.localeCompare(a.number),
+    );
   }
 
   createDispatch(command: CreateDispatchInput): Promise<ShippingWriteResult<DispatchResult>> {
