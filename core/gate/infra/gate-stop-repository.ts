@@ -1,7 +1,8 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import type { GateStopStatus } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import type { StopCursor } from '../domain/page-cursor';
 import { gateStop, gateStopExpectedReceipt, gateStopPhoto } from './schema';
 
 export interface NewGateStop {
@@ -67,6 +68,16 @@ export async function insertGateStop(tx: AppDatabase, stop: NewGateStop): Promis
   return id;
 }
 
+export interface StopLinkRow {
+  gateStopId: string;
+  expectedReceiptId: string;
+}
+
+const stopLinkColumns = {
+  gateStopId: gateStopExpectedReceipt.gateStopId,
+  expectedReceiptId: gateStopExpectedReceipt.expectedReceiptId,
+};
+
 export type StopRow = typeof gateStop.$inferSelect;
 
 export async function findStopById(tx: AppDatabase, id: string): Promise<StopRow | undefined> {
@@ -74,21 +85,170 @@ export async function findStopById(tx: AppDatabase, id: string): Promise<StopRow
   return row;
 }
 
-export interface OpenStopLinkRow {
+export type StopSummaryRow = Pick<StopRow, 'id' | 'reasonCode' | 'stoppedAt'>;
+
+/** Why and when these stops began. One query. */
+export function findStopsByIds(
+  tx: AppDatabase,
+  gateStopIds: readonly string[],
+): Promise<StopSummaryRow[]> {
+  return tx
+    .select({
+      id: gateStop.id,
+      reasonCode: gateStop.reasonCode,
+      stoppedAt: gateStop.stoppedAt,
+    })
+    .from(gateStop)
+    .where(inArray(gateStop.id, [...gateStopIds]));
+}
+
+/** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
+function startsAfter(cursor: StopCursor | undefined) {
+  if (cursor === undefined) {
+    return undefined;
+  }
+  const stoppedAt = new Date(cursor.stoppedAt);
+  // The bound repeats the first term of the row comparison so stopped_at is an index condition.
+  return and(
+    lte(gateStop.stoppedAt, stoppedAt),
+    or(
+      lt(gateStop.stoppedAt, stoppedAt),
+      and(eq(gateStop.stoppedAt, stoppedAt), lt(gateStop.id, cursor.gateStopId)),
+    ),
+  );
+}
+
+/** The stops of one status, newest first; the id breaks a tie (UUIDv7 grows with time). */
+export function findStops(
+  tx: AppDatabase,
+  page: { status: GateStopStatus; after: StopCursor | undefined; limit: number },
+): Promise<StopRow[]> {
+  return tx
+    .select()
+    .from(gateStop)
+    .where(and(eq(gateStop.status, page.status), startsAfter(page.after)))
+    .orderBy(desc(gateStop.stoppedAt), desc(gateStop.id))
+    .limit(page.limit);
+}
+
+/** How many stops of one status the caller's scope has, whatever page is being read. One query. */
+export async function countStops(tx: AppDatabase, status: GateStopStatus): Promise<number> {
+  const [row] = await tx
+    .select({ stops: count() })
+    .from(gateStop)
+    .where(eq(gateStop.status, status));
+  if (!row) {
+    throw new Error(`The count of stops with status ${status} was not read.`);
+  }
+  return row.stops;
+}
+
+/** The expected receipts of these stops, in the order they were recorded. One query. */
+export function findStopReceiptLinks(
+  tx: AppDatabase,
+  gateStopIds: readonly string[],
+): Promise<StopLinkRow[]> {
+  return tx
+    .select(stopLinkColumns)
+    .from(gateStopExpectedReceipt)
+    .where(inArray(gateStopExpectedReceipt.gateStopId, [...gateStopIds]))
+    .orderBy(gateStopExpectedReceipt.id);
+}
+
+/** The photo ids of these stops, in the order they were recorded. One query. */
+export function findStopPhotos(
+  tx: AppDatabase,
+  gateStopIds: readonly string[],
+): Promise<{ gateStopId: string; attachmentId: string }[]> {
+  return tx
+    .select({ gateStopId: gateStopPhoto.gateStopId, attachmentId: gateStopPhoto.attachmentId })
+    .from(gateStopPhoto)
+    .where(inArray(gateStopPhoto.gateStopId, [...gateStopIds]))
+    .orderBy(gateStopPhoto.id);
+}
+
+/** Every stop that names one of these expected receipts, with the receipt it names. One query. */
+export function findStopLinksOfReceipts(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<(StopLinkRow & Pick<StopRow, 'status' | 'reasonCode' | 'stoppedAt' | 'decidedAt'>)[]> {
+  return tx
+    .select({
+      ...stopLinkColumns,
+      status: gateStop.status,
+      reasonCode: gateStop.reasonCode,
+      stoppedAt: gateStop.stoppedAt,
+      decidedAt: gateStop.decidedAt,
+    })
+    .from(gateStopExpectedReceipt)
+    .innerJoin(
+      gateStop,
+      and(
+        eq(gateStop.tenantId, gateStopExpectedReceipt.tenantId),
+        eq(gateStop.id, gateStopExpectedReceipt.gateStopId),
+      ),
+    )
+    .where(inArray(gateStopExpectedReceipt.expectedReceiptId, [...expectedReceiptIds]));
+}
+
+export interface StopDecision {
   gateStopId: string;
-  expectedReceiptId: string;
+  branchId: string;
+  status: Exclude<GateStopStatus, 'held'>;
+  /** Why the vehicle is turned away. Null for one that is let in. */
+  reasonCode: string | null;
+  note: string | null;
+  decidedBy: { id: string; name: string };
+  /** Its instant is the decision's. */
+  stamp: WriteStamp;
+}
+
+/**
+ * Decides a held stop of this branch and frees its expected receipts for a new stop. The state is
+ * the guard: a stop that was decided already is left alone, and undefined is returned. A decision is
+ * never earlier than its stop, also when another server with a slower clock records it.
+ */
+export async function decideStop(
+  tx: AppDatabase,
+  decision: StopDecision,
+): Promise<{ stoppedAt: Date; decidedAt: Date | null } | undefined> {
+  const stamp = stampUpdate(decision.stamp);
+  const [decided] = await tx
+    .update(gateStop)
+    .set({
+      ...stamp,
+      version: sql`${gateStop.version} + 1`,
+      status: decision.status,
+      decidedById: decision.decidedBy.id,
+      decidedByName: decision.decidedBy.name,
+      decidedAt: sql`greatest(${gateStop.stoppedAt}, ${decision.stamp.at.toISOString()}::timestamptz)`,
+      decisionReasonCode: decision.reasonCode,
+      decisionNote: decision.note,
+    })
+    .where(
+      and(
+        eq(gateStop.id, decision.gateStopId),
+        eq(gateStop.branchId, decision.branchId),
+        eq(gateStop.status, 'held'),
+      ),
+    )
+    .returning({ stoppedAt: gateStop.stoppedAt, decidedAt: gateStop.decidedAt });
+  if (decided) {
+    await tx
+      .update(gateStopExpectedReceipt)
+      .set({ ...stamp, open: false, version: sql`${gateStopExpectedReceipt.version} + 1` })
+      .where(eq(gateStopExpectedReceipt.gateStopId, decision.gateStopId));
+  }
+  return decided;
 }
 
 /** The held stops that name one of these expected receipts. One query. */
 export function findOpenStopLinks(
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
-): Promise<OpenStopLinkRow[]> {
+): Promise<StopLinkRow[]> {
   return tx
-    .select({
-      gateStopId: gateStopExpectedReceipt.gateStopId,
-      expectedReceiptId: gateStopExpectedReceipt.expectedReceiptId,
-    })
+    .select(stopLinkColumns)
     .from(gateStopExpectedReceipt)
     .where(
       and(

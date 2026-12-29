@@ -1,7 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { DockDoorStatus } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { gateDockDoor } from './schema';
 
 export interface DockDoorValues {
@@ -59,6 +59,17 @@ export async function lockDockDoor(
     .where(and(eq(gateDockDoor.branchId, target.branchId), eq(gateDockDoor.id, target.dockDoorId)))
     .for('update');
   return door;
+}
+
+/** Writes the door in place. The caller holds its lock and has compared the version. */
+export async function updateDockDoor(
+  tx: AppDatabase,
+  door: { dockDoorId: string; values: DockDoorValues; stamp: WriteStamp },
+): Promise<void> {
+  await tx
+    .update(gateDockDoor)
+    .set({ ...door.values, ...stampUpdate(door.stamp) })
+    .where(eq(gateDockDoor.id, door.dockDoorId));
 }
 
 /** The doors of the branch in code order; of one status when it is given. */

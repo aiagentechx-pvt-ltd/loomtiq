@@ -2,6 +2,7 @@ import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import {
   expectedReceiptStatuses,
   gateCommandErrors,
+  gateStopErrors,
   gateVisitResultSchema,
   recordGateInSchema,
   type GateVisitResult,
@@ -10,23 +11,33 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { attachToRecord } from '@loomtiq/files';
 import type { ResolvedScope } from '@loomtiq/tenancy';
-import { isUniqueViolationOn, type CommandDefinition } from '@loomtiq/write';
+import {
+  isUniqueViolationOn,
+  type AuditedRow,
+  type CommandDefinition,
+  type CommandSession,
+} from '@loomtiq/write';
 import { gateVisitSave } from '../domain/permissions';
+import type { DockDoorRow } from '../infra/dock-door-repository';
 import { insertGateVisit, type NewGateVisit } from '../infra/gate-visit-repository';
-import { EXPECTED_RECEIPT_ON_SITE_INDEX } from '../infra/schema';
+import { EXPECTED_RECEIPT_ON_SITE_INDEX, VISIT_OF_STOP_INDEX } from '../infra/schema';
 import { detailAuditFields } from './gate-in-details';
+import { letInNamedStop } from './let-in-stop';
 import type { GatePorts } from './ports';
-import { GateRefusal } from './refusal';
+import { assertNoReceiptHeld } from './held-receipts';
+import { EXPECTED_RECEIPT_FIELD, GateRefusal } from './refusal';
+import { lockNamedDoor, putVehicleOnDoor } from './vehicle-door';
 import { gateOutVoidedVisits } from './voided-visits';
 
 /** What a command factory closes over: the request's branch, never a body field. */
 export interface GateCommandOptions {
   readonly branchId: string;
   readonly ports: GatePorts;
+  /** The principal's keys, for a rule that needs a second key inside the command. */
+  readonly granted?: ReadonlySet<string>;
 }
 
 const SUBMITTED = 'submitted' satisfies (typeof expectedReceiptStatuses)[number];
-const EXPECTED_RECEIPT_FIELD = 'expectedReceiptIds';
 
 /** The command's branch is the principal's active branch; it must be one the principal may use. */
 export function assertBranchInScope(scope: ResolvedScope, branchId: string): void {
@@ -39,7 +50,7 @@ export function assertBranchInScope(scope: ResolvedScope, branchId: string): voi
 }
 
 /** Refuses the first expected receipt that is unknown here, not submitted, or in another branch. */
-async function assertReceiptsCanArrive(
+export async function assertReceiptsCanArrive(
   options: GateCommandOptions,
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
@@ -75,8 +86,88 @@ async function insertVisitOrRefuse(tx: AppDatabase, visit: NewGateVisit): Promis
         visit.expectedReceiptIds.join(', '),
       );
     }
+    if (visit.gateStopId !== null && isUniqueViolationOn(error, VISIT_OF_STOP_INDEX)) {
+      throw new GateRefusal(gateStopErrors.gateStopNotHeld, 'gateStopId', visit.gateStopId);
+    }
     throw error;
   }
+}
+
+function gateInAuditRow(
+  { input, stamp }: CommandSession<RecordGateInInput>,
+  visit: { gateVisitId: string; branchId: string; dockDoor: DockDoorRow | null },
+): AuditedRow {
+  return {
+    entity: 'gate_visit',
+    entityId: visit.gateVisitId,
+    action: 'insert',
+    branchId: visit.branchId,
+    fields: [
+      { field: 'vehicle_ref', after: input.vehicleRef },
+      { field: 'driver_name', after: input.driverName },
+      { field: 'gate_in_at', after: stamp.at.toISOString() },
+      { field: 'expected_receipt_ids', after: input.expectedReceiptIds },
+      ...(input.gateStopId === undefined
+        ? []
+        : [{ field: 'gate_stop_id', after: input.gateStopId }]),
+      ...(visit.dockDoor === null ? [] : [{ field: 'dock_door', after: visit.dockDoor.code }]),
+      ...detailAuditFields(input.details),
+    ],
+  };
+}
+
+/**
+ * Records the gate-in. The door's lock comes before the vehicle's older visits are gated out, as a
+ * command that gives a door locks the door first too.
+ */
+async function recordGateIn(
+  session: CommandSession<RecordGateInInput>,
+  options: GateCommandOptions,
+): Promise<{ gateVisitId: string; auditedRows: AuditedRow[] }> {
+  const { tx, input, stamp, actor, auth } = session;
+  const { branchId } = options;
+  const recordedBy = { id: actor.id, name: actor.label };
+  const letInAuditRows = await letInNamedStop(session, options);
+  // The receipts of the vehicle just let in are free by now.
+  await assertNoReceiptHeld(tx, input.expectedReceiptIds);
+  const dockDoor = await lockNamedDoor(tx, branchId, input.dockDoorId);
+  const voidedVisitAuditRows = await gateOutVoidedVisits(tx, {
+    branchId,
+    vehicleRef: input.vehicleRef,
+    stamp,
+    lookupExpectedReceipts: options.ports.lookupExpectedReceipts,
+  });
+  const gateVisitId = await insertVisitOrRefuse(tx, {
+    branchId,
+    vehicleRef: input.vehicleRef,
+    driverName: input.driverName,
+    details: input.details,
+    expectedReceiptIds: input.expectedReceiptIds,
+    gateStopId: input.gateStopId ?? null,
+    recordedBy,
+    stamp,
+  });
+  if (dockDoor !== null) {
+    await putVehicleOnDoor(tx, dockDoor, {
+      branchId,
+      gateVisitId,
+      assignedBy: recordedBy,
+      stamp,
+    });
+  }
+  await attachToRecord(tx, {
+    auth,
+    attachmentIds: input.details.photoFileIds,
+    record: { module: 'gate', entity: 'gate_visit', id: gateVisitId },
+  });
+  return {
+    gateVisitId,
+    auditedRows: [
+      ...letInAuditRows,
+      ...voidedVisitAuditRows,
+      gateInAuditRow(session, { gateVisitId, branchId, dockDoor }),
+    ],
+  };
 }
 
 export function recordGateInCommand(
@@ -89,29 +180,11 @@ export function recordGateInCommand(
     schema: recordGateInSchema,
     commandId: (input) => input.commandId,
     resultSchema: gateVisitResultSchema,
-    handle: async ({ tx, input, scope, stamp, actor, auth }) => {
+    handle: async (session) => {
+      const { tx, input, scope, stamp } = session;
       assertBranchInScope(scope, options.branchId);
       await assertReceiptsCanArrive(options, tx, input.expectedReceiptIds);
-      const voidedVisitAuditRows = await gateOutVoidedVisits(tx, {
-        branchId: options.branchId,
-        vehicleRef: input.vehicleRef,
-        stamp,
-        lookupExpectedReceipts: options.ports.lookupExpectedReceipts,
-      });
-      const gateVisitId = await insertVisitOrRefuse(tx, {
-        branchId: options.branchId,
-        vehicleRef: input.vehicleRef,
-        driverName: input.driverName,
-        details: input.details,
-        expectedReceiptIds: input.expectedReceiptIds,
-        recordedBy: { id: actor.id, name: actor.label },
-        stamp,
-      });
-      await attachToRecord(tx, {
-        auth,
-        attachmentIds: input.details.photoFileIds,
-        record: { module: 'gate', entity: 'gate_visit', id: gateVisitId },
-      });
+      const { gateVisitId, auditedRows } = await recordGateIn(session, options);
       return {
         result: {
           commandId: input.commandId,
@@ -119,22 +192,7 @@ export function recordGateInCommand(
           gateInAt: stamp.at.toISOString(),
           gateOutAt: null,
         },
-        auditedRows: [
-          ...voidedVisitAuditRows,
-          {
-            entity: 'gate_visit',
-            entityId: gateVisitId,
-            action: 'insert',
-            branchId: options.branchId,
-            fields: [
-              { field: 'vehicle_ref', after: input.vehicleRef },
-              { field: 'driver_name', after: input.driverName },
-              { field: 'gate_in_at', after: stamp.at.toISOString() },
-              { field: 'expected_receipt_ids', after: input.expectedReceiptIds },
-              ...detailAuditFields(input.details),
-            ],
-          },
-        ],
+        auditedRows,
       };
     },
   };

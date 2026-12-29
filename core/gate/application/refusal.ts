@@ -1,4 +1,4 @@
-import type { gateCommandErrors } from '@loomtiq/contracts';
+import type { dockDoorErrors, gateCommandErrors, gateStopErrors } from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -6,12 +6,33 @@ import {
   type WriteFailureBody,
 } from '@loomtiq/write';
 
+/** The field a refusal about an expected receipt names. */
+export const EXPECTED_RECEIPT_FIELD = 'expectedReceiptIds';
+
+/** The field a refusal about a visit names. */
+export const GATE_VISIT_FIELD = 'gateVisitId';
+
+/** The field a refusal about a dock door names. */
+export const DOCK_DOOR_FIELD = 'dockDoorId';
+
 type GateRefusalCode =
   | typeof gateCommandErrors.expectedReceiptNotFound
   | typeof gateCommandErrors.expectedReceiptNotSubmitted
   | typeof gateCommandErrors.expectedReceiptOnSite
   | typeof gateCommandErrors.gateVisitNotFound
-  | typeof gateCommandErrors.gateVisitAlreadyOut;
+  | typeof gateCommandErrors.gateVisitAlreadyOut
+  | typeof gateStopErrors.expectedReceiptHeld
+  | typeof gateStopErrors.gateStopNotFound
+  | typeof gateStopErrors.gateStopNotHeld
+  | typeof gateStopErrors.stopReasonUnknown
+  | typeof gateStopErrors.stopNoteRequired
+  | typeof gateStopErrors.gateStopEditRequired
+  | typeof dockDoorErrors.dockDoorNotFound
+  | typeof dockDoorErrors.dockDoorCodeTaken
+  | typeof dockDoorErrors.dockDoorInactive
+  | typeof dockDoorErrors.dockDoorInUse
+  | typeof dockDoorErrors.dockDoorOccupied
+  | typeof dockDoorErrors.dockDoorUnchanged;
 
 /** The status each refusal travels with. The body carries the gate code, not this one. */
 const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
@@ -20,6 +41,18 @@ const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
   expected_receipt_on_site: WriteErrorCode.inUse,
   gate_visit_not_found: WriteErrorCode.notFound,
   gate_visit_already_out: WriteErrorCode.conflict,
+  expected_receipt_held: WriteErrorCode.inUse,
+  gate_stop_not_found: WriteErrorCode.notFound,
+  gate_stop_not_held: WriteErrorCode.conflict,
+  stop_reason_unknown: WriteErrorCode.invalid,
+  stop_note_required: WriteErrorCode.invalid,
+  gate_stop_edit_required: WriteErrorCode.invalid,
+  dock_door_not_found: WriteErrorCode.notFound,
+  dock_door_code_taken: WriteErrorCode.invalid,
+  dock_door_inactive: WriteErrorCode.invalid,
+  dock_door_in_use: WriteErrorCode.inUse,
+  dock_door_occupied: WriteErrorCode.inUse,
+  dock_door_unchanged: WriteErrorCode.invalid,
 };
 
 /**
