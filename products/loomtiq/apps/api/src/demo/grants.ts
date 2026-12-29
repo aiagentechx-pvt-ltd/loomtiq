@@ -19,6 +19,7 @@ export const NEEDED_SEED_KEYS = [
   'purchasing.expected-receipt.edit',
   'purchasing.expected-receipt.cancel',
   'purchasing.supplier-terms.save',
+  'gate.dock-door.save',
   'purchasing.goods-receipt.save',
   'inventory.receipt.save',
   'quality.request.save',

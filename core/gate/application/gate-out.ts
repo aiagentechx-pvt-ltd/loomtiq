@@ -11,10 +11,8 @@ import type { CommandDefinition } from '@loomtiq/write';
 import { gateVisitEdit } from '../domain/permissions';
 import { findVisitById, recordVisitsGateOut } from '../infra/gate-visit-repository';
 import { assertBranchInScope, type GateCommandOptions } from './gate-in';
-import { GateRefusal } from './refusal';
+import { GATE_VISIT_FIELD, GateRefusal } from './refusal';
 import { gateOutAuditRow } from './voided-visits';
-
-const VISIT_FIELD = 'gateVisitId';
 
 /** Says why no visit could be taken off the site: it is not in this branch, or it has left. */
 async function refusalForVisitNotOnSite(
@@ -27,7 +25,7 @@ async function refusalForVisitNotOnSite(
     visit?.branchId === branchId
       ? gateCommandErrors.gateVisitAlreadyOut
       : gateCommandErrors.gateVisitNotFound;
-  return new GateRefusal(refusal, VISIT_FIELD, gateVisitId);
+  return new GateRefusal(refusal, GATE_VISIT_FIELD, gateVisitId);
 }
 
 export function recordGateOutCommand(

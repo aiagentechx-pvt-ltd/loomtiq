@@ -43,7 +43,7 @@ import {
 } from '@loomtiq/org';
 import { PRODUCT_KEY, SITE_RESOURCE } from './plan-resources';
 import { registeredPermissions } from './permissions';
-import { businessDateAtBranch, orgBusinessToday } from './business-date';
+import { branchClockAtBranch, businessDateAtBranch, orgBusinessToday } from './business-date';
 import { orgBranchContext, orgBranchName, orgBranchNameList } from './branch-context';
 import { bootstrapOwnerEnabled, type AppEnv } from './env';
 import { FilesModule } from './files/files.module';
@@ -165,6 +165,7 @@ export class AppModule implements NestModule {
     const system = { db: ops.db, catalogue, resolver: scope.resolver };
     // These modules pass only a branch id, so the branch is read as the signed-in caller of the request.
     const businessDateOf = businessDateAtBranch(system, signedInAuth);
+    const branchClockOf = branchClockAtBranch(system, signedInAuth);
     // FCM when configured, the fake sender otherwise; a token FCM refuses is removed.
     const push = createPushProvider(env.fcm, deadPushTokenRemover(system));
     const modulePorts = buildModulePorts({
@@ -312,7 +313,7 @@ export class AppModule implements NestModule {
           ...operations,
           ports: { ...modulePorts.production, businessDateOf },
         }),
-        GateModule.register({ ...operations, ports: modulePorts.gate }),
+        GateModule.register({ ...operations, ports: modulePorts.gate, branchClockOf }),
         ShippingModule.register({
           ...operations,
           ports: modulePorts.shipping,
