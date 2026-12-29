@@ -34,16 +34,16 @@ import {
   findDeclaredPackageLabels,
   findDeclaredPackages,
 } from '../infra/declared-package-repository';
-import { findExpectedReceiptForUpdate } from '../infra/expected-receipt-repository';
 import { findPalletsOfReceipt, findReceivedUnitsOfReceipt } from '../infra/received-unit-queries';
 import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
-import { findOrderLines } from '../infra/purchase-order-repository';
 import { acceptedLines } from './accepted-lines';
+import { findClosedShortages } from './closed-shortages';
 import { assertConfirmable } from './confirmable-lines';
 import { heldLinesOf, type HeldLine } from './held-lines';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
+import { lockOpenQuantities, recordOpenQuantities } from './open-at-confirm';
 import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
 import { stockAttributeOf } from './package-attribute-check';
 import { isBeyondTolerance, latestByPackage } from './package-weighing-view';
@@ -54,7 +54,7 @@ import {
   type ReceivedUnitToPost,
 } from './received-unit-posting';
 import { recordPart } from './part-record';
-import { expectedByOrderLine, type StillExpectedByOrderLine } from './still-expected';
+import { stillExpectedOf } from './still-expected';
 import { recordWaitingCharge } from './waiting-charge-record';
 
 const GOODS_RECEIPT_NUMBER = 'goods_receipt';
@@ -150,21 +150,6 @@ async function assertWeightReasonsGiven(
   refuseWith(packageWeightErrors.reasonMissing, 'packages', labels.join(', '));
 }
 
-/**
- * What is still expected of each order line, with the expected receipt held. Refuses a delivery that
- * was received in the meantime, as an old second draft of it could still be confirmed.
- */
-async function stillExpectedOf(
-  tx: AppDatabase,
-  { expectedReceiptId }: GoodsReceiptRecord,
-): Promise<StillExpectedByOrderLine> {
-  if (expectedReceiptId === null) {
-    return new Map();
-  }
-  await findExpectedReceiptForUpdate(tx, expectedReceiptId);
-  return expectedByOrderLine(tx, expectedReceiptId);
-}
-
 /** Loads the draft the client read, at the active branch, and refuses it unless every line may be confirmed. */
 async function confirmableDraft(
   tx: AppDatabase,
@@ -179,20 +164,19 @@ async function confirmableDraft(
     tx,
     storedLines.map((line) => line.id),
   );
-  const lines = acceptedLines(storedLines, discrepancies);
-  const orderLines = await findOrderLines(
-    tx,
-    at.branchId,
-    storedLines.map((line) => line.purchaseOrderLineId),
-  );
+  // Lock order: goods receipt, expected receipt, order lines. Another order can deadlock.
   const stillExpected = await stillExpectedOf(tx, receipt);
+  const locked = await lockOpenQuantities(tx, at.branchId, storedLines);
+  const { orderLines } = locked;
+  const lines = acceptedLines(locked.lines, discrepancies);
+  const closedShortages = await findClosedShortages(tx, receipt, lines);
   assertConfirmable(
     lines,
-    { orderLines, stillExpected },
+    { orderLines, stillExpected, closedShortages },
     { ...at.confirmer, lastSavedBy: receipt.lastSavedBy },
   );
   const units = await receivedUnitsToPost(tx, receipt);
-  return { receipt, lines, orderLines, units };
+  return { receipt, lines, orderLines, units, open: { before: storedLines, lines: locked.lines } };
 }
 
 type PostedStock = Pick<GoodsReceiptResult, 'movementId' | 'shortLifeWarnings'>;
@@ -343,7 +327,7 @@ export function confirmGoodsReceiptCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
       assertBranchInScope(scope, options.branchId);
-      const { receipt, lines, orderLines, units } = await confirmableDraft(tx, input, {
+      const { receipt, lines, orderLines, units, open } = await confirmableDraft(tx, input, {
         branchId: options.branchId,
         confirmer: { granted: options.granted, actorId: actor.id },
       });
@@ -368,10 +352,12 @@ export function confirmGoodsReceiptCommand(
         number,
         toPost,
       });
+      const openAudit = await recordOpenQuantities(tx, receipt, { ...open, stamp });
       const confirmation = { number, movementId, confirmedOn: options.businessDate };
       await storeConfirmation(tx, { receipt, confirmation, stamp });
       const chargeAudit = await recordWaitingCharge(options, tx, { receipt, stamp });
       const progressAudit = await recordPart(tx, receipt, stamp);
+      const detailAudit = [...openAudit, ...chargeAudit, ...progressAudit];
       return {
         result: {
           commandId: input.commandId,
@@ -381,7 +367,7 @@ export function confirmGoodsReceiptCommand(
           movementId,
           shortLifeWarnings,
         },
-        auditedRows: [confirmedAudit(receipt, confirmation), ...chargeAudit, ...progressAudit],
+        auditedRows: [confirmedAudit(receipt, confirmation), ...detailAudit],
       };
     },
   };

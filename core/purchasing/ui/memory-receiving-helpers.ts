@@ -1,4 +1,5 @@
 import {
+  addDecimal,
   compareDecimal,
   ExactDecimal,
   parseDecimal,
@@ -22,6 +23,7 @@ import { receivingSampleLocations, receivingSamplePeople } from './purchasing-re
 import type { PurchasingWriteResult } from './purchasing-read-api';
 import {
   keptOpenValue,
+  closedBeforeOf,
   partToleranceResult,
   SAMPLE_OVER_PERCENT,
   SAMPLE_UNDER_PERCENT,
@@ -102,18 +104,23 @@ export function progressAfterPart(
 ): NonNullable<ExpectedLine['progress']> {
   const counts = part.lines.filter((row) => row.purchaseOrderLineId === line.purchaseOrderLineId);
   const before = stillExpectedOf(line);
+  const { unit } = line.quantity;
+  const alreadyClosed = line.progress?.closed ?? { value: '0', unit };
   if (counts.length === 0) {
-    return { declared: line.quantity, stillExpected: before };
+    return { declared: line.quantity, stillExpected: before, closed: alreadyClosed };
   }
   const missing = counts.reduce(
     (left, { countedQuantity }) => subtractDecimal(left, countedQuantity.value),
     before.value,
   );
   const keptOpen = keptOpenValue(counts.flatMap(({ discrepancies }) => discrepancies));
-  const left = ExactDecimal.max(0, ExactDecimal.min(parseDecimal(missing), parseDecimal(keptOpen)));
+  const shortage = ExactDecimal.max(0, parseDecimal(missing));
+  const left = ExactDecimal.min(shortage, parseDecimal(keptOpen));
+  const closing = shortage.minus(left);
   return {
     declared: line.quantity,
-    stillExpected: { value: plainString(left), unit: line.quantity.unit },
+    stillExpected: { value: plainString(left), unit },
+    closed: { value: addDecimal(alreadyClosed.value, plainString(closing)), unit },
   };
 }
 
@@ -142,6 +149,7 @@ export function draftLineFromInput(args: {
   const result = partToleranceResult({
     orderLineOpen: openQuantity,
     stillExpected,
+    closedBefore: expectedLine ? closedBeforeOf(expectedLine) : null,
     countedValue: lineInput.countedQuantity.value,
     discrepancies,
   });

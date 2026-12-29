@@ -5,7 +5,7 @@ export { foldLineProgress, type LineProgressEvent } from './line-progress';
 export { needsInspectionHold } from './inspection-hold';
 export {
   checkReceiptTolerance,
-  checkRestClosureTolerance,
+  checkClosedShortageTolerance,
   checkTolerance,
   receiptTolerance,
   type ReceiptToleranceInput,

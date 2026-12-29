@@ -8,15 +8,15 @@ import {
   findGoodsReceiptLines,
   type GoodsReceiptLineRecord,
 } from '../infra/goods-receipt-repository';
-import { findDeclaredLinesOf } from '../infra/line-progress-facts';
 import { findPackageIssues } from '../infra/package-issue-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
 import { findWaitingChargeOf, type RecordedWaitingCharge } from '../infra/read-waiting-queries';
-import { acceptedLines, type AcceptedLine } from './accepted-lines';
+import { acceptedLines, type AcceptedLine, withOpenQuantities } from './accepted-lines';
 import type { NamedRecord, PurchasingPorts } from './ports';
 import { notFound } from './errors';
 import { receiptPhotoIds } from './goods-receipt-photos';
+import { findClosedShortages } from './closed-shortages';
 import { checkLineTolerance } from './line-tolerance';
 import { packageIssueView } from './package-issue-view';
 import { reasonLabelsOf } from './package-weighing-view';
@@ -148,15 +148,24 @@ async function issuesAndPhotosView(
   };
 }
 
-/** The tolerance check of each line, in line order. A goods receipt without an expected receipt has no declared lines. */
+/** A draft is judged against what is open now, as its confirm will; any other receipt as it was stored. */
+async function judgedLines(
+  tx: AppDatabase,
+  receipt: { status: string },
+  lines: { stored: readonly GoodsReceiptLineRecord[]; heads: Lookups['heads'] },
+): Promise<readonly GoodsReceiptLineRecord[]> {
+  const { stored, heads } = lines;
+  return receipt.status === 'draft' ? withOpenQuantities(tx, stored, heads) : stored;
+}
+
+/** The tolerance check of each line, in line order. */
 async function toleranceChecksOf(
   tx: AppDatabase,
-  expectedReceiptId: string | null,
+  receipt: Parameters<typeof findClosedShortages>[1],
   entries: readonly AcceptedLine[],
 ): Promise<ToleranceCheck[]> {
-  const declared = expectedReceiptId ? await findDeclaredLinesOf(tx, expectedReceiptId) : [];
-  const declaredOrderLines = new Set(declared.map((line) => line.purchaseOrderLineId));
-  return entries.map((entry) => checkLineTolerance(entry, declaredOrderLines));
+  const closedShortages = await findClosedShortages(tx, receipt, entries);
+  return entries.map(({ line }) => checkLineTolerance(line, { entries, closedShortages }));
 }
 
 /**
@@ -173,18 +182,18 @@ export async function readGoodsReceipt(
       throw notFound('Goods receipt', id);
     }
     const stored = await findGoodsReceiptLines(tx, id);
+    const heads = await findOrderLineHeads(
+      tx,
+      stored.map((line) => line.purchaseOrderLineId),
+    );
     const discrepancies = await findDiscrepancies(
       tx,
       stored.map((line) => line.id),
     );
-    const entries = acceptedLines(stored, discrepancies);
+    const entries = acceptedLines(await judgedLines(tx, receipt, { stored, heads }), discrepancies);
     const discrepancyPhotos = await findDiscrepancyPhotos(
       tx,
       discrepancies.map((discrepancy) => discrepancy.id),
-    );
-    const heads = await findOrderLineHeads(
-      tx,
-      stored.map((line) => line.purchaseOrderLineId),
     );
     const { ports } = caller;
     const items = await ports.lookupItems(
@@ -198,7 +207,7 @@ export async function readGoodsReceipt(
     const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
     const unitsOfLine = await receivedUnitsOfLines(tx, id, stored);
     const lookups = { heads, items, locations, discrepancyPhotos, unitsOfLine };
-    const checks = await toleranceChecksOf(tx, receipt.expectedReceiptId, entries);
+    const checks = await toleranceChecksOf(tx, receipt, entries);
     return goodsReceiptDetailSchema.parse({
       id: receipt.id,
       number: receipt.number,
