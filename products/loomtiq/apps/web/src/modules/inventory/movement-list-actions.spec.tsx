@@ -158,6 +158,14 @@ const openDialog = () => within(screen.getByRole('dialog'));
 const lostAnswer = () => Promise.reject(new Error('The network is gone.'));
 const settleFirst = 'The result of the last change is not known. Send it again first.';
 
+async function loseTheAnswerOfATransfer() {
+  await startOn('Bin transfer', productionLine);
+  await chooseBin('Move to');
+  fireEvent.click(openDialog().getByRole('button', { name: 'Move' }));
+  await openDialog().findByRole('alert');
+  fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+}
+
 async function loseTheAnswerOfAReturn(quantity: string) {
   await startOn('Return', productionLine);
   await chooseBin('Return to');
@@ -391,11 +399,7 @@ describe('starting a movement from the list', () => {
     renderActions(productionLine, {
       commands: commandsWith({ transfer: lostAnswer, returnFromProduction }),
     });
-    await startOn('Bin transfer', productionLine);
-    await chooseBin('Move to');
-    fireEvent.click(openDialog().getByRole('button', { name: 'Move' }));
-    await openDialog().findByRole('alert');
-    fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+    await loseTheAnswerOfATransfer();
 
     await startOn('Return', productionLine);
 
@@ -450,5 +454,66 @@ describe('starting a movement from the list', () => {
     });
 
     expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
+  });
+});
+
+/** Makes every command kept in the browser this many days old. */
+function ageKeptCommands(days: number) {
+  const sentAt = new Date(Date.now() - days * 86_400_000).toISOString();
+  for (const key of Object.keys(localStorage)) {
+    const entry: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    localStorage.setItem(key, JSON.stringify(Object.assign({}, entry, { sentAt })));
+  }
+}
+
+describe('a return or a transfer without an answer that the page kept', () => {
+  it('#2378 TC1 names the new return beside one that is too old to send', async () => {
+    const returnFromProduction = vi.fn(lostAnswer);
+    const overrides = { commands: commandsWith({ returnFromProduction }) };
+    renderActions([productionLine, otherProductionLine], overrides);
+    await loseTheAnswerOfAReturn('1');
+    cleanup();
+    ageKeptCommands(8);
+    renderActions([otherProductionLine, productionLine], overrides);
+    expect(await screen.findByText(/can no longer be sent again/)).toBeInTheDocument();
+
+    await startOn('Return', otherProductionLine);
+    await chooseBin('Return to');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
+    await openDialog().findByRole('alert');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getAllByText(/Return LOT-OTHER/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
+    await vi.waitFor(() => expect(returnFromProduction).toHaveBeenCalledTimes(3));
+    expect(returnFromProduction.mock.calls[2]).toEqual(returnFromProduction.mock.calls[1]);
+    expect(await screen.findByText(/can no longer be sent again/)).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      name: '#2378 TC2 starts no transfer after a reload while a return has no answer',
+      action: 'Bin transfer',
+      loseTheAnswer: () => loseTheAnswerOfAReturn('1'),
+    },
+    {
+      name: '#2378 TC3 starts no return after a reload while a transfer has no answer',
+      action: 'Return',
+      loseTheAnswer: loseTheAnswerOfATransfer,
+    },
+  ] as const)('$name', async ({ action, loseTheAnswer }) => {
+    const overrides = {
+      commands: commandsWith({ returnFromProduction: lostAnswer, transfer: lostAnswer }),
+    };
+    renderActions(productionLine, overrides);
+    await loseTheAnswer();
+    cleanup();
+    renderActions(productionLine, overrides);
+    expect(await screen.findByRole('button', { name: 'Send it again' })).toBeInTheDocument();
+
+    await startOn(action, productionLine);
+
+    expect(await screen.findByText(settleFirst)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
