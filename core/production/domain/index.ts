@@ -22,7 +22,7 @@ export {
   type PostedMovement,
 } from './leftover';
 export { packedByLot, type PackedLot } from './packed-by-lot';
-export { producedLinesOf, reportedOf } from './standing-movements';
+export { isSameItem, producedLinesOf, reportedOf, type ItemRef } from './standing-movements';
 export type { FinalFigures } from './final-figures';
 export { inspectionGroups } from './inspection-groups';
 export { splitOverHolds } from './split-over-holds';
