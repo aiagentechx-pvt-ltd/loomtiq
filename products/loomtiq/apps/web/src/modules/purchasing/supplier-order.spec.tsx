@@ -71,10 +71,10 @@ describe('one order on the supplier portal', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent);
     expect(rows.map(cellsOf)).toEqual([
-      ['1', 'ITEM-001 Sample item 1', '2,800 m', '0 m', '2,800 m', '12 Dec 2026', 'Open'],
-      ['2', 'ITEM-002 Sample item 2', '1,200.5 m', '400.25 m', '800.25 m', '12 Dec 2026', 'Open'],
-      ['3', 'ITEM-003 Sample item 3', '600 m', '600 m', '0 m', '12 Dec 2026', 'Fully received'],
-      ['4', 'ITEM-004 Sample item 4', '900 m', '850 m', '—', '—', 'Closed'],
+      ['1', 'ITEM-001 Sample item 1', '2,800 m', '0 m', '2,800 m', '12.5 EUR per MTR', '12 Dec 2026', 'Open'],
+      ['2', 'ITEM-002 Sample item 2', '1,200.5 m', '400.25 m', '800.25 m', '', '12 Dec 2026', 'Open'],
+      ['3', 'ITEM-003 Sample item 3', '600 m', '600 m', '0 m', '', '12 Dec 2026', 'Fully received'],
+      ['4', 'ITEM-004 Sample item 4', '900 m', '850 m', '—', '', '—', 'Closed'],
     ]);
   });
 

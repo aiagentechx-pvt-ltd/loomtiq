@@ -51,6 +51,10 @@ describe('quality routes check their own action', () => {
     expect(permissionOf('inspectionRun')).toBe('quality.inspection.view');
   });
 
+  it('#1824 TC4 needs the permission', () => {
+    expect(permissionOf('unitLastResults')).toBe('quality.inspection.view');
+  });
+
   it('#2065 TC5 defectPhoto requires quality.inspection.view', () => {
     expect(permissionOf('defectPhoto')).toBe('quality.inspection.view');
   });
@@ -100,6 +104,7 @@ describe('quality routes check their own action', () => {
       'removeSampleUnit',
       'request',
       'startInspection',
+      'unitLastResults',
       'voidResultLine',
       'worklist',
     ]);

@@ -54,6 +54,28 @@ describe('kit stylesheets', () => {
     );
   });
 
+  it('#2317 TC1 keeps a text field of a plan table at least 100px wide', () => {
+    expect(focusCss).toMatch(/\.lq-plan-table td \.ant-input \{\s*min-width: 100px;/);
+  });
+
+  it('#2317 TC2 lets a plan table row grow with a text above its actions', () => {
+    expect(focusCss).toMatch(/\.lq-plan-table \.lq-row-actions \{\s*height: auto;/);
+  });
+
+  it('#2317 TC3 leaves space above and below the text of a plan table cell', () => {
+    expect(focusCss).toMatch(/\.lq-plan-table td \{\s*height: 44px;\s*padding: 4px 12px;/);
+  });
+
+  it('#2317 TC4 gives a narrow cell-sized meter a 120px floor', () => {
+    expect(focusCss).toMatch(
+      /\.lq-stacked-meter\[data-size='cell-narrow'\] \{\s*min-width: 120px;\s*height: 14px;\s*border-radius: 4px;\s*\}/,
+    );
+  });
+
+  it('#2331 TC1 holds hidden text of a plan table inside its scroll region', () => {
+    expect(focusCss).toMatch(/\.lq-list-card > \.lq-plan-table-scroll \{\s*position: relative;/);
+  });
+
   it('#819 TC1 gives a cell-sized stacked meter a 240px floor, a 14px height and a 4px radius', () => {
     expect(focusCss).toMatch(
       /\.lq-stacked-meter\[data-size='cell'\] \{\s*min-width: 240px;\s*height: 14px;\s*border-radius: 4px;\s*\}/,

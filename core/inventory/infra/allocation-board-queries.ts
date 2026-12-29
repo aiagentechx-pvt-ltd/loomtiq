@@ -1,10 +1,11 @@
-import { and, asc, eq, gt, inArray, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { addDecimal, subtractDecimal } from '@loomtiq/decimal';
 import { issuableStatuses, issueSourceLocationTypes } from '../domain/allocate-stock';
 import { loadAllocationCandidates, type AllocationCandidateRow } from './allocation-queries';
 import { findLots } from './lot-repository';
 import { materialRequest, materialRequestLine, reservation } from './material-request-schema';
+import { lot, stockKey } from './schema';
 import { itemCopy } from './schema';
 
 const ZERO = '0';
@@ -29,6 +30,8 @@ export interface BoardLineRow {
   /** Reserved and not yet consumed or released. */
   heldBase: string;
   consumedBase: string;
+  /** The policy of the line's holds, when they name one. */
+  policyId: string | null;
 }
 
 export interface BoardLineFilter {
@@ -90,6 +93,7 @@ function reservationTotals(tx: AppDatabase, filter: BoardLineFilter) {
         'held',
       ),
       consumed: sql<string>`sum(${reservation.consumedBase})::text`.as('consumed'),
+      policyId: sql<string>`min(${reservation.policyId})`.as('policy_id'),
     })
     .from(reservation)
     .where(inArray(reservation.materialRequestLineId, lineIdsInWindow(tx, filter)))
@@ -117,6 +121,7 @@ export function loadBoardLines(tx: AppDatabase, filter: BoardLineFilter): Promis
       requestedBase: materialRequestLine.requestedBase,
       heldBase: sql<string>`coalesce(${totals.held}, '0')`,
       consumedBase: sql<string>`coalesce(${totals.consumed}, '0')`,
+      policyId: totals.policyId,
     })
     .from(materialRequest)
     .innerJoin(
@@ -186,4 +191,88 @@ export async function loadItemStock(
     stock.set(key, known);
   }
   return stock;
+}
+
+export interface OpenHoldRow {
+  reservationId: string;
+  materialRequestId: string;
+  number: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  baseUnitId: string;
+  lotId: string | null;
+  lotCode: string | null;
+  heldBase: string;
+  reservedAt: Date;
+  reservedById: string;
+  reservedByName: string;
+}
+
+export interface OpenHoldFilter {
+  itemId?: string | undefined;
+  after?: { reservedAt: Date; reservationId: string } | undefined;
+  limit: number;
+}
+
+/** Open holds, oldest first. One statement. A hold with nothing left is left out. */
+export function loadOpenHolds(tx: AppDatabase, filter: OpenHoldFilter): Promise<OpenHoldRow[]> {
+  const held = sql<string>`(${reservation.reservedBase} - ${reservation.consumedBase} - ${reservation.releasedBase})`;
+  return tx
+    .select({
+      reservationId: reservation.id,
+      materialRequestId: materialRequest.id,
+      number: materialRequest.number,
+      itemId: itemCopy.id,
+      itemCode: itemCopy.code,
+      itemName: itemCopy.name,
+      baseUnitId: itemCopy.baseUnitId,
+      lotId: lot.id,
+      lotCode: lot.code,
+      heldBase: sql<string>`${held}::text`,
+      reservedAt: reservation.createdAt,
+      reservedById: reservation.createdBy,
+      reservedByName: reservation.reservedByName,
+    })
+    .from(reservation)
+    .innerJoin(
+      materialRequestLine,
+      and(
+        eq(materialRequestLine.tenantId, reservation.tenantId),
+        eq(materialRequestLine.id, reservation.materialRequestLineId),
+      ),
+    )
+    .innerJoin(
+      materialRequest,
+      and(
+        eq(materialRequest.tenantId, materialRequestLine.tenantId),
+        eq(materialRequest.id, materialRequestLine.materialRequestId),
+      ),
+    )
+    .innerJoin(
+      stockKey,
+      and(eq(stockKey.tenantId, reservation.tenantId), eq(stockKey.id, reservation.stockKeyId)),
+    )
+    .innerJoin(
+      itemCopy,
+      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
+    )
+    .leftJoin(lot, and(eq(lot.tenantId, stockKey.tenantId), eq(lot.id, stockKey.lotId)))
+    .where(
+      and(
+        sql`${held} > 0`,
+        filter.itemId === undefined ? undefined : eq(itemCopy.id, filter.itemId),
+        filter.after === undefined
+          ? undefined
+          : or(
+              gt(reservation.createdAt, filter.after.reservedAt),
+              and(
+                eq(reservation.createdAt, filter.after.reservedAt),
+                gt(reservation.id, filter.after.reservationId),
+              ),
+            ),
+      ),
+    )
+    .orderBy(asc(reservation.createdAt), asc(reservation.id))
+    .limit(filter.limit);
 }
