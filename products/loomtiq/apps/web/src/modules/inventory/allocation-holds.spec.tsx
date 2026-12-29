@@ -4,10 +4,15 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AllocationBoard,
+  InventoryCommandFailure,
   MemoryMaterialRequestApi,
   type MaterialRequestApi,
 } from '@loomtiq/inventory/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+
+const refusalWords = 'This hold was already released.';
+const refusal = new InventoryCommandFailure({ code: 'conflict', message: refusalWords });
+const unknownResult = 'The result is not known. Press again: sending it again is safe.';
 
 afterEach(cleanup);
 
@@ -55,7 +60,9 @@ describe('allocation board holds slot', () => {
     const card = await holdsCard();
 
     expect(within(card).getByText('Holds that have waited long for an issue')).toBeInTheDocument();
-    expect(await within(card).findByText('Long-held stock is not listed here yet.')).toBeInTheDocument();
+    expect(
+      await within(card).findByText('Long-held stock is not listed here yet.'),
+    ).toBeInTheDocument();
   });
 
   it('#824 TC2 Ask the holder is off, tied to its reason', async () => {
@@ -101,7 +108,9 @@ describe('releasing a hold from the allocation board', () => {
       .getAllByRole('row')
       .find((candidate) => candidate.textContent?.includes('MR-1 · ORD-1'));
     expect(line).toBeDefined();
-    expect(within(line as HTMLElement).getByRole('button', { name: 'Allocate 10 m' })).toBeVisible();
+    expect(
+      within(line as HTMLElement).getByRole('button', { name: 'Allocate 10 m' }),
+    ).toBeVisible();
   });
 
   it('#1842 TC2 needs the permission', async () => {
@@ -111,7 +120,9 @@ describe('releasing a hold from the allocation board', () => {
     const release = await within(card).findByRole('button', { name: 'Release' });
 
     expect(release).toBeDisabled();
-    expect(release).toHaveAccessibleDescription('Release is off: it needs access to release a hold.');
+    expect(release).toHaveAccessibleDescription(
+      'Release is off: it needs access to release a hold.',
+    );
   });
 
   it('#1842 TC3 releases once', async () => {
@@ -122,9 +133,7 @@ describe('releasing a hold from the allocation board', () => {
     await allocateFirstLine();
     await releaseTheHold();
 
-    expect(
-      await screen.findByText('The result is not known. Press again: sending it again is safe.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(unknownResult)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Send it again' }));
 
     await waitFor(() => expect(release).toHaveBeenCalledTimes(2));
@@ -156,5 +165,65 @@ describe('releasing a hold from the allocation board', () => {
         .getAllByRole('columnheader')
         .map((heading) => heading.textContent),
     ).toEqual(['Hold', 'Held for', 'Item · lot', 'Quantity', 'Days held', 'Held by', 'Release']);
+  });
+
+  it('#1842 TC6 a refused release closes the dialog, says why and reads again', async () => {
+    const api = new MemoryMaterialRequestApi();
+    vi.spyOn(api, 'release').mockRejectedValueOnce(refusal);
+    renderBoard(api);
+    await allocateFirstLine();
+    const card = await holdsCard();
+    await within(card).findByRole('button', { name: 'Release' });
+    const holds = vi.spyOn(api, 'holds');
+    const board = vi.spyOn(api, 'board');
+    await releaseTheHold();
+
+    expect(await within(card).findByText(refusalWords)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(holds).toHaveBeenCalledTimes(1);
+    expect(board).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1842 TC7 a new release does not show the last refusal', async () => {
+    const api = new MemoryMaterialRequestApi();
+    vi.spyOn(api, 'release').mockRejectedValueOnce(refusal);
+    renderBoard(api);
+    await allocateFirstLine();
+    await releaseTheHold();
+    const card = await holdsCard();
+    await within(card).findByText(refusalWords);
+
+    await userEvent.click(await within(card).findByRole('button', { name: 'Release' }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText(refusalWords)).toBeNull();
+  });
+
+  it('#1842 TC8 an unknown result shows inside the dialog', async () => {
+    const api = new MemoryMaterialRequestApi();
+    vi.spyOn(api, 'release').mockRejectedValueOnce(new Error('offline'));
+    renderBoard(api);
+    await allocateFirstLine();
+    await releaseTheHold();
+
+    expect(await within(screen.getByRole('dialog')).findByText(unknownResult)).toBeInTheDocument();
+  });
+
+  it('#1842 TC9 after a lost answer and Cancel, only the last release can be sent', async () => {
+    const api = new MemoryMaterialRequestApi();
+    vi.spyOn(api, 'release').mockRejectedValueOnce(new Error('offline'));
+    renderBoard(api);
+    await allocateFirstLine();
+    await releaseTheHold();
+    const dialog = screen.getByRole('dialog');
+    await within(dialog).findByText(unknownResult);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const card = await holdsCard();
+    expect(within(card).getByRole('button', { name: 'Send it again' })).toBeEnabled();
+    const release = within(card).getByRole('button', { name: 'Release' });
+    expect(release).toBeDisabled();
+    expect(release).toHaveAccessibleDescription('Release is off: send the last one again first.');
   });
 });

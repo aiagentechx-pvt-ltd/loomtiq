@@ -20,9 +20,7 @@ const HOLDS_PAGE_SIZE = 50;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 type HoldsState =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'ready'; rows: readonly AllocationHold[] };
+  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; rows: readonly AllocationHold[] };
 
 /** Whole days the hold has stood, counted from the instant it was made. */
 function daysHeld(reservedAt: string, now: Date): number {
@@ -161,13 +159,27 @@ function ReleaseNotice({
   );
 }
 
+/** The oldest open holds, read again whenever `reloadKey` changes. */
+function useHolds(api: MaterialRequestApi, reloadKey: number) {
+  const [state, setState] = useState<HoldsState>({ kind: 'loading' });
+  const readHolds = useCallback(() => {
+    setState({ kind: 'loading' });
+    api.holds({ pageSize: HOLDS_PAGE_SIZE }).then(
+      (page) => setState({ kind: 'ready', rows: page.rows }),
+      () => setState({ kind: 'failed' }),
+    );
+  }, [api]);
+  useEffect(readHolds, [readHolds, reloadKey]);
+  return { state, readHolds };
+}
+
 export interface AllocationHoldsSlotProps {
   api: MaterialRequestApi;
   /** The user holds `inventory.allocation.cancel`. */
   canRelease: boolean;
-  /** Runs after a hold is released, so the board can read the stock again. */
+  /** Runs after a release is done or refused. The board reads again and changes `reloadKey`. */
   onReleased: () => void;
-  /** Changes when the board has allocated, so the holds are read again. */
+  /** Changes when stock was held or freed, so the holds are read again. */
   reloadKey: number;
 }
 
@@ -182,25 +194,18 @@ export function AllocationHoldsSlot({
   reloadKey,
 }: AllocationHoldsSlotProps) {
   const t = useMessages();
-  const [state, setState] = useState<HoldsState>({ kind: 'loading' });
+  const { state, readHolds } = useHolds(api, reloadKey);
   const [releasing, setReleasing] = useState<AllocationHold | null>(null);
-
-  const readHolds = useCallback(() => {
-    setState({ kind: 'loading' });
-    api.holds({ pageSize: HOLDS_PAGE_SIZE }).then(
-      (page) => setState({ kind: 'ready', rows: page.rows }),
-      () => setState({ kind: 'failed' }),
-    );
-  }, [api]);
-
-  useEffect(readHolds, [readHolds, reloadKey]);
 
   const readAgain = () => {
     setReleasing(null);
-    readHolds();
     onReleased();
   };
   const release = useReleaseHold({ api, onReleased: readAgain, onRefused: readAgain });
+  const askToRelease = (hold: AllocationHold) => {
+    release.clearFailure();
+    setReleasing(hold);
+  };
 
   return (
     <SectionCard
@@ -212,7 +217,7 @@ export function AllocationHoldsSlot({
         canRelease={canRelease}
         held={release.heldReservationId !== null}
         onRetry={readHolds}
-        onRelease={setReleasing}
+        onRelease={askToRelease}
       />
       <ReleaseNotice release={release} dialogOpen={releasing !== null} />
       <div className="lq-page-actions">

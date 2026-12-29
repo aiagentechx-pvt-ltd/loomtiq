@@ -9,7 +9,7 @@ import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { MaterialRequestApi } from './material-request-api';
 
 /** The reason stored with a release from the board. The mockup asks for no other reason. */
-export const boardReleaseReason = 'plan_changed';
+const boardReleaseReason = 'plan_changed';
 
 export interface UseReleaseHoldOptions {
   api: MaterialRequestApi;
@@ -60,5 +60,11 @@ export function useReleaseHold({ api, onReleased, onRefused }: UseReleaseHoldOpt
     }
   }
 
-  return { failure, isBusy, held, heldReservationId: held?.reservationIds[0] ?? null, confirm };
+  return {
+    failure,
+    isBusy,
+    heldReservationId: held?.reservationIds[0] ?? null,
+    confirm,
+    clearFailure: () => setFailure(null),
+  };
 }

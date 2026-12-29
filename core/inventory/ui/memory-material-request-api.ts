@@ -11,7 +11,6 @@ import {
   type AllocationBoardQuery,
   type AllocationBoardRow,
   type AllocationBoardSummary,
-  type AllocationHoldPage,
   type AllocationHoldQuery,
   type AllocationProposal,
   type AllocationProposalQuery,
@@ -112,9 +111,12 @@ export class MemoryMaterialRequestApi implements MaterialRequestApi {
   }
 
   board(query: AllocationBoardQuery): Promise<AllocationBoardPage> {
-    return Promise.resolve(memoryPage(this.boardRows(query.window), query.pageToken, query.pageSize));
+    return Promise.resolve(
+      memoryPage(this.boardRows(query.window), query.pageToken, query.pageSize),
+    );
   }
-  holds(query: AllocationHoldQuery): Promise<AllocationHoldPage> {
+
+  holds(query: AllocationHoldQuery) {
     const requestOf = (lineId: string) => this.lineOf(lineId).request;
     return Promise.resolve(memoryHolds(this.reservationList, requestOf, query));
   }
@@ -384,6 +386,7 @@ export class MemoryMaterialRequestApi implements MaterialRequestApi {
     this.changeAllocated(requestLineId, addDecimal, candidate.quantity.value);
     return { reservationId, ...candidate };
   }
+
   private boardRows(window: AllocationBoardQuery['window']): AllocationBoardRow[] {
     const days = windowDays[window];
     const lastDay = days === null ? null : addDays(this.sample.businessDate, days);
