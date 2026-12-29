@@ -1,6 +1,7 @@
 import {
   acceptedQuantity,
   acceptsTooMuchUnexplained,
+  claimsMoreThanMissing,
   checkReceiptTolerance,
   checkClosedShortageTolerance,
   checkTolerance,
@@ -248,6 +249,35 @@ describe('line difference', () => {
     expect(isUnexplained('86', '100', discrepancy('excess', '13.999'))).toBe(true);
     expect(isUnexplained('86', '100', discrepancy('excess', '14'))).toBe(false);
     expect(isUnexplained('86', '100', discrepancy('excess', '14', 'inspect'))).toBe(false);
+  });
+
+  it.each([
+    { claimed: '6', counted: '80', isTooMuch: false },
+    { claimed: '6.001', counted: '80', isTooMuch: true },
+    { claimed: '0.001', counted: '90', isTooMuch: true },
+  ])(
+    '#2348 TC1 TC2 compares a claim of $claimed with what 86 less $counted leaves missing',
+    ({ claimed, counted, isTooMuch }) => {
+      const discrepancies = [discrepancy('short', claimed, 'claim')];
+      expect(claimsMoreThanMissing('86', { counted, discrepancies })).toBe(isTooMuch);
+    },
+  );
+
+  it('#2348 leaves what is kept open out of what can be claimed', () => {
+    const claimWith = (claimed: string) => ({
+      counted: '80',
+      discrepancies: [
+        discrepancy('short', '4', 'keep_open'),
+        discrepancy('short', claimed, 'claim'),
+      ],
+    });
+    expect(claimsMoreThanMissing('86', claimWith('2'))).toBe(false);
+    expect(claimsMoreThanMissing('86', claimWith('3'))).toBe(true);
+  });
+
+  it('#2348 finds no claim that is too large in a count that is over and claims nothing', () => {
+    const discrepancies = [discrepancy('excess', '4')];
+    expect(claimsMoreThanMissing('86', { counted: '90', discrepancies })).toBe(false);
   });
 
   it('#2347 TC4 takes no returned excess as the reason for what is still accepted', () => {

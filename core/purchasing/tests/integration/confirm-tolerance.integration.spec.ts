@@ -32,6 +32,15 @@ function refusal(error: { message: string }) {
   return { fields: [{ field: 'lines.0', message: error.message }] };
 }
 
+const claimsTooMuch = {
+  fields: [
+    {
+      field: 'lines.0.discrepancies',
+      message: expect.stringContaining('claimed as short than is missing now'),
+    },
+  ],
+};
+
 describe('the tolerance of a part', () => {
   let inventory: FakeInventory;
 
@@ -264,16 +273,6 @@ describe('the tolerance of a part', () => {
       );
     }
 
-    /** Two equal lots that each carry this shortage, needed or not: a confirm does not refuse one too many. */
-    async function saveTwoLots(
-      counted: string,
-      short: string,
-      disposition: 'claim' | 'keep_open' = 'claim',
-    ): Promise<string> {
-      const lot = { counted, shorts: [{ quantity: short, disposition }] };
-      return saveLots(lot, lot);
-    }
-
     it('#2295 TC1 TC4 needs a second person for two lots of 82 for 86, as the read says', async () => {
       const id = await saveLots({ counted: '82', excess: '78' }, { counted: '82' });
 
@@ -296,7 +295,7 @@ describe('the tolerance of a part', () => {
     });
 
     it('#2295 TC2 TC4 needs no second person for two lots of 43 for 86, as the read says', async () => {
-      const id = await saveTwoLots('43', '43');
+      const id = await saveLots({ counted: '43' }, { counted: '43' });
 
       expect(await readGoodsReceipt(readerAtDesk(), id)).toMatchObject({
         needsApproval: false,
@@ -307,7 +306,8 @@ describe('the tolerance of a part', () => {
     });
 
     it('#2295 needs no second person when the lots together keep all that is missing open', async () => {
-      const id = await saveTwoLots('40', '3', 'keep_open');
+      const lot = { counted: '40', shorts: [{ quantity: '3', disposition: 'keep_open' as const }] };
+      const id = await saveLots(lot, lot);
 
       expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
     });
@@ -381,6 +381,58 @@ describe('the tolerance of a part', () => {
         expect(postedQuantities(inventory)).toEqual(posted);
       },
     );
+
+    /** Two lots of 40 for 86 that each claim this much of the 6 that are missing. */
+    const claimOnBothLots = (quantity: string) => {
+      const lot = { counted: '40', shorts: [{ quantity, disposition: 'claim' as const }] };
+      return saveLots(lot, lot);
+    };
+
+    it('#2348 TC2 TC3 confirms two lots that claim 3 and 3 of the 6 missing', async () => {
+      const id = await claimOnBothLots('3');
+
+      const confirmed = await confirmCount(id, { user: approver(), inventory });
+
+      expect(confirmed.data.status).toBe('confirmed');
+    });
+
+    it('#2348 TC3 refuses two lots that claim 4 and 4 of the 6 missing', async () => {
+      const id = await claimOnBothLots('4');
+
+      await expect(confirmCount(id, { user: approver(), inventory })).rejects.toMatchObject(
+        claimsTooMuch,
+      );
+    });
+
+    it('#2348 refuses to claim the goods that are kept open', async () => {
+      const id = await saveLots({
+        counted: '40',
+        shorts: [
+          { quantity: '46', disposition: 'keep_open' },
+          { quantity: '46', disposition: 'claim' },
+        ],
+      });
+
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(claimsTooMuch);
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2348 TC4 confirms a claim for the goods that another item came for', async () => {
+      const shorts = [{ quantity: '6', disposition: 'claim' as const }];
+      const id = await saveLots({ counted: '86', wrong: '6', shorts });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual(['80']);
+    });
+
+    it('#2348 TC5 confirms a shortage that is accepted and no longer missing', async () => {
+      const id = await saveLots({
+        counted: '86',
+        shorts: [{ quantity: '6', disposition: 'accept' }],
+      });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+    });
 
     it('#2303 TC2 asks the first lot for the shortage of the order line', async () => {
       const id = await saveLots({ counted: '40' }, { counted: '40' });

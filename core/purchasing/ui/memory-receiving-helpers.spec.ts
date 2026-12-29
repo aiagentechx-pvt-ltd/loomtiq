@@ -197,4 +197,21 @@ describe('the in-memory accepted quantity', () => {
       failure: { message: expect.stringContaining('for all that is too much') },
     });
   });
+
+  it('#2348 TC1 refuses a claim for goods that are not missing', async () => {
+    const claim: DiscrepancyDraft = { ...excessOf('claim'), kind: 'short' };
+    const { api, receipt } = await saveCountOf('100.000', [claim]);
+
+    const refused = await api.confirmGoodsReceipt({
+      commandId: CONFIRM_COMMAND_ID,
+      businessDate: BUSINESS_DATE,
+      goodsReceiptId: receipt.goodsReceiptId,
+      expectedVersion: receipt.version,
+    });
+
+    expect(refused).toMatchObject({
+      ok: false,
+      failure: { message: expect.stringContaining('claimed as short than is missing now') },
+    });
+  });
 });

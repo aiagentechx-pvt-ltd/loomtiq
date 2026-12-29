@@ -3,6 +3,7 @@ import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { takesOffMoreThanCounted } from '../domain/accepted-quantity';
 import {
   acceptsTooMuchUnexplained,
+  claimsMoreThanMissing,
   differenceNeedsDiscrepancy,
   type ExplainedCount,
 } from '../domain/line-difference';
@@ -24,6 +25,8 @@ const APPROVE = permissionKey(goodsReceiptApprove);
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
 const needsExcess =
   'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
+const claimsTooMuch =
+  'More is claimed as short than is missing now. Accept the shortage instead of claiming it, or discard the draft and count again.';
 const takesOffTooMuch =
   'The discrepancies take off more than this lot counted. Correct the count or the discrepancies of this lot.';
 
@@ -73,6 +76,9 @@ export function assertConfirmable(
     const limits = [line.expectedValue, line.openValue];
     if (limits.some((limit) => acceptsTooMuchUnexplained(limit, count))) {
       throw invalid(`${field}.discrepancies`, needsExcess);
+    }
+    if (claimsMoreThanMissing(line.expectedValue, count)) {
+      throw invalid(`${field}.discrepancies`, claimsTooMuch);
     }
     if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
       assertApproved(field, approval);
