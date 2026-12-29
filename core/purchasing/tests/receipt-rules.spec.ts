@@ -6,6 +6,8 @@ import {
   checkTolerance,
   differenceNeedsDiscrepancy,
   dueQuantity,
+  recordableExcess,
+  recordedExcess,
   unexplainedExcess,
   type DiscrepancyLine,
   type ReceiptToleranceInput,
@@ -312,6 +314,20 @@ describe('line difference', () => {
 
   it('#2359 lets no more than what is due be claimed when more is damaged than was counted', () => {
     expect(claimableOf('3', discrepancy('damaged', '5', 'return'))).toBe('86');
+  });
+
+  it.each([
+    { counted: '100', recordable: '14' },
+    { counted: '86', recordable: '0' },
+    { counted: '80', recordable: '0' },
+  ])('#2371 TC1 TC2 lets $recordable be on record as excess of $counted for 86', (line) => {
+    expect(recordableExcess('86', line.counted)).toBe(line.recordable);
+  });
+
+  it('#2371 TC2 adds up the excess entries, whatever is decided about them', () => {
+    const decisions = ['accept', 'inspect', 'return', 'claim'];
+    const excess = decisions.map((disposition) => discrepancy('excess', '1.5', disposition));
+    expect(recordedExcess([...excess, discrepancy('damaged', '4', 'return')])).toBe('6');
   });
 
   it('#2347 TC4 takes no returned excess as the reason for what is still accepted', () => {
