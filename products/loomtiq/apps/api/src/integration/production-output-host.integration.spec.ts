@@ -134,13 +134,32 @@ describe('#1518 output of production over inventory and quality, through the hos
     return request;
   }
 
-  async function dispenseFromTheStore(shift: InspectionShift, orderLineId: string) {
-    const stockKeyId = await stockKeyAt(shift, 'STO-A1');
+  async function dispenseFromTheStore(
+    shift: InspectionShift,
+    { orderLineId, itemCode = MATERIAL_CODE }: { orderLineId: string; itemCode?: string },
+  ) {
+    const stockKeyId = await stockKeyAt(shift, 'STO-A1', itemCode);
     await post(
       shift,
       productionFloorPaths.dispense,
       dispenseBody(shift, { orderLineId, stockKeyId }),
     );
+  }
+
+  /** One person accepts that nothing is dispensed, and another finishes the line. */
+  async function finishWithNothingDispensed(shift: InspectionShift, orderLineId: string) {
+    await host.step(shift, {
+      method: 'POST',
+      path: productionFloorPaths.acceptDeviation,
+      bearer: shift.approver,
+      body: {
+        commandId: uuidv7(),
+        orderLineId,
+        limit: { side: 'lower', quantity: pieces('0') },
+        reason: 'Made without buttons',
+      },
+    });
+    await post(shift, productionFloorPaths.finishLine, { orderLineId });
   }
 
   it('#1518 TC1 opens an inspection for output that must be inspected, and holds the order open', async () => {
@@ -182,11 +201,14 @@ describe('#1518 output of production over inventory and quality, through the hos
 
     const extra = await post<OrderLineResult>(shift, productionFloorPaths.addExtraLine, {
       orderId,
-      itemId: itemIdOf(shift, MATERIAL_CODE),
+      itemId: itemIdOf(shift, ZIP_CODE),
       quantity: pieces('40'),
       reasonCode: EXTRA_REASON,
     });
-    await dispenseFromTheStore(shift, extra.orderLineId);
+    await dispenseFromTheStore(shift, {
+      orderLineId: extra.orderLineId,
+      itemCode: ZIP_CODE,
+    });
     const second = await reportThread(shift, orderId, { quantity: '4' });
 
     expect(second.inspectionRequestIds).toHaveLength(1);
@@ -231,6 +253,7 @@ describe('#1518 output of production over inventory and quality, through the hos
   it('#1518 TC3 closes the material request of an order that is completed', async () => {
     const shift = await startProductionShift();
     const { orderId, materialRequestId } = await releaseLabelOrder(shift);
+    await finishWithNothingDispensed(shift, await orderLineIdOf(shift, orderId));
     await reportLabels(shift, orderId, '10');
 
     const completed = await post<ProductionOrderStatusResult>(
@@ -279,7 +302,7 @@ describe('#1518 output of production over inventory and quality, through the hos
   it('#1518 TC6 shows the totals of what was dispensed and reported, less what was reversed', async () => {
     const shift = await startProductionShift();
     const { orderId } = await releaseLabelOrder(shift);
-    await dispenseFromTheStore(shift, await orderLineIdOf(shift, orderId));
+    await dispenseFromTheStore(shift, { orderLineId: await orderLineIdOf(shift, orderId) });
     await reportLabels(shift, orderId, '6');
     const { movementIds } = await reportLabels(shift, orderId, '3');
     await post(shift, productionFloorPaths.reversePosting, {
