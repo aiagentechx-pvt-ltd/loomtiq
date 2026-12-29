@@ -133,6 +133,7 @@ export async function decide(
     companyId,
     businessDate: TODAY,
     ports: {
+      lookupStockLocationType: readStockKeyLocationType,
       changeStockStatus: ({ executeNested, command: change }) =>
         executeNested(
           changeStatusCommand({ branchId, ports: inventoryPorts, releaseAlreadyDecided: true }),

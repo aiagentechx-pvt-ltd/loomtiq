@@ -43,13 +43,23 @@ export function waitingCharge(seconds: number, terms: WaitingTerms): WaitingChar
   };
 }
 
-/** The earliest `start` across the receipts' events; pauses and resumes are ignored. Null when none started. */
+/**
+ * The earliest `start` across the receipts' events; pauses and resumes are ignored. Null when none
+ * started. A start before `notBefore` is ignored: a clock mismatch must not shorten the waiting.
+ */
 export function firstUnloadingStart(
   eventsByReceipt: readonly (readonly UnloadingFact[])[],
+  notBefore?: Date,
 ): Date | null {
   let earliest: Date | null = null;
   for (const event of eventsByReceipt.flat()) {
-    if (event.action === 'start' && (!earliest || event.at < earliest)) {
+    if (event.action !== 'start') {
+      continue;
+    }
+    if (notBefore && event.at.getTime() < notBefore.getTime()) {
+      continue;
+    }
+    if (!earliest || event.at < earliest) {
       earliest = event.at;
     }
   }
@@ -57,8 +67,8 @@ export function firstUnloadingStart(
 }
 
 /**
- * Where a visit is: `unloaded` once every expected receipt of it has a confirmed goods receipt,
- * `unloading` once any unloading has started, `waiting` before that.
+ * Where a visit is: `unloaded` once every expected receipt of it has a goods receipt confirmed since
+ * its gate-in, `unloading` once any unloading has started since then, `waiting` before that.
  */
 export function waitingPhase(
   firstStartAt: Date | null,

@@ -1,3 +1,4 @@
+import { inspectMoreAction } from '@loomtiq/contracts';
 import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { uuidv7 } from '@loomtiq/db';
@@ -111,6 +112,26 @@ describe('decide a request whose standard links a characteristic to an attribute
     expect(sentValues()).toEqual({
       [first.stockKeyId]: measured('12.5'),
       [second.stockKeyId]: measured('12.5'),
+    });
+  });
+
+  it('#2062 TC1 sends what every round measured when the lot is released', async () => {
+    const { requestId, first, second, unfinished } = await finishedRun();
+    const body = decisionBody(requestId, { action: inspectMoreAction, furtherUnits: 1 });
+    const { data: asked } = await decide(body);
+    expect(recordMeasuredAttributes).not.toHaveBeenCalled();
+
+    const followUpId = asked.followUpRequestId ?? '';
+    const { units } = await startRunOf(followUpId);
+    const remaining = units.find((unit) => unit.stockKeyId === unfinished.stockKeyId);
+    await record(resultBody(remaining?.id ?? '', { value: { value: '11', unit: 'MTR' } }));
+    await finishRun(followUpId, remaining ? [remaining] : []);
+    await decide(decisionBody(followUpId));
+
+    expect(sentValues()).toEqual({
+      [first.stockKeyId]: measured('12.5'),
+      [second.stockKeyId]: measured('12.5'),
+      [unfinished.stockKeyId]: measured('11'),
     });
   });
 

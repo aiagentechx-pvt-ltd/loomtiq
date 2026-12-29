@@ -23,6 +23,39 @@ export async function insertInspectionRequest(
   await tx.insert(inspectionRequest).values({ ...input, ...stampInsert(stamp) });
 }
 
+/** A request with everything the one that follows it keeps. Null when the branch has no such request. */
+export async function findRequestToFollow(
+  tx: AppDatabase,
+  { requestId, branchId }: { requestId: string; branchId: string },
+) {
+  const [found] = await tx
+    .select({
+      number: inspectionRequest.number,
+      state: inspectionRequest.state,
+      kept: {
+        kind: inspectionRequest.kind,
+        source: inspectionRequest.source,
+        sourceModule: inspectionRequest.sourceModule,
+        sourceType: inspectionRequest.sourceType,
+        sourceId: inspectionRequest.sourceId,
+        sourceLineId: inspectionRequest.sourceLineId,
+        itemId: inspectionRequest.itemId,
+        variantId: inspectionRequest.variantId,
+        supplierId: inspectionRequest.supplierId,
+        stockKeyId: inspectionRequest.stockKeyId,
+        lotCode: inspectionRequest.lotCode,
+        lotValue: inspectionRequest.lotValue,
+        lotUnit: inspectionRequest.lotUnit,
+        dueDate: inspectionRequest.dueDate,
+        priority: inspectionRequest.priority,
+      },
+    })
+    .from(inspectionRequest)
+    .where(and(eq(inspectionRequest.id, requestId), eq(inspectionRequest.branchId, branchId)))
+    .limit(1);
+  return found ?? null;
+}
+
 export interface RequestToMove {
   readonly id: string;
   readonly number: string;
@@ -89,6 +122,10 @@ export interface RequestToStart {
   readonly lotCode: string;
   readonly lotValue: string;
   readonly lotUnit: string;
+  readonly sourceModule: string | null;
+  readonly sourceType: string | null;
+  readonly sourceId: string | null;
+  readonly sourceLineId: string | null;
 }
 
 /** Locks the request row until the transaction ends, so two starts cannot both pass the checks. */
@@ -106,6 +143,10 @@ export async function lockRequestToStart(
       lotCode: inspectionRequest.lotCode,
       lotValue: inspectionRequest.lotValue,
       lotUnit: inspectionRequest.lotUnit,
+      sourceModule: inspectionRequest.sourceModule,
+      sourceType: inspectionRequest.sourceType,
+      sourceId: inspectionRequest.sourceId,
+      sourceLineId: inspectionRequest.sourceLineId,
     })
     .from(inspectionRequest)
     .where(eq(inspectionRequest.id, requestId))

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { InspectionSetup, InspectionStandard, StockStateLabel } from '@loomtiq/contracts';
+import type { StockStateLabel } from '@loomtiq/contracts';
 import {
   allocationPolicyPackSchema,
   attributeDefinitionsPackSchema,
@@ -24,23 +24,13 @@ import {
 } from '@loomtiq/labelling';
 import { unitInfo } from '@loomtiq/quantity';
 import {
-  qualityPackTopics,
-  type AttributeLink,
-  type DefectsPack,
-  type StandardsPack,
-  UnknownScoringMethodError,
-  type ScoringParameters,
-  type ScoringRegistry,
-} from '@loomtiq/quality';
-import {
   packageIssueReasonsPackSchema,
   packageWeightPackSchema,
   type PackageType,
   type PackageWeightRules,
   type WordedReason,
 } from '@loomtiq/purchasing';
-import { z } from 'zod';
-import { attributeLinkProblems } from './attribute-links';
+import type { z } from 'zod';
 import { DEFAULT_EDITION } from './edition';
 
 export interface ResolvedStockStates {
@@ -98,8 +88,6 @@ const PACKAGE_WEIGHT_FILE = 'package-weight.json';
 const PACKAGE_ISSUE_REASONS_FILE = 'package-issue-reasons.json';
 
 const LABEL_TEMPLATES_FILE = 'label-templates.json';
-const QUALITY_STANDARDS_FILE = 'standards.json';
-const QUALITY_DEFECTS_FILE = 'defects.json';
 const REPRINT_REASONS_FILE = 'label-reprint-reasons.json';
 
 function labellingFile(fileName: string) {
@@ -337,146 +325,4 @@ export function loadPackageTypes(
       mayContain: [...type.mayContain],
     };
   });
-}
-
-interface QualityPackStandard {
-  readonly standard: InspectionStandard;
-  readonly parameters: ScoringParameters;
-  readonly attributeLinks: readonly AttributeLink[];
-}
-
-export interface ResolvedQualityPack {
-  readonly standards: readonly QualityPackStandard[];
-  readonly defectCatalogue: Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
-}
-
-const packVersionSchema = z.object({ version: z.string().min(1) });
-
-/** What is wrong with one standard's parameters, as the schema of its registered method sees them. */
-function parameterProblems(
-  scoringMethods: ScoringRegistry,
-  standard: { scoringMethodKey: string; parameters: ScoringParameters },
-  index: number,
-): string {
-  const where = ['standards', index];
-  try {
-    const parsed = scoringMethods
-      .get(standard.scoringMethodKey)
-      .parametersSchema.safeParse(standard.parameters);
-    return parsed.success
-      ? ''
-      : describeProblems(
-          parsed.error.issues.map((issue) => ({
-            ...issue,
-            path: [...where, 'parameters', ...issue.path],
-          })),
-        );
-  } catch (error) {
-    if (error instanceof UnknownScoringMethodError) {
-      return describeProblems([{ path: [...where, 'scoringMethodKey'], message: error.message }]);
-    }
-    throw error;
-  }
-}
-
-type Words = (messageKey: string) => string;
-
-function resolveStandard(
-  entry: StandardsPack['standards'][number],
-  packVersion: string,
-  words: Words,
-): QualityPackStandard {
-  const { parameters, labelKey, unitLabelKey, characteristics, measures, ...kept } = entry;
-  return {
-    parameters,
-    attributeLinks: characteristics.flatMap(({ code, attributeCode }) =>
-      attributeCode === undefined ? [] : [{ characteristicCode: code, attributeCode }],
-    ),
-    standard: {
-      ...kept,
-      packVersion,
-      label: words(labelKey),
-      unitLabel: words(unitLabelKey),
-      sampling: null,
-      samplingTable: null,
-      characteristics: characteristics.map(({ code, labelKey: key, unit, required }) => ({
-        code,
-        label: words(key),
-        unit,
-        required,
-      })),
-      measures: measures.map(({ labelKey: key, ...rest }) => ({ ...rest, label: words(key) })),
-    },
-  };
-}
-
-function resolveDefectCatalogue(
-  pack: DefectsPack,
-  words: Words,
-): ResolvedQualityPack['defectCatalogue'] {
-  return {
-    severityClasses: pack.severityClasses.map((severityClass) => ({
-      code: severityClass.code,
-      label: words(severityClass.labelKey),
-      hint: severityClass.hintKey === undefined ? null : words(severityClass.hintKey),
-    })),
-    zones: pack.zones.map((zone) => ({ code: zone.code, label: words(zone.labelKey) })),
-    defects: pack.defects.map((defect) => ({
-      code: defect.code,
-      label: words(defect.labelKey),
-      severityClasses: defect.severityClasses,
-    })),
-  };
-}
-
-/**
- * Reads the pack's inspection standards and defect catalogue, resolves their words to English and
- * checks each standard's parameters with the schema of the method it names, and its attribute links
- * with the pack's attribute definitions. Quality never opens pack files; the host does. A pack
- * without both files has nothing to inspect with.
- */
-export function loadQualityPack(
-  scoringMethods: ScoringRegistry,
-  packRoot: string = DEFAULT_EDITION.industry.root,
-): ResolvedQualityPack | undefined {
-  const folder = 'quality';
-  const standardsPack = readPackTopic(
-    packRoot,
-    { folder, fileName: QUALITY_STANDARDS_FILE },
-    qualityPackTopics.standards,
-  );
-  const defectsPack = readPackTopic(
-    packRoot,
-    { folder, fileName: QUALITY_DEFECTS_FILE },
-    qualityPackTopics.defects,
-  );
-  if (!standardsPack || !defectsPack) {
-    return undefined;
-  }
-  const packVersion = readPackTopic(
-    packRoot,
-    { folder: '', fileName: 'pack.json' },
-    packVersionSchema,
-  )?.version;
-  if (packVersion === undefined) {
-    throw new Error(`Pack ${packRoot} has no pack.json, so its standards have no version.`);
-  }
-  const { attributes } = loadTrackingDefinitions(packRoot);
-  const messages = readEnglishMessages(packRoot);
-  const words: Words = (messageKey) => englishText(messages, messageKey, 'quality');
-  const standards = standardsPack.standards.map((entry, index) => {
-    const problems = [
-      parameterProblems(scoringMethods, entry, index),
-      describeProblems(attributeLinkProblems(entry, index, attributes)),
-    ]
-      .filter((problem) => problem !== '')
-      .join('; ');
-    if (problems !== '') {
-      throw new Error(
-        `Pack file ${join(packRoot, folder, QUALITY_STANDARDS_FILE)} is invalid: ${problems}`,
-      );
-    }
-    return resolveStandard(entry, packVersion, words);
-  });
-  return { standards, defectCatalogue: resolveDefectCatalogue(defectsPack, words) };
 }

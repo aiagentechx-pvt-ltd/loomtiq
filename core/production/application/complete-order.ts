@@ -10,14 +10,14 @@ import type { AppDatabase } from '@loomtiq/db';
 import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
 import { producedLinesOf, type PostedMovement } from '../domain';
 import { orderEdit } from '../domain/permissions';
-import { orderOutputsOf, type OrderRow } from '../infra/order-repository';
+import { orderLinesOf, orderOutputsOf, type OrderRow } from '../infra/order-repository';
 import { holdOrderWithRequest, movementsOfOrder, ORDER_FIELD } from './held-order';
 import { itemText } from './item-lookup';
 import { mainOutputOf } from './order-figures';
 import { assertMayMove, endOrder } from './order-step';
 import { requireLot } from './packed-lines';
 import type { HeldRequest, LotOfOutput, ProductionPorts } from './ports';
-import { ProductionRefusal, requirePort, retryWhenHoldWasReleased } from './refusal';
+import { ProductionRefusal, refuseField, requirePort, retryWhenHoldWasReleased } from './refusal';
 
 interface CompleteOrderOptions {
   readonly branchId: string;
@@ -83,6 +83,20 @@ async function assertSettled(
   }
 }
 
+/** Every line is finished first, an extra one too: a line that is still open may be short. Its limits were judged when it was finished. */
+async function assertLinesFinished(tx: AppDatabase, orderId: string): Promise<void> {
+  const openLines = (await orderLinesOf(tx, orderId)).filter(
+    ({ finishedAt }) => finishedAt === null,
+  );
+  if (openLines.length > 0) {
+    const lineNumbers = openLines.map(({ lineNumber }) => lineNumber).join(', ');
+    refuseField(
+      ORDER_FIELD,
+      `These lines of the order are not finished: ${lineNumbers}. Finish each of them first.`,
+    );
+  }
+}
+
 /** Frees the stock that the order did not need. A request that was issued in full is closed already. */
 async function closeRequest(
   { input, executeNested }: CompleteSession,
@@ -126,6 +140,7 @@ export function completeOrderCommand(
       const movements = await movementsOfOrder(tx, options.ports, order);
       await assertMainOutputReported(tx, order, movements);
       await assertSettled(tx, options, movements);
+      await assertLinesFinished(tx, order.id);
       await closeRequest(session, options, request);
       const auditedRow = await endOrder(session, order, { toStatus });
       return {
