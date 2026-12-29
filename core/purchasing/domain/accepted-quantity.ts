@@ -20,6 +20,23 @@ function isRemoved(discrepancy: DiscrepancyLine): boolean {
   );
 }
 
+function removedQuantity(discrepancies: readonly DiscrepancyLine[]) {
+  return discrepancies
+    .filter(isRemoved)
+    .reduce(
+      (total, discrepancy) => total.plus(parseDecimal(discrepancy.quantity)),
+      new ExactDecimal(0),
+    );
+}
+
+/** True when the discrepancies take off more goods than were counted. */
+export function takesOffMoreThanCounted(
+  counted: string,
+  discrepancies: readonly DiscrepancyLine[],
+): boolean {
+  return removedQuantity(discrepancies).gt(parseDecimal(counted));
+}
+
 /**
  * The counted quantity less the goods that are damaged, wrong, or excess and returned or claimed.
  * Short goods never reached the count, so nothing is taken off for them. Never below zero.
@@ -28,12 +45,6 @@ export function acceptedQuantity(
   counted: string,
   discrepancies: readonly DiscrepancyLine[],
 ): string {
-  const removed = discrepancies
-    .filter(isRemoved)
-    .reduce(
-      (total, discrepancy) => total.plus(parseDecimal(discrepancy.quantity)),
-      new ExactDecimal(0),
-    );
-  const remaining = parseDecimal(counted).minus(removed);
+  const remaining = parseDecimal(counted).minus(removedQuantity(discrepancies));
   return plainString(remaining.isNegative() ? new ExactDecimal(0) : remaining);
 }
