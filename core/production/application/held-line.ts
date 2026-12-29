@@ -58,11 +58,11 @@ export async function openLineOf(tx: AppDatabase, order: OrderRow, orderLineId: 
 export async function holdOpenLine(
   tx: AppDatabase,
   { orderLineId, branchId }: { readonly orderLineId: string; readonly branchId: string },
-): Promise<OrderLineRow> {
+): Promise<{ readonly order: OrderRow; readonly line: OrderLineRow }> {
   const orderId = await requireOrderIdOfLine(tx, { orderLineId, branchId });
   const order = await holdOrder(tx, { orderId, branchId }, LINE_FIELD);
   const { line } = await openLineOf(tx, order, orderLineId);
-  return line;
+  return { order, line };
 }
 
 /** A quantity a person typed, in the base unit of the line. `field` is where the request has it. */
