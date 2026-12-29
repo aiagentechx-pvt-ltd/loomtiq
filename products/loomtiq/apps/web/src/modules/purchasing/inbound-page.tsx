@@ -8,6 +8,7 @@ import { useSession } from '../../session/session';
 import { usePostingState } from '../integration/posting-state';
 import { allows, allowsScreen } from '../registry';
 import { canEnterExpectedReceipt, canReplaceExpectedReceipt } from './expected-receipt-access';
+import { InboundDockSchedule } from './inbound-dock-schedule';
 import { receivingAddress } from './receiving-address';
 
 const GATE_PATH = '/purchasing/gate';
@@ -38,15 +39,9 @@ export default function InboundPage() {
   const canViewStock = allowsScreen(menu, 'inventory.stock.view');
   const canOpenGate = allowsScreen(menu, GATE_PERMISSION);
   const canOpenPutAway = allowsScreen(menu, PUT_AWAY_PERMISSION);
-  const openGate = () => {
-    void navigate(GATE_PATH);
-  };
-  const openNewExpectedReceipt = () => {
-    void navigate(NEW_EXPECTED_RECEIPT_PATH);
-  };
-  const openPutAway = () => {
-    void navigate(PUT_AWAY_PATH);
-  };
+  const openGate = () => void navigate(GATE_PATH);
+  const openNewExpectedReceipt = () => void navigate(NEW_EXPECTED_RECEIPT_PATH);
+  const openPutAway = () => void navigate(PUT_AWAY_PATH);
   return (
     <InboundBoard
       api={api}
@@ -67,6 +62,7 @@ export default function InboundPage() {
       }
       onOpenGate={actionWhen(canOpenGate, openGate)}
       onOpenPutAway={actionWhen(canOpenPutAway, openPutAway)}
+      dockSchedule={<InboundDockSchedule gateApi={gateApi} purchasing={api} menu={menu} />}
       postings={postings}
       onOpenPostings={onOpenPostings}
       onGateIn={actionWhen(canOpenGate, openGate)}

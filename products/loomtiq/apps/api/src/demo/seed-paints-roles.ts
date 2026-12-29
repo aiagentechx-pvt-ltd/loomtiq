@@ -57,6 +57,7 @@ const SHARED_ROLES: ReadonlySet<string> = new Set([
   'storekeeper',
   'store-in-charge',
   'gate-guard',
+  'gate-supervisor',
   'dispatch-clerk',
 ]);
 
