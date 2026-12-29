@@ -10,6 +10,7 @@ import { locationIdOf, useInspectionHost, type InspectionShift } from './inspect
 const database = useTestDatabase();
 const WOVEN_FABRIC = 'FAB-WOV-01';
 const TWILL_FABRIC = 'FAB-TWL-01';
+const POPLIN_FABRIC = 'FAB-POP-01';
 
 describe('#1417 the lots of a freshly seeded demo', () => {
   const { step, startShift } = useInspectionHost(database);
@@ -26,7 +27,7 @@ describe('#1417 the lots of a freshly seeded demo', () => {
     return stockPageSchema.parse(page).rows;
   }
 
-  it('#1417 TC2 tracks the two fabrics by lot, and no other item', async () => {
+  it('#1417 TC2 tracks the fabrics by lot, and no other item', async () => {
     const shift = await startShift();
     const auth = { ...shift.ownerIdentity, assignment: { level: 'corporate' as const } };
 
@@ -40,7 +41,7 @@ describe('#1417 the lots of a freshly seeded demo', () => {
     const trackedCodes = demoItems
       .map(({ code }) => code)
       .filter((code) => trackedByLot.get(shift.seeded.itemIds[code] ?? ''));
-    expect(trackedCodes).toEqual([WOVEN_FABRIC, TWILL_FABRIC]);
+    expect(trackedCodes).toEqual([WOVEN_FABRIC, TWILL_FABRIC, POPLIN_FABRIC]);
   });
 
   it('#1417 TC3 keeps the opening stock of the woven fabric in a named lot', async () => {

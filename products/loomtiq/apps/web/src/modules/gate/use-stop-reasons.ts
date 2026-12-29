@@ -6,14 +6,17 @@ import { useLatestRead } from '../use-latest-read';
 const noReasons: readonly GateStopReason[] = [];
 
 /**
- * The edition's reasons to hold or turn a vehicle away, read once. Null while they load, and none
- * for a person who may not view stops. A failed read gives none too: the hold card is then off and
- * says so, and the rest of the gate page works.
+ * The edition's reasons to hold or turn a vehicle away. Null while they load, and none for a person
+ * who may not view stops. When they cannot be read there are none, and `stopReasonsFailed` carries
+ * the retry; the rest of the gate page works.
  */
 export function useStopReasons(api: Pick<GateApi, 'stopReasons'>, canViewStops: boolean) {
   const read = useCallback(
     async () => (canViewStops ? api.stopReasons() : noReasons),
     [api, canViewStops],
   );
-  return useLatestRead(read, noReasons).value;
+  const { value, refresh } = useLatestRead<readonly GateStopReason[] | 'failed'>(read, 'failed');
+  return value === 'failed'
+    ? { stopReasons: noReasons, stopReasonsFailed: { onRetry: refresh } }
+    : { stopReasons: value, stopReasonsFailed: undefined };
 }

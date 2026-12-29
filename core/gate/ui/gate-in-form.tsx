@@ -53,8 +53,12 @@ export interface GateInFormProps {
   letIn?: LetIn;
   /** The vehicles held now, to name the one that already has a receipt. */
   heldStops?: readonly GateStop[];
-  /** The doors of the branch; without them the footer says that there are none. */
+  /** May view the dock doors. Without it Assign dock is left out, even when `doors` is given. */
+  canViewDoors?: boolean;
+  /** The doors of the branch; without them Assign dock is off and says why. */
   doors?: GateDoors;
+  /** The doors could not be read, so Assign dock does not say that there are none. */
+  hasDoorsReadFailed?: boolean;
   onRecorded: () => void;
   onRefused?: () => void;
   /** Says when a gate-in is being sent or its result is not known, so that nothing replaces the form. */
@@ -407,9 +411,13 @@ export function GateInForm(props: GateInFormProps) {
         refusalText={refusalText}
         takenDoorCode={isLocked ? undefined : doorChoice.takenDoor?.code}
         dockSelect={
-          doors ? (
-            <GateInDoor doors={doors} choice={doorChoice} submitState={submitState} />
-          ) : undefined
+          <GateInDoor
+            canViewDoors={props.canViewDoors ?? false}
+            doors={doors}
+            hasDoorsReadFailed={props.hasDoorsReadFailed ?? false}
+            choice={doorChoice}
+            submitState={submitState}
+          />
         }
       />
     </SectionCard>

@@ -20,3 +20,17 @@ export function visitOfReceipt<T extends VisitInstant>(
   }
   return chosen;
 }
+
+/**
+ * Whether a goods receipt with this anchor was unloaded from a vehicle that came in before `visit`.
+ * An anchor before every known gate-in (a clock mismatch, or a host without the list of visits)
+ * proves no earlier vehicle, so the answer is no.
+ */
+export function isOfEarlierVisit(
+  visit: VisitInstant,
+  visitsOldestFirst: readonly VisitInstant[],
+  anchor: Date,
+): boolean {
+  const ownVisit = visitOfReceipt(visitsOldestFirst, anchor);
+  return ownVisit !== null && ownVisit.gateInAt.getTime() < visit.gateInAt.getTime();
+}

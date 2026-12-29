@@ -7,7 +7,6 @@ import {
   type DatedCommandOptions,
 } from '@loomtiq/purchasing';
 import { executeCommand } from '@loomtiq/write';
-import { demoReceivedRollOrder } from './seed-data';
 import {
   announceDelivery,
   demoPurchasingOptions,
@@ -16,6 +15,7 @@ import {
   supplierOf,
   type DocumentSeedInput,
   type PlacedOrder,
+  type ReceivedRollOrder,
 } from './seed-documents';
 import { idOf, quantityOf } from './seed-issue';
 
@@ -24,6 +24,7 @@ export interface ReceivedRollsSeedInput extends DocumentSeedInput {
 }
 
 interface RollReceivingInput extends ReceivedRollsSeedInput {
+  readonly order: ReceivedRollOrder;
   readonly purchasing: DatedCommandOptions;
 }
 
@@ -32,18 +33,18 @@ interface DraftReceipt {
   readonly version: number;
 }
 
-const DELIVERY_NOTE_REF = 'DN-ROLLS-1';
-
 /** Orders, announces and receives the rolls that wait for inspection; returns the order's id. */
-export async function seedReceivedRolls(input: ReceivedRollsSeedInput): Promise<string> {
+export async function seedReceivedRolls(
+  input: ReceivedRollsSeedInput & { readonly order: ReceivedRollOrder },
+): Promise<string> {
+  const { order } = input;
   const purchasing = demoPurchasingOptions(input);
-  const placed = await placeConfirmedOrder({ ...input, purchasing, order: demoReceivedRollOrder });
+  const placed = await placeConfirmedOrder({ ...input, purchasing });
   const expectedReceiptId = await announceDelivery({
     ...input,
     purchasing,
-    order: demoReceivedRollOrder,
     placed,
-    supplierDocumentRef: DELIVERY_NOTE_REF,
+    supplierDocumentRef: order.deliveryNoteRef,
   });
   const draft = await saveRollReceiptDraft({ ...input, purchasing }, { placed, expectedReceiptId });
   await recordRollsOnPallet({ ...input, purchasing }, draft.goodsReceiptId);
@@ -60,14 +61,14 @@ async function saveRollReceiptDraft(
   input: RollReceivingInput,
   delivery: { readonly placed: PlacedOrder; readonly expectedReceiptId: string },
 ): Promise<DraftReceipt> {
-  const { lines, vehicleRef, receivedInto } = demoReceivedRollOrder;
+  const { lines, vehicleRef, deliveryNoteRef, receivedInto } = input.order;
   const toLocationId = idOf(input.locationIds, receivedInto.locationCode, 'location');
   const saved = await executeCommand(input.caller, saveGoodsReceiptDraftCommand(input.purchasing), {
     commandId: uuidv7(),
     businessDate: input.today,
-    supplierId: supplierOf(input.supplierIds, demoReceivedRollOrder),
+    supplierId: supplierOf(input.supplierIds, input.order),
     expectedReceiptId: delivery.expectedReceiptId,
-    deliveryNoteRef: DELIVERY_NOTE_REF,
+    deliveryNoteRef,
     vehicleRef,
     goodsReceiptId: null,
     expectedVersion: null,
@@ -102,7 +103,7 @@ async function recordRollsOnPallet(
       goodsReceiptId,
       packageId: roll.packageId,
       attributes: [],
-      pallet: demoReceivedRollOrder.receivedInto.pallet,
+      pallet: input.order.receivedInto.pallet,
     });
   }
 }

@@ -42,6 +42,7 @@ const meta = {
     api: newApi(),
     expectedReceiptChoices: [sample.choice],
     loadWaiting: async () => [sample.waitingStatus],
+    dockDoors: [],
     canRecordGateIn: true,
     canRecordGateOut: true,
     findGatePass: findSamplePass,

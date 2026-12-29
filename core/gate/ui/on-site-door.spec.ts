@@ -196,6 +196,21 @@ describe('the door of a vehicle on site', () => {
     expect(within(row).getByText('Waiting')).not.toBeNull();
   });
 
+  it('#2273 TC5 tells a person who only gives doors that the doors cannot be read, with a retry', async () => {
+    const { container, onRefreshDoors } = await renderDoors(newApi(), {
+      dockDoors: [],
+      hasDoorsReadFailed: true,
+      canRecordGateIn: false,
+    });
+    expect(screen.getByText(/^The dock doors could not be read/)).not.toBeNull();
+    onRefreshDoors.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRefreshDoors).toHaveBeenCalledTimes(1);
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+    expect(results.violations).toEqual([]);
+  });
+
   it('#2025 says once that a vehicle waits, and names its door next to the waiting figures', async () => {
     const api = newApi();
     const { row } = await renderDoors(api);

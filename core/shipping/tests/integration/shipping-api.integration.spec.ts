@@ -247,6 +247,22 @@ describe('dispatch routes through the controller', () => {
     expect(found.data).toEqual({ dispatch: null });
   });
 
+  it('#2276 TC5 names the ready dispatch of a stock key until it is gated out, and refuses a malformed key', async () => {
+    const stockKeyId = stock.addKey();
+    const dispatchId = await createdId([looseLine(stockKeyId)]);
+
+    const whileReady = await controller.readyDispatchesOfStock(requestAtHome(), { stockKeyId });
+    await controller.gateOut(requestAtHome(), gateOutBody(dispatchId));
+    const afterGateOut = await controller.readyDispatchesOfStock(requestAtHome(), { stockKeyId });
+    const refused = httpWriteFailure(
+      await failureOf(controller.readyDispatchesOfStock(requestAtHome(), { stockKeyId: 'FG-01' })),
+    );
+
+    expect(whileReady.data).toEqual({ dispatches: [{ dispatchId, number: 'DSP-00001' }] });
+    expect(afterGateOut.data).toEqual({ dispatches: [] });
+    expect(refused.body).toMatchObject({ code: 'WRITE-001', fields: [{ field: 'stockKeyId' }] });
+  });
+
   it('#980 TC5 cancels through the cancel route, returns the stored result for a replay, and then refuses the gate pass', async () => {
     const dispatchId = await createdId([looseLine(stock.addKey())]);
     const { version } = (await controller.sheet(requestAtHome(), dispatchId)).data;

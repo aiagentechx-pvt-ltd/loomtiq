@@ -58,6 +58,7 @@ export function httpProductionApi(fetchImpl: typeof fetch = fetch): ProductionAp
       post(productionOrderPaths.cancel, command, productionOrderStatusResultSchema),
     acceptDeviation: (command) =>
       post(productionFloorPaths.acceptDeviation, command, orderLineResultSchema),
+    finishLine: (command) => post(productionFloorPaths.finishLine, command, orderLineResultSchema),
     reversePosting: (command) =>
       post(productionFloorPaths.reversePosting, command, reverseOrderPostingResultSchema),
   };
