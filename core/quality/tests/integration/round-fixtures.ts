@@ -1,3 +1,4 @@
+import type { SeededUser } from '@loomtiq/testing';
 import { askForMore, followUp, followUpBody } from './follow-up-fixtures';
 import {
   captureUnit,
@@ -8,6 +9,7 @@ import {
   finishUnitBody,
 } from './finish-fixtures';
 import {
+  clerk,
   createLotsRequest,
   portsWithPlan,
   readRun,
@@ -27,7 +29,11 @@ export const oneOfFourFails: Round = { defects: [1, 0, 0, 0], lotVerdict: 'fail'
 export const fourPass: Round = { defects: [0, 0, 0, 0] };
 
 /** Judges the sample, or for a round without one the next units without a result, and finishes the lot. */
-async function judge(requestId: string, { defects, lotVerdict = 'pass' }: Round) {
+async function judge(
+  requestId: string,
+  { defects, lotVerdict = 'pass' }: Round,
+  finisher: SeededUser,
+) {
   const sampled = (await sampleRowsOf(requestId)).map((row) => row.inspectionUnitId);
   const { units } = await readRun(requestId);
   const withoutResult = units
@@ -38,17 +44,22 @@ async function judge(requestId: string, { defects, lotVerdict = 'pass' }: Round)
     await captureUnit(unitId, defects[place]);
     await finishUnit(finishUnitBody(unitId));
   }
-  await finishInspection(finishInspectionBody(requestId), finishPorts({ lotVerdict }));
+  await finishInspection(finishInspectionBody(requestId), finishPorts({ lotVerdict }), {
+    user: finisher,
+  });
 }
 
 /** Starts the inspection of a request and judges its round. */
 export async function startAndJudge(
   requestId: string,
   round: Round,
-  plan: Parameters<typeof portsWithPlan>[0] = tenPercentPlan,
+  {
+    plan = tenPercentPlan,
+    finisher = clerk(),
+  }: { plan?: Parameters<typeof portsWithPlan>[0]; finisher?: SeededUser | undefined } = {},
 ): Promise<void> {
   await startWith(portsWithPlan(plan), startBody(requestId));
-  await judge(requestId, round);
+  await judge(requestId, round, finisher);
 }
 
 /** Decides a request `inspect_more` and makes the request that follows it. */
@@ -64,18 +75,21 @@ export async function runRounds(
   {
     plan = tenPercentPlan,
     request,
+    finishers = [],
   }: {
     plan?: Parameters<typeof portsWithPlan>[0];
     request?: Parameters<typeof createLotsRequest>[1];
+    /** Who finishes the inspection of each round; the clerk where none is named. */
+    finishers?: readonly SeededUser[];
   } = {},
 ): Promise<string[]> {
   const requestIds: string[] = [];
-  for (const round of rounds) {
+  for (const [place, round] of rounds.entries()) {
     const previousId = requestIds.at(-1);
     const requestId = previousId
       ? await askForRound(previousId, round.defects.length)
       : await createLotsRequest([{ lotCode: 'LOT-A', unitCount: 40 }], request);
-    await startAndJudge(requestId, round, plan);
+    await startAndJudge(requestId, round, { plan, finisher: finishers[place] });
     requestIds.push(requestId);
   }
   return requestIds;

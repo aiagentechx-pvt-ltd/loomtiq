@@ -38,6 +38,7 @@ import { startInspectionCommand } from '../application/start-inspection';
 import { voidResultLineCommand } from '../application/void-result-line';
 import {
   dispositionSave,
+  inspectionApprove,
   inspectionMoveSave,
   inspectionSave,
   inspectionView,
@@ -91,6 +92,7 @@ export class QualityController {
       branchId: principal.branchId,
       companyId,
       ports,
+      mayApprove: principal.permissions.has(permissionKey(inspectionApprove)),
       ...(businessDate === undefined ? {} : { businessDate }),
     });
     return executeCommand(

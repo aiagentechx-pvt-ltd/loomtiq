@@ -1,6 +1,7 @@
 import { permissionKey } from '@loomtiq/auth';
 import {
   dispositionSave,
+  inspectionApprove,
   inspectionMoveSave,
   inspectionSave,
   inspectionView,
@@ -22,6 +23,7 @@ describe('quality permissions', () => {
       'quality.inspection-move.save',
       'quality.inspection.view',
       'quality.inspection.save',
+      'quality.inspection.approve',
       'quality.standard-limit.view',
       'quality.standard-limit.edit',
       'quality.sampling-plan.view',
@@ -44,6 +46,13 @@ describe('quality permissions', () => {
     expect(inspectionMoveSave).toMatchObject({
       label: 'Move material to an inspection place',
       menuLabel: 'Inspection moves',
+    });
+  });
+
+  it('#2063 TC6 labels the approval of a further inspection for the role editor', () => {
+    expect(inspectionApprove).toMatchObject({
+      group: 'transaction',
+      label: 'Approve further inspection of a failed lot',
     });
   });
 
