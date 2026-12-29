@@ -130,7 +130,8 @@ describe('one order on the supplier portal', () => {
     const order = await readAsSupplier(user, await placeOrder());
 
     expect(Object.keys(order).sort()).toEqual(['branchId', 'lines', 'orderDate', 'purchaseOrder']);
-    expect(JSON.stringify(order)).not.toMatch(/price|Pay late|Second source/i);
+    expect(order.lines[0]?.unitPrice).toBeNull();
+    expect(JSON.stringify(order)).not.toMatch(/Pay late|Second source/i);
   });
 
   it('#1815 TC1 runs as many selects for one line as for three', async () => {

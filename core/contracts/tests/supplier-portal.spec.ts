@@ -3,6 +3,9 @@ import {
   inviteSupplierUserSchema,
   supplierCommitPackingListSchema,
   supplierPortalOrderDetailSchema,
+  supplierPortalOrderLineSchema,
+  supplierPortalOrderSchema,
+  supplierPortalShipmentSchema,
   supplierPackingListImportSchema,
   supplierPortalHomeSchema,
 } from '../src/supplier-portal';
@@ -150,6 +153,7 @@ describe('one order on the supplier portal', () => {
     openQuantity: metres('74.5'),
     expectedDate: '2026-12-28',
     status: 'open',
+    unitPrice: null,
   };
   const secondLine = {
     ...line,
@@ -178,19 +182,68 @@ describe('one order on the supplier portal', () => {
     ).toBe(false);
   });
 
-  it('#1814 TC2 carries no price', () => {
+  it('#2121 TC1 keeps a unit price of 12.5 EUR per MTR', () => {
+    const unitPrice = { amount: '12.5', currency: 'EUR', unit: 'MTR' };
+    const parsed = supplierPortalOrderLineSchema.parse({ ...line, unitPrice });
+
+    expect(parsed.unitPrice).toEqual(unitPrice);
+  });
+
+  it('#2121 TC2 keeps a null unit price', () => {
+    expect(supplierPortalOrderLineSchema.parse({ ...line, unitPrice: null }).unitPrice).toBeNull();
+  });
+
+  it('#2121 TC3 reads a missing unit price as null', () => {
+    const { unitPrice: _unitPrice, ...withoutPrice } = line;
+
+    expect(supplierPortalOrderLineSchema.parse(withoutPrice).unitPrice).toBeNull();
+  });
+
+  it.each([
+    ['a negative amount', { amount: '-12.5', currency: 'EUR', unit: 'MTR' }, 'unitPrice.amount'],
+    ['a lower-case currency', { amount: '12.5', currency: 'eur', unit: 'MTR' }, 'unitPrice.currency'],
+    [
+      'more than six decimals',
+      { amount: '12.5000001', currency: 'EUR', unit: 'MTR' },
+      'unitPrice.amount',
+    ],
+  ])('#2121 TC4 refuses %s and names the field', (_name, unitPrice, path) => {
+    const result = supplierPortalOrderLineSchema.safeParse({ ...line, unitPrice });
+
+    expect(result.success).toBe(false);
+    if (result.success) {
+      return;
+    }
+    expect(result.error.issues.map((issue) => issue.path.join('.'))).toContain(path);
+  });
+
+  it('#2121 TC5 names no total, tax, waiting charge or price of another document', () => {
+    const keys = [
+      ...Object.keys(supplierPortalOrderDetailSchema.shape),
+      ...Object.keys(supplierPortalOrderLineSchema.shape),
+      ...Object.keys(supplierPortalShipmentSchema.shape),
+      ...Object.keys(supplierPortalOrderSchema.shape),
+    ];
+    const forbidden = keys.filter((key) =>
+      /total|tax|waiting|charge|currency/i.test(key),
+    );
+
+    expect(forbidden).toEqual([]);
+    expect(Object.keys(supplierPortalOrderSchema.shape)).not.toContain('unitPrice');
+    expect(Object.keys(supplierPortalShipmentSchema.shape)).not.toContain('unitPrice');
+  });
+
+  it('#2121 TC6 keeps the line price and still drops the buyer note', () => {
+    const unitPrice = { amount: '4.20', currency: 'USD', unit: 'MTR' };
     const priced = {
       ...order,
       currency: 'USD',
-      lines: [
-        {
-          ...line,
-          unitPrice: { amount: '4.20', currency: 'USD', unit: 'MTR' },
-          note: 'Agreed below list price',
-        },
-      ],
+      lines: [{ ...line, unitPrice, note: 'Agreed below list price' }],
     };
 
-    expect(supplierPortalOrderDetailSchema.parse(priced)).toEqual({ ...order, lines: [line] });
+    expect(supplierPortalOrderDetailSchema.parse(priced)).toEqual({
+      ...order,
+      lines: [{ ...line, unitPrice }],
+    });
   });
 });
