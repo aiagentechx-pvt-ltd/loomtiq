@@ -7,7 +7,12 @@ import {
   type ReverseOrderPostingResult,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { deriveCommandId, type CommandDefinition, type CommandSession } from '@loomtiq/write';
+import {
+  deriveCommandId,
+  type AuditedRow,
+  type CommandDefinition,
+  type CommandSession,
+} from '@loomtiq/write';
 import {
   isIssue,
   judgePosting,
@@ -21,7 +26,13 @@ import {
   insertDispensings,
   type DispensingRow,
 } from '../infra/dispensing-repository';
-import { moveOrder, type OrderRow } from '../infra/order-repository';
+import {
+  moveOrder,
+  orderLinesOf,
+  reopenOrderLines,
+  type OrderRow,
+} from '../infra/order-repository';
+import { auditedUpdate } from './audited-row';
 import {
   documentOf,
   holdOrderWithRequest,
@@ -204,7 +215,38 @@ async function reverseDispensings(
   );
 }
 
-/** Undoes one posting of an order with a second one that names it (ADR-0039 D4). A finished line stays finished. */
+/**
+ * Opens the finished lines whose dispensings were reversed, so each is judged again when it is
+ * finished (ADR-0039, its amendment). A completed order takes no dispensing, so a line opened there could never
+ * be finished: it stays as it is, and the shortage shows in the variances before the close.
+ */
+async function reopenFinishedLines(
+  { tx, stamp }: ReverseSession,
+  order: OrderRow,
+  reversals: readonly DispensingRow[],
+): Promise<AuditedRow[]> {
+  if (statusOf(order) !== 'in_progress') {
+    return [];
+  }
+  const reversedLineIds = new Set(reversals.map(({ orderLineId }) => orderLineId));
+  const finishedLines = (await orderLinesOf(tx, order.id)).filter(
+    ({ id, finishedAt }) => finishedAt !== null && reversedLineIds.has(id),
+  );
+  if (finishedLines.length === 0) {
+    return [];
+  }
+  const finishedLineIds = finishedLines.map(({ id }) => id);
+  await reopenOrderLines(tx, finishedLineIds, stamp);
+  return finishedLines.map(({ id, branchId, finishedByName }) =>
+    auditedUpdate(
+      { entity: 'production_order_line', entityId: id, branchId },
+      { finished_by_name: finishedByName },
+      { finished_by_name: null },
+    ),
+  );
+}
+
+/** Undoes one posting of an order with a second one that names it (ADR-0039 D4). */
 export function reverseOrderPostingCommand(
   options: ReverseOrderPostingOptions,
 ): CommandDefinition<ReverseOrderPostingCommand, ReverseOrderPostingResult> {
@@ -226,6 +268,7 @@ export function reverseOrderPostingCommand(
       assertNotUsed(movementsBefore, posting.movementId);
       await assertNothingTaken(tx, options.ports, heldKeyIds);
       const reversals = await reverseDispensings(session, { order, posting }, reversalId);
+      const reopenedLines = await reopenFinishedLines(session, order, reversals);
       const status = statusOf(order);
       // The order keeps its status and gets a new version, so nobody closes it on figures read before.
       await moveOrder(tx, order, {
@@ -241,6 +284,7 @@ export function reverseOrderPostingCommand(
         auditedRows: [
           auditedReversal(order, { movementId: posting.movementId, reversalId, reasonCode }),
           ...reversals.map(auditedDispensing),
+          ...reopenedLines,
         ],
       };
     },

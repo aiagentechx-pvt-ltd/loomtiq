@@ -16,6 +16,7 @@ import {
   readAs,
   readerFor,
 } from './command-fixture';
+import type { FakeInventory } from './fake-inventory';
 import { countedLines, placeOrderOf, submitExpected, type Parties } from './receiving-fixture';
 
 type HostExtras = NonNullable<Parameters<typeof optionsFor>[2]>;
@@ -26,12 +27,30 @@ interface Short {
   disposition: 'keep_open' | 'claim' | 'accept';
 }
 
+/** The keys of a clerk, who may not approve what is beyond the tolerance. */
+export const withoutApprove = ALL_KEYS.filter((key) => !key.endsWith('goods-receipt.approve'));
+
+/** Someone other than the user who saves the drafts. */
+export function approver() {
+  const user = home().tenant.users.company[0];
+  if (!user) {
+    throw new Error('the fixture needs a company user');
+  }
+  return user;
+}
+
 export interface CountedLine {
   orderLineId: string;
   counted: string;
   shorts?: readonly Short[];
   /** Goods above the expected quantity, all accepted. */
   excess?: string;
+  /** Goods above the expected quantity, all sent back. */
+  returned?: string;
+  /** Goods of another item, all sent back. */
+  wrong?: string;
+  /** Damaged goods, all sent back. */
+  damaged?: string;
 }
 
 export interface Declared {
@@ -81,10 +100,28 @@ export async function declareDelivery(
   return { expectedReceiptId, orderLineIds };
 }
 
-function discrepanciesOf({ shorts = [], excess }: CountedLine) {
+/** A second expected receipt for this much, in pieces, of an order line that one already names. */
+export function declareMore(orderLineId: string, declared: string): Promise<string> {
+  return submitExpected(directory, parties, {
+    lineIds: [orderLineId],
+    arrival: '2026-12-06',
+    quantities: [{ value: declared, unit: 'EA' }],
+  });
+}
+
+function discrepanciesOf({ shorts = [], excess, returned, wrong, damaged }: CountedLine) {
   const found = shorts.map((short) => ({ kind: 'short', ...short }));
   const accepted = { kind: 'excess', quantity: excess ?? '', disposition: 'accept' as const };
-  return (excess === undefined ? found : [...found, accepted]).map((entry) => ({
+  const sentBack = { kind: 'excess', quantity: returned ?? '', disposition: 'return' as const };
+  const wrongItem = { kind: 'wrong_item', quantity: wrong ?? '', disposition: 'return' as const };
+  const broken = { kind: 'damaged', quantity: damaged ?? '', disposition: 'return' as const };
+  return [
+    ...found,
+    ...(excess === undefined ? [] : [accepted]),
+    ...(returned === undefined ? [] : [sentBack]),
+    ...(wrong === undefined ? [] : [wrongItem]),
+    ...(damaged === undefined ? [] : [broken]),
+  ].map((entry) => ({
     ...entry,
     quantity: { value: entry.quantity, unit: 'EA' },
     reasonCode: 'count',
@@ -150,4 +187,14 @@ export function progressOf(expectedReceiptId: string) {
       })),
     };
   });
+}
+
+/** Confirms as a clerk who may not approve, into this inventory. */
+export function confirmAsClerk(inventory: FakeInventory, goodsReceiptId: string) {
+  return confirmCount(goodsReceiptId, { granted: withoutApprove, inventory });
+}
+
+/** What the confirms posted to this inventory, line by line. */
+export function postedQuantities(inventory: FakeInventory): string[] {
+  return inventory.receiveCalls.flatMap(({ lines }) => lines.map((line) => line.quantity.value));
 }

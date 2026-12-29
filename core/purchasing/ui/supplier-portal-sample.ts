@@ -168,7 +168,8 @@ export function sampleSupplierPortalOrder(): SupplierPortalOrderDetail {
         openQuantity: { value: open, unit: 'MTR' },
         expectedDate: status === 'open' ? '2026-12-12' : null,
         status,
-        unitPrice: null,
+        unitPrice:
+          lineNumber === 1 ? { amount: '12.500000', currency: 'EUR', unit: 'MTR' } : null,
       };
     }),
   };

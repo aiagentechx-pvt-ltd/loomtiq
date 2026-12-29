@@ -3,6 +3,7 @@ import { Button, Checkbox, quantityText, Select, StatusChip, textOrDash } from '
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { differenceText, signed } from './package-weight-row';
 import { rowName } from './receiving-line-cells';
+import { rowKeyOf } from './receiving-lots';
 import type { ReceivingSession } from './receiving-session';
 import type {
   DecisionRow,
@@ -75,11 +76,15 @@ export function discrepancyName(row: DiscrepancyDecisionRow, t: Translate): stri
 }
 
 function ItemCell({ line }: { line: DecisionLine }) {
+  const t = useMessages();
   return (
     <td>
       <strong>{line.item.name}</strong>
       <div className="lq-qty">{line.item.code}</div>
       {line.variantLabel === null ? null : <div>{line.variantLabel}</div>}
+      {line.lotPosition === null ? null : (
+        <div>{t('purchasing.receiving.lotPosition', { position: line.lotPosition })}</div>
+      )}
     </td>
   );
 }
@@ -133,7 +138,7 @@ function DiscrepancyRowView(
           options={decisionOptions(row.choices, t)}
           disabled={props.locked}
           onChange={(disposition) =>
-            session.setDisposition(row.line.purchaseOrderLineId, row.index, disposition)
+            session.setDisposition(rowKeyOf(row.line), row.index, disposition)
           }
         />
       </td>
@@ -145,19 +150,21 @@ function DiscrepancyRowView(
 function CountRowView(props: RowProps & { row: UnresolvedCountRow }) {
   const t = useMessages();
   const { row, session } = props;
-  const name = rowName(row.line, t);
+  // The difference is the whole order line's, so no lot is named.
+  const orderLine = { ...row.line, lotPosition: null };
+  const name = rowName(orderLine, t);
   const issueWord =
     row.direction === 'short'
       ? 'purchasing.review.issue.countShort'
       : 'purchasing.review.issue.countExcess';
   const addDiscrepancy = () => {
-    session.setDiscrepancyLineId(row.line.purchaseOrderLineId);
+    session.setDiscrepancyRowKey(rowKeyOf(row.line));
     session.closeReview();
   };
   return (
     <tr>
       <td />
-      <ItemCell line={row.line} />
+      <ItemCell line={orderLine} />
       <td>
         <StatusChip tone="warning" dot>
           {t(issueWord)}
