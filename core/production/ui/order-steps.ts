@@ -48,15 +48,19 @@ export function mayReverse({ status }: ProductionOrder, grants: readonly ActionG
   );
 }
 
-/** While the order takes dispensings. */
+const takesDispensing = ({ status }: ProductionOrder): boolean =>
+  status === 'released' || status === 'in_progress';
+
 export function mayAcceptDeviation(
-  { status }: ProductionOrder,
+  order: ProductionOrder,
   grants: readonly ActionGrant[],
 ): boolean {
-  return (
-    (status === 'released' || status === 'in_progress') &&
-    mayDo(grants, 'production.dispensing.approve')
-  );
+  return takesDispensing(order) && mayDo(grants, 'production.dispensing.approve');
+}
+
+/** The order completes only when every line is finished, also one without limits or one that packing uses. */
+export function mayFinishLine(order: ProductionOrder, grants: readonly ActionGrant[]): boolean {
+  return takesDispensing(order) && mayDo(grants, 'production.dispensing.save');
 }
 
 /**
