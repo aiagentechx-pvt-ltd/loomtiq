@@ -24,17 +24,19 @@ export function acceptsTooMuchUnexplained(
 }
 
 /**
- * A difference between counted and expected needs a discrepancy. A count under the under-tolerance
- * needs a short one, and a count that would accept too much an excess one. True when the
- * discrepancies do not yet explain it.
+ * A difference between counted and expected needs a discrepancy, and a count under the
+ * under-tolerance needs a short one. True when the discrepancies do not yet explain it. Whether too
+ * much needs an excess one is `acceptsTooMuchUnexplained`.
  */
-export function differenceNeedsDiscrepancy(expected: string, count: ExplainedCount): boolean {
-  const { counted, discrepancies } = count;
+export function differenceNeedsDiscrepancy(
+  expected: string,
+  { counted, discrepancies }: ExplainedCount,
+): boolean {
   if (parseDecimal(expected).eq(parseDecimal(counted))) {
     return false;
   }
   if (checkTolerance(expected, counted).result === 'under') {
     return !discrepancies.some(({ kind }) => kind === 'short');
   }
-  return discrepancies.length === 0 || acceptsTooMuchUnexplained(expected, count);
+  return discrepancies.length === 0;
 }

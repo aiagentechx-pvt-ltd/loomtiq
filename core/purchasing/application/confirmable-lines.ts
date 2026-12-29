@@ -23,7 +23,7 @@ import type { StillExpectedByOrderLine } from './still-expected';
 const APPROVE = permissionKey(goodsReceiptApprove);
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
 const needsExcess =
-  'More would be accepted than is open on the order line. Record an excess discrepancy for it.';
+  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for it.';
 const takesOffTooMuch =
   'The discrepancies take off more than this lot counted. Record them on the lot that holds the goods.';
 
@@ -70,7 +70,8 @@ export function assertConfirmable(
     if (differenceNeedsDiscrepancy(line.expectedValue, count)) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
-    if (acceptsTooMuchUnexplained(line.openValue, count)) {
+    const limits = [line.expectedValue, line.openValue];
+    if (limits.some((limit) => acceptsTooMuchUnexplained(limit, count))) {
       throw invalid(`${field}.discrepancies`, needsExcess);
     }
     if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
