@@ -14,6 +14,7 @@ import { MoveStockDialog } from './move-stock-dialog';
 import { ChangeNotices } from './stock-changes';
 import { moveOffer, waitsForQuality } from './stock-line-offers';
 import { useMovementTypeWords, movementTypeWordKeys } from './use-movement-type-words';
+import { useMoveWarning, type MoveWarningRead } from './use-move-warning';
 import type { PlaceFinder } from './use-place-search';
 import { useReturnFromProduction, type Returner } from './use-return-from-production';
 import { useStockChange, type StockChanger } from './use-stock-change';
@@ -30,6 +31,8 @@ export interface MovementListActions {
   findPlaces: PlaceFinder;
   /** The places that take a return from production. */
   findReturnPlaces: PlaceFinder;
+  /** The warning before a transfer. Without it the move dialog shows none. */
+  moveWarning?: MoveWarningRead;
   canTransfer: boolean;
   canReturn: boolean;
   onOpenCounts: () => void;
@@ -117,18 +120,27 @@ function MovementActionDialogs({
   returner,
   findPlaces,
   findReturnPlaces,
+  moveWarning,
 }: {
   changer: StockChanger;
   returner: Returner;
   findPlaces: PlaceFinder;
   findReturnPlaces: PlaceFinder;
+  moveWarning: MoveWarningRead | undefined;
 }) {
+  const { warning, ready } = useMoveWarning(moveWarning, changer);
   return (
     <>
       {changer.opened === null ? (
         <ChangeNotices changer={changer} />
       ) : (
-        <MoveStockDialog changer={changer} stock={changer.opened.stock} findPlaces={findPlaces} />
+        <MoveStockDialog
+          changer={changer}
+          stock={changer.opened.stock}
+          findPlaces={findPlaces}
+          warning={warning}
+          warningReady={ready}
+        />
       )}
       {returner.opened === null ? (
         <ReturnNotices returner={returner} />
@@ -297,6 +309,7 @@ function MovementActionsView({
         returner={start.returner}
         findPlaces={actions.findPlaces}
         findReturnPlaces={actions.findReturnPlaces}
+        moveWarning={actions.moveWarning}
       />
       {start.blockedReason === null ? null : (
         <InlineAlert

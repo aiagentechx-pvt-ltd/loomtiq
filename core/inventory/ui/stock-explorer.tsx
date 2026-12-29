@@ -34,9 +34,9 @@ import type { PlaceFinder } from './use-place-search';
 import { ReturnNotices } from './return-notices';
 import { useReturnFromProduction, type ReturnApis } from './use-return-from-production';
 import { useStockChange } from './use-stock-change';
+import type { MoveWarningRead } from './use-move-warning';
 import type { StockChangeApis } from './stock-change-commands';
 import { StockChangeDialogs } from './stock-change-dialogs';
-import type { MoveWarning } from './move-stock-dialog';
 import type { StockLineActionSetup } from './stock-line-offers';
 import { useSentFilters, useStockPages } from './stock-pages';
 
@@ -52,11 +52,8 @@ export interface StockChangeSetup
     Pick<StockLineActionSetup, 'canMove' | 'canChangeStatus' | 'onOpenInspection'> {
   /** Finds the places stock may be moved to, one page at a time. */
   findPlaces: PlaceFinder;
-  /**
-   * The warning to show before this line is moved. Absent, or a result of undefined, leaves the
-   * move dialog as it is. The host builds the text; this page does not interpret it.
-   */
-  moveWarning?: (stockKeyId: string) => Promise<MoveWarning | undefined>;
+  /** The warning before a move. Without it the move dialog shows none. */
+  moveWarning?: MoveWarningRead;
 }
 
 /** What the filters start on; the person can change them afterwards. */

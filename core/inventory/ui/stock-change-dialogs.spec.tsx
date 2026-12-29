@@ -7,6 +7,7 @@ import { inventorySample } from './inventory-sample';
 import { StockChangeDialogs } from './stock-change-dialogs';
 import type { MoveWarning } from './move-stock-dialog';
 import type { HoldReasonRead } from './use-hold-reasons';
+import type { MoveWarningRead } from './use-move-warning';
 import type { StockChanger } from './use-stock-change';
 
 const firstLine = inventorySample.lines[1];
@@ -47,10 +48,7 @@ function changerFor(line: typeof firstLine): StockChanger {
   };
 }
 
-function show(
-  changer: StockChanger,
-  moveWarning: (stockKeyId: string) => Promise<MoveWarning | undefined>,
-) {
+function show(changer: StockChanger, moveWarning: MoveWarningRead) {
   return render(
     <UiKitProvider timeZone="UTC">
       <StockChangeDialogs
@@ -72,7 +70,7 @@ function show(
 describe('the warning before a move', () => {
   it('#2141 TC7 ignores a warning that arrives for a line that is no longer open', async () => {
     let finishFirst: ((warning: MoveWarning) => void) | undefined;
-    const moveWarning = (stockKeyId: string) => {
+    const moveWarning = ([stockKeyId]: readonly string[]) => {
       if (stockKeyId === firstLine.stockKeyId) {
         return new Promise<MoveWarning>((resolve) => {
           finishFirst = resolve;
