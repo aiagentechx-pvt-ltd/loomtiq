@@ -203,17 +203,21 @@ function GroupHeader({
   return (
     <tr>
       <td colSpan={STOCK_COLUMN_COUNT}>
-        <button
-          type="button"
-          className="lq-code-link"
-          aria-expanded={openLines !== null}
-          aria-label={t('inventory.stock.group.open', { name })}
-          onClick={onToggle}
-        >
-          <Glyph name="chevron-right" />
-        </button>{' '}
-        {name} {lineWord} {quantitiesText(group)}{' '}
-        {openLines === null ? null : <StateCounts state={openLines.state} labels={labels} />}
+        <div className="lq-actions">
+          <button
+            type="button"
+            className="lq-grid-row-toggle"
+            aria-expanded={openLines !== null}
+            aria-label={t('inventory.stock.group.open', { name })}
+            onClick={onToggle}
+          >
+            <Glyph name="chevron-right" />
+          </button>
+          <span>{name}</span>
+          <span>{lineWord}</span>
+          <span>{quantitiesText(group)}</span>
+          {openLines === null ? null : <StateCounts state={openLines.state} labels={labels} />}
+        </div>
       </td>
     </tr>
   );
