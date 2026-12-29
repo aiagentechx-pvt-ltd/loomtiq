@@ -264,7 +264,11 @@ function useChosenStock(changes: StockChangeSetup | undefined, readPagesAgain: (
     onRefused: readAgain,
   });
   // A return kept by the movements page can be of the same stock: it is settled before a change here.
-  const returner = useReturnFromProduction(changes, readAgain);
+  const returner = useReturnFromProduction({
+    apis: changes,
+    onReturned: readAgain,
+    onRefused: readAgain,
+  });
   return { openStockKeyId, setOpenStockKeyId, cardReads, changer, returner };
 }
 

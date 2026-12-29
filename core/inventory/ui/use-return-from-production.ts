@@ -108,8 +108,16 @@ async function postReturn(apis: ReturnApis, attempt: ReturnAttempt): Promise<voi
   await apis.commands.returnFromProduction(attempt.command);
 }
 
-/** Returns the stock of one line from production. Without `apis` nothing is sent. */
-export function useReturnFromProduction(apis: ReturnApis | undefined, onReturned: () => void) {
+export interface UseReturnOptions {
+  /** Undefined while the app gives no way to change stock: nothing is sent then. */
+  apis: ReturnApis | undefined;
+  onReturned: () => void;
+  /** Called after a refusal: the stock may no longer be what the page shows. */
+  onRefused?: () => void;
+}
+
+/** Returns the stock of one line from production. */
+export function useReturnFromProduction({ apis, onReturned, onRefused }: UseReturnOptions) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const { ids, sendAttempt, failHere, openOn, page } = usePageHeldCommand<
@@ -123,6 +131,7 @@ export function useReturnFromProduction(apis: ReturnApis | undefined, onReturned
     post: apis && ((attempt) => postReturn(apis, attempt)),
     aboutOf: ({ name }) => ({ name }),
     onSaved: () => onReturned(),
+    onRefused,
   });
 
   /** Sends what the person entered, or the return that has no answer yet. */

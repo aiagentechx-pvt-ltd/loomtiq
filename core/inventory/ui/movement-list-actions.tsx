@@ -185,7 +185,7 @@ function useMovementStart(
   const [blockedReason, setBlockedReason] = useState<MessageKey | null>(null);
   const beginChoice = useLatestChoice();
   const changer = useMovementChanger(actions, onPosted);
-  const returner = useReturnFromProduction(actions, onPosted);
+  const returner = useReturnFromProduction({ apis: actions, onReturned: onPosted });
   // A move and a return can be of the same stock: one without an answer is settled before the next.
   const isUnanswered = changer.unanswered !== null || returner.unanswered !== null;
 
