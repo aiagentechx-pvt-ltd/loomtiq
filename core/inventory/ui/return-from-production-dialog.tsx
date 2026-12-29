@@ -1,16 +1,7 @@
 import { useState } from 'react';
-import {
-  FormDialog,
-  HeldCommandNotice,
-  InlineAlert,
-  QuantityField,
-  Select,
-  Stack,
-  quantityText,
-  unitSymbol,
-} from '@loomtiq/ui/form';
+import { FormDialog, HeldCommandNotice, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { startingQuantityOf } from './amount-to-change';
+import { LooseQuantity, startingQuantityOf, type LooseQuantityProps } from './amount-to-change';
 import type { HandlingUnitApi } from './http-handling-unit-api';
 import type { InventoryCommandApi } from './http-inventory-command-api';
 import { lineTitle } from './line-title';
@@ -27,46 +18,13 @@ export interface ReturnFromProductionDialogProps {
   onReturned: (name: string) => void;
 }
 
-function ReturnAmount({
-  stock,
-  quantity,
-  isLocked,
-  onChange,
-}: {
-  stock: ChosenStock;
-  quantity: string;
-  isLocked: boolean;
-  onChange: (quantity: string) => void;
-}) {
+function ReturnAmount({ line, ...quantityProps }: LooseQuantityProps) {
   const t = useMessages();
-  const { line } = stock;
-  if (line.handlingUnit !== null) {
-    return (
-      <p className="lq-section-note">
-        {t('inventory.movementList.returnWholeUnit', { code: line.handlingUnit.code })}
-      </p>
-    );
-  }
-  const { unit: unitCode } = line.onHand;
+  if (line.handlingUnit === null) return <LooseQuantity line={line} {...quantityProps} />;
   return (
-    <>
-      <QuantityField
-        labelKey="inventory.detail.quantity"
-        name="quantity"
-        required
-        value={quantity}
-        unitId={unitCode}
-        units={[{ value: unitCode, label: unitSymbol(unitCode) }]}
-        readOnly={isLocked}
-        onChange={onChange}
-      />
-      <p className="lq-field-hint">
-        {t('inventory.detail.quantityHint', {
-          onHand: quantityText(line.onHand),
-          reserved: quantityText(line.reserved),
-        })}
-      </p>
-    </>
+    <p className="lq-section-note">
+      {t('inventory.movementList.returnWholeUnit', { code: line.handlingUnit.code })}
+    </p>
   );
 }
 
@@ -136,13 +94,14 @@ export function ReturnFromProductionDialog({
       <Stack gap="small">
         <HeldCommandNotice
           offer={returning.offer}
+          subject={lineTitle(line)}
           isBusy={returning.busy}
           onSendAgain={() => void returning.sendReturn(quantity, toLocationId)}
           onDrop={returning.drop}
         />
         {returning.failure ? <InlineAlert tone="error" title={returning.failure} /> : null}
         <ReturnAmount
-          stock={stock}
+          line={line}
           quantity={quantity}
           isLocked={returning.isLocked}
           onChange={setQuantity}

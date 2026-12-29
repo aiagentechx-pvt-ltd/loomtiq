@@ -7,10 +7,7 @@ import { compareDecimal } from '@loomtiq/decimal';
 import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { z } from 'zod';
-import {
-  InventoryCommandFailure,
-  type InventoryCommandApi,
-} from './http-inventory-command-api';
+import { InventoryCommandFailure, type InventoryCommandApi } from './http-inventory-command-api';
 import type { HandlingUnitApi } from './http-handling-unit-api';
 import { lineTitle } from './line-title';
 import type { ChosenStock } from './stock-change-commands';
@@ -117,7 +114,8 @@ export function useReturnFromProduction({
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
   const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
-    place: 'inventory.returnFromProduction',
+    // One place per record: the return of another line is neither offered nor sent here.
+    place: `inventory.returnFromProduction:${stock.line.handlingUnit?.id ?? stock.line.stockKeyId}`,
     schema: returnAttemptSchema,
   });
   const [busy, setBusy] = useState(false);

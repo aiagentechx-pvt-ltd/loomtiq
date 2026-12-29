@@ -9,9 +9,9 @@ import type { InventoryReadApi } from './inventory-read-api';
 import { NewMovementMenu } from './new-movement-menu';
 import { ReturnFromProductionDialog } from './return-from-production-dialog';
 import type { ChosenStock } from './stock-change-commands';
-import { StockChanges } from './stock-changes';
-import { moveOffer } from './stock-line-offers';
-import { useHoldReasons, type HoldReasonRead } from './use-hold-reasons';
+import { MoveStockDialog } from './move-stock-dialog';
+import { ChangeNotices } from './stock-changes';
+import { moveOffer, waitsForQuality } from './stock-line-offers';
 import { useMovementTypeWords, movementTypeWordKeys } from './use-movement-type-words';
 import type { PlaceFinder } from './use-place-search';
 import { useStockChange } from './use-stock-change';
@@ -32,10 +32,7 @@ export interface MovementListActions {
   onFilterChange: (filter: MovementListFilter) => void;
 }
 
-async function chosenStockOf(
-  api: InventoryReadApi,
-  line: StockLine,
-): Promise<ChosenStock | null> {
+async function chosenStockOf(api: InventoryReadApi, line: StockLine): Promise<ChosenStock | null> {
   if (line.handlingUnit === null) return { line, unit: null };
   const unit = await api.handlingUnit(line.handlingUnit.id);
   return unit === null ? null : { line, unit };
@@ -93,17 +90,21 @@ function MovementFilters({
 
 function MovementNotices({
   returnedName,
-  moveBlockedReason,
+  blockedReason,
   onDismissReturn,
+  onDismissBlocked,
 }: {
   returnedName: string | null;
-  moveBlockedReason: string | null;
+  blockedReason: string | null;
   onDismissReturn: () => void;
+  onDismissBlocked: () => void;
 }) {
   const t = useMessages();
   return (
     <>
-      {moveBlockedReason === null ? null : <InlineAlert tone="warning" title={moveBlockedReason} />}
+      {blockedReason === null ? null : (
+        <InlineAlert tone="warning" title={blockedReason} onDismiss={onDismissBlocked} />
+      )}
       {returnedName === null ? null : (
         <InlineAlert
           tone="success"
@@ -137,21 +138,27 @@ function FoundStock({
 function MovementActionDialogs({
   actions,
   changer,
-  holdReasons,
   returning,
   onCloseReturn,
   onReturned,
 }: {
   actions: MovementListActions;
   changer: ReturnType<typeof useStockChange>;
-  holdReasons: HoldReasonRead;
   returning: ChosenStock | null;
   onCloseReturn: () => void;
   onReturned: (name: string) => void;
 }) {
   return (
     <>
-      <StockChanges changer={changer} findPlaces={actions.findPlaces} holdReasons={holdReasons} />
+      {changer.opened === null ? (
+        <ChangeNotices changer={changer} />
+      ) : (
+        <MoveStockDialog
+          changer={changer}
+          stock={changer.opened.stock}
+          findPlaces={actions.findPlaces}
+        />
+      )}
       {returning === null ? null : (
         <ReturnFromProductionDialog
           stock={returning}
@@ -166,26 +173,33 @@ function MovementActionDialogs({
   );
 }
 
-function useMovementStart(api: InventoryReadApi, actions: MovementListActions, onPosted: () => void) {
+function useMovementStart(
+  api: InventoryReadApi,
+  actions: MovementListActions,
+  onPosted: () => void,
+) {
   const t = useMessages();
   const [finding, setFinding] = useState<'transfer' | 'return' | null>(null);
   const [returning, setReturning] = useState<ChosenStock | null>(null);
   const [returnedName, setReturnedName] = useState<string | null>(null);
-  const [moveBlockedReason, setMoveBlockedReason] = useState<string | null>(null);
+  const [blockedReason, setBlockedReason] = useState<string | null>(null);
   const changer = useStockChange({
     apis: { commands: actions.commands, unitCommands: actions.unitCommands },
     onChanged: () => onPosted(),
     onRefused: () => onPosted(),
   });
 
-  async function chooseLine(line: StockLine) {
-    const stock = await chosenStockOf(api, line);
-    if (stock === null) return;
-    if (finding === 'return') {
-      setReturning(stock);
-      setFinding(null);
-      return;
-    }
+  function startFinding(next: 'transfer' | 'return') {
+    setBlockedReason(null);
+    setFinding(next);
+  }
+
+  function startReturn(stock: ChosenStock) {
+    if (waitsForQuality(stock)) setBlockedReason(t('inventory.movementList.return.reason.quality'));
+    else setReturning(stock);
+  }
+
+  function startMove(stock: ChosenStock) {
     const offer = moveOffer(stock, {
       canMove: actions.canTransfer,
       canChangeStatus: false,
@@ -193,7 +207,18 @@ function useMovementStart(api: InventoryReadApi, actions: MovementListActions, o
       onOpen: (action, chosen) => changer.open(action, chosen),
     });
     if ('onPress' in offer) offer.onPress();
-    else setMoveBlockedReason(t(offer.offReasonKey));
+    else setBlockedReason(t(offer.offReasonKey));
+  }
+
+  async function chooseLine(line: StockLine) {
+    setBlockedReason(null);
+    const stock = await chosenStockOf(api, line).catch(() => null);
+    if (stock === null) {
+      setBlockedReason(t('inventory.movementList.findFailed'));
+      return;
+    }
+    if (finding === 'return') startReturn(stock);
+    else startMove(stock);
     setFinding(null);
   }
 
@@ -201,9 +226,10 @@ function useMovementStart(api: InventoryReadApi, actions: MovementListActions, o
     finding,
     returning,
     returnedName,
-    moveBlockedReason,
+    blockedReason,
     changer,
-    setFinding,
+    startFinding,
+    dismissBlocked: () => setBlockedReason(null),
     setReturning,
     setReturnedName,
     chooseLine,
@@ -225,14 +251,12 @@ export function MovementListActionsPanel({
   onPosted: () => void;
 }) {
   const start = useMovementStart(api, actions, onPosted);
-  const holdReasons = useHoldReasons(api);
   return (
     <MovementActionsView
       api={api}
       actions={actions}
       filter={filter}
       start={start}
-      holdReasons={holdReasons}
       onFilter={onFilter}
       onPosted={onPosted}
     />
@@ -244,7 +268,6 @@ function MovementActionsView({
   actions,
   filter,
   start,
-  holdReasons,
   onFilter,
   onPosted,
 }: {
@@ -252,7 +275,6 @@ function MovementActionsView({
   actions: MovementListActions;
   filter: MovementListFilter;
   start: ReturnType<typeof useMovementStart>;
-  holdReasons: HoldReasonRead;
   onFilter: (filter: MovementListFilter) => void;
   onPosted: () => void;
 }) {
@@ -270,8 +292,8 @@ function MovementActionsView({
       <NewMovementMenu
         canTransfer={actions.canTransfer}
         canReturn={actions.canReturn}
-        onBinTransfer={() => start.setFinding('transfer')}
-        onReturn={() => start.setFinding('return')}
+        onBinTransfer={() => start.startFinding('transfer')}
+        onReturn={() => start.startFinding('return')}
         onCycleCount={actions.onOpenCounts}
       />
       <MovementFilters
@@ -284,7 +306,6 @@ function MovementActionsView({
       <MovementActionDialogs
         actions={actions}
         changer={start.changer}
-        holdReasons={holdReasons}
         returning={start.returning}
         onCloseReturn={() => start.setReturning(null)}
         onReturned={(name) => {
@@ -295,8 +316,9 @@ function MovementActionsView({
       />
       <MovementNotices
         returnedName={start.returnedName}
-        moveBlockedReason={start.moveBlockedReason}
+        blockedReason={start.blockedReason}
         onDismissReturn={() => start.setReturnedName(null)}
+        onDismissBlocked={start.dismissBlocked}
       />
     </Stack>
   );

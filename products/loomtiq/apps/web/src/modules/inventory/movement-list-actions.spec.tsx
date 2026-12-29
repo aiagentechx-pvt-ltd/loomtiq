@@ -2,14 +2,19 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PlaceResult, ReturnFromProductionCommand, StockLine } from '@loomtiq/contracts';
+import {
+  qualityHoldReasonCode,
+  type PlaceResult,
+  type ReturnFromProductionCommand,
+  type StockLine,
+} from '@loomtiq/contracts';
 import {
   inventorySample,
   MemoryInventoryReadApi,
   MovementList,
   type MovementListActions,
 } from '@loomtiq/inventory/ui';
-import { UiKitProvider } from '@loomtiq/ui/shell';
+import { CommandOwnerProvider, UiKitProvider } from '@loomtiq/ui/shell';
 
 const sampleLine = inventorySample.lines[1];
 if (!sampleLine?.lot) throw new Error('The sample has no loose line with a lot.');
@@ -31,6 +36,14 @@ const productionLine: StockLine = {
   },
 };
 
+const otherProductionLine: StockLine = {
+  ...productionLine,
+  stockKeyId: '0199b2a0-7c31-7abc-8def-770000000005',
+  lot: { ...sampleLine.lot, code: 'LOT-OTHER' },
+};
+
+const waitingForQuality = { status: 'quality_hold', statusReason: qualityHoldReasonCode } as const;
+
 const bin = {
   id: '0199b2a0-7c31-7abc-8def-770000000004',
   path: 'WH1/B/07',
@@ -49,19 +62,30 @@ const moved: PlaceResult = {
   ],
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+function commandsWith(
+  overrides: Partial<MovementListActions['commands']>,
+): MovementListActions['commands'] {
+  return {
+    transfer: () => Promise.resolve(moved),
+    changeStatus: () => Promise.reject(new Error('The test changes no status.')),
+    returnFromProduction: () => Promise.resolve(moved),
+    ...overrides,
+  };
+}
 
 function actionsOf(
-  line: StockLine,
+  lines: StockLine[],
   overrides: Partial<MovementListActions> = {},
 ): { api: MemoryInventoryReadApi; actions: MovementListActions } {
-  const api = new MemoryInventoryReadApi({ ...inventorySample, lines: [line] });
+  const api = new MemoryInventoryReadApi({ ...inventorySample, lines });
   const actions: MovementListActions = {
-    commands: {
-      transfer: () => Promise.resolve(moved),
-      changeStatus: () => Promise.reject(new Error('The test changes no status.')),
-      returnFromProduction: () => Promise.resolve(moved),
-    },
+    commands: commandsWith({}),
     unitCommands: {
       transferUnits: () => Promise.reject(new Error('The test moves no unit.')),
       changeUnitStatus: () => Promise.reject(new Error('The test changes no unit.')),
@@ -81,25 +105,44 @@ function actionsOf(
   return { api, actions };
 }
 
-function renderActions(line: StockLine, overrides: Partial<MovementListActions> = {}) {
-  const built = actionsOf(line, overrides);
+function renderActions(
+  lines: StockLine | StockLine[],
+  overrides: Partial<MovementListActions> = {},
+) {
+  const built = actionsOf([lines].flat(), overrides);
   render(
     <UiKitProvider timeZone="UTC">
-      <MovementList
-        api={built.api}
-        movementHref={(movementId) => `/inventory/movement/${movementId}`}
-        actions={built.actions}
-      />
+      <CommandOwnerProvider owner={{ tenantId: 'T1', personId: 'P1', branchId: 'B1' }}>
+        <MovementList
+          api={built.api}
+          movementHref={(movementId) => `/inventory/movement/${movementId}`}
+          actions={built.actions}
+        />
+      </CommandOwnerProvider>
     </UiKitProvider>,
   );
   return built;
 }
 
 async function findAndChoose(code: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Find stock' }), { target: { value: code } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Find stock' }), {
+    target: { value: code },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Find' }));
   fireEvent.click(await screen.findByRole('button', { name: code }));
 }
+
+async function startOn(action: 'Bin transfer' | 'Return', line: StockLine) {
+  fireEvent.click(await screen.findByRole('button', { name: action }));
+  await findAndChoose(line.lot?.code ?? '');
+}
+
+async function chooseBin(placeName: 'Move to' | 'Return to') {
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: placeName }));
+  fireEvent.click(await screen.findByTitle(bin.path));
+}
+
+const openDialog = () => within(screen.getByRole('dialog'));
 
 describe('starting a movement from the list', () => {
   it('#1829 TC1 starts a transfer', async () => {
@@ -119,21 +162,11 @@ describe('starting a movement from the list', () => {
       Promise.resolve(moved),
     );
     renderActions(productionLine, {
-      commands: {
-        transfer: () => Promise.resolve(moved),
-        changeStatus: () => Promise.reject(new Error('The test changes no status.')),
-        returnFromProduction,
-      },
+      commands: commandsWith({ returnFromProduction }),
     });
-    await screen.findByRole('table', { name: 'Stock movements' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
-    await findAndChoose(productionLine.lot?.code ?? '');
-    const dialog = within(await screen.findByRole('dialog'));
-    const place = dialog.getByRole('combobox', { name: 'Return to' });
-    fireEvent.mouseDown(place);
-    fireEvent.click(await screen.findByTitle(bin.path));
-    fireEvent.click(dialog.getByRole('button', { name: 'Return' }));
+    await startOn('Return', productionLine);
+    await chooseBin('Return to');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
 
     expect(await screen.findByText(`${productionLine.lot?.code} was returned`)).toBeInTheDocument();
     expect(returnFromProduction).toHaveBeenCalledTimes(1);
@@ -196,5 +229,137 @@ describe('starting a movement from the list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cycle count' }));
 
     expect(onOpenCounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1829 TC6 says why stock that waits for quality stays, and opens nothing', async () => {
+    const waiting = { ...productionLine, ...waitingForQuality };
+    renderActions(waiting);
+
+    await startOn('Bin transfer', waiting);
+    expect(
+      await screen.findByText(
+        'This stock waits for quality. It can be moved after the inspection is decided.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
+    expect(screen.queryByText(/It can be moved after/)).toBeNull();
+    await findAndChoose(waiting.lot?.code ?? '');
+    expect(
+      await screen.findByText(
+        'This stock waits for quality. It can be returned after the inspection is decided.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('#1829 TC7 moves no other line while a move has no answer', async () => {
+    const transfer = vi.fn(() => Promise.reject(new Error('The network is gone.')));
+    renderActions([looseLine, otherProductionLine], { commands: commandsWith({ transfer }) });
+
+    await startOn('Bin transfer', looseLine);
+    await chooseBin('Move to');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Move' }));
+    await openDialog().findByRole('alert');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+    await startOn('Bin transfer', otherProductionLine);
+
+    expect(
+      await screen.findByText('The result of the last change is not known. Send it again first.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(transfer).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1829 TC8 sends a return without an answer again as it was', async () => {
+    const answers = [
+      () => Promise.reject(new Error('The network is gone.')),
+      () => Promise.resolve(moved),
+    ];
+    const returnFromProduction = vi.fn(
+      (_command: ReturnFromProductionCommand): Promise<PlaceResult> =>
+        answers.shift()?.() ?? Promise.reject(new Error('The test sends a return twice.')),
+    );
+    renderActions(productionLine, { commands: commandsWith({ returnFromProduction }) });
+
+    await startOn('Return', productionLine);
+    await chooseBin('Return to');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
+    await openDialog().findByRole('alert');
+    expect(openDialog().getByRole('textbox', { name: /Quantity/ })).toHaveAttribute('readonly');
+    expect(openDialog().getByRole('combobox', { name: 'Return to' })).toBeDisabled();
+    fireEvent.click(openDialog().getByRole('button', { name: /Return$/ }));
+
+    expect(await screen.findByText(`${productionLine.lot?.code} was returned`)).toBeInTheDocument();
+    expect(returnFromProduction).toHaveBeenCalledTimes(2);
+    expect(returnFromProduction.mock.calls[1]?.[0]).toEqual(
+      returnFromProduction.mock.calls[0]?.[0],
+    );
+  });
+
+  it('#1829 TC9 keeps the dialog open while the return is sent', async () => {
+    renderActions(productionLine, {
+      commands: commandsWith({ returnFromProduction: () => new Promise(() => undefined) }),
+    });
+
+    await startOn('Return', productionLine);
+    await chooseBin('Return to');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
+    fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+
+    expect(openDialog().getByRole('combobox', { name: 'Return to' })).toBeInTheDocument();
+  });
+
+  it.each(['0', '999999999'])('#1829 TC10 does not send a return of %s', async (quantity) => {
+    const returnFromProduction = vi.fn(() => Promise.resolve(moved));
+    renderActions(productionLine, { commands: commandsWith({ returnFromProduction }) });
+
+    await startOn('Return', productionLine);
+    await chooseBin('Return to');
+    fireEvent.change(openDialog().getByRole('textbox', { name: /Quantity/ }), {
+      target: { value: quantity },
+    });
+    fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
+
+    expect(
+      await screen.findByText(
+        'Enter a quantity above zero, no more than is on hand, and choose a place.',
+      ),
+    ).toBeInTheDocument();
+    expect(returnFromProduction).not.toHaveBeenCalled();
+  });
+
+  it('#1829 TC11 says that the stock was moved', async () => {
+    renderActions(looseLine);
+
+    await startOn('Bin transfer', looseLine);
+    await chooseBin('Move to');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Move' }));
+
+    expect(await screen.findByText(`${looseLine.lot?.code} was moved`)).toBeInTheDocument();
+  });
+
+  it('#1829 TC12 offers a return without an answer only for its own stock', async () => {
+    renderActions([productionLine, otherProductionLine], {
+      commands: commandsWith({
+        returnFromProduction: () => Promise.reject(new Error('The network is gone.')),
+      }),
+    });
+
+    await startOn('Return', productionLine);
+    await chooseBin('Return to');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
+    await openDialog().findByRole('alert');
+    fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+
+    await startOn('Return', otherProductionLine);
+    expect(await screen.findByRole('dialog', { name: 'Return LOT-OTHER' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
+    fireEvent.click(openDialog().getByRole('button', { name: 'Cancel' }));
+
+    await startOn('Return', productionLine);
+    expect(await screen.findByRole('button', { name: 'Send it again' })).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`^${productionLine.lot?.code} · `))).toBeInTheDocument();
   });
 });

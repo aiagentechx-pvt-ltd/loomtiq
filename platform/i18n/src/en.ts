@@ -2342,8 +2342,7 @@ export const en = {
   'inventory.movementList.binTransfer': 'Bin transfer',
   'inventory.movementList.binTransfer.reason': 'Bin transfer needs access to transfer stock',
   'inventory.movementList.customerOrderTransfer': 'Customer-order transfer',
-  'inventory.movementList.customerOrderTransfer.reason':
-    'Customer-order transfer is not built yet',
+  'inventory.movementList.customerOrderTransfer.reason': 'Customer-order transfer is not built yet',
   'inventory.movementList.cycleCount': 'Cycle count',
   'inventory.movementList.return': 'Return',
   'inventory.movementList.return.reason': 'Return needs access to return stock from production',
@@ -2351,7 +2350,8 @@ export const en = {
   'inventory.movementList.returnTo': 'Return to',
   'inventory.movementList.returnDone': '{name} was returned',
   'inventory.movementList.returnWholeUnit': 'Returns the whole unit {code}',
-  'inventory.movementList.returnFailed': 'The return could not be posted.',
+  'inventory.movementList.return.reason.quality':
+    'This stock waits for quality. It can be returned after the inspection is decided.',
   'inventory.movementList.return.error.invalid':
     'Enter a quantity above zero, no more than is on hand, and choose a place.',
   'inventory.movementList.disposal': 'Disposal',

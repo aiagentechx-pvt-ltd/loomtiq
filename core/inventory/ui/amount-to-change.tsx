@@ -8,6 +8,39 @@ export function startingQuantityOf(line: StockLine): string {
   return (line.availableToPromise ?? line.onHand).value;
 }
 
+export interface LooseQuantityProps {
+  line: StockLine;
+  quantity: string;
+  isLocked: boolean;
+  onChange: (quantity: string) => void;
+}
+
+/** The part of loose stock the person enters, with what is on hand and reserved below it. */
+export function LooseQuantity({ line, quantity, isLocked, onChange }: LooseQuantityProps) {
+  const t = useMessages();
+  const { unit: unitCode } = line.onHand;
+  return (
+    <>
+      <QuantityField
+        labelKey="inventory.detail.quantity"
+        name="quantity"
+        required
+        value={quantity}
+        unitId={unitCode}
+        units={[{ value: unitCode, label: unitSymbol(unitCode) }]}
+        readOnly={isLocked}
+        onChange={onChange}
+      />
+      <p className="lq-field-hint">
+        {t('inventory.detail.quantityHint', {
+          onHand: quantityText(line.onHand),
+          reserved: quantityText(line.reserved),
+        })}
+      </p>
+    </>
+  );
+}
+
 export interface AmountToChangeProps {
   action: StockAction;
   stock: ChosenStock;
@@ -36,25 +69,5 @@ export function AmountToChange({
       </p>
     );
   }
-  const { unit: unitCode } = line.onHand;
-  return (
-    <>
-      <QuantityField
-        labelKey="inventory.detail.quantity"
-        name="quantity"
-        required
-        value={quantity}
-        unitId={unitCode}
-        units={[{ value: unitCode, label: unitSymbol(unitCode) }]}
-        readOnly={isLocked}
-        onChange={onChange}
-      />
-      <p className="lq-field-hint">
-        {t('inventory.detail.quantityHint', {
-          onHand: quantityText(line.onHand),
-          reserved: quantityText(line.reserved),
-        })}
-      </p>
-    </>
-  );
+  return <LooseQuantity line={line} quantity={quantity} isLocked={isLocked} onChange={onChange} />;
 }
