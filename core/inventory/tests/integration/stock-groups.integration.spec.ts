@@ -1,7 +1,13 @@
+import { uuidv7 } from '@loomtiq/db';
 import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { stampInsert } from '@loomtiq/write';
-import { readStock, readStockGroups } from '../../index';
+import {
+  readStock,
+  readStockGroups,
+  receiveStockCommand,
+  setTrackingDimensionsCommand,
+} from '../../index';
 import { readInScope } from '../../application/read-deps';
 import { groupStock } from '../../infra/stock-group-queries';
 import { internStockKey } from '../../infra/stock-key-repository';
@@ -10,6 +16,7 @@ import { balance } from '../../infra/schema';
 import {
   branchId,
   clerk,
+  runCommand,
   seedItem,
   seedLocation,
   unitCodeOf,
@@ -77,6 +84,28 @@ function readGroups(query: unknown) {
   return readStockGroups(stockReaderOf(database, clerk()), ports, query);
 }
 
+async function receiveStock(input: {
+  itemId: string;
+  locationId: string;
+  onHand: string;
+  lotCode?: string;
+}) {
+  await runCommand(receiveStockCommand({ branchId: branchId(), ports }), {
+    commandId: uuidv7(),
+    businessDate: '2026-12-01',
+    sourceDocument: null,
+    lines: [
+      {
+        itemId: input.itemId,
+        variantId: null,
+        quantity: { value: input.onHand, unit: 'MTR' },
+        toLocationId: input.locationId,
+        ...(input.lotCode === undefined ? {} : { lot: { code: input.lotCode } }),
+      },
+    ],
+  });
+}
+
 describe('stock groups', () => {
   beforeEach(async () => {
     await database.reset();
@@ -85,12 +114,19 @@ describe('stock groups', () => {
 
   it('#1833 TC1 adds up exactly', async () => {
     const itemId = await seedItem({ unit: 'MTR' });
-    const lotId = await seedLot(itemId, 'L-1');
     const binA = await seedLocation('storage');
     const binB = await seedLocation('storage');
-    await seedStock({ itemId, locationId: binA, lotId, onHand: '1.5' });
-    await seedStock({ itemId, locationId: binB, lotId, onHand: '2.25' });
-    await seedStock({ itemId, locationId: binA, onHand: '4' });
+    await receiveStock({ itemId, locationId: binA, onHand: '4' });
+    await runCommand(setTrackingDimensionsCommand, {
+      commandId: uuidv7(),
+      itemId,
+      lotTracked: true,
+      expiryRequired: false,
+      handlingUnitTracked: false,
+    });
+    const lotId = await seedLot(itemId, 'L-1');
+    await receiveStock({ itemId, locationId: binA, lotCode: 'L-1', onHand: '1.5' });
+    await receiveStock({ itemId, locationId: binB, lotCode: 'L-1', onHand: '2.25' });
 
     const byItemLot = await readGroups({ groupBy: 'item_lot', pageSize: 50 });
     const byPlace = await readGroups({ groupBy: 'place', pageSize: 50 });
