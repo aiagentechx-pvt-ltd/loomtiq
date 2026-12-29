@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sum } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, sum } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -221,7 +221,20 @@ export function findGoodsReceiptLines(
   goodsReceiptId: string,
 ): Promise<GoodsReceiptLineRecord[]> {
   return tx
-    .select()
+    .select({
+      id: goodsReceiptLine.id,
+      lineNumber: goodsReceiptLine.lineNumber,
+      purchaseOrderLineId: goodsReceiptLine.purchaseOrderLineId,
+      expectedValue: goodsReceiptLine.expectedValue,
+      openValue: goodsReceiptLine.openValue,
+      countedValue: goodsReceiptLine.countedValue,
+      acceptedValue: goodsReceiptLine.acceptedValue,
+      unit: goodsReceiptLine.unit,
+      toLocationId: goodsReceiptLine.toLocationId,
+      lotCode: goodsReceiptLine.lotCode,
+      lotManufactureDate: goodsReceiptLine.lotManufactureDate,
+      lotExpiryDate: goodsReceiptLine.lotExpiryDate,
+    })
     .from(goodsReceiptLine)
     .where(eq(goodsReceiptLine.goodsReceiptId, goodsReceiptId))
     .orderBy(goodsReceiptLine.lineNumber);
@@ -260,6 +273,42 @@ export async function findDiscrepancyPhotos(
     ]);
   }
   return byDiscrepancy;
+}
+
+/**
+ * Replaces the open and the expected quantity of these lines. They are always stored already, so
+ * the insert never adds one: it is how one statement gives each line its own value.
+ */
+export async function storeJudgedQuantities(
+  tx: AppDatabase,
+  input: {
+    receipt: { id: string; branchId: string };
+    lines: readonly GoodsReceiptLineRecord[];
+    stamp: WriteStamp;
+  },
+): Promise<void> {
+  const { receipt, lines } = input;
+  const stamp = stampInsert({ ...input.stamp, version: 1 });
+  await tx
+    .insert(goodsReceiptLine)
+    .values(
+      lines.map((line) => ({
+        ...line,
+        ...stamp,
+        branchId: receipt.branchId,
+        goodsReceiptId: receipt.id,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: goodsReceiptLine.id,
+      set: {
+        openValue: sql`excluded.open_value`,
+        expectedValue: sql`excluded.expected_value`,
+        updatedAt: sql`excluded.updated_at`,
+        updatedBy: sql`excluded.updated_by`,
+        version: sql`${goodsReceiptLine.version} + 1`,
+      },
+    });
 }
 
 /** Accepted quantity already received on each order line, from confirmed receipts only. */

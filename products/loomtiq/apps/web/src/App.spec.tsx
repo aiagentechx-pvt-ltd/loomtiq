@@ -102,6 +102,7 @@ function installFetch(input: {
     quickAccess: null,
     pinnedModules: null,
     shellLayout: null,
+    savedViews: null,
     ...input.preferences,
   };
   return vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {

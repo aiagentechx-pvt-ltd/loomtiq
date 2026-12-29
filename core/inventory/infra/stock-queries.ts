@@ -70,6 +70,7 @@ interface StockListFilter {
   locationId?: string | undefined;
   locationType?: string | undefined;
   status?: string | undefined;
+  lotId?: string | undefined;
   afterId?: string | undefined;
 }
 
@@ -108,6 +109,7 @@ function stockFilter(tx: AppDatabase, filter: StockListFilter): SQL | undefined 
     filter.locationId ? eq(stockKey.locationId, filter.locationId) : undefined,
     filter.locationType ? eq(location.locationType, filter.locationType) : undefined,
     filter.status ? eq(stockKey.status, filter.status) : undefined,
+    filter.lotId ? eq(stockKey.lotId, filter.lotId) : undefined,
     filter.afterId ? gt(stockKey.id, filter.afterId) : undefined,
     filter.state ? stockStateCondition(filter.state.rules, filter.state.stateKey) : undefined,
     search ? matchesSearch(tx, search) : undefined,
@@ -153,6 +155,7 @@ export async function pageStockKeyIds(
     locationId?: string | undefined;
     locationType?: string | undefined;
     status?: string | undefined;
+    lotId?: string | undefined;
     afterId?: string | undefined;
     limit: number;
   },

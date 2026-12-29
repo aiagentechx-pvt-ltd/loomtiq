@@ -21,14 +21,16 @@ import {
   demoItems,
   demoOpenPurchaseOrder,
   demoPurchaseOrders,
-  type demoReceivedRollOrder,
   demoWaitingTerms,
 } from './seed-data';
 import type { SeedActor } from './seed-context';
 import { demoDockDoors } from './seed-gate-data';
 import { quantityOf } from './seed-issue';
+import type { demoReceivedRollOrder, demoSampledRollOrder } from './seed-roll-data';
 
-type AnnouncedOrder = (typeof demoPurchaseOrders)[number] | typeof demoReceivedRollOrder;
+/** An order whose rolls the seed receives itself. */
+export type ReceivedRollOrder = typeof demoReceivedRollOrder | typeof demoSampledRollOrder;
+type AnnouncedOrder = (typeof demoPurchaseOrders)[number] | ReceivedRollOrder;
 type DemoOrder = AnnouncedOrder | typeof demoOpenPurchaseOrder;
 
 /** Today's business date at the demo branch, from an instant (rule 4). */

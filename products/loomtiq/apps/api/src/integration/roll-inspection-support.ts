@@ -5,6 +5,11 @@ const ROLL_LENGTH = { value: '91.0', unit: 'MTR' };
 const ROLL_WIDTH = { value: '57', unit: 'INH' };
 /** Three 4-point holes and one 2-point slub make 14 points on a roll: 8.9 per 100 square yards. */
 export const FOURTEEN_POINTS = ['hole', 'hole', 'hole', 'slub'] as const;
+/**
+ * Sixteen 4-point holes make 64 points: 40.6 per 100 square yards, over the roll limit of 40. With
+ * two rolls of 14 points the lot average is 19.5, still within its limit of 20.
+ */
+export const OVER_THE_LIMIT = Array.from({ length: 16 }, () => 'hole' as const);
 
 interface WorklistRow {
   requestId: string;
@@ -91,10 +96,7 @@ function startSteps({ step }: InspectionHost) {
   return { rollRequest, inspectorWrite, readRun, startInspection };
 }
 
-/** The inspector's steps through the 4-point inspection of a lot of rolls. */
-export function rollInspectionSteps(host: InspectionHost) {
-  const { rollRequest, inspectorWrite, readRun, startInspection } = startSteps(host);
-
+function captureSteps({ inspectorWrite }: Pick<ReturnType<typeof startSteps>, 'inspectorWrite'>) {
   /** Measures one roll, records its defects and finishes it. */
   async function inspectRoll(
     shift: InspectionShift,
@@ -125,6 +127,14 @@ export function rollInspectionSteps(host: InspectionHost) {
     await inspectorWrite(shift, `${unitPath}/finish`, common);
   }
 
+  return { inspectRoll };
+}
+
+/** The inspector's steps through the 4-point inspection of a lot of rolls. */
+export function rollInspectionSteps(host: InspectionHost) {
+  const { rollRequest, inspectorWrite, readRun, startInspection } = startSteps(host);
+  const { inspectRoll } = captureSteps({ inspectorWrite });
+
   /** Finishes each roll of a started inspection with its defects, then the lot. */
   async function inspectStarted(
     shift: InspectionShift,
@@ -153,5 +163,13 @@ export function rollInspectionSteps(host: InspectionHost) {
     return inspectStarted(shift, held, defectsOfRoll);
   }
 
-  return { rollRequest, inspectorWrite, readRun, startInspection, inspectStarted, inspectLot };
+  return {
+    rollRequest,
+    inspectorWrite,
+    readRun,
+    startInspection,
+    inspectRoll,
+    inspectStarted,
+    inspectLot,
+  };
 }
