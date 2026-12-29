@@ -30,12 +30,18 @@ export type { UploadPolicy, UploadRejection } from './policy';
 export { InMemoryFileRepository, InMemoryObjectStorage } from './memory';
 export { S3ObjectStorage, createS3Storage } from './s3';
 export type { S3StorageConfig } from './s3';
-export { FileNotAvailableError, FileNotFoundError, FileService, passThroughScanHook } from './service';
+export {
+  FileNotAvailableError,
+  FileNotFoundError,
+  FileService,
+  passThroughScanHook,
+} from './service';
 export type { FileServiceDeps, RequestUploadInput, UploadBytesInput } from './service';
 export {
   attachToRecord,
   completeUpload,
   FileScanUnavailableError,
+  listAttachmentsOfRecords,
   listRecordAttachments,
   openRecordAttachment,
   readUnattached,
