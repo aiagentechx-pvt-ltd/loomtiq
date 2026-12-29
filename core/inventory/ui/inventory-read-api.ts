@@ -16,6 +16,8 @@ import type {
   ScanResult,
   StockLine,
   StockPage,
+  StockGroupPage,
+  StockGroupQuery,
   StockQuery,
   StockStateLabels,
   StockSummary,
@@ -28,6 +30,8 @@ export interface InventoryReadApi {
   /** One row per state and unit. */
   stockSummary(query: StockSummaryQuery): Promise<StockSummary>;
   stock(query: StockQuery): Promise<StockPage>;
+  /** Stock summed by item and lot, or by place. Units of measure stay apart. */
+  stockGroups(query: StockGroupQuery): Promise<StockGroupPage>;
   /** Resolves to null when no line has this key. */
   stockLine(stockKeyId: string): Promise<StockLine | null>;
   /** The unit, what it holds and what sits in it. Resolves to null when no unit has this id. */

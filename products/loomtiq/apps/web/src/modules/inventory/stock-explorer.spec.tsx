@@ -290,7 +290,6 @@ describe('stock explorer', () => {
 
     it.each([
       ['Store', 'All stores', 'Stores are not set up yet'],
-      ['Group by', 'No grouping', 'Grouping is not built yet'],
     ])(
       'INV-S1 TC3 the %s filter is turned off, labelled and names its reason',
       async (name, shown, reason) => {
@@ -769,6 +768,37 @@ describe('stock explorer', () => {
       expect(stockRequests).toHaveBeenLastCalledWith(
         expect.objectContaining({ locationId: expect.any(String) }),
       );
+    });
+
+    it('#1834 TC1 opens a group into its lines', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+      choose('Group by', 'Item and lot');
+
+      const group = await screen.findByRole('button', { name: 'ITEM-100 · LOT-0' });
+      fireEvent.click(group);
+
+      expect(await screen.findByRole('button', { name: 'ITEM-100' })).toBeVisible();
+      expect(screen.getByText('LOT-0')).toBeVisible();
+    });
+
+    it('#1834 TC2 stays the same without a grouping', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      const table = await stockTable();
+
+      expect(within(table).getAllByRole('button', { name: /^ITEM-/ }).length).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', { name: 'ITEM-100 · LOT-0' })).toBeNull();
+      expect(screen.getByRole('combobox', { name: 'Group by' })).toBeEnabled();
+    });
+
+    it('#1834 TC3 says why an order cannot group', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+
+      const choice = screen.getByRole('button', { name: 'Customer order' });
+      expect(choice).toBeDisabled();
+      expect(choice).toHaveAccessibleDescription('Stock cannot be grouped by customer order yet');
+      expect(screen.getByText('Stock cannot be grouped by customer order yet')).toBeVisible();
     });
   });
 });

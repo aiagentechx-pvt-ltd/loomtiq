@@ -1,9 +1,11 @@
 import type { StockLine, StockStateLabel } from '@loomtiq/contracts';
 import { stockStatuses } from '@loomtiq/contracts';
-import { LookupSelect, TextField, type SelectOption } from '@loomtiq/ui/form';
+import { DisabledReason, LookupSelect, TextField, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 type StockStatus = StockLine['status'];
+
+export type StockGrouping = 'none' | 'item_lot' | 'place';
 
 export interface StockFilterValues {
   search: string;
@@ -11,6 +13,7 @@ export interface StockFilterValues {
   locationId: string;
   status: StockStatus | '';
   stateKey: string;
+  groupBy: StockGrouping;
 }
 
 export const noStockFilters: StockFilterValues = {
@@ -18,10 +21,16 @@ export const noStockFilters: StockFilterValues = {
   locationId: '',
   status: '',
   stateKey: '',
+  groupBy: 'none',
 };
 
 export function hasStockFilter(values: StockFilterValues): boolean {
-  return Object.values(values).some((value) => value !== '');
+  return (
+    values.search !== '' ||
+    values.locationId !== '' ||
+    values.status !== '' ||
+    values.stateKey !== ''
+  );
 }
 
 function isStockStatus(value: string): value is StockStatus {
@@ -38,34 +47,58 @@ export interface StockFiltersProps {
 /** The one value an unbuilt filter shows; LookupSelect reads an empty value as nothing chosen. */
 const UNBUILT_CHOICE = 'all';
 
-/** Store and Group by are drawn for the mockup's slots; each says why it is turned off. */
-function UnbuiltFilters() {
+function isGrouping(value: string): value is StockGrouping {
+  return value === 'none' || value === 'item_lot' || value === 'place';
+}
+
+/** Store stays drawn for the mockup's slot and says why it is turned off. */
+function StoreFilter() {
+  const t = useMessages();
+  return (
+    <LookupSelect
+      labelKey="inventory.stock.store.label"
+      name="storeId"
+      filter
+      disabled
+      hint={t('inventory.stock.store.reason')}
+      value={UNBUILT_CHOICE}
+      options={[{ value: UNBUILT_CHOICE, label: t('inventory.stock.store.all') }]}
+    />
+  );
+}
+
+function GroupByFilter({
+  value,
+  onChange,
+}: {
+  value: StockGrouping;
+  onChange: (groupBy: StockGrouping) => void;
+}) {
   const t = useMessages();
   return (
     <>
       <LookupSelect
-        labelKey="inventory.stock.store.label"
-        name="storeId"
-        filter
-        disabled
-        hint={t('inventory.stock.store.reason')}
-        value={UNBUILT_CHOICE}
-        options={[{ value: UNBUILT_CHOICE, label: t('inventory.stock.store.all') }]}
-      />
-      <LookupSelect
         labelKey="inventory.stock.groupBy.label"
         name="groupBy"
         filter
-        disabled
-        hint={t('inventory.stock.groupBy.reason')}
-        value={UNBUILT_CHOICE}
-        options={[{ value: UNBUILT_CHOICE, label: t('inventory.stock.groupBy.none') }]}
+        value={value}
+        options={[
+          { value: 'none', label: t('inventory.stock.groupBy.none') },
+          { value: 'item_lot', label: t('inventory.stock.groupBy.itemLot') },
+          { value: 'place', label: t('inventory.stock.groupBy.place') },
+        ]}
+        onChange={(chosen) => {
+          onChange(isGrouping(chosen) ? chosen : 'none');
+        }}
       />
+      <DisabledReason reason={t('inventory.stock.groupBy.customerOrder.reason')}>
+        {t('inventory.stock.groupBy.customerOrder')}
+      </DisabledReason>
     </>
   );
 }
 
-export function StockFilters({ values, locations, states, onChange }: StockFiltersProps) {
+function StockValueFilters({ values, locations, states, onChange }: StockFiltersProps) {
   const t = useMessages();
   const allLabel = t('inventory.filter.all');
   const all: SelectOption<string> = { value: '', label: allLabel };
@@ -78,7 +111,7 @@ export function StockFilters({ values, locations, states, onChange }: StockFilte
     ...states.map((state) => ({ value: state.key, label: state.label })),
   ];
   return (
-    <div className="lq-form-grid">
+    <>
       <TextField
         labelKey="inventory.filter.search"
         name="search"
@@ -120,7 +153,22 @@ export function StockFilters({ values, locations, states, onChange }: StockFilte
           onChange({ ...values, stateKey });
         }}
       />
-      <UnbuiltFilters />
+    </>
+  );
+}
+
+export function StockFilters(props: StockFiltersProps) {
+  const { values, onChange } = props;
+  return (
+    <div className="lq-form-grid">
+      <StockValueFilters {...props} />
+      <StoreFilter />
+      <GroupByFilter
+        value={values.groupBy}
+        onChange={(groupBy) => {
+          onChange({ ...values, groupBy });
+        }}
+      />
     </div>
   );
 }
