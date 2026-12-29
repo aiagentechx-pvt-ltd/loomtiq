@@ -8,7 +8,6 @@ import {
   findGoodsReceiptLines,
   type GoodsReceiptLineRecord,
 } from '../infra/goods-receipt-repository';
-import { findDeclaredLinesOf } from '../infra/line-progress-facts';
 import { findPackageIssues } from '../infra/package-issue-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
@@ -17,6 +16,7 @@ import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import type { NamedRecord, PurchasingPorts } from './ports';
 import { notFound } from './errors';
 import { receiptPhotoIds } from './goods-receipt-photos';
+import { findClosedShortages } from './closed-shortages';
 import { checkLineTolerance } from './line-tolerance';
 import { packageIssueView } from './package-issue-view';
 import { reasonLabelsOf } from './package-weighing-view';
@@ -148,15 +148,14 @@ async function issuesAndPhotosView(
   };
 }
 
-/** The tolerance check of each line, in line order. A goods receipt without an expected receipt has no declared lines. */
+/** The tolerance check of each line, in line order. */
 async function toleranceChecksOf(
   tx: AppDatabase,
-  expectedReceiptId: string | null,
+  receipt: Parameters<typeof findClosedShortages>[1],
   entries: readonly AcceptedLine[],
 ): Promise<ToleranceCheck[]> {
-  const declared = expectedReceiptId ? await findDeclaredLinesOf(tx, expectedReceiptId) : [];
-  const declaredOrderLines = new Set(declared.map((line) => line.purchaseOrderLineId));
-  return entries.map((entry) => checkLineTolerance(entry, declaredOrderLines));
+  const closedShortages = await findClosedShortages(tx, receipt, entries);
+  return entries.map((entry) => checkLineTolerance(entry, closedShortages));
 }
 
 /**
@@ -198,7 +197,7 @@ export async function readGoodsReceipt(
     const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
     const unitsOfLine = await receivedUnitsOfLines(tx, id, stored);
     const lookups = { heads, items, locations, discrepancyPhotos, unitsOfLine };
-    const checks = await toleranceChecksOf(tx, receipt.expectedReceiptId, entries);
+    const checks = await toleranceChecksOf(tx, receipt, entries);
     return goodsReceiptDetailSchema.parse({
       id: receipt.id,
       number: receipt.number,

@@ -40,6 +40,7 @@ import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
 import { findOrderLines } from '../infra/purchase-order-repository';
 import { acceptedLines } from './accepted-lines';
+import { findClosedShortages } from './closed-shortages';
 import { assertConfirmable } from './confirmable-lines';
 import { heldLinesOf, type HeldLine } from './held-lines';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
@@ -186,9 +187,10 @@ async function confirmableDraft(
     storedLines.map((line) => line.purchaseOrderLineId),
   );
   const stillExpected = await stillExpectedOf(tx, receipt);
+  const closedShortages = await findClosedShortages(tx, receipt, lines);
   assertConfirmable(
     lines,
-    { orderLines, stillExpected },
+    { orderLines, stillExpected, closedShortages },
     { ...at.confirmer, lastSavedBy: receipt.lastSavedBy },
   );
   const units = await receivedUnitsToPost(tx, receipt);

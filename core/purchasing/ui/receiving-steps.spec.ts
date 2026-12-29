@@ -14,6 +14,7 @@ const line: ReceivingLineState = {
   item: { code: 'FAB-1', name: 'Cotton' },
   expectedQuantity: quantity,
   openQuantity: quantity,
+  closedBefore: null,
   countedValue: '100.000',
   lotCode: '',
   trackedByLot: false,

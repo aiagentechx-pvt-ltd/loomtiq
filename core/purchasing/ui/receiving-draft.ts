@@ -9,7 +9,7 @@ import { compareDecimal, parseDecimal } from '@loomtiq/decimal';
 import { nullIfBlank } from './new-expected-receipt-logic';
 import type { ReceiptNote } from './receipt-note';
 import type { ReceivingLineState } from './receiving-line';
-import { partToleranceResult, stillExpectedOf } from './receiving-tolerance';
+import { closedBeforeOf, partToleranceResult, stillExpectedOf } from './receiving-tolerance';
 
 /**
  * The lines the receiving page opens with: those of the open draft as saved, or of a new one. A line
@@ -54,6 +54,7 @@ export function linesFromExpected(
       item: { code: line.item.code, name: line.item.name },
       expectedQuantity,
       openQuantity: orderLine?.openQuantity ?? line.quantity,
+      closedBefore: closedBeforeOf(line),
       countedValue: expectedQuantity.value,
       lotCode: line.supplierLotCode ?? '',
       trackedByLot: line.trackedByLot,
@@ -147,6 +148,7 @@ export function withTolerance(
   const result = partToleranceResult({
     orderLineOpen: next.openQuantity,
     stillExpected: next.expectedQuantity,
+    closedBefore: next.closedBefore,
     countedValue: next.countedValue.trim() || '0',
     discrepancies: next.discrepancies,
   });

@@ -1,7 +1,7 @@
 import {
   acceptedQuantity,
   checkReceiptTolerance,
-  checkRestClosureTolerance,
+  checkClosedShortageTolerance,
   checkTolerance,
   differenceNeedsDiscrepancy,
   type DiscrepancyLine,
@@ -131,19 +131,32 @@ describe('tolerance of a part', () => {
   });
 });
 
-describe('tolerance of a closed rest', () => {
+describe('tolerance of the shortages closed on a line', () => {
   it('#2089 TC11 needs a second person for more than 5 percent of the declared quantity', () => {
     const firstClosing = { declared: '86', alreadyClosed: '0' };
 
-    expect(checkRestClosureTolerance({ ...firstClosing, closing: '4.3' })).toMatchObject(within);
-    expect(checkRestClosureTolerance({ ...firstClosing, closing: '4.31' })).toMatchObject(under);
+    expect(checkClosedShortageTolerance({ ...firstClosing, closing: '4.3' })).toMatchObject(within);
+    expect(checkClosedShortageTolerance({ ...firstClosing, closing: '4.31' })).toMatchObject(under);
   });
 
   it('#2089 TC12 judges the sum of the shortages closed on the line', () => {
     const laterClosing = { declared: '86', alreadyClosed: '3' };
 
-    expect(checkRestClosureTolerance({ ...laterClosing, closing: '2' })).toMatchObject(under);
-    expect(checkRestClosureTolerance({ ...laterClosing, closing: '1' })).toMatchObject(within);
+    expect(checkClosedShortageTolerance({ ...laterClosing, closing: '2' })).toMatchObject(under);
+    expect(checkClosedShortageTolerance({ ...laterClosing, closing: '1' })).toMatchObject(within);
+  });
+
+  it('#2182 needs a second person at the second of two parts that each leave 3 of 100 short', () => {
+    const line = { declared: '100', closing: '3' };
+
+    expect(checkClosedShortageTolerance({ ...line, alreadyClosed: '0' })).toMatchObject(within);
+    expect(checkClosedShortageTolerance({ ...line, alreadyClosed: '3' })).toMatchObject(under);
+  });
+
+  it('#2182 needs none when nothing more is closed, whatever was closed before', () => {
+    expect(
+      checkClosedShortageTolerance({ declared: '100', alreadyClosed: '10', closing: '0' }),
+    ).toMatchObject(within);
   });
 });
 

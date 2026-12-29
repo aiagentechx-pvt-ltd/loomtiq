@@ -1,9 +1,16 @@
 import { eq } from 'drizzle-orm';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
+import { readGoodsReceipt } from '../../application/read-goods-receipt';
 import { goodsReceiptDiscrepancy } from '../../infra/schema';
 import { ALL_KEYS, createSeries, home, readAs } from './command-fixture';
 import { FakeInventory } from './fake-inventory';
-import { confirmCount, declareDelivery, saveCount, type CountedLine } from './parts-desk';
+import {
+  confirmCount,
+  declareDelivery,
+  readerAtDesk,
+  saveCount,
+  type CountedLine,
+} from './parts-desk';
 import { linkSecondDraft, storedReceipt } from './receiving-fixture';
 
 const withoutApprove = ALL_KEYS.filter((key) => !key.endsWith('goods-receipt.approve'));
@@ -155,6 +162,106 @@ describe('the tolerance of a part', () => {
       ],
     });
     expect(inventory.receiveCalls).toEqual([]);
+  });
+
+  describe('with the shortages of the parts before', () => {
+    let savePart: (part: Omit<CountedLine, 'orderLineId'>) => Promise<string>;
+
+    beforeEach(async () => {
+      const { expectedReceiptId, orderLineIds } = await declareDelivery(['100']);
+      savePart = (part) =>
+        saveCount(expectedReceiptId, [{ orderLineId: orderLineIds[0] ?? '', ...part }]);
+    });
+
+    /** Two parts of 100 pieces that each leave 3 short for good; the first is confirmed. */
+    async function twoPartsEach3Short() {
+      const first = await savePart({
+        counted: '17',
+        shorts: [
+          { quantity: '80', disposition: 'keep_open' },
+          { quantity: '3', disposition: 'claim' },
+        ],
+      });
+      await confirmAsClerk(first);
+      const second = await savePart({
+        counted: '77',
+        shorts: [{ quantity: '3', disposition: 'claim' }],
+      });
+      return { first, second };
+    }
+
+    it('#2182 judges a confirmed part by what was closed before it, not after', async () => {
+      const { first, second } = await twoPartsEach3Short();
+      await confirmCount(second, { user: approver(), inventory });
+
+      expect((await readGoodsReceipt(readerAtDesk(), first)).needsApproval).toBe(false);
+      expect((await readGoodsReceipt(readerAtDesk(), second)).needsApproval).toBe(true);
+    });
+
+    it('#2182 TC1 needs a second person at the second of two parts that each leave 3 short', async () => {
+      const { second } = await twoPartsEach3Short();
+      expect(await readGoodsReceipt(readerAtDesk(), second)).toMatchObject({
+        needsApproval: true,
+        lines: [{ toleranceCheck: { result: 'under' } }],
+      });
+
+      await expect(confirmAsClerk(second)).rejects.toMatchObject(
+        refusal(purchasingCommandErrors.approvalRequired),
+      );
+      await expect(confirmCount(second)).rejects.toMatchObject(
+        refusal(purchasingCommandErrors.samePersonApproval),
+      );
+      const approved = await confirmCount(second, { user: approver(), inventory });
+
+      expect(approved.data.status).toBe('confirmed');
+    });
+
+    it('#2182 TC1 stops parts without goods from closing the line bit by bit', async () => {
+      await confirmAsClerk(
+        await savePart({
+          counted: '0',
+          shorts: [
+            { quantity: '95', disposition: 'keep_open' },
+            { quantity: '5', disposition: 'claim' },
+          ],
+        }),
+      );
+      const second = await savePart({
+        counted: '0',
+        shorts: [
+          { quantity: '91', disposition: 'keep_open' },
+          { quantity: '4', disposition: 'claim' },
+        ],
+      });
+
+      await expect(confirmAsClerk(second)).rejects.toMatchObject(
+        refusal(purchasingCommandErrors.approvalRequired),
+      );
+    });
+
+    it('#2182 TC2 needs no second person for one part that leaves 4 short', async () => {
+      const only = await savePart({
+        counted: '96',
+        shorts: [{ quantity: '4', disposition: 'claim' }],
+      });
+
+      expect((await confirmAsClerk(only)).data.status).toBe('confirmed');
+    });
+
+    it('#2182 needs no second person for a part that leaves nothing more short', async () => {
+      const first = await savePart({
+        counted: '40',
+        shorts: [
+          { quantity: '50', disposition: 'keep_open' },
+          { quantity: '10', disposition: 'claim' },
+        ],
+      });
+      await confirmCount(first, { user: approver(), inventory });
+
+      const second = await confirmAsClerk(await savePart({ counted: '50' }));
+
+      expect(second.data.status).toBe('confirmed');
+    });
   });
 
   it('#2095 TC10 refuses to confirm an old second draft of a received delivery', async () => {
