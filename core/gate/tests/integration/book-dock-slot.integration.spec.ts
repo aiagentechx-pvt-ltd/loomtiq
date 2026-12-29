@@ -13,6 +13,9 @@ import {
   storeVisit,
 } from './gate-fixture';
 
+/** Without the door's lock, two bookings can still happen to take turns; with this many that is very unlikely. */
+const BOOKINGS_AT_ONCE = 8;
+
 describe('book a dock slot', () => {
   let slots: SlotCommands;
   beforeEach(async () => {
@@ -67,10 +70,13 @@ describe('book a dock slot', () => {
     expect(await outcomeOf({ ...halfAnHourLater, slotDate: '2026-12-09' })).toBe('done');
   });
 
-  it('#2029 TC5 gives a window to one of two bookings sent at once', async () => {
-    const outcomes = await Promise.all([outcomeOf({}), outcomeOf({})]);
+  it('#2029 TC5 gives a window to one of many bookings sent at once', async () => {
+    const outcomes = await Promise.all(
+      Array.from({ length: BOOKINGS_AT_ONCE }, () => outcomeOf({})),
+    );
 
-    expect(outcomes.sort()).toEqual([dockSlotErrors.dockSlotOverlap.code, 'done']);
+    expect(outcomes.filter((outcome) => outcome === 'done')).toHaveLength(1);
+    expect(new Set(outcomes)).toEqual(new Set(['done', dockSlotErrors.dockSlotOverlap.code]));
     expect(await storedSlots()).toHaveLength(1);
   });
 
