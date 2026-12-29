@@ -142,6 +142,18 @@ describe('a draft for the next part', () => {
     expect(linesOf(createPartReceivedSample(), saved)).toMatchObject([{ countedValue: '100.000' }]);
   });
 
+  it('#2295 TC4 says of a saved line what the read says, which knows the other lots too', async () => {
+    const { saved, lines } = await savedScreen();
+    const [savedLine] = saved.lines;
+    if (!savedLine) throw new Error('The saved draft has no line.');
+    savedLine.toleranceCheck.result = 'over';
+    savedLine.needsApproval = true;
+
+    expect(applyDraft(lines, saved)).toMatchObject([
+      { toleranceResult: 'over', needsApproval: true },
+    ]);
+  });
+
   it('#2113 TC5 keeps a saved line that expects nothing more', async () => {
     const { saved } = await savedScreen();
     const sample = createPartReceivedSample();

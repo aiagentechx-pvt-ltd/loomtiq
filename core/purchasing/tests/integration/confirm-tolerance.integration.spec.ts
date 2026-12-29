@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
 import { goodsReceiptDiscrepancy } from '../../infra/schema';
 import { ALL_KEYS, createSeries, home, readAs } from './command-fixture';
@@ -261,6 +262,68 @@ describe('the tolerance of a part', () => {
       const second = await confirmAsClerk(await savePart({ counted: '50' }));
 
       expect(second.data.status).toBe('confirmed');
+    });
+  });
+
+  describe('counted on two lots', () => {
+    /**
+     * A draft that counts two equal lots for a delivery of 86, the whole order line. Each lot carries
+     * its own shortage against the 86, because the check that a difference has a discrepancy looks at
+     * each lot.
+     */
+    async function saveTwoLots(
+      counted: string,
+      short: string,
+      disposition: 'claim' | 'keep_open' = 'claim',
+    ): Promise<string> {
+      const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+      const lot: CountedLine = {
+        orderLineId: orderLineIds[0] ?? '',
+        counted,
+        shorts: [{ quantity: short, disposition }],
+      };
+      return saveCount(expectedReceiptId, [lot, lot]);
+    }
+
+    it('#2295 TC1 TC4 needs a second person for two lots of 82 for 86, as the read says', async () => {
+      const id = await saveTwoLots('82', '4');
+
+      expect(await readGoodsReceipt(readerAtDesk(), id)).toMatchObject({
+        needsApproval: true,
+        lines: [{ toleranceCheck: { result: 'over' } }, { toleranceCheck: { result: 'over' } }],
+      });
+      await expect(confirmAsClerk(id)).rejects.toMatchObject(
+        refusal(purchasingCommandErrors.approvalRequired),
+      );
+      expect(postedQuantities()).toEqual([]);
+    });
+
+    it('#2295 TC2 TC4 needs no second person for two lots of 43 for 86, as the read says', async () => {
+      const id = await saveTwoLots('43', '43');
+
+      expect(await readGoodsReceipt(readerAtDesk(), id)).toMatchObject({
+        needsApproval: false,
+        lines: [{ toleranceCheck: { result: 'within' } }, { toleranceCheck: { result: 'within' } }],
+      });
+      expect((await confirmAsClerk(id)).data.status).toBe('confirmed');
+      expect(postedQuantities()).toEqual(['43', '43']);
+    });
+
+    it('#2295 needs no second person when the lots together keep all that is missing open', async () => {
+      const id = await saveTwoLots('40', '3', 'keep_open');
+
+      expect((await confirmAsClerk(id)).data.status).toBe('confirmed');
+    });
+
+    it('#2295 TC3 posts the approved lots once when the confirm is sent again', async () => {
+      const id = await saveTwoLots('82', '4');
+      const sent = { user: approver(), commandId: uuidv7(), inventory };
+
+      const first = await confirmCount(id, sent);
+      const again = await confirmCount(id, sent);
+
+      expect(again.data).toEqual(first.data);
+      expect(postedQuantities()).toEqual(['82', '82']);
     });
   });
 

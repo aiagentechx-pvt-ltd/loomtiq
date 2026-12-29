@@ -155,7 +155,7 @@ async function toleranceChecksOf(
   entries: readonly AcceptedLine[],
 ): Promise<ToleranceCheck[]> {
   const closedShortages = await findClosedShortages(tx, receipt, entries);
-  return entries.map((entry) => checkLineTolerance(entry, closedShortages));
+  return entries.map(({ line }) => checkLineTolerance(line, { entries, closedShortages }));
 }
 
 /**
