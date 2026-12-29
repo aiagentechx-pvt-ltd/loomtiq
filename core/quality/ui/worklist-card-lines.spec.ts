@@ -47,6 +47,20 @@ describe('worklist card lines', () => {
     );
   });
 
+  it('#1821 TC1 names who has the request on a muted line, and only the inspector once started', async () => {
+    const assignee = { id: '0199b2a0-7c31-7abc-8def-050000000002', name: 'Sample Lead' };
+    const given = { ...(await sampleRowIn('ready')), assignee };
+    expect(worklistCardLines(given, 'Incoming').at(-1)).toEqual({
+      key: 'quality.card.assignee',
+      values: { name: 'Sample Lead' },
+      muted: true,
+    });
+    const started = { ...(await sampleRowIn('in_progress')), assignee };
+    expect(worklistCardLines(started, 'Incoming').map((line) => line.key)).not.toContain(
+      'quality.card.assignee',
+    );
+  });
+
   it('INS-U3 TC5 #1017 TC2 lists kind with lot and quantity, then item and supplier on one line, then place', async () => {
     const row: WorklistRow = {
       ...(await sampleRowIn('ready')),

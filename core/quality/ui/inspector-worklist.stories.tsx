@@ -60,6 +60,7 @@ const meta = {
     api: new MemoryQualityReadApi(),
     onOpenRequest: () => undefined,
     canMove: true,
+    canAssign: true,
     inspectionPlaces: inspectionPlacesSample.map((place) => ({
       value: place.locationId,
       label: `${place.code} ${place.name}`,
@@ -111,7 +112,7 @@ export const BareCards: Story = {
   },
 };
 
-/** My work: requests are not assigned to inspectors yet, so it shows a message and reads nothing. */
+/** My work: the board lists requests assigned to the signed-in person or started by them. */
 export const MyWork: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByText('My work'));

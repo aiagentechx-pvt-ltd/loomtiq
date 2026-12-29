@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
   dispositionResultSchema,
+  inspectionAssigneesSchema,
   inspectionMovePaths,
+  inspectionRequestResultSchema,
   moveToInspectionResultSchema,
   qualityCommandPaths,
   qualityMeasurePaths,
@@ -14,6 +16,7 @@ import {
   worklistRowSchema,
   worklistSummaryPaths,
   worklistSummarySchema,
+  type AssignInspectionRequestInput,
   type RecordReceiptResultInput,
   type RejectReceiptInput,
   type ReportPeriodQuery,
@@ -98,6 +101,14 @@ async function readRequest(send: QualitySend, requestId: string) {
   return worklistRowSchema.parse(await readData(response));
 }
 
+async function readAssignees(send: QualitySend) {
+  const response = await send(qualityReadPaths.assignees);
+  if (!response.ok) {
+    throw new Error('The people who can take a request could not be loaded.');
+  }
+  return inspectionAssigneesSchema.parse(await readData(response));
+}
+
 async function readFindings(send: QualitySend, requestId: string) {
   const response = await send(withId(qualityReadPaths.findings, requestId));
   if (!response.ok) {
@@ -134,6 +145,14 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
         path: withId(inspectionMovePaths.move, command.requestId),
         command,
         resultSchema: moveToInspectionResultSchema,
+      }),
+    assignees: () => readAssignees(send),
+    assign: (command: AssignInspectionRequestInput) =>
+      postCommand({
+        send,
+        path: withId(qualityCommandPaths.assignment, command.requestId),
+        command,
+        resultSchema: inspectionRequestResultSchema,
       }),
     recordReceiptResult: (command: RecordReceiptResultInput) =>
       postCommand({

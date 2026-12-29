@@ -1,6 +1,6 @@
 import { movableRequestStates, type WorklistRow } from '@loomtiq/contracts';
 
-export type WorklistCardActionKind = 'start' | 'continue' | 'move' | 'decide';
+export type WorklistCardActionKind = 'start' | 'continue' | 'move' | 'decide' | 'assign';
 
 export interface WorklistCardAction {
   kind: WorklistCardActionKind;
@@ -15,6 +15,8 @@ export interface WorklistCardAccess {
   canMove: boolean;
   /** The user may open the request to decide it. */
   canDecide: boolean;
+  /** The user holds `quality.request.edit`. */
+  canAssign?: boolean;
 }
 
 /**
@@ -39,6 +41,9 @@ export function worklistCardActions(
   }
   if (access.canDecide && row.state === 'awaiting_decision') {
     actions.push({ kind: 'decide', primary: true });
+  }
+  if (access.canAssign) {
+    actions.push({ kind: 'assign', primary: false });
   }
   return actions;
 }
