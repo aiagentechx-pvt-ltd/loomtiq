@@ -28,6 +28,7 @@ import {
 } from '../infra/sample-repository';
 import { CaptureRefusal, notFound } from './capture-support';
 import type { QualityPorts } from './ports';
+import { auditedJoin } from './sampled-unit';
 
 const OPEN_STATE = 'open';
 const PLAN_ORIGIN = 'plan';
@@ -148,29 +149,18 @@ function auditedRemoval(input: {
   replacement: JoinedRow | null;
 }): readonly AuditedRow[] {
   const { branchId, rowId, unitId, reasonCode, replacement } = input;
-  const row = { entity: 'inspection_sample_unit', action: 'insert' as const, branchId };
-  const removal = {
-    ...row,
+  const removal: AuditedRow = {
+    entity: 'inspection_sample_unit',
     entityId: rowId,
+    action: 'insert',
+    branchId,
     fields: [
       { field: 'inspection_unit_id', after: unitId },
       { field: 'entry', after: 'taken_out' },
       { field: 'reason_code', after: reasonCode },
     ],
   };
-  if (!replacement) {
-    return [removal];
-  }
-  const joining = {
-    ...row,
-    entityId: replacement.id,
-    fields: [
-      { field: 'inspection_unit_id', after: replacement.inspectionUnitId },
-      { field: 'entry', after: 'joined' },
-      { field: 'origin', after: PLAN_ORIGIN },
-    ],
-  };
-  return [removal, joining];
+  return replacement ? [removal, auditedJoin(branchId, replacement)] : [removal];
 }
 
 /**

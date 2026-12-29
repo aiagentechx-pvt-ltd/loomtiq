@@ -60,9 +60,13 @@ export async function lockUnitToCapture(
 export async function findInspectionToCapture(
   tx: AppDatabase,
   inspectionId: string,
-): Promise<{ state: string; standardCode: string } | null> {
+): Promise<{ state: string; standardCode: string; samplingSnapshot: string | null } | null> {
   const [found] = await tx
-    .select({ state: inspection.state, standardCode: inspection.standardCode })
+    .select({
+      state: inspection.state,
+      standardCode: inspection.standardCode,
+      samplingSnapshot: inspection.samplingSnapshot,
+    })
     .from(inspection)
     .where(eq(inspection.id, inspectionId))
     .limit(1);

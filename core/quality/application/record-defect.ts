@@ -10,8 +10,9 @@ import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
 import type { CommandDefinition } from '@loomtiq/write';
 import { inspectionSave } from '../domain/permissions';
 import { insertDefect } from '../infra/result-line-repository';
-import { auditedLine, CaptureRefusal, loadOpenUnit, type CaptureResult } from './capture-support';
+import { auditedLine, CaptureRefusal, type CaptureResult } from './capture-support';
 import type { QualityPorts } from './ports';
+import { loadUnitToInspect } from './sampled-unit';
 
 const POSITION_DIMENSION = 'length';
 
@@ -63,7 +64,11 @@ export function recordDefectCommand(
     resultSchema: captureResultSchema,
     handle: async (session) => {
       const { input, tx, stamp, actor } = session;
-      const unit = await loadOpenUnit(session, factory.branchId, input.inspectionUnitId);
+      const { unit, auditedJoining } = await loadUnitToInspect(
+        session,
+        factory.branchId,
+        input.inspectionUnitId,
+      );
       refuseUncatalogued(factory.ports, input);
       const lineId = uuidv7();
       await insertDefect(tx, stamp, {
@@ -79,18 +84,21 @@ export function recordDefectCommand(
       });
       return {
         result: { commandId: input.commandId, lineId },
-        auditedRows: auditedLine('defect_record', {
-          id: lineId,
-          branchId: factory.branchId,
-          fields: [
-            { field: 'unit_id', after: unit.id },
-            { field: 'defect_code', after: input.defectCode },
-            { field: 'severity_class', after: input.severityClass },
-            { field: 'along_value', after: input.along?.value ?? null },
-            { field: 'along_unit', after: input.along?.unit ?? null },
-            { field: 'zone', after: input.zone },
-          ],
-        }),
+        auditedRows: [
+          ...auditedJoining,
+          ...auditedLine('defect_record', {
+            id: lineId,
+            branchId: factory.branchId,
+            fields: [
+              { field: 'unit_id', after: unit.id },
+              { field: 'defect_code', after: input.defectCode },
+              { field: 'severity_class', after: input.severityClass },
+              { field: 'along_value', after: input.along?.value ?? null },
+              { field: 'along_unit', after: input.along?.unit ?? null },
+              { field: 'zone', after: input.zone },
+            ],
+          }),
+        ],
       };
     },
   };

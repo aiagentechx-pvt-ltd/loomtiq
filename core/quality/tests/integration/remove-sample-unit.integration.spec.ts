@@ -1,5 +1,4 @@
 import { captureErrors, sampleErrors, type SamplingPlan } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { removeSampleUnitCommand } from '../../application/remove-sample-unit';
 import { inspectionSampleUnit } from '../../infra/schema';
@@ -15,11 +14,13 @@ import {
   voidLine,
 } from './capture-fixtures';
 import { database } from './request-fixtures';
-import { catalogue, startPorts } from './start-inspection-fixtures';
+import { startPorts } from './start-inspection-fixtures';
 import {
   clerk,
   createLotsRequest,
   portsWithPlan,
+  removalBody,
+  removalPorts,
   resetForSampling,
   sampleRowsOf,
   startBody,
@@ -29,19 +30,12 @@ import {
   unitsOf,
 } from './start-sample-fixtures';
 
-const damaged = { code: 'damaged', label: 'Damaged' };
-const ports = { defectCatalogue: () => ({ ...catalogue, unitRemovalReasons: [damaged] }) };
-
-function removalBody(inspectionUnitId: string, overrides: Record<string, unknown> = {}) {
-  return { commandId: uuidv7(), inspectionUnitId, reasonCode: damaged.code, ...overrides };
-}
-
 const takeOut = (
   body: unknown,
   options?: Parameters<typeof capture>[2],
-  removalPorts: Parameters<typeof removeSampleUnitCommand>[0]['ports'] = ports,
+  commandPorts: Parameters<typeof removeSampleUnitCommand>[0]['ports'] = removalPorts,
 ) =>
-  capture((branchId) => removeSampleUnitCommand({ branchId, ports: removalPorts }), body, options);
+  capture((branchId) => removeSampleUnitCommand({ branchId, ports: commandPorts }), body, options);
 
 describe('taking a unit out of the sample', () => {
   beforeEach(resetForSampling);
@@ -222,7 +216,9 @@ describe('taking a unit out of the sample', () => {
   });
 
   it('#2052 TC11 has its reasons in the setup read, and none when the pack lists none', () => {
-    expect(readInspectionSetup({ ...startPorts, ...ports }).unitRemovalReasons).toEqual([damaged]);
+    expect(readInspectionSetup({ ...startPorts, ...removalPorts }).unitRemovalReasons).toEqual([
+      { code: 'damaged', label: 'Damaged' },
+    ]);
     expect(readInspectionSetup(startPorts).unitRemovalReasons).toEqual([]);
   });
 });

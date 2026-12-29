@@ -64,6 +64,10 @@ A standard may carry a sampling plan. Starting an inspection on it (`application
 
 A plan by an acceptance table reads the row of the standard's table for the units of the whole request, because the numbers judge one lot result; a size no row covers is refused with `sampling_table_has_no_band`. The row's sample size is spread over the lots in proportion to their units, at least one each. Its accept and reject numbers go into the inspection's parameters (`withTableRow`), so a later change of the table changes no past result. The parameters of such a standard list every class the table counts; a class may leave its numbers out (`{}`). A request without handling units is read as a lot of one.
 
+### Working on a unit outside the sample
+
+The inspector may work on any open unit. With a plan, the first measurement or defect on a unit outside the sample, or finishing it, adds it with the origin `inspector` in the same command (`loadUnitToInspect`, `application/sampled-unit.ts`); a void never does. A unit taken out of the sample refuses all three with `unit_removed_from_sample`. Without a plan, or with a skipped one, no row is stored.
+
 ### Taking a unit out of the sample
 
 `removeSampleUnitCommand({ branchId, ports })` takes out a unit that cannot be inspected. The route is `POST quality/inspection-units/:inspectionUnitId/sample-removal` and it needs `quality.inspection.save`. The reason is a code of the pack's `unitRemovalReasons`, given by the port `defectCatalogue`; a pack that lists none allows no removal (`removal_reason_unknown`). A unit with any line, voided or not, or with a result stays (`unit_has_result`), and so does one that joined by a flag or after a failed unit (`unit_joined_by_rule`). The `joined` row stays and a `taken_out` row is added. When the plan picked the unit, the next one of the same lot joins by the same rule, while one is left. The command locks the inspection first and then the unit, as finishing an inspection does.

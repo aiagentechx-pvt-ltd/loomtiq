@@ -12,8 +12,9 @@ import type { CommandDefinition } from '@loomtiq/write';
 import { inspectionSave } from '../domain/permissions';
 import { convertsTo } from '../domain/scoring/characteristic-figure';
 import { findCurrentCharacteristicCodes, insertMeasurement } from '../infra/result-line-repository';
-import { auditedLine, CaptureRefusal, loadOpenUnit, type CaptureResult } from './capture-support';
+import { auditedLine, CaptureRefusal, type CaptureResult } from './capture-support';
 import type { QualityPorts } from './ports';
+import { loadUnitToInspect } from './sampled-unit';
 
 export interface RecordResultFactoryInput {
   /** The principal's active branch, never a body field. */
@@ -70,7 +71,11 @@ export function recordResultCommand(
     resultSchema: captureResultSchema,
     handle: async (session) => {
       const { input, tx, stamp, actor } = session;
-      const unit = await loadOpenUnit(session, factory.branchId, input.inspectionUnitId);
+      const { unit, auditedJoining } = await loadUnitToInspect(
+        session,
+        factory.branchId,
+        input.inspectionUnitId,
+      );
       const characteristic = characteristicOf(
         factory.ports,
         unit.standardCode,
@@ -93,16 +98,19 @@ export function recordResultCommand(
       });
       return {
         result: { commandId: input.commandId, lineId },
-        auditedRows: auditedLine('characteristic_result', {
-          id: lineId,
-          branchId: factory.branchId,
-          fields: [
-            { field: 'unit_id', after: unit.id },
-            { field: 'characteristic_code', after: input.characteristicCode },
-            { field: 'value', after: input.value.value },
-            { field: 'unit', after: input.value.unit },
-          ],
-        }),
+        auditedRows: [
+          ...auditedJoining,
+          ...auditedLine('characteristic_result', {
+            id: lineId,
+            branchId: factory.branchId,
+            fields: [
+              { field: 'unit_id', after: unit.id },
+              { field: 'characteristic_code', after: input.characteristicCode },
+              { field: 'value', after: input.value.value },
+              { field: 'unit', after: input.value.unit },
+            ],
+          }),
+        ],
       };
     },
   };

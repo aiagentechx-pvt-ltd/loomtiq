@@ -27,6 +27,7 @@ export interface UnitsToJoin {
 export interface JoinedRow {
   readonly id: string;
   readonly inspectionUnitId: string;
+  readonly origin: SampleOrigin | null;
 }
 
 /**
@@ -56,6 +57,7 @@ export async function insertJoiningUnits(
     .returning({
       id: inspectionSampleUnit.id,
       inspectionUnitId: inspectionSampleUnit.inspectionUnitId,
+      origin: inspectionSampleUnit.origin,
     });
 }
 
@@ -96,6 +98,18 @@ export async function findSampleRows(tx: AppDatabase, inspectionId: string) {
     .where(eq(inspectionSampleUnit.inspectionId, inspectionId));
 }
 
+/** The entries of one unit in the sample: none, `joined`, or `joined` and `taken_out`. */
+export async function findSampleEntriesOfUnit(
+  tx: AppDatabase,
+  unitId: string,
+): Promise<readonly SampleRow['entry'][]> {
+  const rows = await tx
+    .select({ entry: inspectionSampleUnit.entry })
+    .from(inspectionSampleUnit)
+    .where(eq(inspectionSampleUnit.inspectionUnitId, unitId));
+  return rows.map((row) => row.entry);
+}
+
 /** An inspection whose sample is about to change. */
 export interface InspectionToSample {
   readonly id: string;
@@ -127,6 +141,22 @@ export async function lockInspectionOfUnit(
   return found ?? null;
 }
 
+const requestKeyOfUnit = and(
+  eq(inspectionRequestStockKey.requestId, inspectionUnit.requestId),
+  eq(inspectionRequestStockKey.stockKeyId, inspectionUnit.stockKeyId),
+);
+
+/** The lot the request names for a unit; null when it names none. */
+export async function findLotOfUnit(tx: AppDatabase, unitId: string): Promise<string | null> {
+  const [found] = await tx
+    .select({ lotCode: inspectionRequestStockKey.lotCode })
+    .from(inspectionUnit)
+    .innerJoin(inspectionRequestStockKey, requestKeyOfUnit)
+    .where(eq(inspectionUnit.id, unitId))
+    .limit(1);
+  return found?.lotCode ?? null;
+}
+
 /** Every unit of an inspection with the lot its request names for it, in the order of their places. */
 export async function findUnitsWithLot(tx: AppDatabase, inspectionId: string) {
   return tx
@@ -137,13 +167,7 @@ export async function findUnitsWithLot(tx: AppDatabase, inspectionId: string) {
       lotCode: inspectionRequestStockKey.lotCode,
     })
     .from(inspectionUnit)
-    .leftJoin(
-      inspectionRequestStockKey,
-      and(
-        eq(inspectionRequestStockKey.requestId, inspectionUnit.requestId),
-        eq(inspectionRequestStockKey.stockKeyId, inspectionUnit.stockKeyId),
-      ),
-    )
+    .leftJoin(inspectionRequestStockKey, requestKeyOfUnit)
     .where(eq(inspectionUnit.inspectionId, inspectionId))
     .orderBy(asc(inspectionUnit.position));
 }
