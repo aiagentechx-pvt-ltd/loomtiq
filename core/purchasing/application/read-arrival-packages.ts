@@ -1,7 +1,9 @@
 import { arrivalPackagesSchema, type ArrivalPackages } from '@loomtiq/contracts';
 import { stageOf } from '../domain/inbound-stage';
-import { findUnconfirmedReceipts } from '../infra/arrival-package-queries';
+import { findUnfinishedReceipts } from '../infra/arrival-package-queries';
+import { countPackagesOfRest } from '../infra/package-scan-queries';
 import { countDeclaredPackagesByType, findLiveReceiptsOf } from '../infra/read-queries';
+import { findReceiptsWithRest } from '../infra/read-stage-queries';
 import { activeBranchOf, businessDateFor, nextSevenDaysFrom } from './arrival-window';
 import { readInScope, type PurchasingReadCaller } from './read-support';
 
@@ -24,7 +26,7 @@ export function figureOf(arrival: Arrival): keyof ArrivalPackages | null {
       return 'atGateOrUnloading';
     case 'in_review':
       return 'receiptOpen';
-    // Confirmed by someone else after the open receipts were read, or a stage with no figure.
+    // A rest that nobody is receiving, or confirmed by someone else after the receipts were read.
     default:
       return null;
   }
@@ -42,27 +44,35 @@ function byExpectedReceipt(receipts: readonly LiveReceipt[]) {
   return grouped;
 }
 
-/** The declared packages of the active branch that are not confirmed yet, by how far their delivery is. */
+const totalOf = (byType: readonly { count: number }[]): number =>
+  byType.reduce((total, { count }) => total + count, 0);
+
+/**
+ * The declared packages of the active branch that are not confirmed yet, by how far their delivery is.
+ * Of a delivery received in part only the packages of its rest count.
+ */
 export async function readArrivalPackages(caller: PurchasingReadCaller): Promise<ArrivalPackages> {
   const businessDate = await businessDateFor(caller);
   const { arrivalFrom, arrivalTo } = nextSevenDaysFrom(businessDate);
   return readInScope(caller, async (tx) => {
-    const receipts = await findUnconfirmedReceipts(tx, activeBranchOf(caller));
+    const receipts = await findUnfinishedReceipts(tx, activeBranchOf(caller));
     const ids = receipts.map(({ id }) => id);
     const declared = await countDeclaredPackagesByType(tx, ids);
+    const withRest = await findReceiptsWithRest(tx, ids);
+    const ofRest = await countPackagesOfRest(tx, ids);
     const goodsReceipts = byExpectedReceipt(await findLiveReceiptsOf(tx, ids));
     const arrivals = await caller.ports.findGateArrivals(tx, ids);
     const packages = { expectedNextSevenDays: 0, atGateOrUnloading: 0, receiptOpen: 0 };
     for (const { id, expectedArrivalDate } of receipts) {
+      const hasRest = withRest.has(id);
       const figure = figureOf({
-        stage: stageOf({ receipts: goodsReceipts.get(id) ?? [], hasRest: false }),
+        stage: stageOf({ receipts: goodsReceipts.get(id) ?? [], hasRest }),
         isGatedIn: arrivals.has(id),
         isDueInNextSevenDays:
           expectedArrivalDate >= arrivalFrom && expectedArrivalDate <= arrivalTo,
       });
       if (figure) {
-        const byType = declared.get(id) ?? [];
-        packages[figure] += byType.reduce((total, { count }) => total + count, 0);
+        packages[figure] += hasRest ? (ofRest.get(id) ?? 0) : totalOf(declared.get(id) ?? []);
       }
     }
     return arrivalPackagesSchema.parse(packages);

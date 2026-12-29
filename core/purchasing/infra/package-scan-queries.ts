@@ -1,8 +1,10 @@
-import { and, asc, eq, gt, inArray, isNull, ne, notExists, or } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, ne, notExists, or } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { expectedReceiptUnit, expectedReceiptUnitAttribute } from './declared-package-schema';
 import { expectedReceiptLineProgress } from './line-progress-schema';
 import { confirmedReceiptsOf } from './open-line-queries';
+import { LINE_STILL_EXPECTED } from './read-stage-queries';
 import { goodsReceiptPallet, goodsReceiptReceivedUnit } from './received-unit-schema';
 import { expectedReceipt, expectedReceiptLine, goodsReceipt, purchaseOrderLine } from './schema';
 
@@ -114,8 +116,8 @@ export async function findEarlierReceiptOfPackage(
   return row ?? null;
 }
 
-/** A goods receipt that is not discarded holds a unit of the package (inside a subquery). */
-function receivedUnitsOfPackage(tx: AppDatabase) {
+/** The units of the package on goods receipts with this condition (inside a subquery). */
+function unitsOfPackage(tx: AppDatabase, condition: SQL) {
   return tx
     .select({ id: goodsReceiptReceivedUnit.id })
     .from(goodsReceiptReceivedUnit)
@@ -123,7 +125,8 @@ function receivedUnitsOfPackage(tx: AppDatabase) {
     .where(
       and(
         eq(goodsReceiptReceivedUnit.expectedReceiptUnitId, expectedReceiptUnit.id),
-        ne(goodsReceipt.status, 'discarded'),
+        eq(goodsReceipt.expectedReceiptId, expectedReceiptUnit.expectedReceiptId),
+        condition,
       ),
     );
 }
@@ -161,11 +164,42 @@ export function findPackagesStillExpected(
         inArray(expectedReceiptUnit.expectedReceiptId, [...expectedReceiptIds]),
         ne(expectedReceipt.status, 'voided'),
         or(
-          gt(expectedReceiptLineProgress.stillExpectedValue, '0'),
+          LINE_STILL_EXPECTED,
           and(isNull(expectedReceiptLineProgress.id), notExists(confirmedReceiptsOf(tx))),
         ),
-        notExists(receivedUnitsOfPackage(tx)),
+        notExists(unitsOfPackage(tx, ne(goodsReceipt.status, 'discarded'))),
       ),
     )
     .orderBy(asc(expectedReceiptUnit.id));
+}
+
+/**
+ * How many packages the rest of each expected receipt has: on a line that still expects something, and
+ * not received by a confirmed part. Those scanned on the open draft of the next part count until it is
+ * confirmed, as the packages of a first part do; `findPackagesStillExpected` leaves those out. An
+ * expected receipt without a rest is left out.
+ */
+export async function countPackagesOfRest(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  const rows = await tx
+    .select({ id: expectedReceiptUnit.expectedReceiptId, packages: count() })
+    .from(expectedReceiptUnit)
+    .innerJoin(
+      expectedReceiptLineProgress,
+      eq(
+        expectedReceiptLineProgress.expectedReceiptLineId,
+        expectedReceiptUnit.expectedReceiptLineId,
+      ),
+    )
+    .where(
+      and(
+        inArray(expectedReceiptUnit.expectedReceiptId, [...expectedReceiptIds]),
+        LINE_STILL_EXPECTED,
+        notExists(unitsOfPackage(tx, eq(goodsReceipt.status, 'confirmed'))),
+      ),
+    )
+    .groupBy(expectedReceiptUnit.expectedReceiptId);
+  return new Map(rows.map((row) => [row.id, row.packages]));
 }

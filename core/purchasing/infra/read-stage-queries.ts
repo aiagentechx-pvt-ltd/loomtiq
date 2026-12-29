@@ -53,7 +53,7 @@ function newestDraftOf(tx: AppDatabase): SQL | undefined {
 }
 
 /** For a query on `expected_receipt_line_progress`. */
-const LINE_STILL_EXPECTED = gt(expectedReceiptLineProgress.stillExpectedValue, '0');
+export const LINE_STILL_EXPECTED = gt(expectedReceiptLineProgress.stillExpectedValue, '0');
 
 /**
  * The expected receipt has a confirmed goods receipt and nothing is still expected on it. A delivery
