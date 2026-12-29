@@ -1,5 +1,11 @@
 import type { toleranceResults } from '@loomtiq/contracts';
-import { addDecimal, ExactDecimal, parseDecimal, subtractDecimal } from '@loomtiq/decimal';
+import {
+  addDecimal,
+  compareDecimal,
+  ExactDecimal,
+  parseDecimal,
+  subtractDecimal,
+} from '@loomtiq/decimal';
 
 type ToleranceResult = (typeof toleranceResults)[number];
 
@@ -69,15 +75,24 @@ export function checkReceiptTolerance(receipt: ReceiptToleranceInput): Tolerance
   return againstExpected.result === 'under' ? againstExpected : toleranceCheckOf('within');
 }
 
-interface RestClosureInput {
+/** What will not come of a line of an expected receipt. */
+export interface ClosedShortage {
   readonly declared: string;
   /** The shortages closed on the line before this one. */
   readonly alreadyClosed: string;
   readonly closing: string;
 }
 
-/** Judges a closed rest like a shortage: all that is closed on the line against its declared quantity. */
-export function checkRestClosureTolerance(rest: RestClosureInput): ToleranceCheck {
-  const closedInAll = addDecimal(rest.alreadyClosed, rest.closing);
-  return checkTolerance(rest.declared, subtractDecimal(rest.declared, closedInAll));
+/**
+ * Judges a closed shortage: all that is closed on the line against its declared quantity. The confirm
+ * of a part and the closing of a rest both add to it, so many small shortages cannot pass one by one
+ * without a second person. A part that closes nothing more is within: what was closed before it was
+ * judged when it was closed.
+ */
+export function checkClosedShortageTolerance(shortage: ClosedShortage): ToleranceCheck {
+  if (compareDecimal(shortage.closing, '0') === 0) {
+    return toleranceCheckOf('within');
+  }
+  const closedInAll = addDecimal(shortage.alreadyClosed, shortage.closing);
+  return checkTolerance(shortage.declared, subtractDecimal(shortage.declared, closedInAll));
 }

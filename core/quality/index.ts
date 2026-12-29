@@ -1,4 +1,8 @@
 export { QualityModule, type QualityModuleOptions } from './api';
+export {
+  assignInspectionRequestCommand,
+  type AssignRequestFactoryInput,
+} from './application/assign-request';
 export { confirmRelease } from './application/confirm-release';
 export {
   createInspectionRequestCommand,
@@ -20,6 +24,7 @@ export {
 } from './application/move-to-inspection';
 export { readInspectionRun } from './application/read-inspection-run';
 export { readInspectionSetup } from './application/read-inspection-setup';
+export { readUnitLastResults } from './application/read-unit-last-results';
 export { readReceiptReleases } from './application/read-receipt-releases';
 export { readStockKeysInOpenRequest } from './application/read-stock-keys-in-open-request';
 export { recordDefectCommand, type RecordDefectFactoryInput } from './application/record-defect';
@@ -54,6 +59,7 @@ export {
   inspectionSave,
   inspectionView,
   permissions,
+  requestAssign,
   requestSave,
   requestView,
   inspectionApprove,

@@ -1,23 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { inventoryReadLimits, type StockQuery } from '@loomtiq/contracts';
+import { inventoryReadLimits } from '@loomtiq/contracts';
 import { usePagedLoad } from '@loomtiq/ui/form';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { StockFilterValues } from './stock-filters';
+import { stockQuery } from './stock-query';
 
 /** How long typing in the search field must pause before stock is asked for. */
 const STOCK_SEARCH_DEBOUNCE_MS = 300;
-
-function stockQuery(filters: StockFilterValues, pageToken: string | undefined): StockQuery {
-  const search = filters.search.trim();
-  return {
-    pageSize: inventoryReadLimits.pageSizeDefault,
-    ...(search === '' ? {} : { search }),
-    ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
-    ...(filters.status === '' ? {} : { status: filters.status }),
-    ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
-    ...(pageToken === undefined ? {} : { pageToken }),
-  };
-}
 
 /** The search text once typing has paused; the other filters need no wait. */
 function useSettledSearch(search: string): string {
@@ -47,7 +36,10 @@ export function useSentFilters(filters: StockFilterValues): StockFilterValues {
 /** The pages of stock for the filters, read again whenever the values sent change. */
 export function useStockPages(api: InventoryReadApi, sentFilters: StockFilterValues) {
   const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
+    (pageToken: string | undefined) =>
+      api.stock(
+        stockQuery(sentFilters, { pageSize: inventoryReadLimits.pageSizeDefault, pageToken }),
+      ),
     [api, sentFilters],
   );
   return usePagedLoad(fetchPage);

@@ -3,6 +3,7 @@ import { preferenceLimits, stockStatuses, type SavedStockView } from '@loomtiq/c
 import { Button, FormDialog, InlineAlert, Select, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { StockFilterValues } from './stock-filters';
+import { stockFilterQuery } from './stock-query';
 
 export type { SavedStockView };
 
@@ -20,22 +21,16 @@ function statusOf(value: string | undefined): StockFilterValues['status'] {
 }
 
 /** The view to store for the filters on screen. A plain filtered list stores no grouping. */
-export function viewFromFilters(name: string, filters: StockFilterValues): SavedStockView {
-  const search = filters.search.trim();
+function viewFromFilters(name: string, filters: StockFilterValues): SavedStockView {
   return {
     name: name.trim(),
     grouping: filters.groupBy === 'none' ? null : filters.groupBy,
-    filters: {
-      ...(search === '' ? {} : { search }),
-      ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
-      ...(filters.status === '' ? {} : { status: filters.status }),
-      ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
-    },
+    filters: stockFilterQuery(filters),
   };
 }
 
 /** The filters a saved view puts back on the page. */
-export function filtersFromView(view: SavedStockView): StockFilterValues {
+function filtersFromView(view: SavedStockView): StockFilterValues {
   return {
     search: view.filters.search ?? '',
     locationId: view.filters.locationId ?? '',

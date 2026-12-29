@@ -142,6 +142,26 @@ describe('a draft for the next part', () => {
     expect(linesOf(createPartReceivedSample(), saved)).toMatchObject([{ countedValue: '100.000' }]);
   });
 
+  it('#2295 TC4 says of a saved line what the read says, which knows the other lots too', async () => {
+    const { saved, lines } = await savedScreen();
+    const [savedLine] = saved.lines;
+    if (!savedLine) throw new Error('The saved draft has no line.');
+    savedLine.toleranceCheck.result = 'over';
+    savedLine.needsApproval = true;
+
+    expect(applyDraft(lines, saved)).toMatchObject([
+      { toleranceResult: 'over', needsApproval: true },
+    ]);
+  });
+
+  it('#2304 TC5 gives an order line with one lot one row, without a lot position', async () => {
+    const { saved } = await savedScreen();
+
+    expect(linesOf(createPurchasingReceivingSample(), saved)).toMatchObject([
+      { lotPosition: null, lineId: saved.lines[0]?.lineId },
+    ]);
+  });
+
   it('#2113 TC5 keeps a saved line that expects nothing more', async () => {
     const { saved } = await savedScreen();
     const sample = createPartReceivedSample();
@@ -178,6 +198,121 @@ describe('a draft for the next part', () => {
         discrepancies: [],
       },
     ]);
+  });
+});
+
+describe('a draft line that the expected receipt does not name', () => {
+  const extraOrderLineId = '0199b2a0-7c31-7abc-8def-0000000000b1';
+  const extraLineId = '0199b2a0-7c31-7abc-8def-0000000000b2';
+
+  /** The saved draft with a second line, of an order line that the delivery does not declare. */
+  async function openedWithExtraLine() {
+    const { saved } = await savedScreen();
+    const [savedLine] = saved.lines;
+    const { expectedReceipt: expected, purchaseOrder } = createPurchasingReceivingSample();
+    const [orderLine] = purchaseOrder.lines;
+    if (!savedLine || !orderLine) throw new Error('The sample has no line.');
+    purchaseOrder.lines.push({ ...orderLine, lineId: extraOrderLineId, lineNumber: 2 });
+    const openQuantity = { value: '40', unit: 'PCS' };
+    saved.lines.push({
+      ...savedLine,
+      lineId: extraLineId,
+      lineNumber: 2,
+      purchaseOrderLineId: extraOrderLineId,
+      expectedQuantity: openQuantity,
+      countedQuantity: { value: '30', unit: 'PCS' },
+      lot: { code: 'LOT-X', attributes: [], manufactureDate: '2026-11-01', expiryDate: null },
+      toleranceCheck: { ...savedLine.toleranceCheck, openQuantity, result: 'under' },
+      needsApproval: true,
+    });
+    const orders = new Map([[purchaseOrder.id, purchaseOrder]]);
+    const lines = startingLines({ expected, orders, draft: saved }, receivingSampleIds.location);
+    return { saved, lines, expected };
+  }
+
+  it('#2306 TC1 has its own row after the others, compared with the open quantity', async () => {
+    const { lines } = await openedWithExtraLine();
+
+    expect(lines).toMatchObject([
+      { purchaseOrderLineId: receivingSampleIds.purchaseOrderLine, onExpectedReceipt: true },
+      {
+        purchaseOrderLineId: extraOrderLineId,
+        onExpectedReceipt: false,
+        lineNumber: 2,
+        expectedQuantity: { value: '40', unit: 'PCS' },
+        countedValue: '30',
+        toleranceResult: 'under',
+      },
+    ]);
+  });
+
+  it('#2306 TC1 TC4 compares every line with what the read says is expected now', async () => {
+    const { saved, lines } = await openedWithExtraLine();
+    const nothing = { value: '0', unit: 'PCS' };
+    const readAgain = {
+      ...saved,
+      lines: saved.lines.map((line) => ({ ...line, expectedQuantity: nothing })),
+    };
+
+    expect(applyDraft(lines, readAgain)).toMatchObject([
+      { expectedQuantity: nothing },
+      { expectedQuantity: nothing },
+    ]);
+  });
+
+  it('#2306 TC2 is sent with its own id and lot when another line is changed', async () => {
+    const { saved, lines, expected } = await openedWithExtraLine();
+
+    const command = buildDraftCommand({
+      lines: changeFirstLine(lines, { countedValue: '99' }),
+      expected,
+      goodsReceiptId: saved.id,
+      version: saved.version,
+      commandId: '0199b2a0-7c31-7abc-8def-0a0000000005',
+      invalidQuantity: 'Enter a valid counted quantity.',
+      expiryBeforeManufacture: 'The expiry date is before the manufacture date.',
+      photoFileIds: [],
+      note: { text: '', error: null },
+    });
+
+    expect(command).toMatchObject({
+      lines: [
+        { countedQuantity: { value: '99', unit: 'PCS' } },
+        {
+          lineId: extraLineId,
+          purchaseOrderLineId: extraOrderLineId,
+          countedQuantity: { value: '30', unit: 'PCS' },
+          lot: { code: 'LOT-X', manufactureDate: '2026-11-01' },
+        },
+      ],
+    });
+  });
+
+  it('#2306 TC2 is no unsaved change', async () => {
+    const { saved, lines } = await openedWithExtraLine();
+    const { photoFileIds } = saved;
+
+    expect(hasUnsavedChanges({ lines, photoFileIds, noteText: '', saved })).toBe(false);
+  });
+
+  it('#2306 TC2 keeps the dates of its second lot when the first has none', async () => {
+    const { saved, lines } = await openedWithExtraLine();
+    const [declared, dated] = saved.lines;
+    if (!declared || !dated) throw new Error('The draft has no second line.');
+    const undated = { code: 'LOT-W', attributes: [], manufactureDate: null, expiryDate: null };
+    saved.lines = [declared, { ...dated, lot: undated }, dated];
+
+    expect(applyDraft(lines.slice(0, 1), saved)).toMatchObject([
+      {},
+      { lotCode: 'LOT-W', trackedByLot: true },
+      { lotCode: 'LOT-X', trackedByLot: true, manufactureDate: '2026-11-01' },
+    ]);
+  });
+
+  it('#2306 TC2 gets its row when a later read of the draft names it', async () => {
+    const { saved, lines } = await openedWithExtraLine();
+
+    expect(applyDraft(lines.slice(0, 1), saved)).toMatchObject([{}, { lineId: extraLineId }]);
   });
 });
 

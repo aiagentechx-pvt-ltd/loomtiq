@@ -85,7 +85,6 @@ describe('receiving lines table', () => {
       'Location',
       'Difference',
       'Progress',
-      'Actions',
     ]);
     const firstRow = table.getAllByRole('row')[1];
     if (!firstRow) throw new Error('The lines table has no row.');
@@ -175,6 +174,18 @@ describe('receiving lines table', () => {
     const refusal = await screen.findByText(purchasingMessages.unpostedCannotBeAccepted);
     expect(refusal).toBeInTheDocument();
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('#2318 TC3 puts the actions of a line in a row of their own under it', async () => {
+    renderReceiving(newApi());
+    await waitForLines();
+
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
+    const lineRow = countedInput().closest('tr');
+    const actions = screen.getByRole('group', { name: 'line 1, ITEM-001' });
+    expect(lineRow?.nextElementSibling).toBe(actions.closest('tr'));
+    expect(actions).toContainElement(screen.getByRole('button', { name: 'Add discrepancy' }));
+    expect(actions).toContainElement(screen.getByRole('button', { name: 'Show declared units' }));
   });
 
   it('RCV-U6 TC7 shows and hides the declared units under the row', async () => {
