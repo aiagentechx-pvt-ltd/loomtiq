@@ -44,8 +44,10 @@ type ReceivingLoadState =
 export interface ReceivingSession {
   loadState: ReceivingLoadState;
   lines: ReceivingLineState[];
-  expandedLine: string | null;
-  discrepancyLineId: string | null;
+  /** The key of the row whose units show (`rowKeyOf`). */
+  expandedRowKey: string | null;
+  /** The key of the row a discrepancy is being added to (`rowKeyOf`). */
+  discrepancyRowKey: string | null;
   goodsReceiptId: string | null;
   view: ReceivingView;
   /**
@@ -79,15 +81,15 @@ export interface ReceivingSession {
   /** How many photos one new discrepancy may still take. */
   discrepancyPhotoLimit: number;
   packageIssues: DraftPackageIssues;
-  setExpandedLine: (value: string | null | ((current: string | null) => string | null)) => void;
-  setDiscrepancyLineId: (value: string | null) => void;
+  setExpandedRowKey: (value: string | null | ((current: string | null) => string | null)) => void;
+  setDiscrepancyRowKey: (value: string | null) => void;
   setDiscardOpen: (value: boolean) => void;
   setDiscardReason: (value: string) => void;
   updateLine: (next: ReceivingLineState) => void;
-  addDiscrepancy: (lineId: string, discrepancy: DiscrepancyDraft) => void;
+  addDiscrepancy: (rowKey: string, discrepancy: DiscrepancyDraft) => void;
   /** Changes one discrepancy's decision, kept with the draft at the next save. The decision a kind may not take is ignored. */
   setDisposition: (
-    lineId: string,
+    rowKey: string,
     discrepancyIndex: number,
     disposition: DiscrepancyDisposition,
   ) => void;
@@ -372,8 +374,8 @@ export function useReceivingSession(args: {
   return {
     loadState: loaded.loadState,
     lines: loaded.lines,
-    expandedLine: ui.expandedLine,
-    discrepancyLineId: ui.discrepancyLineId,
+    expandedRowKey: ui.expandedRowKey,
+    discrepancyRowKey: ui.discrepancyRowKey,
     goodsReceiptId: ui.goodsReceiptId,
     view,
     reviewShown,
@@ -388,8 +390,8 @@ export function useReceivingSession(args: {
     draftAlreadyOpen: ui.actionError === purchasingCommandErrors.draftAlreadyOpen.message,
     ...photos,
     note,
-    setExpandedLine: ui.setExpandedLine,
-    setDiscrepancyLineId: ui.setDiscrepancyLineId,
+    setExpandedRowKey: ui.setExpandedRowKey,
+    setDiscrepancyRowKey: ui.setDiscrepancyRowKey,
     ...lineEditors(loaded.lines, loaded.setLines, ui),
     ...commands,
   };

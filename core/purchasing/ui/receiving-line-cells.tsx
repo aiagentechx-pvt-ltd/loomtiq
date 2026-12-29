@@ -54,10 +54,14 @@ function dispositionText(disposition: string, t: Translate): string {
 }
 
 export function PoLineCell({ line }: { line: ReceivingLineState }) {
+  const t = useMessages();
   return (
     <>
       <strong>{line.lineNumber ?? textOrDash(null)}</strong>
       <div className="lq-qty">{textOrDash(line.purchaseOrderNumber)}</div>
+      {line.lotPosition === null ? null : (
+        <div>{t('purchasing.receiving.lotPosition', { position: line.lotPosition })}</div>
+      )}
     </>
   );
 }
@@ -75,14 +79,20 @@ type Translate = ReturnType<typeof useMessages>;
 
 /**
  * Names a line for its inputs: one receipt may hold several lines of one item, so the purchase
- * order line number tells them apart.
+ * order line number tells them apart. An order line counted in several lots has a row for each, so
+ * the lot's place is added.
  */
 export function rowName(
-  line: { lineNumber: number | null; item: { code: string } },
+  line: { lineNumber: number | null; lotPosition: number | null; item: { code: string } },
   t: Translate,
 ): string {
-  if (line.lineNumber === null) return line.item.code;
-  return t('purchasing.receiving.rowName', { line: line.lineNumber, code: line.item.code });
+  const { lineNumber, lotPosition, item } = line;
+  const orderLine =
+    lineNumber === null
+      ? item.code
+      : t('purchasing.receiving.rowName', { line: lineNumber, code: item.code });
+  if (lotPosition === null) return orderLine;
+  return t('purchasing.receiving.lotRowName', { row: orderLine, position: lotPosition });
 }
 
 /** The counted quantity with its unit, or a dash while the count is empty or not a number. */
@@ -147,9 +157,11 @@ export function LocationCell({
   );
 }
 
-export function DifferenceCell({ line }: { line: ReceivingLineState }) {
+/** The difference of the order line: every lot of it shows the same one. */
+export function DifferenceCell(props: { line: ReceivingLineState; orderLineCounted: string }) {
   const t = useMessages();
-  const difference = quantityDifference(line.expectedQuantity, line.countedValue);
+  const { line } = props;
+  const difference = quantityDifference(line.expectedQuantity, props.orderLineCounted);
   return (
     <>
       <div>{quantityText(difference)}</div>

@@ -3200,6 +3200,8 @@ export const en = {
   'purchasing.receiving.locationFor': 'Location, {row}',
   'purchasing.receiving.progress': '{row}: {counted} counted of {expected}',
   'purchasing.receiving.rowName': 'line {line}, {code}',
+  'purchasing.receiving.lotPosition': 'Lot {position}',
+  'purchasing.receiving.lotRowName': '{row} · Lot {position}',
   'purchasing.receiving.byPurchaseOrderLine': 'By PO line',
   'purchasing.receiving.column.poLine': 'PO line',
   'purchasing.receiving.column.item': 'Item',

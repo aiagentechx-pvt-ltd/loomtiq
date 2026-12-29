@@ -9,6 +9,7 @@ import { compareDecimal, parseDecimal } from '@loomtiq/decimal';
 import { nullIfBlank } from './new-expected-receipt-logic';
 import type { ReceiptNote } from './receipt-note';
 import type { ReceivingLineState } from './receiving-line';
+import { countedOfOrderLine, lotsOfOrderLine, orderLineIdsOf } from './receiving-lots';
 import { closedBeforeOf, partToleranceResult, stillExpectedOf } from './receiving-tolerance';
 
 /**
@@ -45,11 +46,12 @@ export function linesFromExpected(
     const orderLine = orders
       .get(line.purchaseOrder.id)
       ?.lines.find((row) => row.lineId === line.purchaseOrderLineId);
-    return withTolerance({
+    const row = {
       purchaseOrderLineId: line.purchaseOrderLineId,
       purchaseOrderNumber: line.purchaseOrder.number,
       lineNumber: orderLine?.lineNumber ?? null,
       variantLabel: line.variant?.label ?? null,
+      lotPosition: null,
       lineId: null,
       item: { code: line.item.code, name: line.item.name },
       expectedQuantity,
@@ -63,38 +65,49 @@ export function linesFromExpected(
       toLocationId: defaultLocationId,
       declaredUnits: line.units,
       discrepancies: [],
-    });
+    };
+    return withTolerance(row, [row]);
   });
 }
 
+/** The lines as the draft holds them: an order line gets a row for each lot the draft counts of it. */
 export function applyDraft(
   lines: ReceivingLineState[],
   draft: GoodsReceiptDetail,
 ): ReceivingLineState[] {
-  return lines.map((line) => {
-    const saved = draft.lines.find((row) => row.purchaseOrderLineId === line.purchaseOrderLineId);
-    if (!saved) return line;
-    return {
-      ...line,
-      lineId: saved.lineId,
-      countedValue: saved.countedQuantity.value,
-      lotCode: saved.lot?.code ?? '',
-      manufactureDate: saved.lot?.manufactureDate ?? null,
-      expiryDate: saved.lot?.expiryDate ?? null,
-      toLocationId: saved.toLocation.id,
-      discrepancies: saved.discrepancies.map((discrepancy) => ({
-        kind: discrepancy.kind,
-        quantity: discrepancy.quantity,
-        reasonCode: discrepancy.reasonCode,
-        disposition: discrepancy.disposition,
-        note: discrepancy.note,
-        photoFileIds: discrepancy.photoFileIds,
-      })),
-      toleranceResult: saved.toleranceCheck.result,
-      needsApproval: saved.needsApproval,
-      openQuantity: saved.toleranceCheck.openQuantity,
-    };
-  });
+  return orderLineIdsOf(lines).flatMap((orderLineId) =>
+    withSavedLots(lotsOfOrderLine(lines, orderLineId), lotsOfOrderLine(draft.lines, orderLineId)),
+  );
+}
+
+/** The rows of one order line, filled from what the draft saved of it; unchanged when it saved none. */
+function withSavedLots(
+  rows: ReceivingLineState[],
+  savedLots: GoodsReceiptDetail['lines'],
+): ReceivingLineState[] {
+  const [row] = rows;
+  if (!row || savedLots.length === 0) return rows;
+  return savedLots.map((saved, index) => ({
+    ...row,
+    lotPosition: savedLots.length === 1 ? null : index + 1,
+    lineId: saved.lineId,
+    countedValue: saved.countedQuantity.value,
+    lotCode: saved.lot?.code ?? '',
+    manufactureDate: saved.lot?.manufactureDate ?? null,
+    expiryDate: saved.lot?.expiryDate ?? null,
+    toLocationId: saved.toLocation.id,
+    discrepancies: saved.discrepancies.map((discrepancy) => ({
+      kind: discrepancy.kind,
+      quantity: discrepancy.quantity,
+      reasonCode: discrepancy.reasonCode,
+      disposition: discrepancy.disposition,
+      note: discrepancy.note,
+      photoFileIds: discrepancy.photoFileIds,
+    })),
+    toleranceResult: saved.toleranceCheck.result,
+    needsApproval: saved.needsApproval,
+    openQuantity: saved.toleranceCheck.openQuantity,
+  }));
 }
 
 function sortedIds(ids: readonly string[]): string {
@@ -142,15 +155,21 @@ export function progressPercent(expectedValue: string, countedValue: string): nu
   }
 }
 
+/** The line judged as its order line: by the sum over all lots that `lines` holds of it. */
 export function withTolerance(
   next: Omit<ReceivingLineState, 'toleranceResult' | 'needsApproval'>,
+  lines: readonly Pick<
+    ReceivingLineState,
+    'purchaseOrderLineId' | 'countedValue' | 'discrepancies'
+  >[],
 ): ReceivingLineState {
+  const orderLineId = next.purchaseOrderLineId;
   const result = partToleranceResult({
     orderLineOpen: next.openQuantity,
     stillExpected: next.expectedQuantity,
     closedBefore: next.closedBefore,
-    countedValue: next.countedValue.trim() || '0',
-    discrepancies: next.discrepancies,
+    countedValue: countedOfOrderLine(lines, orderLineId) || '0',
+    discrepancies: lotsOfOrderLine(lines, orderLineId).flatMap((lot) => lot.discrepancies),
   });
   return { ...next, toleranceResult: result, needsApproval: result !== 'within' };
 }
