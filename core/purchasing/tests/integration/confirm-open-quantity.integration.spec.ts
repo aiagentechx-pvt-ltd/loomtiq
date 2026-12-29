@@ -142,7 +142,7 @@ describe('two drafts of one order line', () => {
         {
           field: 'lines.0.discrepancies',
           message: expect.stringMatching(
-            /claimed as short than is missing now.*then claim only what is still missing/,
+            /than is missing now: 43 EA claimed, at most 0 EA possible.*then claim only what is still missing/,
           ),
         },
       ],
@@ -364,5 +364,75 @@ describe('an order line that another transaction holds', () => {
     });
 
     expect((await storedReceipt(draft)).lines).toHaveLength(1);
+  });
+});
+
+describe('a delivery of 86 after another goods receipt of its order line', () => {
+  let inventory: FakeInventory;
+
+  beforeEach(async () => {
+    await createSeries(home());
+    inventory = new FakeInventory();
+  });
+
+  /** Counts the delivery once the other goods receipt is confirmed, on its own delivery or on none. */
+  async function countAfterOther(
+    other: { declared?: string; counted: string },
+    line: Omit<CountedLine, 'orderLineId'>,
+  ): Promise<string> {
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+    const orderLineId = orderLineIds[0] ?? '';
+    const { declared } = other;
+    const otherReceiptId = declared === undefined ? null : await declareMore(orderLineId, declared);
+    const otherCount = await saveCount(otherReceiptId, [{ orderLineId, counted: other.counted }]);
+    await confirmAsClerk(inventory, otherCount);
+    return saveCount(expectedReceiptId, [{ orderLineId, ...line }]);
+  }
+
+  const shortOf = (quantity: string, disposition: 'claim' | 'accept') => ({
+    shorts: [{ quantity, disposition }],
+  });
+
+  it('#2359 TC1 refuses a clerk who claims 2 on an order line that is fully received', async () => {
+    const second = { declared: '2', counted: '2' };
+    const claiming = await countAfterOther(second, { counted: '84', ...shortOf('2', 'claim') });
+
+    await expect(confirmAsClerk(inventory, claiming)).rejects.toMatchObject({
+      fields: [{ message: expect.stringContaining('2 EA claimed, at most 0 EA possible') }],
+    });
+    expect(postedQuantities(inventory)).toEqual(['2']);
+  });
+
+  it('#2359 TC1 confirms the 84 once the 2 are accepted as short', async () => {
+    const second = { declared: '2', counted: '2' };
+    const accepting = await countAfterOther(second, { counted: '84', ...shortOf('2', 'accept') });
+
+    await confirmAsClerk(inventory, accepting);
+
+    expect(postedQuantities(inventory)).toEqual(['2', '84']);
+  });
+
+  /** 80 more than the order line has open, with the 6 that this delivery lacks. */
+  const lateDelivery = (disposition: 'claim' | 'accept') =>
+    countAfterOther(
+      { counted: '86' },
+      { counted: '80', excess: '80', ...shortOf('6', disposition) },
+    );
+
+  it('#2359 TC5 refuses to claim what a late delivery lacks once the order line is filled', async () => {
+    const claiming = await lateDelivery('claim');
+
+    await expect(confirmCount(claiming, { user: approver(), inventory })).rejects.toMatchObject({
+      fields: [{ message: expect.stringContaining('6 EA claimed, at most 0 EA possible') }],
+    });
+    expect(postedQuantities(inventory)).toEqual(['86']);
+  });
+
+  it('#2359 TC5 confirms the late delivery once its shortage is accepted', async () => {
+    const accepting = await lateDelivery('accept');
+
+    await confirmCount(accepting, { user: approver(), inventory });
+
+    expect(postedQuantities(inventory)).toEqual(['86', '80']);
   });
 });

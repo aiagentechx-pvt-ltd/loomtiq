@@ -1,11 +1,12 @@
 import {
   acceptedQuantity,
-  acceptsTooMuchUnexplained,
-  claimsMoreThanMissing,
+  claimableShortage,
   checkReceiptTolerance,
   checkClosedShortageTolerance,
   checkTolerance,
   differenceNeedsDiscrepancy,
+  dueQuantity,
+  unexplainedExcess,
   type DiscrepancyLine,
   type ReceiptToleranceInput,
 } from '../domain';
@@ -235,7 +236,7 @@ describe('line difference', () => {
 
   /** Whether one discrepancy leaves it unexplained that too much would be accepted. */
   const isUnexplained = (expected: string, counted: string, entry: DiscrepancyLine) =>
-    acceptsTooMuchUnexplained(expected, { counted, discrepancies: [entry] });
+    unexplainedExcess(expected, { counted, discrepancies: [entry] }) !== '0';
 
   it('#2308 TC7 asks for an excess discrepancy when too much would be accepted', () => {
     expect(isUnexplained('100', '110', discrepancy('excess', '10'))).toBe(false);
@@ -251,34 +252,45 @@ describe('line difference', () => {
     expect(isUnexplained('86', '100', discrepancy('excess', '14', 'inspect'))).toBe(false);
   });
 
+  it('#2359 TC3 says how much excess is still to be recorded', () => {
+    const discrepancies = [discrepancy('excess', '4')];
+    expect(unexplainedExcess('86', { counted: '100', discrepancies })).toBe('10');
+  });
+
   it.each([
-    { claimed: '6', counted: '80', isTooMuch: false },
-    { claimed: '6.001', counted: '80', isTooMuch: true },
-    { claimed: '0.001', counted: '90', isTooMuch: true },
-  ])(
-    '#2348 TC1 TC2 compares a claim of $claimed with what 86 less $counted leaves missing',
-    ({ claimed, counted, isTooMuch }) => {
-      const discrepancies = [discrepancy('short', claimed, 'claim')];
-      expect(claimsMoreThanMissing('86', { counted, discrepancies })).toBe(isTooMuch);
-    },
-  );
+    { expected: '86', open: '84', due: '84' },
+    { expected: '43', open: '86', due: '43' },
+  ])('#2359 TC1 takes $due as due of $expected expected and $open open', (line) => {
+    expect(dueQuantity(line.expected, line.open)).toBe(line.due);
+  });
+
+  it.each([
+    { counted: '80', claimable: '6' },
+    { counted: '86', claimable: '0' },
+    { counted: '90', claimable: '0' },
+  ])('#2348 TC1 TC2 lets $claimable be claimed of 86 when $counted came', (part) => {
+    expect(claimableShortage('86', { counted: part.counted, discrepancies: [] })).toBe(
+      part.claimable,
+    );
+  });
 
   it('#2348 leaves what is kept open out of what can be claimed', () => {
-    const claimWith = (claimed: string) => ({
-      counted: '80',
-      discrepancies: [
-        discrepancy('short', '4', 'keep_open'),
-        discrepancy('short', claimed, 'claim'),
-      ],
-    });
-    expect(claimsMoreThanMissing('86', claimWith('2'))).toBe(false);
-    expect(claimsMoreThanMissing('86', claimWith('3'))).toBe(true);
+    const discrepancies = [discrepancy('short', '4', 'keep_open')];
+    expect(claimableShortage('86', { counted: '80', discrepancies })).toBe('2');
   });
 
-  it('#2348 finds no claim that is too large in a count that is over and claims nothing', () => {
-    const discrepancies = [discrepancy('excess', '4')];
-    expect(claimsMoreThanMissing('86', { counted: '90', discrepancies })).toBe(false);
-  });
+  it.each(['damaged', 'wrong_item', 'excess'])(
+    '#2359 TC2 lets the goods of a %s entry be claimed as short only when it is not claimed',
+    (kind) => {
+      const claimableWith = (disposition: string) =>
+        claimableShortage('86', {
+          counted: '86',
+          discrepancies: [discrepancy(kind, '6', disposition)],
+        });
+      expect(claimableWith('claim')).toBe('0');
+      expect(claimableWith('return')).toBe('6');
+    },
+  );
 
   it('#2347 TC4 takes no returned excess as the reason for what is still accepted', () => {
     expect(isUnexplained('86', '100', discrepancy('excess', '1', 'return'))).toBe(true);

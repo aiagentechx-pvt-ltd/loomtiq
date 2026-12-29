@@ -6,25 +6,13 @@ import {
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import {
-  findFinishedUnitResults,
+  findNewestUnitResults,
   findMeasuresOfUnitResults,
   type LastUnitResultRow,
   type UnitResultMeasureRow,
 } from '../infra/unit-result-queries';
 import { parseQuery } from './parse-query';
 import { inTenantScope, type QualityReader } from './read-worklist';
-
-/** The newest finished result of each handling unit code. */
-function newestByCode(rows: readonly LastUnitResultRow[]): LastUnitResultRow[] {
-  const newest = new Map<string, LastUnitResultRow>();
-  for (const row of rows) {
-    const held = newest.get(row.handlingUnitCode);
-    if (held === undefined || row.resultId > held.resultId) {
-      newest.set(row.handlingUnitCode, row);
-    }
-  }
-  return [...newest.values()];
-}
 
 function measureLabel(reader: QualityReader, standardCode: string, measureCode: string): string {
   const listed = reader.ports.standards?.().find((entry) => entry.standard.code === standardCode);
@@ -62,7 +50,7 @@ async function lastResultsOf(
   reader: QualityReader,
   handlingUnitCodes: readonly string[],
 ): Promise<UnitLastResults> {
-  const rows = newestByCode(await findFinishedUnitResults(tx, reader.branchId, handlingUnitCodes));
+  const rows = await findNewestUnitResults(tx, reader.branchId, handlingUnitCodes);
   const stored = await findMeasuresOfUnitResults(
     tx,
     rows.map((row) => row.resultId),
