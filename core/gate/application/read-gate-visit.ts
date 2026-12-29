@@ -14,7 +14,6 @@ import {
   type ScopeResolver,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
-import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { decodeOnSiteCursor, encodeOnSiteCursor } from '../domain/page-cursor';
 import {
   countOnSiteVisits,
@@ -26,6 +25,7 @@ import {
   type VisitRow,
 } from '../infra/gate-visit-repository';
 import type { GatePorts } from './ports';
+import { parseReadQuery } from './read-query';
 import { GateRefusal } from './refusal';
 
 /** Who is reading: reads see the branches of the caller's scope. */
@@ -34,6 +34,8 @@ export interface GateReadCaller {
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly ports: GatePorts;
+  /** The clock a running time is counted to. The system clock when it is left out. */
+  readonly now?: () => Date;
 }
 
 /** A weight is stored as a value and a unit, both or neither. */
@@ -100,23 +102,12 @@ async function withReceiptNumbers(
   );
 }
 
-/** A query that does not fit its schema is WRITE-001 with the fields, never a server error. */
-function parseOnSiteQuery(query: unknown) {
-  const parsed = onSiteVisitsQuerySchema.safeParse(query);
-  if (parsed.success) {
-    return parsed.data;
-  }
-  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: fieldsFromIssues(parsed.error.issues),
-  });
-}
-
 /** One page of the visits on site, newest gate-in first. */
 export async function readOnSiteVisits(
   caller: GateReadCaller,
   query: unknown,
 ): Promise<OnSiteVisits> {
-  const { pageSize, pageToken } = parseOnSiteQuery(query);
+  const { pageSize, pageToken } = parseReadQuery(onSiteVisitsQuerySchema, query);
   const after = decodeOnSiteCursor(pageToken);
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
     const found = await findOnSiteVisits(tx, { after, limit: pageSize + 1 });

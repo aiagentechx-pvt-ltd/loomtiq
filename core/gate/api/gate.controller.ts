@@ -30,12 +30,15 @@ import {
   type GateReadCaller,
 } from '../application/read-gate-visit';
 import { holdVehicleCommand } from '../application/hold-vehicle';
+import { readGateStop, readGateStops } from '../application/read-gate-stops';
+import { readStopReasons } from '../application/read-stop-reasons';
 import { turnHeldVehicleAwayCommand } from '../application/turn-held-vehicle-away';
 import { turnVehicleAwayCommand } from '../application/turn-vehicle-away';
 import { moduleName, postgresSchema } from '../domain/name';
 import {
   gateStopEdit,
   gateStopSave,
+  gateStopView,
   gateVisitEdit,
   gateVisitSave,
   gateVisitView,
@@ -152,6 +155,24 @@ export class GateController {
       (branchId) => turnHeldVehicleAwayCommand({ branchId, ports: this.deps.ports }),
       body,
     );
+  }
+
+  @Get('stops')
+  @RequirePermission(permissionKey(gateStopView))
+  async stops(@Req() request: GateRequest, @Query() query: unknown) {
+    return { ['data']: await readGateStops(this.reader(request), query) };
+  }
+
+  @Get('stops/:id')
+  @RequirePermission(permissionKey(gateStopView))
+  async stop(@Req() request: GateRequest, @Param('id') id: string) {
+    return { ['data']: await readGateStop(this.reader(request), id) };
+  }
+
+  @Get('stop-reasons')
+  @RequirePermission(permissionKey(gateStopView))
+  stopReasons() {
+    return { ['data']: readStopReasons(this.deps.ports) };
   }
 
   private reader(request: GateRequest): GateReadCaller {
