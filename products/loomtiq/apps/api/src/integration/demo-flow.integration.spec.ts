@@ -292,6 +292,39 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(seeded.expectedReceiptIds).toHaveLength(4);
   });
 
+  it('#2022 TC4 TC5 the seed makes three active doors, and a refused second run adds none', async () => {
+    const owner = await makeOwner();
+    const seedInput = {
+      db: database.app,
+      resolver: scope,
+      tenantId: owner.tenantId,
+      userId: owner.id,
+      granted: new Set(registeredPermissions.map(permissionKey)),
+    };
+    const { branchId } = await seedDemo(seedInput);
+    await expect(seedDemo(seedInput)).rejects.toThrow(/already has items/);
+
+    const doors = await adminRows<{
+      code: string;
+      name: string;
+      status: string;
+      branch_id: string;
+    }>(
+      'select code, name, status, branch_id from gate.gate_dock_door where tenant_id = $1 order by code',
+      [owner.tenantId],
+    );
+    expect(doors).toEqual([
+      { code: 'DOCK-1', name: 'Dock 1', status: 'active', branch_id: branchId },
+      { code: 'DOCK-2', name: 'Dock 2', status: 'active', branch_id: branchId },
+      { code: 'DOCK-3', name: 'Dock 3', status: 'active', branch_id: branchId },
+    ]);
+    const roles = await adminRows<{ code: string }>(
+      "select code from access.role where tenant_id = $1 and code like 'gate-%' order by code",
+      [owner.tenantId],
+    );
+    expect(roles.map((role) => role.code)).toEqual(['gate-guard', 'gate-supervisor']);
+  });
+
   it('DEMO-T02 TC1, TC2, TC5: the seed makes the demo roles, active, with their keys and no users', async () => {
     const owner = await makeOwner();
     const usersBefore = await adminRows<{ n: string }>(
@@ -936,6 +969,45 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     const onSite = await call({ method: 'GET', path: '/v1/gate/visits/on-site', bearer, branch });
     expect(onSite.status).toBe(200);
     expect(JSON.stringify(onSite.body.payload)).toContain(gateVisitId);
+  });
+
+  it('#2033 TC6 the receiving clerk books a slot and reads the dock schedule by the clock of the branch', async () => {
+    const { seeded, branch } = await startShift();
+    const clerk = await makeUser('CLERK-DOCK', demoRoleKeys('receiving-clerk'), branch);
+    const bearer = await clerk.token();
+    const doors = await call({ method: 'GET', path: '/v1/gate/dock-doors', bearer, branch });
+    const [door] = (doors.body.payload as { rows: { id: string }[] }).rows;
+
+    const booked = await call({
+      method: 'POST',
+      path: '/v1/gate/dock-slots',
+      bearer,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        dockDoorId: door?.id,
+        slotDate: seeded.businessDate,
+        startTime: '00:00',
+        endTime: '23:59',
+        expectedReceiptIds: [seeded.expectedReceiptIds[0]],
+      },
+    });
+    expect(booked.status).toBe(200);
+
+    const schedule = await call({
+      method: 'GET',
+      path: `/v1/gate/dock-schedule?slotDate=${seeded.businessDate}`,
+      bearer,
+      branch,
+    });
+    expect(schedule.status).toBe(200);
+    const { asOf, doors: scheduled } = schedule.body.payload as {
+      asOf: string | null;
+      doors: { slots: { late: boolean }[] }[];
+    };
+    expect(asOf).not.toBeNull();
+    expect(scheduled.map((entry) => entry.slots.map((slot) => slot.late))).toEqual([[true], [], []]);
   });
 
   it('PUR-T37 TC3: gate-in, an unloading start and a confirm leave one zero-charge row for the visit', async () => {

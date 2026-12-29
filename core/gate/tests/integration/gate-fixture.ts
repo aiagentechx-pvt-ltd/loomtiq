@@ -118,6 +118,7 @@ export interface StoredVisit {
   gateInAt: Date;
   details?: GateVisitDetails;
   vehicleRef?: string;
+  gateStopId?: string;
 }
 
 /** A visit the way gate-in would store it, at a branch and an instant the test chooses. */
@@ -132,6 +133,7 @@ export function insertVisitIn(
     driverName: 'Ravi',
     details: visit.details ?? noDetails,
     expectedReceiptIds: visit.expectedReceiptIds,
+    gateStopId: visit.gateStopId ?? null,
     recordedBy: { id: user.id, name: user.email },
     stamp: { tenantId: user.tenantId, actorId: user.id, at: visit.gateInAt, version: 1 },
   });
