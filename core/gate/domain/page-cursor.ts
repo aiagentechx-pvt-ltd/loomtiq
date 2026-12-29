@@ -8,16 +8,23 @@ export interface OnSiteCursor {
   readonly gateVisitId: string;
 }
 
+/** The place after which the next page of stops starts. */
+export interface StopCursor {
+  /** An ISO instant. */
+  readonly stoppedAt: string;
+  readonly gateStopId: string;
+}
+
 const FIRST_VALID_YEAR = 1;
 const YEAR_LENGTH = 4;
 
-const cursorSchema = z.object({
-  gateInAt: z.iso
-    .datetime()
-    .refine((instant) => Number(instant.slice(0, YEAR_LENGTH)) >= FIRST_VALID_YEAR)
-    .refine((instant) => !Number.isNaN(Date.parse(instant))),
-  gateVisitId: z.uuid(),
-});
+const instant = z.iso
+  .datetime()
+  .refine((text) => Number(text.slice(0, YEAR_LENGTH)) >= FIRST_VALID_YEAR)
+  .refine((text) => !Number.isNaN(Date.parse(text)));
+
+const onSiteCursorSchema = z.object({ gateInAt: instant, gateVisitId: z.uuid() });
+const stopCursorSchema = z.object({ stoppedAt: instant, gateStopId: z.uuid() });
 
 function refusePageToken(): never {
   throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
@@ -25,12 +32,15 @@ function refusePageToken(): never {
   });
 }
 
-/** Keyset cursor for on-site pages: base64url JSON of the last gate-in instant and visit id. */
-export function encodeOnSiteCursor(cursor: OnSiteCursor): string {
+/** Keyset cursor of a page: base64url JSON of the last row's instant and id. */
+function encodeCursor(cursor: OnSiteCursor | StopCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 }
 
-export function decodeOnSiteCursor(token: string | undefined): OnSiteCursor | undefined {
+function decodeCursor<Cursor>(
+  token: string | undefined,
+  cursorSchema: z.ZodType<Cursor>,
+): Cursor | undefined {
   if (token === undefined) {
     return undefined;
   }
@@ -46,3 +56,13 @@ export function decodeOnSiteCursor(token: string | undefined): OnSiteCursor | un
   }
   return parsed.data;
 }
+
+export const encodeOnSiteCursor = (cursor: OnSiteCursor): string => encodeCursor(cursor);
+
+export const decodeOnSiteCursor = (token: string | undefined): OnSiteCursor | undefined =>
+  decodeCursor(token, onSiteCursorSchema);
+
+export const encodeStopCursor = (cursor: StopCursor): string => encodeCursor(cursor);
+
+export const decodeStopCursor = (token: string | undefined): StopCursor | undefined =>
+  decodeCursor(token, stopCursorSchema);

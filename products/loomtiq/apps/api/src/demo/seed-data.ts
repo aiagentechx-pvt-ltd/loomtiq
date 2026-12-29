@@ -4,6 +4,7 @@
  */
 
 import { supplierRoleKeys } from '@loomtiq/purchasing';
+import { demoGateRoles } from './seed-gate-data';
 import { demoQualityLead } from './seed-quality-data';
 
 export const demoOrganisation = {
@@ -327,6 +328,7 @@ export const demoMaterialRequests = [
 export const RESET_MESSAGE =
   'This tenant already has items. Run the demo reset order (pnpm demo:reset), sign in once, then seed again.';
 
+/** What the receiving clerk and the quality inspector share. */
 const clerkPermissionKeys = [
   'purchasing.expected-receipt.view',
   'purchasing.purchase-order.view',
@@ -345,7 +347,20 @@ const clerkPermissionKeys = [
 
 /** The working roles of the demo: only the keys each step needs. */
 export const demoRoles = [
-  { code: 'receiving-clerk', name: 'Receiving clerk', permissionKeys: clerkPermissionKeys },
+  {
+    code: 'receiving-clerk',
+    name: 'Receiving clerk',
+    permissionKeys: [
+      ...clerkPermissionKeys,
+      // The expected receipts show the door a vehicle stands on.
+      'gate.dock-door.view',
+      // Receiving staff plan the unloading: they book a slot, change it and cancel it.
+      'gate.dock-slot.view',
+      'gate.dock-slot.save',
+      'gate.dock-slot.edit',
+      'gate.dock-slot.cancel',
+    ],
+  },
   {
     code: 'quality-inspector',
     name: 'Quality inspector',
@@ -413,21 +428,7 @@ export const demoRoles = [
       'inventory.place-rule.view',
     ],
   },
-  {
-    code: 'gate-guard',
-    name: 'Gate guard',
-    // The expected-receipt view feeds the arrival lookup and the waiting figures on the gate page.
-    // Gate-out ships the dispatch's stock as a nested command, under the guard's own rights.
-    permissionKeys: [
-      'gate.visit.view',
-      'gate.visit.save',
-      'gate.visit.edit',
-      'purchasing.expected-receipt.view',
-      'shipping.gate-out.save',
-      'shipping.dispatch.view',
-      'inventory.ship.save',
-    ],
-  },
+  ...demoGateRoles,
   {
     code: 'finishing-supervisor',
     name: 'Finishing supervisor',
