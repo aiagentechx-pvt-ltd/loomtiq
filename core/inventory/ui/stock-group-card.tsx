@@ -4,6 +4,7 @@ import {
   type StockGroup,
   type StockGroupQuery,
   type StockLine,
+  type StockQuery,
 } from '@loomtiq/contracts';
 import {
   EmptyState,
@@ -20,19 +21,25 @@ import type { StateLabels } from './state-chip';
 import { keyOfGroup, StockGroupTable } from './stock-group-table';
 import type { StockFilterValues, StockGrouping } from './stock-filters';
 
+function pageFilters(filters: StockFilterValues): Omit<StockQuery, 'pageSize' | 'pageToken'> {
+  const search = filters.search.trim();
+  return {
+    ...(search === '' ? {} : { search }),
+    ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
+    ...(filters.status === '' ? {} : { status: filters.status }),
+    ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
+  };
+}
+
 function groupQuery(
   filters: StockFilterValues,
   groupBy: Exclude<StockGrouping, 'none'>,
   pageToken: string | undefined,
 ): StockGroupQuery {
-  const search = filters.search.trim();
   return {
     groupBy,
     pageSize: inventoryReadLimits.pageSizeDefault,
-    ...(search === '' ? {} : { search }),
-    ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
-    ...(filters.status === '' ? {} : { status: filters.status }),
-    ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
+    ...pageFilters(filters),
     ...(pageToken === undefined ? {} : { pageToken }),
   };
 }
@@ -49,40 +56,115 @@ function useGroupPages(
   return usePagedLoad(fetchPage);
 }
 
-function lineQuery(group: StockGroup): { itemId?: string; lotId?: string; locationId?: string } {
-  if (group.groupBy === 'place') {
-    return { locationId: group.location.id };
-  }
+function lineQuery(
+  group: StockGroup,
+  filters: StockFilterValues,
+  pageToken: string | undefined,
+): StockQuery {
+  const place = group.groupBy === 'place' ? { locationId: group.location.id } : {};
+  const item = group.groupBy === 'item_lot' ? { itemId: group.item.id } : {};
+  const lot = group.groupBy === 'item_lot' && group.lot !== null ? { lotId: group.lot.id } : {};
   return {
-    itemId: group.item.id,
-    ...(group.lot === null ? {} : { lotId: group.lot.id }),
+    pageSize: inventoryReadLimits.pageSizeDefault,
+    ...pageFilters(filters),
+    ...place,
+    ...item,
+    ...lot,
+    ...(pageToken === undefined ? {} : { pageToken }),
   };
 }
 
-function useGroupLines(api: InventoryReadApi, group: StockGroup | undefined) {
+function linesOfGroup(group: StockGroup, rows: readonly StockLine[]): StockLine[] {
+  if (group.groupBy === 'item_lot' && group.lot === null) {
+    return rows.filter((line) => line.lot === null);
+  }
+  return [...rows];
+}
+
+function useGroupLines(
+  api: InventoryReadApi,
+  group: StockGroup | undefined,
+  filters: StockFilterValues,
+) {
   const [lines, setLines] = useState<readonly StockLine[]>([]);
-  useEffect(() => {
-    if (group === undefined) {
-      setLines([]);
-      return;
-    }
-    let current = true;
-    void api.stock({ pageSize: inventoryReadLimits.pageSizeMax, ...lineQuery(group) }).then((page) => {
-      if (current) {
-        setLines(page.rows);
+  const [nextPageToken, setNextPageToken] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const readPage = useCallback(
+    (pageToken: string | undefined, replace: boolean) => {
+      if (group === undefined) {
+        return;
       }
-    });
-    return () => {
-      current = false;
-    };
-  }, [api, group]);
-  return lines;
+      void api
+        .stock(lineQuery(group, filters, pageToken))
+        .then((page) => {
+          const kept = linesOfGroup(group, page.rows);
+          setLines((current) => (replace ? kept : [...current, ...kept]));
+          setNextPageToken(page.nextPageToken);
+          setFailed(false);
+        })
+        .catch(() => {
+          setFailed(true);
+        })
+        .finally(() => {
+          setLoadingMore(false);
+        });
+    },
+    [api, filters, group],
+  );
+
+  useEffect(() => {
+    setLines([]);
+    setNextPageToken(null);
+    setFailed(false);
+    readPage(undefined, true);
+  }, [readPage]);
+
+  return {
+    lines,
+    nextPageToken,
+    failed,
+    loadingMore,
+    loadMore: () => {
+      if (nextPageToken === null) {
+        return;
+      }
+      setLoadingMore(true);
+      readPage(nextPageToken, false);
+    },
+    retry: () => {
+      setFailed(false);
+      readPage(undefined, true);
+    },
+  };
+}
+
+function emptyGroups(
+  rowCount: number,
+  isFiltered: boolean,
+  onClearFilters: () => void,
+) {
+  if (rowCount === 0 && isFiltered) {
+    return (
+      <EmptyState
+        kind="no-match"
+        titleKey="inventory.empty"
+        actionKey="list.clearFilters"
+        onAction={onClearFilters}
+      />
+    );
+  }
+  if (rowCount === 0) {
+    return <EmptyState kind="nothing-yet" titleKey="inventory.empty.nothingYet" />;
+  }
+  return null;
 }
 
 function GroupResults({
   state,
   openKey,
-  lines,
+  lineRead,
   labels,
   selectedStockKeyId,
   isFiltered,
@@ -93,7 +175,7 @@ function GroupResults({
 }: {
   state: PagedState<StockGroup>;
   openKey: string | null;
-  lines: readonly StockLine[];
+  lineRead: ReturnType<typeof useGroupLines>;
   labels: StateLabels;
   selectedStockKeyId: string | null;
   isFiltered: boolean;
@@ -105,31 +187,31 @@ function GroupResults({
   if (state.kind === 'loading') {
     return <LoadingState />;
   }
-  if (state.kind === 'failed') {
-    return <ErrorState titleKey="inventory.error.load" onRetry={onRetry} />;
-  }
-  if (state.rows.length === 0 && isFiltered) {
+  if (state.kind === 'failed' || lineRead.failed) {
     return (
-      <EmptyState
-        kind="no-match"
-        titleKey="inventory.empty"
-        actionKey="list.clearFilters"
-        onAction={onClearFilters}
+      <ErrorState
+        titleKey="inventory.error.load"
+        onRetry={lineRead.failed ? lineRead.retry : onRetry}
       />
     );
   }
-  if (state.rows.length === 0) {
-    return <EmptyState kind="nothing-yet" titleKey="inventory.empty.nothingYet" />;
+  const empty = emptyGroups(state.rows.length, isFiltered, onClearFilters);
+  if (empty !== null) {
+    return empty;
   }
   return (
     <StockGroupTable
       groups={state.rows}
       openKey={openKey}
-      lines={lines}
+      lines={lineRead.lines}
       labels={labels}
       selectedStockKeyId={selectedStockKeyId}
+      linePageToken={lineRead.nextPageToken}
+      isLoadingMoreLines={lineRead.loadingMore}
+      lineLoadFailed={lineRead.failed}
       onOpenGroup={onOpenGroup}
       onOpenLine={onOpenLine}
+      onLoadMoreLines={lineRead.loadMore}
     />
   );
 }
@@ -160,7 +242,7 @@ export function StockGroupCard({
     pages.state.kind === 'ready'
       ? pages.state.rows.find((group) => keyOfGroup(group) === openKey)
       : undefined;
-  const lines = useGroupLines(api, openGroup);
+  const lineRead = useGroupLines(api, openGroup, filters);
   const footer =
     pages.state.kind === 'ready' && pages.state.nextPageToken !== null ? (
       <LoadMore
@@ -171,11 +253,11 @@ export function StockGroupCard({
       />
     ) : null;
   return (
-    <PlanTableCard label={t('inventory.stock.groups')} footer={footer}>
+    <PlanTableCard label={t('inventory.title')} footer={footer}>
       <GroupResults
         state={pages.state}
         openKey={openKey}
-        lines={lines}
+        lineRead={lineRead}
         labels={labels}
         selectedStockKeyId={selectedStockKeyId}
         isFiltered={isFiltered}

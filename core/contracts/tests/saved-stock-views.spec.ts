@@ -66,4 +66,11 @@ describe('saved stock views', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('#1836 TC5 keeps a filtered view with no grouping', () => {
+    const plain = { name: 'Navy twill', filters: { search: 'twill' }, grouping: null };
+    const parsed = userPreferencesSchema.parse({ ...older, savedViews: [plain] });
+    expect(parsed.savedViews).toEqual([plain]);
+    expect(preferenceLimits.savedViewName).toBe(60);
+  });
 });

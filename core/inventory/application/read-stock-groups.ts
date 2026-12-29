@@ -8,8 +8,11 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 
-import { z } from 'zod';
-import { refusePageToken } from '../domain/page-cursor';
+import {
+  decodeStockGroupCursor,
+  encodeStockGroupCursor,
+  refusePageToken,
+} from '../domain/page-cursor';
 import { groupStock, type StockGroupRow } from '../infra/stock-group-queries';
 import {
   parseQuery,
@@ -19,33 +22,18 @@ import {
 } from './read-deps';
 import { quantityIn, unitCodesOf } from './read-quantities';
 
-const cursorSchema = z.object({
-  groupBy: z.enum(['item_lot', 'place']),
-  key: z.string().min(1),
-});
-
-function encodeGroupCursor(groupBy: StockGroupQuery['groupBy'], key: string): string {
-  return Buffer.from(JSON.stringify({ groupBy, key })).toString('base64url');
-}
-
 function decodeGroupCursor(
   token: string | undefined,
   groupBy: StockGroupQuery['groupBy'],
 ): string | undefined {
-  if (token === undefined) {
+  const cursor = decodeStockGroupCursor(token);
+  if (cursor === undefined) {
     return undefined;
   }
-  let decoded: unknown;
-  try {
-    decoded = JSON.parse(Buffer.from(token, 'base64url').toString());
-  } catch {
+  if (cursor.groupBy !== groupBy) {
     return refusePageToken();
   }
-  const parsed = cursorSchema.safeParse(decoded);
-  if (!parsed.success || parsed.data.groupBy !== groupBy) {
-    return refusePageToken();
-  }
-  return parsed.data.key;
+  return cursor.key;
 }
 
 function required(value: string | null, what: string): string {
@@ -65,6 +53,16 @@ function groupKey(row: StockGroupRow, groupBy: StockGroupQuery['groupBy']): stri
     required(row.itemId, 'item'),
     row.lotId ?? '',
   ].join('\0');
+}
+
+function compareKeys(left: string, right: string): number {
+  if (left < right) {
+    return -1;
+  }
+  if (left > right) {
+    return 1;
+  }
+  return 0;
 }
 
 function addQuantity(left: string, right: string): string {
@@ -157,16 +155,16 @@ export async function readStockGroups(
         parsed.stateKey === undefined ? undefined : { rules, stateKey: parsed.stateKey },
     });
     const unitCodes = await unitCodesOf(tx, ports, rows);
-    const groups = groupsOf(rows, parsed.groupBy, unitCodes).filter(
-      (entry) => afterKey === undefined || entry.key > afterKey,
-    );
+    const groups = groupsOf(rows, parsed.groupBy, unitCodes)
+      .sort((left, right) => compareKeys(left.key, right.key))
+      .filter((entry) => afterKey === undefined || entry.key > afterKey);
     const page = groups.slice(0, parsed.pageSize);
     const last = page[page.length - 1];
     return stockGroupPageSchema.parse({
       rows: page.map((entry) => entry.group),
       nextPageToken:
         groups.length > parsed.pageSize && last !== undefined
-          ? encodeGroupCursor(parsed.groupBy, last.key)
+          ? encodeStockGroupCursor({ groupBy: parsed.groupBy, key: last.key })
           : null,
     });
   });
