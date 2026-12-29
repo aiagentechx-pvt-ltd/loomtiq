@@ -6,7 +6,9 @@ import {
   findRunOfRequest,
   findUnitsOfInspection,
 } from '../infra/inspection-queries';
+import { findSampleRows } from '../infra/sample-repository';
 import { inTenantScope, type QualityReader } from './read-worklist';
+import { sampleViewOf } from './sample-view';
 import { measuresOf, scoreLines, scoringOf, type InspectionScoring } from './scoring-support';
 
 const OPEN_STATE = 'open';
@@ -82,6 +84,7 @@ function unitViewOf(
     quantity: { value: unit.quantityValue, unit: unit.quantityUnit },
     state: unit.state,
     piecesChecked: unit.piecesChecked,
+    lotCode: unit.lotCode,
     measurements: measurements.map((line) => ({
       lineId: line.lineId,
       characteristicCode: line.characteristicCode,
@@ -111,7 +114,7 @@ function unitViewOf(
  * The whole run of a request: each unit with its current lines and its score (stored once the unit
  * is finished, computed now while it is open), and the lot result once there is one. The number of
  * statements does not depend on the number of units. A request with no inspection, or of another
- * branch, is not found.
+ * branch, is not found. With a sampling plan, one more statement reads the sample.
  */
 export async function readInspectionRun(
   reader: QualityReader,
@@ -128,6 +131,15 @@ export async function readInspectionRun(
     const lines = await findCurrentLinesOfUnits(tx, unitIds);
     const results = await findResults(tx, run.inspectionId, unitIds);
     const { lot } = results;
+    const { sample, fieldsOf } = sampleViewOf(
+      {
+        samplingSnapshot: run.samplingSnapshot,
+        units,
+        rows: run.samplingSnapshot === null ? [] : await findSampleRows(tx, run.inspectionId),
+        hasFailedUnit: results.unitResults.some((result) => result.verdict === 'fail'),
+      },
+      reader.ports.defectCatalogue,
+    );
     return inspectionRunSchema.parse({
       inspectionId: run.inspectionId,
       requestId: run.requestId,
@@ -142,7 +154,11 @@ export async function readInspectionRun(
         minimumUnits: run.minimumUnits,
         scoringMethodKey: scoring.standard.scoringMethodKey,
       },
-      units: units.map((unit) => unitViewOf(unit, { scoring, lines, results })),
+      units: units.map((unit) => ({
+        ...unitViewOf(unit, { scoring, lines, results }),
+        ...fieldsOf(unit.id),
+      })),
+      sample,
       lotResult: lot && {
         verdict: lot.verdict,
         grade: lot.grade,

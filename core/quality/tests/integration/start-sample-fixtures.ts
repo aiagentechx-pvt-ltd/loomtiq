@@ -1,10 +1,11 @@
 import { asc, eq } from 'drizzle-orm';
-import type { InspectionStandard, SamplingPlan } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
+import type { InspectionStandard, ReceivingFinding, SamplingPlan } from '@loomtiq/contracts';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { removeSampleUnitCommand } from '../../application/remove-sample-unit';
 import { readInspectionRun } from '../../application/read-inspection-run';
+import type { QualityPorts } from '../../application/ports';
 import { startInspectionCommand } from '../../application/start-inspection';
 import { readSamplingSnapshot, type SamplingSnapshot } from '../../domain';
 import { inspection, inspectionSampleUnit, inspectionUnit } from '../../infra/schema';
@@ -179,14 +180,34 @@ export async function takeOutOfSample(inspectionUnitId: string) {
 }
 
 /** The run of the request as the inspection screen reads it. */
-export async function readRun(requestId: string) {
+export async function readRun(
+  requestId: string,
+  extra: Partial<QualityPorts> = {},
+  db: AppDatabase = database.app,
+) {
   const { id: userId, tenantId, assignment } = clerk();
   const reader = {
-    db: database.app,
+    db,
     auth: { tenantId, userId, assignment },
     resolver: database.resolver,
     branchId: branchOf(home(), 0).id,
-    ports: { ...ports, ...finishPorts() },
+    ports: { ...ports, ...finishPorts(), ...extra },
   };
   return readInspectionRun(reader, requestId);
+}
+
+/** What receiving says of a package whose weight differed. */
+export function findingOf(packageCode: string): ReceivingFinding {
+  return {
+    packageCode,
+    packageLabel: packageCode,
+    kind: 'gross_weight',
+    declared: { value: '25', unit: 'KGM' },
+    measured: { value: '26', unit: 'KGM' },
+    difference: { value: '1', unit: 'KGM' },
+    differencePercent: '4.0',
+    tolerance: { overPercent: '2.0', underPercent: '2.0' },
+    result: 'over',
+    reason: { code: 'moisture', label: 'Moisture' },
+  };
 }
