@@ -255,7 +255,15 @@ describe('the in-memory accepted quantity', () => {
         ['excess', '14', 'claim'],
         ['damaged', '10', 'return'],
       ],
-      claimable: '10',
+      claimable: '0',
+    },
+    {
+      counted: '89',
+      rows: [
+        ['excess', '3', 'return'],
+        ['damaged', '3', 'return'],
+      ],
+      claimable: '0',
     },
     { counted: '3', rows: [['damaged', '5', 'return']], claimable: '86' },
   ])(

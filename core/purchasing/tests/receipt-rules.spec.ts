@@ -300,14 +300,17 @@ describe('line difference', () => {
   );
 
   it.each(['return', 'claim'])(
-    '#2364 TC2 lets damaged goods be claimed as short beside an excess with the decision %s',
+    '#2364 TC2 takes no excess with the decision %s off the good pieces that came',
     (disposition) => {
       const excess = discrepancy('excess', '14', disposition);
-      expect(claimableOf('100', excess, discrepancy('damaged', '10', 'return'))).toBe('10');
+      expect(claimableOf('100', excess, discrepancy('damaged', '10', 'return'))).toBe('0');
+
+      const smallExcess = discrepancy('excess', '3', disposition);
+      expect(claimableOf('89', smallExcess, discrepancy('damaged', '3', 'return'))).toBe('0');
     },
   );
 
-  it('#2364 lets no more than what is due be claimed when more is damaged than was counted', () => {
+  it('#2359 lets no more than what is due be claimed when more is damaged than was counted', () => {
     expect(claimableOf('3', discrepancy('damaged', '5', 'return'))).toBe('86');
   });
 

@@ -40,13 +40,6 @@ export function postedExcess(discrepancies: readonly DiscrepancyLine[]): string 
   );
 }
 
-/** The goods on record as excess that are not posted: sent back or claimed. */
-export function removedExcess(discrepancies: readonly DiscrepancyLine[]): string {
-  return plainString(
-    sumOf(discrepancies.filter((entry) => entry.kind === 'excess' && isRemoved(entry))),
-  );
-}
-
 /** The damaged and wrong goods, whatever is decided about them. */
 export function damagedOrWrongGoods(discrepancies: readonly DiscrepancyLine[]): string {
   return plainString(sumOf(discrepancies.filter(isDamagedOrWrong)));

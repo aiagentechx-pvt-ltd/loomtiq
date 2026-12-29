@@ -9,7 +9,6 @@ import {
   acceptedQuantity,
   claimedDamagedOrWrongGoods,
   postedExcess,
-  removedExcess,
   damagedOrWrongGoods,
   type DiscrepancyLine,
 } from './accepted-quantity';
@@ -46,11 +45,11 @@ export function unexplainedExcess(due: string, { counted, discrepancies }: Expla
 /**
  * How much can be claimed as short: what is missing of `due`, less what is kept open and still to
  * come. Damaged and wrong goods count as missing, unless they are claimed themselves: the supplier
- * is asked for the same goods once.
+ * is asked for the same goods once. An excess entry changes nothing: those goods came.
  */
 export function claimableShortage(due: string, count: ExplainedCount): string {
   const { discrepancies } = count;
-  const missing = subtractDecimal(due, usableOfDue(due, count));
+  const missing = subtractDecimal(due, usableQuantity(count));
   const keptOpenOrClaimed = addDecimal(
     keptOpenQuantity(discrepancies),
     claimedDamagedOrWrongGoods(discrepancies),
@@ -58,17 +57,9 @@ export function claimableShortage(due: string, count: ExplainedCount): string {
   return neverNegative(subtractDecimal(missing, keptOpenOrClaimed));
 }
 
-/**
- * The counted goods that are neither damaged, wrong nor taken off as excess. An excess is taken off
- * only as far as the count is above `due`: recorded as more than that, it names goods that were due
- * and came, and they are not missing.
- */
-function usableOfDue(due: string, { counted, discrepancies }: ExplainedCount): string {
-  const aboveDue = neverNegative(subtractDecimal(counted, due));
-  const excess = smallerOf(removedExcess(discrepancies), aboveDue);
-  return neverNegative(
-    subtractDecimal(subtractDecimal(counted, excess), damagedOrWrongGoods(discrepancies)),
-  );
+/** The counted goods that are neither damaged nor wrong. */
+function usableQuantity({ counted, discrepancies }: ExplainedCount): string {
+  return neverNegative(subtractDecimal(counted, damagedOrWrongGoods(discrepancies)));
 }
 
 function smallerOf(one: string, other: string): string {

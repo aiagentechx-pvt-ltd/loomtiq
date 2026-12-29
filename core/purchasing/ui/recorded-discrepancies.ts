@@ -83,22 +83,17 @@ function neverNegative(quantity: string): string {
 
 type CountOfLots = Pick<RecordedCount, 'countedValue' | 'discrepancies'>;
 
-/** Mirrors `usableOfDue` in domain/line-difference.ts. */
-function usableOfDue(due: string, { countedValue, discrepancies }: CountOfLots): string {
-  const aboveDue = neverNegative(subtractDecimal(countedValue, due));
-  const removedExcess = sumOf(
-    discrepancies.filter((entry) => entry.kind === 'excess' && isRemovedFromCount(entry)),
-  );
-  const withoutExcess = subtractDecimal(countedValue, smallerOf(removedExcess, aboveDue));
+/** Mirrors `usableQuantity` in domain/line-difference.ts. */
+function usableQuantity({ countedValue, discrepancies }: CountOfLots): string {
   return neverNegative(
-    subtractDecimal(withoutExcess, sumOf(discrepancies.filter(isDamagedOrWrong))),
+    subtractDecimal(countedValue, sumOf(discrepancies.filter(isDamagedOrWrong))),
   );
 }
 
 /** Mirrors `claimableShortage` in domain/line-difference.ts. */
 export function claimableShortageValue(due: string, count: CountOfLots): string {
   const { discrepancies } = count;
-  const missing = subtractDecimal(due, usableOfDue(due, count));
+  const missing = subtractDecimal(due, usableQuantity(count));
   const claimedDamagedOrWrong = sumOf(
     discrepancies.filter((entry) => isDamagedOrWrong(entry) && entry.disposition === 'claim'),
   );

@@ -453,14 +453,31 @@ describe('the tolerance of a part', () => {
       expect(postedQuantities(inventory)).toEqual([]);
     });
 
-    it('#2364 TC1 refuses a clerk who claims goods as short that came and are sent back as excess', async () => {
-      const shorts = [{ quantity: '3', disposition: 'claim' as const }];
-      const id = await saveLots({ counted: '86', returned: '3', shorts });
+    const threeClaimedShort = [{ quantity: '3', disposition: 'claim' as const }];
 
-      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
-        fields: [{ message: expect.stringContaining('3 EA claimed, at most 0 EA possible') }],
-      });
-      expect(postedQuantities(inventory)).toEqual([]);
+    it.each([
+      { record: '86 counted', lot: { counted: '86', returned: '3' } },
+      { record: '89 counted and 3 damaged', lot: { counted: '89', damaged: '3', returned: '3' } },
+    ])(
+      '#2364 TC1 refuses a clerk who claims 3 as short with 3 sent back as excess of $record',
+      async ({ lot }) => {
+        const id = await saveLots({ ...lot, shorts: threeClaimedShort });
+
+        await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
+          fields: [{ message: expect.stringContaining('3 EA claimed, at most 0 EA possible') }],
+        });
+        expect(postedQuantities(inventory)).toEqual([]);
+      },
+    );
+
+    it.each([
+      { kind: 'damaged', lot: { counted: '86', damaged: '3' } },
+      { kind: 'wrong', lot: { counted: '86', wrong: '3' } },
+    ])('#2364 TC1 confirms a claim for 3 $kind goods that are sent back', async ({ lot }) => {
+      const id = await saveLots({ ...lot, shorts: threeClaimedShort });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual(['83']);
     });
 
     it.each([
