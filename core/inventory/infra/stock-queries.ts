@@ -62,7 +62,8 @@ interface StockStateFilter {
   stateKey: string;
 }
 
-interface StockListFilter {
+/** The filters of the stock list, which a list of groups takes too. */
+export interface StockListFilter {
   state?: StockStateFilter | undefined;
   search?: string | undefined;
   itemId?: string | undefined;
@@ -100,7 +101,7 @@ function stockStateCondition(rules: readonly StockStateRule[], stateKey: string)
   return or(...firstMatches, ...noRuleMatches) ?? sql`false`;
 }
 
-function stockFilter(tx: AppDatabase, filter: StockListFilter): SQL | undefined {
+export function stockFilter(tx: AppDatabase, filter: StockListFilter): SQL | undefined {
   const search = filter.search?.trim();
   return and(
     inArray(location.locationType, physicalTypes),

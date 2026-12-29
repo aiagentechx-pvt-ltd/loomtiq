@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { physicalLocationTypes } from '../domain/location-type';
 import { balance, itemCopy, location, stockKey } from './schema';
+import { balancesOfStockKey, itemOfStockKey, placeOfStockKey } from './stock-key-joins';
 
 export interface StockTotalsFilter {
   readonly branchId: string;
@@ -32,18 +33,9 @@ export function sumStockByItemAndLocation(
       lastChangedAt,
     })
     .from(stockKey)
-    .innerJoin(
-      balance,
-      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
-    )
-    .innerJoin(
-      itemCopy,
-      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
-    )
-    .innerJoin(
-      location,
-      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
-    )
+    .innerJoin(balance, balancesOfStockKey)
+    .innerJoin(itemCopy, itemOfStockKey)
+    .innerJoin(location, placeOfStockKey)
     .where(
       and(
         eq(stockKey.branchId, branchId),
