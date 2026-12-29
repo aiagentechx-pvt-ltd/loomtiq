@@ -26,13 +26,18 @@ function choicesOf(rows: readonly InboundBoardRow[]): ExpectedReceiptChoice[] {
 /**
  * The expected receipts a vehicle may bring, from the inbound board, each with its newest stop.
  * Null while they load, and none when they cannot be read. They are read again every minute while
- * the page is visible, so a new receipt and a new stop show.
+ * the page is visible, so a new receipt and a new stop show. A person who may not choose one gets
+ * none, and nothing is asked.
  */
-export function useExpectedReceiptChoices(purchasing: Pick<PurchasingApi, 'inboundBoard'>) {
+export function useExpectedReceiptChoices(
+  purchasing: Pick<PurchasingApi, 'inboundBoard'>,
+  canChoose: boolean,
+) {
   /** A receipt that is no longer expected stays, so one that is picked can still be taken off. */
   const offered = useRef(noChoices);
 
   const read = useCallback(async () => {
+    if (!canChoose) return noChoices;
     const board = await purchasing.inboundBoard({
       pageSize: EXPECTED_PAGE_SIZE,
       stage: 'expected',
@@ -44,7 +49,7 @@ export function useExpectedReceiptChoices(purchasing: Pick<PurchasingApi, 'inbou
       ...offered.current.filter((choice) => !expectedIds.has(choice.expectedReceiptId)),
     ];
     return offered.current;
-  }, [purchasing]);
+  }, [purchasing, canChoose]);
 
   const { value, refresh } = useLatestRead(read, noChoices);
   useRefreshWhileVisible(refresh);

@@ -40,7 +40,7 @@ export default function GatePage() {
   const [api] = useState(() => httpGateApi());
   const [purchasing] = useState(() => httpPurchasingApi());
   const loadWaiting = useWaitingReads(purchasing);
-  const choices = useExpectedReceiptChoices(purchasing);
+  const choices = useExpectedReceiptChoices(purchasing, true);
   const { load: weightUnitsLoad, retry: retryWeightUnits } = useWeightUnits();
   const menu = session.menu;
   const { postings, onOpenPostings } = usePostingState(menu);
