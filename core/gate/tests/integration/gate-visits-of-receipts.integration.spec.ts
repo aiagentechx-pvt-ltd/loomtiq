@@ -103,6 +103,7 @@ describe('every gate visit of an expected receipt', () => {
       gateInAt: evening,
       gateOutAt: null,
       expectedReceiptIds: [id],
+      letInFromStop: null,
     });
   });
 });

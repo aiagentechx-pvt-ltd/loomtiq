@@ -30,12 +30,12 @@ export function signedIn(request: GateRequest): SignedIn {
   };
 }
 
-/** A gate-in or gate-out happens at the principal's active branch; with none chosen it is refused. */
+/** Every gate command happens at the principal's active branch; with none chosen it is refused. */
 export function activeBranch(principal: SignedIn): string {
   if (!principal.activeBranchId) {
     throw new AuthError(
       AuthErrorCode.outsideScope,
-      'Choose a branch before you record a gate-in or gate-out.',
+      'Choose a branch before you record a vehicle at the gate.',
     );
   }
   return principal.activeBranchId;
