@@ -12,7 +12,9 @@ import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import StockPage from './stock-page';
 
-const session = vi.hoisted((): { grants: MenuResponse['menus'] } => ({ grants: [] }));
+const session = vi.hoisted((): { menu: Pick<MenuResponse, 'menus' | 'user'> } => ({
+  menu: { user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' }, menus: [] },
+}));
 
 const stock = vi.hoisted((): { api: InventoryReadApi | undefined } => ({ api: undefined }));
 
@@ -65,8 +67,10 @@ vi.mock('@loomtiq/shipping/ui', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('../../session/session', () => ({
-  useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
+vi.mock('../../session/session', () => ({ useSession: () => ({ menu: session.menu }) }));
+
+vi.mock('../../shell/home-preferences', () => ({
+  usePreference: () => ({ value: null, editable: true, save: () => Promise.resolve() }),
 }));
 
 const stockRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
@@ -110,7 +114,7 @@ function moved(): PlaceResult {
 }
 
 async function showStockCard(grants = [stockRight, transferRight, dispatchRight]) {
-  session.grants = grants;
+  session.menu.menus = grants;
   stock.api = new MemoryInventoryReadApi({ ...inventorySample, lines: [looseLine] });
   render(
     <UiKitProvider timeZone="UTC">
