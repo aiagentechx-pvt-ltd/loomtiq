@@ -60,9 +60,7 @@ describe('allocation board holds slot', () => {
     const card = await holdsCard();
 
     expect(within(card).getByText('Holds that have waited long for an issue')).toBeInTheDocument();
-    expect(
-      await within(card).findByText('Long-held stock is not listed here yet.'),
-    ).toBeInTheDocument();
+    expect(await within(card).findByText('No stock is held for a request.')).toBeInTheDocument();
   });
 
   it('#824 TC2 Ask the holder is off, tied to its reason', async () => {
@@ -101,7 +99,7 @@ describe('releasing a hold from the allocation board', () => {
     await releaseTheHold();
 
     await waitFor(() =>
-      expect(within(card).getByText('Long-held stock is not listed here yet.')).toBeInTheDocument(),
+      expect(within(card).getByText('No stock is held for a request.')).toBeInTheDocument(),
     );
     const board = screen.getByRole('table', { name: 'Allocation board' });
     const line = within(board)
@@ -140,7 +138,7 @@ describe('releasing a hold from the allocation board', () => {
     expect(release.mock.calls[0]?.[0].commandId).toBe(release.mock.calls[1]?.[0].commandId);
     const card = await holdsCard();
     await waitFor(() =>
-      expect(within(card).getByText('Long-held stock is not listed here yet.')).toBeInTheDocument(),
+      expect(within(card).getByText('No stock is held for a request.')).toBeInTheDocument(),
     );
   });
 

@@ -2466,7 +2466,7 @@ export const en = {
   'inventory.allocation.holds.column.quantity': 'Quantity',
   'inventory.allocation.holds.column.daysHeld': 'Days held',
   'inventory.allocation.holds.column.heldBy': 'Held by',
-  'inventory.allocation.holds.empty': 'Long-held stock is not listed here yet.',
+  'inventory.allocation.holds.empty': 'No stock is held for a request.',
   'inventory.allocation.holds.release': 'Release',
   'inventory.allocation.holds.noReleaseRight': 'Release is off: it needs access to release a hold.',
   'inventory.allocation.holds.sendLastAgain': 'Release is off: send the last one again first.',
