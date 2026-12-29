@@ -20,6 +20,9 @@ export const GATE_VISIT_FIELD = 'gateVisitId';
 /** The field a refusal about a dock door names. */
 export const DOCK_DOOR_FIELD = 'dockDoorId';
 
+/** The field a refusal about a booked slot names. */
+export const DOCK_SLOT_FIELD = 'dockSlotId';
+
 type GateRefusalCode =
   | typeof gateCommandErrors.expectedReceiptNotFound
   | typeof gateCommandErrors.expectedReceiptNotSubmitted
@@ -38,6 +41,8 @@ type GateRefusalCode =
   | typeof dockDoorErrors.dockDoorInUse
   | typeof dockDoorErrors.dockDoorOccupied
   | typeof dockDoorErrors.dockDoorUnchanged
+  | typeof dockSlotErrors.dockSlotNotFound
+  | typeof dockSlotErrors.dockSlotNotOpen
   | typeof dockSlotErrors.dockSlotOverlap
   | typeof dockSlotErrors.expectedReceiptHasOpenSlot;
 
@@ -60,6 +65,8 @@ const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
   dock_door_in_use: WriteErrorCode.inUse,
   dock_door_occupied: WriteErrorCode.inUse,
   dock_door_unchanged: WriteErrorCode.invalid,
+  dock_slot_not_found: WriteErrorCode.notFound,
+  dock_slot_not_open: WriteErrorCode.conflict,
   dock_slot_overlap: WriteErrorCode.inUse,
   expected_receipt_has_open_slot: WriteErrorCode.inUse,
 };
@@ -84,4 +91,19 @@ export class GateRefusal extends WriteError {
   override toBody(): WriteFailureBody {
     return { ...super.toBody(), code: this.refusal.code, message: this.refusal.message };
   }
+}
+
+/** The usual version conflict: someone saved the row after it was read. `server` is what it holds now. */
+export function changedByAnother(
+  row: { version: number; updatedBy: string; updatedAt: Date },
+  server: Record<string, unknown>,
+): WriteError {
+  return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict), {
+    conflict: {
+      version: row.version,
+      changedBy: { type: 'user', displayName: row.updatedBy },
+      changedAt: row.updatedAt.toISOString(),
+      server,
+    },
+  });
 }

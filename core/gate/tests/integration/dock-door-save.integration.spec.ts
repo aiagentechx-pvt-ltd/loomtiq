@@ -12,7 +12,17 @@ import {
   TIME_TO_ASK_FOR_THE_LOCK_MS,
   vehicleOnSite,
 } from './dock-door-fixture';
-import { auditedValues, callerWith, database, home, readAs, storeDoor } from './gate-fixture';
+import { SlotCommands } from './dock-slot-fixture';
+import {
+  auditedValues,
+  callerWith,
+  database,
+  ExpectedReceipts,
+  home,
+  optionsFor,
+  readAs,
+  storeDoor,
+} from './gate-fixture';
 
 async function save(door: object, granted?: readonly string[]) {
   const body = {
@@ -26,7 +36,7 @@ async function save(door: object, granted?: readonly string[]) {
   };
   return executeCommand(
     await callerWith(home().user, granted),
-    saveDockDoorCommand({ branchId: home().branch.id }),
+    saveDockDoorCommand(optionsFor(new ExpectedReceipts())),
     body,
   );
 }
@@ -96,6 +106,17 @@ describe('save a dock door', () => {
 
     expect(refused).toBe(dockDoorErrors.dockDoorInUse.code);
     expect(await storedDoors()).toMatchObject([{ status: 'active', version: 1 }]);
+  });
+
+  it('#2030 TC9 keeps a door active while a slot is booked at it', async () => {
+    const dockDoorId = await storeDoor('DOCK-1');
+    const slots = new SlotCommands(dockDoorId);
+    const { dockSlotId } = (await slots.book()).data;
+    const switchOff = () => refusalOf(save({ dockDoorId, expectedVersion: 1, status: 'inactive' }));
+
+    expect(await switchOff()).toBe(dockDoorErrors.dockDoorInUse.code);
+    await slots.cancel(dockSlotId);
+    expect(await switchOff()).toBe('done');
   });
 
   it('#2018 TC5 switches a free door off and on again', async () => {

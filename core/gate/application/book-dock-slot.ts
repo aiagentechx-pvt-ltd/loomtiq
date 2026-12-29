@@ -8,7 +8,7 @@ import {
 import type { CommandDefinition } from '@loomtiq/write';
 import { gateDockSlotSave } from '../domain/permissions';
 import { insertDockSlot } from '../infra/dock-slot-repository';
-import { assertWindowFree, saveOrRefuseSlottedReceipt } from './dock-slot-checks';
+import { assertWindowFree, saveOrRefuseSlottedReceipt, slotAuditRow } from './dock-slot-checks';
 import { assertBranchInScope, type GateCommandOptions } from './gate-in';
 import { assertReceiptsOutsideGate } from './receipts-outside-gate';
 import { lockActiveDoor } from './vehicle-door';
@@ -33,7 +33,7 @@ export function bookDockSlotCommand(
       assertBranchInScope(scope, branchId);
       const door = await lockActiveDoor(tx, { branchId, dockDoorId });
       const window = { dockDoorId, slotDate, startTime, endTime };
-      await assertWindowFree(tx, { branchId, window });
+      await assertWindowFree(options, tx, { window });
       const bookedBy = { id: actor.id, name: actor.label };
       const dockSlotId = await saveOrRefuseSlottedReceipt(expectedReceiptIds, () =>
         insertDockSlot(tx, { branchId, window, expectedReceiptIds, bookedBy, stamp }),
@@ -43,20 +43,10 @@ export function bookDockSlotCommand(
       return {
         result: { commandId, dockSlotId, status: 'booked', version: 1 },
         auditedRows: [
-          {
-            entity: 'gate_dock_slot',
-            entityId: dockSlotId,
-            action: 'insert',
-            branchId,
-            fields: [
-              { field: 'dock_door', after: door.code },
-              { field: 'slot_date', after: slotDate },
-              { field: 'start_time', after: startTime },
-              { field: 'end_time', after: endTime },
-              { field: 'expected_receipt_ids', after: expectedReceiptIds },
-              { field: 'status', after: 'booked' },
-            ],
-          },
+          slotAuditRow(
+            { branchId, dockSlotId },
+            { doorCode: door.code, window, expectedReceiptIds },
+          ),
         ],
       };
     },

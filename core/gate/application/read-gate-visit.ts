@@ -29,6 +29,7 @@ import {
 import { findDoorsOfVisits, type DoorOfVisitRow } from '../infra/visit-door-repository';
 import type { GatePorts } from './ports';
 import { parseReadQuery } from './read-query';
+import { receiptRefOf } from './receipt-refs';
 import { GateRefusal } from './refusal';
 
 /** Who is reading: reads see the branches of the caller's scope. */
@@ -135,13 +136,7 @@ async function withReceiptNumbers(
       dockDoor: dockDoorOf(visit.id, doors),
       expectedReceipts: links
         .filter((link) => link.gateVisitId === visit.id)
-        .map((link) => {
-          const receipt = receipts.get(link.expectedReceiptId);
-          if (!receipt?.number) {
-            throw new Error(`Expected receipt ${link.expectedReceiptId} has no number to show.`);
-          }
-          return { id: receipt.id, number: receipt.number };
-        }),
+        .map((link) => receiptRefOf(receipts, link.expectedReceiptId)),
     }),
   );
 }
