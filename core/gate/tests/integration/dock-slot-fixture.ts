@@ -27,9 +27,10 @@ export async function linksOf(dockSlotId: string): Promise<Map<string, boolean>>
 
 /** The slot commands of one test, at one door. A slot is 09:00 to 10:00 for a new receipt unless the test says otherwise. */
 export class SlotCommands {
-  readonly receipts = new ExpectedReceipts();
-
-  constructor(readonly dockDoorId: string) {}
+  constructor(
+    readonly dockDoorId: string,
+    readonly receipts: ExpectedReceipts = new ExpectedReceipts(),
+  ) {}
 
   private slot() {
     return {
@@ -69,7 +70,7 @@ export class SlotCommands {
 }
 
 /** Empties the database and gives the branch the door DOCK-1, with the slot commands at it. */
-export async function slotsAtFirstDoor(): Promise<SlotCommands> {
+export async function slotsAtFirstDoor(receipts?: ExpectedReceipts): Promise<SlotCommands> {
   await database.reset();
-  return new SlotCommands(await storeDoor('DOCK-1'));
+  return new SlotCommands(await storeDoor('DOCK-1'), receipts);
 }

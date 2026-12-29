@@ -21,6 +21,7 @@ import { gateVisitSave } from '../domain/permissions';
 import type { DockDoorRow } from '../infra/dock-door-repository';
 import { insertGateVisit, type NewGateVisit } from '../infra/gate-visit-repository';
 import { EXPECTED_RECEIPT_ON_SITE_INDEX, VISIT_OF_STOP_INDEX } from '../infra/schema';
+import { arriveDockSlots } from './arrive-dock-slots';
 import { detailAuditFields } from './gate-in-details';
 import { letInNamedStop } from './let-in-stop';
 import type { GatePorts } from './ports';
@@ -147,6 +148,11 @@ async function recordGateIn(
     recordedBy,
     stamp,
   });
+  const slotAuditRows = await arriveDockSlots(tx, {
+    gateVisitId,
+    expectedReceiptIds: input.expectedReceiptIds,
+    stamp,
+  });
   if (dockDoor !== null) {
     await putVehicleOnDoor(tx, dockDoor, {
       branchId,
@@ -166,6 +172,7 @@ async function recordGateIn(
       ...letInAuditRows,
       ...voidedVisitAuditRows,
       gateInAuditRow(session, { gateVisitId, branchId, dockDoor }),
+      ...slotAuditRows,
     ],
   };
 }
