@@ -8,7 +8,7 @@ import {
 import { inTenantScope, type QualityReader } from './read-worklist';
 
 /** The middle value, or the mean of the two middle values, rounded to a whole minute. */
-export function medianMinutes(values: readonly number[]): number | null {
+function medianMinutes(values: readonly number[]): number | null {
   if (values.length === 0) {
     return null;
   }
