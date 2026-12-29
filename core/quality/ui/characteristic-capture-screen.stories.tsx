@@ -2,15 +2,29 @@ import { useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { newCommandId } from '@loomtiq/ui/form';
 import { CharacteristicCaptureScreen } from './characteristic-capture-screen';
-import { characteristicLimitsSample } from './inspection-sample';
+import {
+  characteristicLimitsSample,
+  samplingSample,
+  type InspectionSample,
+} from './inspection-sample';
 import { MemoryInspectionApi } from './memory-inspection-api';
 
 const requestId = '0199b2a0-7c31-7abc-8def-010000000001';
 const businessDate = '2026-12-01';
 
+interface StartedInspection {
+  length?: string;
+  mass?: string;
+  sample?: InspectionSample;
+}
+
 /** A started inspection whose first unit has the readings given, in the standard's units. */
-async function startedApi(length?: string, mass?: string): Promise<MemoryInspectionApi> {
-  const api = new MemoryInspectionApi(characteristicLimitsSample);
+async function startedApi({
+  length,
+  mass,
+  sample = characteristicLimitsSample,
+}: StartedInspection): Promise<MemoryInspectionApi> {
+  const api = new MemoryInspectionApi(sample);
   await api.startInspection({
     commandId: newCommandId(),
     businessDate,
@@ -37,18 +51,36 @@ async function startedApi(length?: string, mass?: string): Promise<MemoryInspect
   return api;
 }
 
-interface FreshCaptureScreenProps {
+async function takeSecondOut(api: MemoryInspectionApi): Promise<void> {
+  const run = await api.run(requestId);
+  await api.removeSampleUnit({
+    commandId: newCommandId(),
+    inspectionUnitId: run?.units[1]?.inspectionUnitId ?? '',
+    reasonCode: 'not_found',
+  });
+}
+
+interface FreshCaptureScreenProps extends StartedInspection {
   canCapture: boolean;
-  length?: string;
-  mass?: string;
+  /** One unit of the sample was taken out. */
+  hasTakenOut?: boolean;
 }
 
 /** Each render gets its own store, so a reading made in one story never leaks into another. */
-function FreshCaptureScreen({ canCapture, length, mass }: FreshCaptureScreenProps) {
+function FreshCaptureScreen({
+  canCapture,
+  length,
+  mass,
+  sample,
+  hasTakenOut = false,
+}: FreshCaptureScreenProps) {
   const [api, setApi] = useState<MemoryInspectionApi | null>(null);
   useEffect(() => {
-    void startedApi(length, mass).then(setApi);
-  }, [length, mass]);
+    void startedApi({ length, mass, sample }).then(async (started) => {
+      if (hasTakenOut) await takeSecondOut(started);
+      setApi(started);
+    });
+  }, [length, mass, sample, hasTakenOut]);
   return api === null ? null : (
     <CharacteristicCaptureScreen
       api={api}
@@ -78,3 +110,6 @@ export const ReadyToFinish: Story = { args: { length: '21', mass: '4' } };
 
 /** The user may look but not record. */
 export const ReadOnly: Story = { args: { canCapture: false } };
+
+/** With a sampling plan: the sample first, a unit taken out of it, and the other units behind a button. */
+export const Sampled: Story = { args: { sample: samplingSample, hasTakenOut: true } };
