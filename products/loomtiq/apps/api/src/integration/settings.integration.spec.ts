@@ -289,42 +289,28 @@ describe('settings API over the real organisation', () => {
       expect(await windowOf()).toBe(30);
     });
 
-    it('#1825 TC2 uses the tenant days', async () => {
-      await controller.set(
-        request(corporate),
-        'quality_worklist',
-        'turnaround_window_days',
-        'tenant',
-        {
-          commandId: uuidv7(),
-          value: 60,
-          version: null,
-        },
-      );
+    const setWindow = (days: number) =>
+      controller.set(request(corporate), 'quality_worklist', 'turnaround_window_days', 'tenant', {
+        commandId: uuidv7(),
+        value: days,
+        version: null,
+      });
+
+    it("#1825 TC2 uses the tenant's days", async () => {
+      await setWindow(60);
 
       expect(await windowOf()).toBe(60);
     });
 
-    it('#1825 TC3 refuses a window out of range', async () => {
-      await expect(
-        controller.set(request(corporate), 'quality_worklist', 'turnaround_window_days', 'tenant', {
-          commandId: uuidv7(),
-          value: 0,
-          version: null,
-        }),
-      ).rejects.toMatchObject({
+    it.each([0, 366])('#1825 TC3 refuses a window of %i days, naming the setting', async (days) => {
+      await expect(setWindow(days)).rejects.toMatchObject({
         code: 'WRITE-001',
-        fields: [{ field: 'value', message: 'settings.value.range' }],
-      });
-      await expect(
-        controller.set(request(corporate), 'quality_worklist', 'turnaround_window_days', 'tenant', {
-          commandId: uuidv7(),
-          value: 366,
-          version: null,
-        }),
-      ).rejects.toMatchObject({
-        code: 'WRITE-001',
-        fields: [{ field: 'value', message: 'settings.value.range' }],
+        fields: [
+          {
+            field: 'turnaround_window_days',
+            message: `The median turnaround covers 1 to 365 days, not ${String(days)}.`,
+          },
+        ],
       });
     });
   });

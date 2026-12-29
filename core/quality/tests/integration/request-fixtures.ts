@@ -23,6 +23,7 @@ import {
   type NamedRecord,
   type QualityPorts,
 } from '../../index';
+import type { QualityReader } from '../../application/read-worklist';
 import type { MovedStockKey, MismatchedStockKey } from '../../application/ports';
 
 export const database = useTestDatabase();
@@ -132,6 +133,18 @@ export function branchOf(tenant: SeededTenant, index: 0 | 1) {
 
 export function stampFor(tenant: SeededTenant) {
   return { tenantId: tenant.id, actorId: tenant.users.corporate.id, at: new Date(), version: 1 };
+}
+
+/** Reads quality as the clerk on the first branch; a counting database may stand in for the app's. */
+export function clerkReader(db: AppDatabase = database.app): QualityReader {
+  const { tenantId, id: userId, assignment } = home().users.corporate;
+  return {
+    ports,
+    branchId: branchOf(home(), 0).id,
+    db,
+    resolver: database.resolver,
+    auth: { tenantId, userId, assignment },
+  };
 }
 
 export async function callerOf(
