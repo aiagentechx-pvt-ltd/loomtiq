@@ -388,6 +388,22 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(pointLimitKeys.filter((key) => !registered.has(key))).toEqual([]);
   });
 
+  it('#2068 TC6 a fresh seed has a quality lead who approves, and an inspector who does not', () => {
+    const keysOf = (code: string): readonly string[] =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    expect(keysOf('quality-lead')).toEqual(
+      expect.arrayContaining([
+        'quality.inspection.approve',
+        'quality.sampling-plan.view',
+        'quality.sampling-plan.edit',
+        'quality.inspection.view',
+        'quality.disposition.save',
+      ]),
+    );
+    expect(keysOf('quality-inspector')).not.toHaveLength(0);
+    expect(keysOf('quality-inspector')).not.toContain('quality.inspection.approve');
+  });
+
   it.each(['receiving-clerk', 'storekeeper'])(
     '#1260 TC2 a fresh seed keeps the point limits from the %s',
     (roleCode) => {

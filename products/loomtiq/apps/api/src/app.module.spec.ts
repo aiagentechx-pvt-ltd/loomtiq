@@ -1,4 +1,5 @@
 import { Logger, type DynamicModule } from '@nestjs/common';
+import { QualityModule } from '@loomtiq/quality';
 import { rmSync } from 'node:fs';
 import { AppModule, EMPLOYMENT_EXIT_WORKER } from './app.module';
 import { loadEnv } from './env';
@@ -67,6 +68,22 @@ describe('AppModule edition', () => {
     } finally {
       rmSync(packRoot, { recursive: true, force: true });
     }
+  });
+});
+
+describe('AppModule quality', () => {
+  it('#2068 TC5 gives the quality module a file storage, for the photos of defects', () => {
+    const { imports = [] } = AppModule.register(loadEnv(settings));
+    const quality = imports.find(
+      (imported): imported is DynamicModule =>
+        'module' in imported && imported.module === QualityModule,
+    );
+
+    expect(quality?.providers).toContainEqual(
+      expect.objectContaining({
+        useValue: expect.objectContaining({ ports: expect.anything(), storage: expect.anything() }),
+      }),
+    );
   });
 });
 

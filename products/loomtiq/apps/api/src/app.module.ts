@@ -308,7 +308,12 @@ export class AppModule implements NestModule {
           businessDateOf,
           now: () => new Date(),
         }),
-        QualityModule.register({ ...operations, ports: modulePorts.quality, businessDateOf }),
+        QualityModule.register({
+          ...operations,
+          ports: modulePorts.quality,
+          storage: fileStorage.storage,
+          businessDateOf,
+        }),
         ProductionModule.register({
           ...operations,
           ports: { ...modulePorts.production, businessDateOf },
