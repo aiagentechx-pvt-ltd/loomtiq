@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 import { placePathFinder } from './place-finder';
+import { useDispatchMoveWarning } from './use-dispatch-move-warning';
 
 const findPlacesToMoveTo = placePathFinder('storage,staging,receiving,quality');
 const plainDateSchema = z.iso.date();
@@ -41,6 +42,7 @@ export default function MovementsPage() {
   const [api] = useState(() => httpInventoryReadApi());
   const [commands] = useState(() => httpInventoryCommandApi());
   const [unitCommands] = useState(() => httpHandlingUnitApi());
+  const moveWarning = useDispatchMoveWarning(menu);
   if (!menu || !allowsScreen(menu, 'inventory.ledger.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
@@ -53,6 +55,7 @@ export default function MovementsPage() {
         commands,
         unitCommands,
         findPlaces: findPlacesToMoveTo,
+        moveWarning,
         canTransfer: allows(menu, 'inventory.transfer.save'),
         canReturn: allows(menu, 'inventory.return-production.save'),
         onOpenCounts: () => {

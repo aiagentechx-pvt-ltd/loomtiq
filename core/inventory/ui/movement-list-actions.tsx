@@ -14,6 +14,7 @@ import { MoveStockDialog } from './move-stock-dialog';
 import { ChangeNotices } from './stock-changes';
 import { moveOffer, waitsForQuality } from './stock-line-offers';
 import { useMovementTypeWords, movementTypeWordKeys } from './use-movement-type-words';
+import { useMoveWarning, type MoveWarningRead } from './use-move-warning';
 import type { PlaceFinder } from './use-place-search';
 import { useReturnFromProduction, type Returner } from './use-return-from-production';
 import { useStockChange, type StockChanger } from './use-stock-change';
@@ -28,6 +29,8 @@ export interface MovementListActions {
     'transferUnits' | 'changeUnitStatus' | 'returnUnitsFromProduction'
   >;
   findPlaces: PlaceFinder;
+  /** The warning before a transfer. Without it the move dialog shows none. */
+  moveWarning?: MoveWarningRead;
   canTransfer: boolean;
   canReturn: boolean;
   onOpenCounts: () => void;
@@ -114,17 +117,26 @@ function MovementActionDialogs({
   changer,
   returner,
   findPlaces,
+  moveWarning,
 }: {
   changer: StockChanger;
   returner: Returner;
   findPlaces: PlaceFinder;
+  moveWarning: MoveWarningRead | undefined;
 }) {
+  const { warning, ready } = useMoveWarning(moveWarning, changer);
   return (
     <>
       {changer.opened === null ? (
         <ChangeNotices changer={changer} />
       ) : (
-        <MoveStockDialog changer={changer} stock={changer.opened.stock} findPlaces={findPlaces} />
+        <MoveStockDialog
+          changer={changer}
+          stock={changer.opened.stock}
+          findPlaces={findPlaces}
+          warning={warning}
+          warningReady={ready}
+        />
       )}
       {returner.opened === null ? (
         <ReturnNotices returner={returner} />
@@ -288,6 +300,7 @@ function MovementActionsView({
         changer={start.changer}
         returner={start.returner}
         findPlaces={actions.findPlaces}
+        moveWarning={actions.moveWarning}
       />
       {start.blockedReason === null ? null : (
         <InlineAlert tone="warning" title={start.blockedReason} onDismiss={start.dismissBlocked} />
