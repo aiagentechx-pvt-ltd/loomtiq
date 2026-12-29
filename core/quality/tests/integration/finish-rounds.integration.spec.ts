@@ -4,40 +4,16 @@ import { lotResult } from '../../infra/result-schema';
 import { inspection } from '../../infra/schema';
 import { findEarlierRounds } from '../../infra/round-queries';
 import { findStoredUnitScores } from '../../infra/result-repository';
-import { askForMore, followUp, followUpBody } from './follow-up-fixtures';
-import {
-  captureUnit,
-  finishInspection,
-  finishInspectionBody,
-  finishPorts,
-  finishUnit,
-  finishUnitBody,
-} from './finish-fixtures';
 import { database } from './request-fixtures';
+import { fourPass, oneOfFourFails, runRounds } from './round-fixtures';
 import {
   clerk,
-  createLotsRequest,
-  portsWithPlan,
   readRun,
   resetForSampling,
   sampleRowsOf,
-  startBody,
-  startWith,
   storedInspection,
-  tenPercentPlan,
   unitsOf,
 } from './start-sample-fixtures';
-
-type Plan = Parameters<typeof portsWithPlan>[0];
-
-/** What a round found: the defects of each unit it judges, and the verdict of the lot. */
-interface Round {
-  readonly defects: readonly number[];
-  readonly lotVerdict?: 'pass' | 'fail';
-}
-
-const onePlusThree: Round = { defects: [1, 0, 0, 0], lotVerdict: 'fail' };
-const fourGood: Round = { defects: [0, 0, 0, 0] };
 
 describe('the lot result over every round', () => {
   let counting: CountingDatabase;
@@ -51,42 +27,6 @@ describe('the lot result over every round', () => {
   });
 
   beforeEach(resetForSampling);
-
-  /** Judges the sample, or for a round without one the next units without a result, and finishes the lot. */
-  async function judge(requestId: string, { defects, lotVerdict = 'pass' }: Round) {
-    const sampled = (await sampleRowsOf(requestId)).map((row) => row.inspectionUnitId);
-    const { units } = await readRun(requestId);
-    const withoutResult = units
-      .filter((unit) => unit.earlierResult === null)
-      .map((unit) => unit.inspectionUnitId);
-    const unitIds = (sampled.length > 0 ? sampled : withoutResult).slice(0, defects.length);
-    for (const [place, unitId] of unitIds.entries()) {
-      await captureUnit(unitId, defects[place]);
-      await finishUnit(finishUnitBody(unitId));
-    }
-    await finishInspection(finishInspectionBody(requestId), finishPorts({ lotVerdict }));
-  }
-
-  /** Runs these rounds one after the other on one lot; returns the request of each. */
-  async function runRounds(rounds: readonly Round[], plan: Plan = tenPercentPlan) {
-    const requestIds: string[] = [];
-    for (const round of rounds) {
-      const previousId = requestIds.at(-1);
-      const requestId = previousId
-        ? await followUpOf(previousId, round.defects.length)
-        : await createLotsRequest([{ lotCode: 'LOT-A', unitCount: 40 }]);
-      await startWith(portsWithPlan(plan), startBody(requestId));
-      await judge(requestId, round);
-      requestIds.push(requestId);
-    }
-    return requestIds;
-  }
-
-  async function followUpOf(requestId: string, furtherUnits: number) {
-    await askForMore(requestId, furtherUnits);
-    const { data: made } = await followUp(followUpBody(requestId));
-    return made.requestId;
-  }
 
   async function lotResultOf(requestId: string) {
     const [found] = await asUser(database, clerk(), (tx) =>
@@ -108,7 +48,7 @@ describe('the lot result over every round', () => {
   const figuresIn = (grade: string | null | undefined) => (grade ?? '').split('|').sort();
 
   it('#2060 TC1 TC2 TC3 scores the units of both rounds, the failed one included', async () => {
-    const [first = '', second = ''] = await runRounds([onePlusThree, fourGood]);
+    const [first = '', second = ''] = await runRounds([oneOfFourFails, fourPass]);
     const ofSecond = await lotResultOf(second);
     expect(ofSecond).toMatchObject({ verdict: 'pass', unitsInspected: 8 });
     const good = Array.from({ length: 7 }, () => '0.500000');
@@ -121,12 +61,12 @@ describe('the lot result over every round', () => {
   });
 
   it('#2060 TC3 stores the verdict of the method over all rounds when it fails the lot', async () => {
-    const [, second = ''] = await runRounds([onePlusThree, { ...fourGood, lotVerdict: 'fail' }]);
+    const [, second = ''] = await runRounds([oneOfFourFails, { ...fourPass, lotVerdict: 'fail' }]);
     expect(await lotResultOf(second)).toMatchObject({ verdict: 'fail', unitsInspected: 8 });
   });
 
   it('#2060 TC4 TC8 covers three rounds, each unit once', async () => {
-    const [, , third = ''] = await runRounds([onePlusThree, fourGood, fourGood]);
+    const [, , third = ''] = await runRounds([oneOfFourFails, fourPass, fourPass]);
     const result = await lotResultOf(third);
     expect(result?.unitsInspected).toBe(12);
     expect(figuresIn(result?.grade)).toHaveLength(12);
@@ -137,7 +77,7 @@ describe('the lot result over every round', () => {
   });
 
   it('#2060 TC5 TC6 shows the round, and what earlier rounds said of each unit', async () => {
-    const [first = '', second = ''] = await runRounds([onePlusThree, fourGood]);
+    const [first = '', second = ''] = await runRounds([oneOfFourFails, fourPass]);
     const run = await readRun(second);
     expect(run).toMatchObject({ round: 2, furtherUnits: 4, lotResult: { rounds: 2 } });
     const judgedLabels = (await sampleRowsOf(first)).map((row) => row.label);
@@ -159,7 +99,7 @@ describe('the lot result over every round', () => {
   });
 
   it('#2060 TC7 finds the scores of one more round with one more statement', async () => {
-    const [, second = '', third = ''] = await runRounds([onePlusThree, fourGood, fourGood]);
+    const [, second = '', third = ''] = await runRounds([oneOfFourFails, fourPass, fourPass]);
     async function statementsFor(requestId: string, unitCount: number) {
       const run = await storedInspection(requestId);
       counting.reset();
@@ -176,7 +116,7 @@ describe('the lot result over every round', () => {
   });
 
   it('#2060 TC9 finishes a further round of an inspection that had no plan', async () => {
-    const [, second = ''] = await runRounds([onePlusThree, fourGood], null);
+    const [, second = ''] = await runRounds([oneOfFourFails, fourPass], { plan: null });
     expect(await lotResultOf(second)).toMatchObject({ unitsInspected: 8 });
     expect((await unitsOf(second)).length).toBe(40);
   });
