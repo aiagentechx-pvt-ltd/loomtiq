@@ -7,7 +7,11 @@ import {
   inspectionSetupSchema,
   removeSampleUnitResultSchema,
   samplingPaths,
+  standardLimitsPaths,
+  standardLimitsSchema,
   startInspectionResultSchema,
+  type InspectionSetup,
+  type StandardLimits,
 } from '@loomtiq/contracts';
 import { readCommandRefusal } from '@loomtiq/write/envelope';
 import type { InspectionOutcome, QualityInspectionApi } from './quality-inspection-api';
@@ -31,6 +35,34 @@ function jsonSender(fetchImpl: typeof fetch) {
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', ...init.headers },
     });
+}
+
+/** The standards, severity classes, zones and defects the inspector may choose from. */
+async function readSetup(send: ReturnType<typeof jsonSender>): Promise<InspectionSetup> {
+  const response = await send(inspectionPaths.setup);
+  if (!response.ok) {
+    throw new Error('The inspection standards could not be loaded.');
+  }
+  return inspectionSetupSchema.parse(await readData(response));
+}
+
+/** The limits in force for one standard. Null when the standard has none. */
+async function readStandardLimits(
+  send: ReturnType<typeof jsonSender>,
+  standardCode: string,
+): Promise<StandardLimits | null> {
+  const path = standardLimitsPaths.limits.replace(
+    '{standardCode}',
+    encodeURIComponent(standardCode),
+  );
+  const response = await send(path);
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error('The limits of the standard could not be loaded.');
+  }
+  return standardLimitsSchema.parse(await readData(response));
 }
 
 /** Browser client for the inspection routes. The shell proxies `/v1` to the api. */
@@ -69,13 +101,8 @@ export function httpInspectionApi(fetchImpl: typeof fetch = fetch): QualityInspe
     postToUnit(path, command, captureResultSchema);
 
   return {
-    async setup() {
-      const response = await send(inspectionPaths.setup);
-      if (!response.ok) {
-        throw new Error('The inspection standards could not be loaded.');
-      }
-      return inspectionSetupSchema.parse(await readData(response));
-    },
+    setup: () => readSetup(send),
+    limits: (standardCode) => readStandardLimits(send, standardCode),
     startInspection: (command) =>
       postToRequest(inspectionPaths.start, command, startInspectionResultSchema),
     async run(requestId) {

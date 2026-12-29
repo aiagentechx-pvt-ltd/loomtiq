@@ -97,6 +97,10 @@ export class MemoryInspectionApi implements QualityInspectionApi {
     return Promise.resolve(this.sample.setup);
   }
 
+  limits(standardCode: string) {
+    return Promise.resolve(this.sample.limits?.[standardCode] ?? null);
+  }
+
   run(requestId: string) {
     return Promise.resolve(this.runs.get(requestId) ?? null);
   }

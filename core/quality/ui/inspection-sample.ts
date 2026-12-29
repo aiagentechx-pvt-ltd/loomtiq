@@ -1,4 +1,9 @@
-import type { InspectionSetup, InspectionUnitView, Score } from '@loomtiq/contracts';
+import type {
+  InspectionSetup,
+  InspectionUnitView,
+  Score,
+  StandardLimits,
+} from '@loomtiq/contracts';
 import { compareDecimal } from '@loomtiq/decimal';
 
 /** The standards and catalogues behind `MemoryInspectionApi`. Neutral words only: core knows no industry. */
@@ -64,6 +69,8 @@ function sampleScore(unit: Pick<InspectionUnitView, 'defects'>): Score {
 /** What `MemoryInspectionApi` serves: the setup, and the scores of a unit and of the lot. */
 export interface InspectionSample {
   setup: InspectionSetup;
+  /** Limits in force, by standard code. A standard with no entry has no limits page. */
+  limits?: Readonly<Record<string, StandardLimits>>;
   /** How many units a started inspection has; two when left out. */
   unitCount?: number;
   scoreUnit: (unit: Pick<InspectionUnitView, 'defects' | 'measurements'>) => Score;
@@ -144,6 +151,21 @@ export const characteristicLimitsSample: InspectionSample = {
   },
   scoreUnit: limitsScore,
   scoreLot: limitsLotScore,
+  limits: {
+    standard_a: {
+      standardCode: 'standard_a',
+      label: 'Standard A',
+      packLimits: { length: '20', mass: '5' },
+      asOf: '2026-12-01',
+      current: {
+        limits: { length: '18', mass: '4.5' },
+        validFrom: '2026-11-01',
+        validTo: null,
+        version: 2,
+      },
+      planned: null,
+    },
+  },
 };
 
 /** The same standard with a sampling plan, on a lot of twelve units, and reasons for taking a unit out. */

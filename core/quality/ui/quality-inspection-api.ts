@@ -8,6 +8,7 @@ import type {
   RecordDefectInput,
   RemoveSampleUnitInput,
   RemoveSampleUnitResult,
+  StandardLimits,
   StartInspectionInput,
   StartInspectionResult,
   VoidResultLineInput,
@@ -36,6 +37,11 @@ export interface StoredPhoto {
 export interface QualityInspectionApi {
   /** The standards, severity classes, zones and defects the inspector may choose from. */
   setup(): Promise<InspectionSetup>;
+  /**
+   * The limits in force for a standard whose method has a limits page. Null when the standard has
+   * none. Absent where the host does not read limits.
+   */
+  limits?(standardCode: string): Promise<StandardLimits | null>;
   startInspection(command: StartInspectionInput): Promise<StartOutcome>;
   /** Null when the request has no inspection yet. */
   run(requestId: string): Promise<InspectionRun | null>;
