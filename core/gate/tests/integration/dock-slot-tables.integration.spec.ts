@@ -4,7 +4,7 @@ import { asUser, defineTenantIsolation, expectPostgres, type SeededTenant } from
 import { isUniqueViolationOn } from '@loomtiq/write';
 import {
   findBookedSlotsOverlapping,
-  findDockSlotById,
+  findDockSlot,
   findOpenSlotLinks,
 } from '../../infra/dock-slot-repository';
 import {
@@ -133,7 +133,9 @@ describe('dock slot tables', () => {
     await expectPostgres(CHECK_VIOLATION, () => changeSlot(slot, { status: 'arrived' }));
     await changeSlot(slot, { status: 'arrived', arrivedVisitId });
 
-    const stored = await readAs(home().user, (tx) => findDockSlotById(tx, slot));
+    const stored = await readAs(home().user, (tx) =>
+      findDockSlot(tx, { branchId: home().branch.id, dockSlotId: slot }),
+    );
     expect(stored).toMatchObject({ status: 'arrived', arrivedVisitId });
   });
 

@@ -1,13 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import {
-  asUser,
-  defineTenantIsolation,
-  expectPostgres,
-  type SeededTenant,
-  type SeededUser,
-} from '@loomtiq/testing';
-import { isUniqueViolationOn, type WriteStamp } from '@loomtiq/write';
+import { asUser, defineTenantIsolation, expectPostgres, type SeededTenant } from '@loomtiq/testing';
+import { isUniqueViolationOn } from '@loomtiq/write';
 import { findDockDoors, lockDockDoor } from '../../infra/dock-door-repository';
 import {
   DOCK_DOOR_CODE_INDEX,
@@ -15,12 +9,14 @@ import {
   gateDockDoor,
   gateVisitDoor,
 } from '../../infra/schema';
+import { findDoorsOfVisits, findVehiclesOnDoors } from '../../infra/visit-door-repository';
 import {
-  clearDoorOfVisits,
-  findDoorsOfVisits,
-  findVehiclesOnDoors,
-  insertVisitDoor,
-} from '../../infra/visit-door-repository';
+  giveDoor,
+  giveDoorIn,
+  leaveDoor,
+  vehicleOnSite,
+  TIME_TO_ASK_FOR_THE_LOCK_MS,
+} from './dock-door-fixture';
 import {
   database,
   home,
@@ -28,35 +24,13 @@ import {
   insertVisitIn,
   readAs,
   storeDoor,
-  storeVisit,
   VEHICLE_REF,
 } from './gate-fixture';
 import { isolationSubject } from './gate-isolation';
 
 const CHECK_VIOLATION = '23514';
 const FOREIGN_KEY_VIOLATION = '23503';
-/** Long enough for the second transaction to reach the lock. */
-const TIME_TO_ASK_FOR_THE_LOCK_MS = 300;
 const CURRENT_DOOR_INDEX = 'gate_visit_door_current_uidx';
-
-const stampOf = (user: SeededUser): WriteStamp => ({
-  tenantId: user.tenantId,
-  actorId: user.id,
-  at: new Date(),
-  version: 1,
-});
-
-async function giveDoorIn(
-  tx: AppDatabase,
-  user: SeededUser,
-  given: { branchId: string; gateVisitId: string; dockDoorId: string },
-): Promise<void> {
-  await insertVisitDoor(tx, {
-    ...given,
-    assignedBy: { id: user.id, name: user.email },
-    stamp: stampOf(user),
-  });
-}
 
 function insertDoorFor(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
   const branchId = tenant.branches[0]?.id ?? '';
@@ -71,7 +45,8 @@ async function insertVisitDoorFor(tx: AppDatabase, tenant: SeededTenant): Promis
     gateInAt: new Date(),
     expectedReceiptIds: [uuidv7()],
   });
-  await giveDoorIn(tx, user, {
+  await giveDoorIn(tx, {
+    user,
     branchId,
     gateVisitId,
     dockDoorId: await insertDoorFor(tx, tenant),
@@ -95,20 +70,6 @@ describe('dock door tables', () => {
     await database.reset();
   });
 
-  const vehicleOnSite = () =>
-    storeVisit(home().user, {
-      branchId: home().branch.id,
-      gateInAt: new Date(),
-      expectedReceiptIds: [uuidv7()],
-    });
-  const giveDoor = (gateVisitId: string, dockDoorId: string) =>
-    asUser(database, home().user, (tx) =>
-      giveDoorIn(tx, home().user, { branchId: home().branch.id, gateVisitId, dockDoorId }),
-    );
-  const leaveDoor = (gateVisitId: string) =>
-    asUser(database, home().user, (tx) =>
-      clearDoorOfVisits(tx, { gateVisitIds: [gateVisitId], stamp: stampOf(home().user) }),
-    );
   const refusedOn = (index: string) => (error: unknown) => isUniqueViolationOn(error, index);
 
   it('#2017 TC1 keeps a door code once in a branch, whatever its letter case', async () => {
