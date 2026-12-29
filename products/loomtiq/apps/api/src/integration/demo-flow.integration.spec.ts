@@ -167,9 +167,10 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       granted: new Set(registeredPermissions.map(permissionKey)),
     });
 
-    const branches = await adminRows<{ code: string }>('select code from org.branch where tenant_id = $1', [
-      owner.tenantId,
-    ]);
+    const branches = await adminRows<{ code: string }>(
+      'select code from org.branch where tenant_id = $1',
+      [owner.tenantId],
+    );
     expect(branches.map((row) => row.code)).toEqual(['SAVAR-1']);
 
     const items = await adminRows<{ code: string; inspection: boolean | null }>(
@@ -181,11 +182,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       [owner.tenantId],
     );
     expect(items).toHaveLength(8);
-    expect(items.filter((row) => row.inspection === true).map((row) => row.code).sort()).toEqual([
-      'FAB-TWL-01',
-      'FAB-WOV-01',
-      'THR-POLY-01',
-    ]);
+    expect(
+      items
+        .filter((row) => row.inspection === true)
+        .map((row) => row.code)
+        .sort(),
+    ).toEqual(['FAB-TWL-01', 'FAB-WOV-01', 'THR-POLY-01']);
 
     const locations = await adminRows<{ code: string; location_type: string }>(
       'select code, location_type from inventory.location where tenant_id = $1 order by code',
@@ -247,8 +249,13 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select status from purchasing.expected_receipt where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(receipts).toHaveLength(5);
-    expect(receipts.every((row) => row.status === 'submitted')).toBe(true);
+    expect(receipts.map((row) => row.status).sort()).toEqual([
+      'received', // the delivery of the received rolls came complete
+      'submitted',
+      'submitted',
+      'submitted',
+      'submitted',
+    ]);
 
     const orderLinesWithoutReceipt = await adminRows<{ lines: string }>(
       `select count(*)::text as lines
@@ -397,10 +404,16 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       throw new Error('Quarantine location QUA-01 is missing.');
     }
 
-    const board = await call({ method: 'GET', path: '/v1/purchasing/inbound-board', bearer: clerkToken,  branch });
+    const board = await call({
+      method: 'GET',
+      path: '/v1/purchasing/inbound-board',
+      bearer: clerkToken,
+      branch,
+    });
     expect(board.status).toBe(200);
-    const boardRows = (board.body.payload as { rows: { expectedReceiptId: string; stage: string }[] })
-      .rows;
+    const boardRows = (
+      board.body.payload as { rows: { expectedReceiptId: string; stage: string }[] }
+    ).rows;
     expect(boardRows).toHaveLength(5);
     const waitingIds = boardRows
       .filter((row) => row.stage === 'expected')
@@ -441,7 +454,10 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(order.status).toBe(200);
 
     const confirmCommandId = uuidv7();
-    const draft = await call({ method: 'POST', path: '/v1/purchasing/goods-receipts', bearer: clerkToken, 
+    const draft = await call({
+      method: 'POST',
+      path: '/v1/purchasing/goods-receipts',
+      bearer: clerkToken,
       branch,
       body: {
         commandId: uuidv7(),
@@ -478,7 +494,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(confirmedData.status).toBe('confirmed');
     expect(confirmedData.movementId).toBeTruthy();
 
-    const stock = await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch });
+    const stock = await call({
+      method: 'GET',
+      path: '/v1/inventory/stock',
+      bearer: clerkToken,
+      branch,
+    });
     expect(stock.status).toBe(200);
     const stockRows = (
       stock.body.payload as {
@@ -509,7 +530,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     });
     expect(stockRows.every((row) => row.location.type !== 'supplier')).toBe(true);
 
-    const worklist = await call({ method: 'GET', path: '/v1/quality/worklist', bearer: clerkToken,  branch });
+    const worklist = await call({
+      method: 'GET',
+      path: '/v1/quality/worklist',
+      bearer: clerkToken,
+      branch,
+    });
     expect(worklist.status).toBe(200);
     const requests = (
       worklist.body.payload as {
@@ -530,19 +556,27 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     }
 
     const releaseCommandId = uuidv7();
-    const released = await call({ method: 'POST', path: `/v1/quality/requests/${fabricRequest.requestId}/disposition`, bearer: inspectorToken, 
-        branch,
-        body: {
-          commandId: releaseCommandId,
-          requestId: fabricRequest.requestId,
-          expectedRequestVersion: fabricRequest.version,
-          action: 'release',
-          reason: null,
-        },
-      });
+    const released = await call({
+      method: 'POST',
+      path: `/v1/quality/requests/${fabricRequest.requestId}/disposition`,
+      bearer: inspectorToken,
+      branch,
+      body: {
+        commandId: releaseCommandId,
+        requestId: fabricRequest.requestId,
+        expectedRequestVersion: fabricRequest.version,
+        action: 'release',
+        reason: null,
+      },
+    });
     expect(released.status).toBe(200);
 
-    const stockAfter = await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch });
+    const stockAfter = await call({
+      method: 'GET',
+      path: '/v1/inventory/stock',
+      bearer: clerkToken,
+      branch,
+    });
     const fabricAfter = (
       stockAfter.body.payload as {
         rows: { item: { code: string }; status: string; location: { code: string } }[];
@@ -550,7 +584,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     ).rows.find((row) => row.item.code === 'FAB-WOV-01' && row.location.code === 'QUA-01');
     expect(fabricAfter?.status).toBe('available');
 
-    const ledger = await call({ method: 'GET', path: `/v1/inventory/ledger?stockKeyId=${fabric.stockKeyId}`, bearer: clerkToken,  branch });
+    const ledger = await call({
+      method: 'GET',
+      path: `/v1/inventory/ledger?stockKeyId=${fabric.stockKeyId}`,
+      bearer: clerkToken,
+      branch,
+    });
     expect(ledger.status).toBe(200);
     const ledgerRows = (ledger.body.payload as { rows: { movementType: string }[] }).rows;
     expect(ledgerRows.some((row) => row.movementType === 'receipt')).toBe(true);
@@ -558,7 +597,8 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
 
     // TC6: ledger in − out equals balance per stock key.
     const allStock = (
-      (await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch })).body.payload as {
+      (await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken, branch })).body
+        .payload as {
         rows: {
           stockKeyId: string;
           item: { id: string };
@@ -567,8 +607,17 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       }
     ).rows;
     for (const row of allStock) {
-      const page = await call({ method: 'GET', path: `/v1/inventory/ledger?stockKeyId=${row.stockKeyId}`, bearer: clerkToken,  branch });
-      const lines = (page.body.payload as { rows: { direction: 'in' | 'out'; baseQuantity: { value: string } }[] }).rows;
+      const page = await call({
+        method: 'GET',
+        path: `/v1/inventory/ledger?stockKeyId=${row.stockKeyId}`,
+        bearer: clerkToken,
+        branch,
+      });
+      const lines = (
+        page.body.payload as {
+          rows: { direction: 'in' | 'out'; baseQuantity: { value: string } }[];
+        }
+      ).rows;
       const balance = lines.reduce(
         (sum, line) =>
           line.direction === 'in'
@@ -580,28 +629,34 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     }
 
     // TC7: replaying confirm and release with the same command ids is idempotent.
-    const confirmAgain = await call({ method: 'POST', path: `/v1/purchasing/goods-receipts/${draftData.goodsReceiptId}/confirm`, bearer: clerkToken, 
-        branch,
-        body: {
-          commandId: confirmCommandId,
-          businessDate: seeded.businessDate,
-          goodsReceiptId: draftData.goodsReceiptId,
-          expectedVersion: draftData.version,
-        },
-      });
+    const confirmAgain = await call({
+      method: 'POST',
+      path: `/v1/purchasing/goods-receipts/${draftData.goodsReceiptId}/confirm`,
+      bearer: clerkToken,
+      branch,
+      body: {
+        commandId: confirmCommandId,
+        businessDate: seeded.businessDate,
+        goodsReceiptId: draftData.goodsReceiptId,
+        expectedVersion: draftData.version,
+      },
+    });
     expect(confirmAgain.status).toBe(200);
     expect(confirmAgain.body.payload).toEqual(confirmed.body.payload);
 
-    const releaseAgain = await call({ method: 'POST', path: `/v1/quality/requests/${fabricRequest.requestId}/disposition`, bearer: inspectorToken, 
-        branch,
-        body: {
-          commandId: releaseCommandId,
-          requestId: fabricRequest.requestId,
-          expectedRequestVersion: fabricRequest.version,
-          action: 'release',
-          reason: null,
-        },
-      });
+    const releaseAgain = await call({
+      method: 'POST',
+      path: `/v1/quality/requests/${fabricRequest.requestId}/disposition`,
+      bearer: inspectorToken,
+      branch,
+      body: {
+        commandId: releaseCommandId,
+        requestId: fabricRequest.requestId,
+        expectedRequestVersion: fabricRequest.version,
+        action: 'release',
+        reason: null,
+      },
+    });
     expect(releaseAgain.status).toBe(200);
     expect(releaseAgain.body.payload).toEqual(released.body.payload);
 
@@ -610,12 +665,20 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     if (!secondReceiptId) {
       throw new Error('Second expected receipt is missing.');
     }
-    const second = await call({ method: 'GET', path: `/v1/purchasing/expected-receipts/${secondReceiptId}`, bearer: clerkToken,  branch });
+    const second = await call({
+      method: 'GET',
+      path: `/v1/purchasing/expected-receipts/${secondReceiptId}`,
+      bearer: clerkToken,
+      branch,
+    });
     const secondData = second.body.payload as {
       supplier: { id: string };
       lines: { purchaseOrderLineId: string; quantity: { value: string; unit: string } }[];
     };
-    const secondDraft = await call({ method: 'POST', path: '/v1/purchasing/goods-receipts', bearer: clerkToken, 
+    const secondDraft = await call({
+      method: 'POST',
+      path: '/v1/purchasing/goods-receipts',
+      bearer: clerkToken,
       branch,
       body: {
         commandId: uuidv7(),
@@ -639,18 +702,26 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     });
     expect(secondDraft.status).toBe(200);
     const secondDraftData = secondDraft.body.payload as { goodsReceiptId: string; version: number };
-    const secondConfirm = await call({ method: 'POST', path: `/v1/purchasing/goods-receipts/${secondDraftData.goodsReceiptId}/confirm`, bearer: clerkToken, 
-        branch,
-        body: {
-          commandId: uuidv7(),
-          businessDate: seeded.businessDate,
-          goodsReceiptId: secondDraftData.goodsReceiptId,
-          expectedVersion: secondDraftData.version,
-        },
-      });
+    const secondConfirm = await call({
+      method: 'POST',
+      path: `/v1/purchasing/goods-receipts/${secondDraftData.goodsReceiptId}/confirm`,
+      bearer: clerkToken,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        goodsReceiptId: secondDraftData.goodsReceiptId,
+        expectedVersion: secondDraftData.version,
+      },
+    });
     expect(secondConfirm.status).toBe(200);
 
-    const openWork = await call({ method: 'GET', path: '/v1/quality/worklist', bearer: clerkToken,  branch });
+    const openWork = await call({
+      method: 'GET',
+      path: '/v1/quality/worklist',
+      bearer: clerkToken,
+      branch,
+    });
     const threadRequest = (
       openWork.body.payload as {
         rows: { requestId: string; state: string; version: number; item: { code: string } }[];
@@ -660,31 +731,42 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     if (!threadRequest) {
       throw new Error('No open thread inspection request.');
     }
-    const refused = await call({ method: 'POST', path: `/v1/quality/requests/${threadRequest.requestId}/disposition`, bearer: clerkToken, 
-        branch,
-        body: {
-          commandId: uuidv7(),
-          requestId: threadRequest.requestId,
-          expectedRequestVersion: threadRequest.version,
-          action: 'release',
-          reason: null,
-        },
-      });
+    const refused = await call({
+      method: 'POST',
+      path: `/v1/quality/requests/${threadRequest.requestId}/disposition`,
+      bearer: clerkToken,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        requestId: threadRequest.requestId,
+        expectedRequestVersion: threadRequest.version,
+        action: 'release',
+        reason: null,
+      },
+    });
     expect(refused.status).toBe(403);
     expect(refused.body.code).toBe('AUTH-005');
 
-    const rejected = await call({ method: 'POST', path: `/v1/quality/requests/${threadRequest.requestId}/disposition`, bearer: inspectorToken, 
-        branch,
-        body: {
-          commandId: uuidv7(),
-          requestId: threadRequest.requestId,
-          expectedRequestVersion: threadRequest.version,
-          action: 'reject',
-          reason: 'Broken filaments',
-        },
-      });
+    const rejected = await call({
+      method: 'POST',
+      path: `/v1/quality/requests/${threadRequest.requestId}/disposition`,
+      bearer: inspectorToken,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        requestId: threadRequest.requestId,
+        expectedRequestVersion: threadRequest.version,
+        action: 'reject',
+        reason: 'Broken filaments',
+      },
+    });
     expect(rejected.status).toBe(200);
-    const stockRejected = await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch });
+    const stockRejected = await call({
+      method: 'GET',
+      path: '/v1/inventory/stock',
+      bearer: clerkToken,
+      branch,
+    });
     const thread = (
       stockRejected.body.payload as {
         rows: {
@@ -1119,9 +1201,9 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       branch: shift.branch,
     });
     expect(list.status).toBe(200);
-    const row = (list.body.payload as { rows: { materialRequestId: string; number: string }[] }).rows.find(
-      (candidate) => candidate.number === number,
-    );
+    const row = (
+      list.body.payload as { rows: { materialRequestId: string; number: string }[] }
+    ).rows.find((candidate) => candidate.number === number);
     if (!row) {
       throw new Error(`Material request ${number} is missing.`);
     }
@@ -1136,7 +1218,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
   }
 
   async function readStock(shift: Shift, bearer: string): Promise<StockRow[]> {
-    const stock = await call({ method: 'GET', path: '/v1/inventory/stock', bearer, branch: shift.branch });
+    const stock = await call({
+      method: 'GET',
+      path: '/v1/inventory/stock',
+      bearer,
+      branch: shift.branch,
+    });
     expect(stock.status).toBe(200);
     return (stock.body.payload as { rows: StockRow[] }).rows;
   }
@@ -1164,12 +1251,18 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
 
     const rows = await readStock(shift, shift.storekeeperToken);
     for (const line of demoOpeningStock.lines) {
-      const held = stockAt(rows, { itemCode: line.itemCode, locationCode: demoOpeningStock.locationCode });
+      const held = stockAt(rows, {
+        itemCode: line.itemCode,
+        locationCode: demoOpeningStock.locationCode,
+      });
       expect(compareDecimal(held.onHand.value, line.value)).toBe(0);
       expect(held.status).toBe('available');
     }
     for (const line of demoOpeningStockB1.lines) {
-      const held = stockAt(rows, { itemCode: line.itemCode, locationCode: demoOpeningStockB1.locationCode });
+      const held = stockAt(rows, {
+        itemCode: line.itemCode,
+        locationCode: demoOpeningStockB1.locationCode,
+      });
       expect(compareDecimal(held.onHand.value, line.value)).toBe(0);
       expect(held.status).toBe('available');
     }
@@ -1206,13 +1299,17 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       branch: shift.branch,
     });
     expect(board.status).toBe(200);
-    const rows = (board.body.payload as { rows: { number: string; item: { code: string }; coverage: string }[] })
-      .rows;
+    const rows = (
+      board.body.payload as { rows: { number: string; item: { code: string }; coverage: string }[] }
+    ).rows;
     const coverageOf = (number: string) =>
       Object.fromEntries(
         rows.filter((row) => row.number === number).map((row) => [row.item.code, row.coverage]),
       );
-    expect(coverageOf('MR-00001')).toEqual({ 'FAB-WOV-01': 'can_allocate', 'BTN-SHELL-01': 'can_allocate' });
+    expect(coverageOf('MR-00001')).toEqual({
+      'FAB-WOV-01': 'can_allocate',
+      'BTN-SHELL-01': 'can_allocate',
+    });
     // Thread shows "waiting_on_inspection" instead once its expected receipt is in quarantine.
     expect(coverageOf('MR-00002')).toEqual({ 'ZIP-NYL-01': 'short', 'THR-POLY-01': 'short' });
   });
@@ -1273,7 +1370,8 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       }
     ).lines;
     const reservationOf = (lineId: string): string => {
-      const reservationId = taken.find((line) => line.requestLineId === lineId)?.taken[0]?.reservationId;
+      const reservationId = taken.find((line) => line.requestLineId === lineId)?.taken[0]
+        ?.reservationId;
       if (!reservationId) {
         throw new Error(`Request line ${lineId} was not allocated.`);
       }
@@ -1314,7 +1412,10 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       (entry) => entry.movementType === 'issue_production',
     );
     expect(issues).toHaveLength(1);
-    expect(issues[0]).toMatchObject({ to: { code: 'PRD-01' }, sourceDocument: { code: 'MR-00001' } });
+    expect(issues[0]).toMatchObject({
+      to: { code: 'PRD-01' },
+      sourceDocument: { code: 'MR-00001' },
+    });
 
     const afterIssue = await readStock(shift, storekeeperToken);
     const onFloor = stockAt(afterIssue, { itemCode: 'FAB-WOV-01', locationCode: 'PRD-01' });

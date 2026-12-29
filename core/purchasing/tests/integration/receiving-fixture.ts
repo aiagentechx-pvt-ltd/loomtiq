@@ -35,21 +35,30 @@ export function placeOrder(
 }
 
 /** The same order, at the branch of the given options. */
-export async function placeOrderWith(
+export function placeOrderWith(
   options: PurchasingCommandOptions,
   parties: Parties,
   confirm = true,
 ): Promise<string[]> {
+  return placeOrderOf(options, parties, { quantities: ORDERED_QUANTITIES, confirm });
+}
+
+/** An order with one line per quantity; returns its line ids in order. */
+export async function placeOrderOf(
+  options: PurchasingCommandOptions,
+  parties: Parties,
+  order: { quantities: readonly { value: string; unit: string }[]; confirm: boolean },
+): Promise<string[]> {
   const { user } = home();
   const caller = await callerWith(user);
-  const lines = [orderLineOf(parties.itemId, '10', 'EA'), orderLineOf(parties.itemId, '5', 'KG')];
+  const lines = order.quantities.map(({ value, unit }) => orderLineOf(parties.itemId, value, unit));
   const saved = await executeCommand(
     caller,
     savePurchaseOrderCommand(options),
     orderBody(parties, { lines }),
   );
   const orderId = saved.data.purchaseOrderId;
-  if (confirm) {
+  if (order.confirm) {
     await executeCommand(caller, confirmPurchaseOrderCommand(options), {
       commandId: uuidv7(),
       purchaseOrderId: orderId,

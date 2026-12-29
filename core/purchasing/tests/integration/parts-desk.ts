@@ -1,0 +1,133 @@
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from '@loomtiq/db';
+import type { SeededUser } from '@loomtiq/testing';
+import { executeCommand } from '@loomtiq/write';
+import { confirmGoodsReceiptCommand, saveGoodsReceiptDraftCommand } from '../../index';
+import { findProgressOf } from '../../infra/line-progress-repository';
+import { expectedReceipt } from '../../infra/schema';
+import {
+  ALL_KEYS,
+  callerWith,
+  Directory,
+  home,
+  HOST_BUSINESS_DATE,
+  optionsFor,
+  readAs,
+} from './command-fixture';
+import { countedLines, placeOrderOf, submitExpected, type Parties } from './receiving-fixture';
+
+type HostExtras = NonNullable<Parameters<typeof optionsFor>[2]>;
+
+/** A shortage of a count and what is decided about it. */
+interface Short {
+  quantity: string;
+  disposition: 'keep_open' | 'claim' | 'accept';
+}
+
+export interface CountedLine {
+  orderLineId: string;
+  counted: string;
+  shorts?: readonly Short[];
+}
+
+export interface Declared {
+  expectedReceiptId: string;
+  orderLineIds: string[];
+}
+
+const directory = new Directory();
+
+/** The supplier, the item and the place every delivery of these specs uses. */
+export const parties: Parties = {
+  supplierId: directory.add('SUP-1'),
+  itemId: directory.add('ITEM-1'),
+  locationId: directory.add('RECV-1'),
+};
+
+export function hostOptions(extras: HostExtras = {}) {
+  return optionsFor(home(), directory, extras);
+}
+
+/** A submitted expected receipt with one line per quantity, in pieces, of an order for as much unless told otherwise. */
+export async function declareDelivery(
+  declared: readonly string[],
+  ordered: readonly string[] = declared,
+): Promise<Declared> {
+  const inPieces = (values: readonly string[]) => values.map((value) => ({ value, unit: 'EA' }));
+  const orderLineIds = await placeOrderOf(hostOptions(), parties, {
+    quantities: inPieces(ordered),
+    confirm: true,
+  });
+  const expectedReceiptId = await submitExpected(directory, parties, {
+    lineIds: orderLineIds,
+    arrival: '2026-12-05',
+    quantities: inPieces(declared),
+  });
+  return { expectedReceiptId, orderLineIds };
+}
+
+/** Saves a new draft that counts these lines, as the given user or else the corporate one. */
+export async function saveCount(
+  expectedReceiptId: string | null,
+  lines: readonly CountedLine[],
+  user: SeededUser = home().user,
+): Promise<string> {
+  const saved = await executeCommand(
+    await callerWith(user),
+    saveGoodsReceiptDraftCommand(hostOptions()),
+    {
+      commandId: uuidv7(),
+      supplierId: parties.supplierId,
+      expectedReceiptId,
+      deliveryNoteRef: null,
+      vehicleRef: null,
+      goodsReceiptId: null,
+      expectedVersion: null,
+      lines: lines.map(({ orderLineId, counted, shorts = [] }) => ({
+        ...countedLines(parties, [orderLineId], [{ value: counted, unit: 'EA' }])[0],
+        discrepancies: shorts.map(({ quantity, disposition }) => ({
+          kind: 'short',
+          quantity: { value: quantity, unit: 'EA' },
+          reasonCode: 'count',
+          disposition,
+          note: null,
+          photoFileIds: [],
+        })),
+      })),
+    },
+  );
+  return saved.data.goodsReceiptId;
+}
+
+export async function confirmCount(
+  goodsReceiptId: string,
+  by: { user?: SeededUser; commandId?: string } & HostExtras = {},
+) {
+  const { user = home().user, commandId = uuidv7(), ...extras } = by;
+  return executeCommand(
+    await callerWith(user, extras.granted ?? ALL_KEYS),
+    confirmGoodsReceiptCommand(hostOptions(extras)),
+    { commandId, businessDate: HOST_BUSINESS_DATE, goodsReceiptId, expectedVersion: 1 },
+  );
+}
+
+/** The status of the expected receipt and the stored progress of its lines. */
+export function progressOf(expectedReceiptId: string) {
+  return readAs(home().user, async (tx) => {
+    const [receipt] = await tx
+      .select({ status: expectedReceipt.status })
+      .from(expectedReceipt)
+      .where(eq(expectedReceipt.id, expectedReceiptId));
+    const rows = await findProgressOf(tx, expectedReceiptId);
+    return {
+      status: receipt?.status,
+      lines: rows.map((row) => ({
+        id: row.id,
+        received: row.receivedValue,
+        closed: row.closedValue,
+        stillExpected: row.stillExpectedValue,
+        version: row.version,
+      })),
+    };
+  });
+}
