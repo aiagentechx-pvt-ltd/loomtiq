@@ -1,4 +1,4 @@
-import { asc, count, countDistinct, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, inArray, or } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { dispatch, dispatchLine } from './schema';
 
@@ -69,6 +69,20 @@ export function findDispatchesByCode(
         eq(dispatch.number, ask.code),
       ),
     );
+}
+
+/** The newest ready dispatches with a line of this stock key. A dispatch has at most one line of a key. */
+export function findReadyDispatchesOfStock(
+  tx: AppDatabase,
+  ask: { stockKeyId: string; limit: number },
+): Promise<{ dispatchId: string; number: string }[]> {
+  return tx
+    .select({ dispatchId: dispatch.id, number: dispatch.number })
+    .from(dispatchLine)
+    .innerJoin(dispatch, eq(dispatch.id, dispatchLine.dispatchId))
+    .where(and(eq(dispatchLine.stockKeyId, ask.stockKeyId), eq(dispatch.status, 'ready')))
+    .orderBy(desc(dispatch.id))
+    .limit(ask.limit);
 }
 
 /** The lines of every dispatch asked, in line order. */

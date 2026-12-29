@@ -6,6 +6,7 @@ import {
   dispatchPaths,
   dispatchResultSchema,
   dispatchSheetSchema,
+  readyDispatchesSchema,
 } from '@loomtiq/contracts';
 import { readCommandRefusal, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import type { ShippingApi } from './shipping-api';
@@ -22,6 +23,16 @@ async function post(send: Send, path: string, command: unknown) {
     return { ok: false, failure: await readCommandRefusal(response) } as const;
   }
   return { ok: true, payload: await readWriteSuccessData(response) } as const;
+}
+
+async function loadReadyDispatchesOfStock(send: Send, stockKeyId: string) {
+  const response = await send(
+    `${dispatchPaths.byStockKey}?${new URLSearchParams({ stockKeyId }).toString()}`,
+  );
+  if (!response.ok) {
+    throw new Error('The dispatches of this stock could not be loaded.');
+  }
+  return readyDispatchesSchema.parse(await readWriteSuccessData(response)).dispatches;
 }
 
 /** Browser client for the dispatch routes. The shell proxies `/v1` to the api. */
@@ -65,6 +76,7 @@ export function httpShippingApi(fetchImpl: typeof fetch = fetch): ShippingApi {
       }
       return dispatchLookupSchema.parse(await readWriteSuccessData(response)).dispatch;
     },
+    readyDispatchesOfStock: (stockKeyId) => loadReadyDispatchesOfStock(send, stockKeyId),
     async gateOut(command) {
       const posted = await post(send, dispatchPaths.gateOut, command);
       return posted.ok

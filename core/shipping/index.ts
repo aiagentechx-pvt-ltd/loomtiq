@@ -2,7 +2,12 @@ export { ShippingModule, type ShippingModuleOptions } from './api';
 export { cancelDispatchCommand } from './application/cancel-dispatch';
 export { createDispatchCommand, type CreateDispatchOptions } from './application/create-dispatch';
 export { recordDispatchGateOutCommand } from './application/dispatch-gate-out';
-export { lookupDispatch, readDispatch, readDispatches } from './application/read-dispatches';
+export {
+  lookupDispatch,
+  readDispatch,
+  readDispatches,
+  readReadyDispatchesOfStock,
+} from './application/read-dispatches';
 export type { ShippingReader } from './application/read-deps';
 export { ShippingRefusal } from './application/refusal';
 export type {

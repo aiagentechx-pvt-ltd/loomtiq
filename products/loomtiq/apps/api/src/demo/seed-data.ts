@@ -6,6 +6,7 @@
 import { supplierRoleKeys } from '@loomtiq/purchasing';
 import { demoGateRoles } from './seed-gate-data';
 import { demoQualityLead } from './seed-quality-data';
+import { demoRoll } from './seed-roll-data';
 
 export const demoOrganisation = {
   code: 'LOOM-DEMO',
@@ -75,6 +76,14 @@ export const demoItems = [
     inspectionRequired: true,
   },
   {
+    // Kept in rolls. The seed starts its inspection with a sampling plan.
+    code: 'FAB-POP-01',
+    name: 'Cotton poplin fabric',
+    unitCode: 'MTR',
+    baseDecimals: 2,
+    inspectionRequired: true,
+  },
+  {
     code: 'THR-POLY-01',
     name: 'Polyester sewing thread',
     // Standard piece code (HOST-2 sample said PCS).
@@ -120,10 +129,15 @@ export const demoItems = [
 ] as const;
 
 /** Kept in handling units from the start: tracking is set before any of them has stock. */
-export const demoItemsKeptInUnits = ['BAG-POLY-01', 'TEE-CREW-01', 'FAB-TWL-01'] as const;
+export const demoItemsKeptInUnits = [
+  'BAG-POLY-01',
+  'TEE-CREW-01',
+  'FAB-TWL-01',
+  'FAB-POP-01',
+] as const;
 
 /** The fabrics, bought by dye lot. Every posting of them names a lot, the opening stock included. */
-export const demoItemsTrackedByLot = ['FAB-WOV-01', 'FAB-TWL-01'] as const;
+export const demoItemsTrackedByLot = ['FAB-WOV-01', 'FAB-TWL-01', 'FAB-POP-01'] as const;
 
 /**
  * Finished T-shirts in cartons at the finished-goods store, and part of one carton unpacked as
@@ -168,13 +182,6 @@ export const demoPolyBagCartons = {
   labels: ['BAG-CTN-1', 'BAG-CTN-2'],
   value: '500',
   attributes: [],
-} as const;
-
-/** What every demo roll holds. The pack's roll type asks the supplier for the length. */
-const demoRoll = {
-  typeKey: 'roll',
-  value: '91',
-  attributes: [{ code: 'actual_length', value: '91', unit: 'MTR', source: 'supplier' }],
 } as const;
 
 /**
@@ -246,32 +253,6 @@ export const demoPurchaseOrders = [
     ],
   },
 ] as const;
-
-/**
- * Rolls the seed receives itself, because the web app does not record rolls on a receipt. They
- * wait at the inspection area as one request, so the web app alone can show their inspection.
- */
-export const demoReceivedRollOrder = {
-  supplierCode: 'SUP-BG-01',
-  orderDaysBeforeToday: 3,
-  arrivalDaysFromToday: 0,
-  vehicleRef: 'DHAKA-METRO-TA-1105',
-  note: 'Twill in rolls, received and waiting for inspection',
-  lines: [
-    {
-      itemCode: 'FAB-TWL-01',
-      value: '273',
-      unitPrice: '520.00',
-      packages: {
-        ...demoRoll,
-        labels: ['TWL-ROLL-4', 'TWL-ROLL-5', 'TWL-ROLL-6'],
-        lotCode: 'TWL-LOT-2',
-      },
-    },
-  ],
-  /** The pallet code is outside the seeded pallet series, whose first numbers stay free. */
-  receivedInto: { locationCode: 'INS-01', pallet: { code: 'TWL-PALLET-1', typeKey: 'pallet' } },
-} as const;
 
 /** Confirmed and still open: no expected receipt names these lines. */
 export const demoOpenPurchaseOrder = {

@@ -20,10 +20,44 @@ interface OrderLineProps {
   order: ProductionOrder;
   /** Absent when the person may not accept a deviation on this order. */
   onAcceptDeviation?: (line: ProductionOrderLine) => void;
+  /** Absent when the person may not finish a line of this order. */
+  onFinish?: (line: ProductionOrderLine) => void;
+}
+
+/** What the person may do with a line that is not finished. */
+function LineActions({ line, order, onAcceptDeviation, onFinish }: OrderLineProps) {
+  const t = useMessages();
+  const acceptDeviation = takesNewLimit(line, order) ? onAcceptDeviation : undefined;
+  if (line.finished !== null || (acceptDeviation === undefined && onFinish === undefined)) {
+    return null;
+  }
+  return (
+    <div className="lq-actions">
+      {acceptDeviation === undefined ? null : (
+        <Button
+          onClick={() => {
+            acceptDeviation(line);
+          }}
+        >
+          {t('production.order.deviation')}
+        </Button>
+      )}
+      {onFinish === undefined ? null : (
+        <Button
+          onClick={() => {
+            onFinish(line);
+          }}
+        >
+          {t('production.dispense.finishLine')}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 /** Within or beyond the limits, in words, with who accepted a deviation and who finished the line. */
-function LineStateCell({ line, order, onAcceptDeviation }: OrderLineProps) {
+function LineStateCell(props: OrderLineProps) {
+  const { line, order } = props;
   const t = useMessages();
   const clock = useBranchClock();
   const { deviations, finished } = line;
@@ -50,22 +84,13 @@ function LineStateCell({ line, order, onAcceptDeviation }: OrderLineProps) {
           })}
         </div>
       )}
-      {onAcceptDeviation !== undefined && takesNewLimit(line, order) ? (
-        <div>
-          <Button
-            onClick={() => {
-              onAcceptDeviation(line);
-            }}
-          >
-            {t('production.order.deviation')}
-          </Button>
-        </div>
-      ) : null}
+      <LineActions {...props} />
     </>
   );
 }
 
-function VarianceRow({ line, order, onAcceptDeviation }: OrderLineProps) {
+function VarianceRow(props: OrderLineProps) {
+  const { line, order } = props;
   const t = useMessages();
   return (
     <tr>
@@ -87,14 +112,15 @@ function VarianceRow({ line, order, onAcceptDeviation }: OrderLineProps) {
         {quantityText(takesOwnOutput(line, order) ? null : line.dispensed)}
       </td>
       <td>
-        <LineStateCell line={line} order={order} onAcceptDeviation={onAcceptDeviation} />
+        <LineStateCell {...props} />
       </td>
     </tr>
   );
 }
 
 /** The lines of a released order: what was dispensed against what may be. */
-export function VarianceTable({ order, onAcceptDeviation }: Omit<OrderLineProps, 'line'>) {
+export function VarianceTable(props: Omit<OrderLineProps, 'line'>) {
+  const { order } = props;
   const t = useMessages();
   return (
     <TitledTable
@@ -109,12 +135,7 @@ export function VarianceTable({ order, onAcceptDeviation }: Omit<OrderLineProps,
       footer={order.residue === null ? null : <Residue order={order} />}
     >
       {order.lines.map((line) => (
-        <VarianceRow
-          key={line.lineNo}
-          line={line}
-          order={order}
-          onAcceptDeviation={onAcceptDeviation}
-        />
+        <VarianceRow {...props} key={line.lineNo} line={line} />
       ))}
     </TitledTable>
   );

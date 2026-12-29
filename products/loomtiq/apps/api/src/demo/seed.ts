@@ -38,6 +38,8 @@ import { seedOpeningStockAndRequests } from './seed-issue';
 import { seedReceivedRolls, type ReceivedRollsSeedInput } from './seed-received-rolls';
 import { seedPlaceRules, seedUnitsAndItems } from './seed-masters';
 import { seedRoles } from './seed-roles';
+import { demoReceivedRollOrder } from './seed-roll-data';
+import { seedSampledInspection } from './seed-sampling';
 
 /** The industry whose items, units and standards this data uses. */
 export const SEED_INDUSTRY_ID = 'apparel';
@@ -93,7 +95,7 @@ export interface SeedDemoResult {
   /** The business date at the branch that the seeded document dates count from. */
   readonly businessDate: string;
   readonly purchaseOrderIds: readonly string[];
-  /** The deliveries still to receive; the one the seed received itself is not among them. */
+  /** The deliveries still to receive; the ones the seed received itself are not among them. */
   readonly expectedReceiptIds: readonly string[];
   readonly materialRequestIds: readonly string[];
 }
@@ -168,11 +170,15 @@ async function seedDemoMasters(input: {
   return masters;
 }
 
-/** The deliveries still to receive first, then the one the seed receives itself. */
+/** The deliveries still to receive first, then the two the seed receives itself. */
 async function seedDocuments(input: ReceivedRollsSeedInput) {
   const { purchaseOrderIds, expectedReceiptIds } = await seedOrdersAndReceipts(input);
-  const rollOrderId = await seedReceivedRolls(input);
-  return { purchaseOrderIds: [...purchaseOrderIds, rollOrderId], expectedReceiptIds };
+  const rollOrderId = await seedReceivedRolls({ ...input, order: demoReceivedRollOrder });
+  const sampledOrderId = await seedSampledInspection(input);
+  return {
+    purchaseOrderIds: [...purchaseOrderIds, rollOrderId, sampledOrderId],
+    expectedReceiptIds,
+  };
 }
 
 /**
