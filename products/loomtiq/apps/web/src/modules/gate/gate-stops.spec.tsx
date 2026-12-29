@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GateStopSummary } from '@loomtiq/contracts';
@@ -84,6 +84,8 @@ async function openPage(
   };
 }
 
+const reasonsNotRead = 'The stop reasons could not be read.';
+
 const button = (name: string) => screen.queryByRole('button', { name });
 
 const turnedAway: GateStopSummary = {
@@ -112,13 +114,61 @@ describe('stops on the gate page', () => {
     expect(await screen.findByRole('button', { name: /^Let in/ })).toBeInTheDocument();
   });
 
-  it('#2013 TC3 opens with the hold card off when the reasons cannot be read', async () => {
+  it('#2013 TC3 #2285 TC1 opens with a read error on the hold card when the reasons cannot be read', async () => {
     await openPage(guard, {
       prepare: (gate) => vi.spyOn(gate, 'stopReasons').mockRejectedValue(new Error('down')),
     });
 
+    expect(screen.getByText(reasonsNotRead)).toBeInTheDocument();
+    expect(button('Try again')).toBeInTheDocument();
+    expect(button('Hold vehicle')).toBeNull();
+    expect(screen.queryByText(/No stop reasons are available/)).toBeNull();
+  });
+
+  it('#2285 TC2 opens the hold card once a retry answers, and keeps the gate-in that was typed', async () => {
+    await openPage(guard, {
+      prepare: (gate) => vi.spyOn(gate, 'stopReasons').mockRejectedValueOnce(new Error('down')),
+    });
+    const vehicle = screen.getByRole('textbox', { name: /^Vehicle/ });
+    fireEvent.change(vehicle, { target: { value: 'TRK-9001' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('button', { name: 'Hold vehicle' })).toBeEnabled();
+    expect(screen.queryByText(reasonsNotRead)).toBeNull();
+    expect(vehicle).toHaveValue('TRK-9001');
+  });
+
+  it('#2285 TC3 keeps the error when the retry fails too', async () => {
+    const { readReasons } = await openPage(guard, {
+      prepare: (gate) => vi.spyOn(gate, 'stopReasons').mockRejectedValue(new Error('down')),
+    });
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+
+    expect(readReasons).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(reasonsNotRead)).toBeInTheDocument();
+  });
+
+  it('#2285 TC4 still says that no reasons are available when the edition has none', async () => {
+    await openPage(guard, {
+      prepare: (gate) => vi.spyOn(gate, 'stopReasons').mockResolvedValue([]),
+    });
+
     expect(button('Hold vehicle')).toBeDisabled();
-    expect(screen.getByText(/reasons/i)).toBeInTheDocument();
+    expect(screen.getByText(/No stop reasons are available/)).toBeInTheDocument();
+    expect(screen.queryByText(reasonsNotRead)).toBeNull();
+  });
+
+  it('#2285 shows no hold card to a person who may not view stops, and does not ask for the reasons', async () => {
+    const { readReasons } = await openPage([
+      { module: 'gate', menu: 'visit', actions: ['view', 'save'] },
+      { module: 'gate', menu: 'stop', actions: ['save', 'edit'] },
+    ]);
+
+    expect(readReasons).not.toHaveBeenCalled();
+    expect(button('Hold vehicle')).toBeNull();
+    expect(screen.queryByText(/No stop reasons are available/)).toBeNull();
   });
 
   it('#2013 TC4 asks for no held vehicle and no reason without the key', async () => {

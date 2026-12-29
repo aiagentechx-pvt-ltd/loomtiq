@@ -53,9 +53,11 @@ export interface GateInFormProps {
   letIn?: LetIn;
   /** The vehicles held now, to name the one that already has a receipt. */
   heldStops?: readonly GateStop[];
-  /** The doors of the branch; without them the footer says that there are none. */
+  /** May view the dock doors. Without it Assign dock is left out, even when `doors` is given. */
+  canViewDoors?: boolean;
+  /** The doors of the branch; without them Assign dock is off and says why. */
   doors?: GateDoors;
-  /** The doors could not be read, which the page says; the footer then does not say that there are none. */
+  /** The doors could not be read, so Assign dock does not say that there are none. */
   hasDoorsReadFailed?: boolean;
   onRecorded: () => void;
   onRefused?: () => void;
@@ -267,7 +269,6 @@ function SubmitSection(props: {
   /** The chosen door that was taken while the guard typed. */
   takenDoorCode: string | undefined;
   dockSelect: ReactNode;
-  hasDoorsReadFailed: boolean | undefined;
 }) {
   const t = useMessages();
   const { submitState } = props;
@@ -278,7 +279,6 @@ function SubmitSection(props: {
         busy={submitState.busy}
         waitReason={props.pendingUploads > 0 ? t('gate.photos.uploading') : undefined}
         dockSelect={props.dockSelect}
-        hasDoorsReadFailed={props.hasDoorsReadFailed}
         onGateIn={() => void submitState.submit()}
       />
     </>
@@ -411,11 +411,14 @@ export function GateInForm(props: GateInFormProps) {
         refusalText={refusalText}
         takenDoorCode={isLocked ? undefined : doorChoice.takenDoor?.code}
         dockSelect={
-          doors ? (
-            <GateInDoor doors={doors} choice={doorChoice} submitState={submitState} />
-          ) : undefined
+          <GateInDoor
+            canViewDoors={props.canViewDoors ?? false}
+            doors={doors}
+            hasDoorsReadFailed={props.hasDoorsReadFailed ?? false}
+            choice={doorChoice}
+            submitState={submitState}
+          />
         }
-        hasDoorsReadFailed={props.hasDoorsReadFailed}
       />
     </SectionCard>
   );

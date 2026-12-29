@@ -3525,6 +3525,7 @@ export const en = {
   'gate.stop.loadFailed': 'The vehicles held at the gate could not be loaded.',
   'gate.stop.noReasons':
     'No stop reasons are available, so a vehicle cannot be held or rejected here.',
+  'gate.stop.reasonsReadFailed': 'The stop reasons could not be read.',
   'gate.stop.reason': 'Reason',
   'gate.stop.reasonNeeded': 'Choose a reason.',
   'gate.stop.note': 'Note',
