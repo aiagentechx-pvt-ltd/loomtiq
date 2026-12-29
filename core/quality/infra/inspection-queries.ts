@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { lotResult, resultMeasure, unitResult } from './result-schema';
 import type { EarlierRound } from './round-queries';
@@ -56,6 +56,18 @@ export function findUnitsOfInspection(tx: AppDatabase, inspectionId: string) {
     .leftJoin(inspectionRequestStockKey, requestKeyOfUnit)
     .where(eq(inspectionUnit.inspectionId, inspectionId))
     .orderBy(asc(inspectionUnit.position));
+}
+
+/** The units of several inspections, in no order. */
+export function findUnitsOfInspections(tx: AppDatabase, inspectionIds: readonly string[]) {
+  return tx
+    .select({
+      id: inspectionUnit.id,
+      stockKeyId: inspectionUnit.stockKeyId,
+      state: inspectionUnit.state,
+    })
+    .from(inspectionUnit)
+    .where(inArray(inspectionUnit.inspectionId, [...inspectionIds]));
 }
 
 /** The measurements and defects of the units that no void row names: two statements however many units. */
@@ -206,6 +218,19 @@ export async function findLotResultTimes(
     .innerJoin(lotResult, eq(lotResult.inspectionId, inspection.id))
     .where(inArray(inspection.requestId, requestIds));
   return new Map(rows.map((row) => [row.requestId, row.storedAt]));
+}
+
+/** The stock keys of the request's inspection whose unit it did not finish. */
+export async function findStockKeysWithoutResult(
+  tx: AppDatabase,
+  requestId: string,
+): Promise<readonly string[]> {
+  const units = await tx
+    .select({ stockKeyId: inspectionUnit.stockKeyId })
+    .from(inspectionUnit)
+    .innerJoin(inspection, eq(inspection.id, inspectionUnit.inspectionId))
+    .where(and(eq(inspection.requestId, requestId), ne(inspectionUnit.state, FINISHED_STATE)));
+  return units.map((unit) => unit.stockKeyId);
 }
 
 export const FAIL_VERDICT = 'fail';
