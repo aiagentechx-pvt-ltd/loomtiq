@@ -40,7 +40,8 @@ export async function withQuantitiesOfNow(
 ): Promise<GoodsReceiptLineRecord[]> {
   const open = await openQuantities(tx, basis.orderLines);
   return lines.map((line) => {
-    // Without a visible order line the saved value stays: the confirm and the read both refuse that line.
+    // Without a visible order line the saved value stays. The confirm refuses such a line; the
+    // read throws, because it has no order line to show.
     const openValue = open.get(line.purchaseOrderLineId) ?? line.openValue;
     const expectedValue = basis.stillExpected.get(line.purchaseOrderLineId) ?? openValue;
     return { ...line, openValue, expectedValue };

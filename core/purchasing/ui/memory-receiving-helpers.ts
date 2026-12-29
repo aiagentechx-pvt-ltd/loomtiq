@@ -245,6 +245,11 @@ function acceptedOfLots(lots: readonly GoodsReceiptLine[]): string {
   return sumOfCounts(lots.map(({ acceptedQuantity }) => acceptedQuantity.value));
 }
 
+/** The texts of the server's confirm, `application/confirmable-lines.ts`. */
+const NEEDS_DISCREPANCY = 'A difference from the expected quantity needs a discrepancy.';
+const NEEDS_EXCESS =
+  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for it.';
+
 export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
   for (const line of receipt.lines) {
     const lots = lotsOfOrderLine(receipt.lines, line.purchaseOrderLineId);
@@ -252,16 +257,13 @@ export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
     const discrepancies = lots.flatMap((lot) => lot.discrepancies);
     if (compareDecimal(counted, line.expectedQuantity.value) === 0) continue;
     if (discrepancies.length === 0) {
-      return {
-        code: 'WRITE-001',
-        message: 'Record a discrepancy before confirming a difference.',
-      };
+      return { code: 'WRITE-001', message: NEEDS_DISCREPANCY };
     }
     if (
       line.toleranceCheck.result === 'under' &&
       !discrepancies.some((row) => row.kind === 'short')
     ) {
-      return { code: 'WRITE-001', message: 'A short count needs a short discrepancy.' };
+      return { code: 'WRITE-001', message: NEEDS_DISCREPANCY };
     }
     if (
       [line.expectedQuantity, line.toleranceCheck.openQuantity].some(
@@ -269,10 +271,7 @@ export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
       ) &&
       !discrepancies.some((row) => row.kind === 'excess')
     ) {
-      return {
-        code: 'WRITE-001',
-        message: 'Accepting too much needs an excess discrepancy.',
-      };
+      return { code: 'WRITE-001', message: NEEDS_EXCESS };
     }
   }
   return null;

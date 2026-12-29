@@ -17,7 +17,8 @@ import type { StillExpectedByOrderLine } from './still-expected';
 /**
  * The lines of a draft with what is open and expected now, and their order lines. Those stay
  * locked until the transaction ends: two drafts of one order line that are confirmed at once are
- * judged one after the other, so they cannot both take the same open quantity.
+ * judged one after the other, so they cannot both take the same open quantity. The second one sees
+ * what the first posted because each statement reads what is committed (READ COMMITTED).
  */
 export async function lockQuantitiesOfNow(
   tx: AppDatabase,

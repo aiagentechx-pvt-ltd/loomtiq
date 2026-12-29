@@ -98,6 +98,15 @@ export async function declareDelivery(
   return { expectedReceiptId, orderLineIds };
 }
 
+/** A second expected receipt for this much, in pieces, of an order line that one already names. */
+export function declareMore(orderLineId: string, declared: string): Promise<string> {
+  return submitExpected(directory, parties, {
+    lineIds: [orderLineId],
+    arrival: '2026-12-06',
+    quantities: [{ value: declared, unit: 'EA' }],
+  });
+}
+
 function discrepanciesOf({ shorts = [], excess, returned, wrong }: CountedLine) {
   const found = shorts.map((short) => ({ kind: 'short', ...short }));
   const accepted = { kind: 'excess', quantity: excess ?? '', disposition: 'accept' as const };
