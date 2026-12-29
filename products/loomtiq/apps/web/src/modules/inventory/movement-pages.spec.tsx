@@ -1,5 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MemoryInventoryReadApi,
@@ -36,11 +36,27 @@ afterEach(() => {
   store.api = null;
 });
 
+/** What the address holds, and the browser's Back. */
+function Address() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>{`${pathname}${search}`}</p>
+      <button type="button" onClick={() => void navigate(-1)}>
+        Back
+      </button>
+    </>
+  );
+}
+
 function renderAt(path: string) {
   render(
     <UiKitProvider timeZone="UTC">
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={['/', path]} initialIndex={1}>
+        <Address />
         <Routes>
+          <Route path="/" element={null} />
           <Route path="/inventory/movements" element={<MovementsPage />} />
           <Route path="/inventory/movement/*" element={<MovementPage />} />
         </Routes>
@@ -84,5 +100,56 @@ describe('movement pages', () => {
       '/inventory/movements',
     );
     expect(within(crumbs).getByText('Stock movement')).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+function showMovements(path: string) {
+  session.grants = [ledgerRight];
+  store.api = new MemoryInventoryReadApi();
+  renderAt(path);
+}
+
+describe('movements page filters', () => {
+  it('#1830 TC1 reads the filters from the address', async () => {
+    showMovements('/inventory/movements?movementType=receipt&date=2026-11-01');
+
+    const table = await screen.findByRole('table', { name: 'Stock movements' });
+    expect(within(table).getByText('RN-901')).toBeInTheDocument();
+    expect(within(table).queryAllByText('Moved')).toEqual([]);
+    expect(screen.getByRole('combobox', { name: 'Type' })).toBeInTheDocument();
+    expect(screen.getByTitle('Received')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Date/)).toHaveValue('1 Nov 2026');
+  });
+
+  it('#1830 TC2 matches INV-Movements', async () => {
+    showMovements('/inventory/movements');
+
+    expect(await screen.findByRole('table', { name: 'Stock movements' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bin transfer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cycle count' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disposal' })).toBeDisabled();
+  });
+
+  it('#1830 TC3 leaves out a date the calendar does not have', async () => {
+    showMovements('/inventory/movements?date=2026-02-30');
+
+    const table = await screen.findByRole('table', { name: 'Stock movements' });
+    expect(within(table).getByText('RN-901')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Date/)).toHaveValue('');
+  });
+
+  it('#1830 TC4 writes a chosen type to the address and adds no step for Back', async () => {
+    showMovements('/inventory/movements');
+    await screen.findByRole('table', { name: 'Stock movements' });
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Type' }));
+    fireEvent.click(await screen.findByTitle('Received'));
+    expect(
+      await screen.findByText('/inventory/movements?movementType=receipt'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByText('/')).toBeInTheDocument();
   });
 });
