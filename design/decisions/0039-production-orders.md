@@ -180,7 +180,7 @@ Until one is built, only the decisions beside it wait. D2 and D3 need none of th
 
 ## Amendment, 29 Dec 2026: an order completes on finished lines, and a reversal opens a finished line again
 
-Status: **Accepted by the owner (CTO office), 29 Dec 2026** (recorded on #2140). It changes D4 and D5. Part A was built in #2140. Part B is built in its own issue. What part B says about a completed order is a default: the owner's words do not cover that case.
+Status: **Accepted by the owner (CTO office), 29 Dec 2026** (recorded on #2140). It changes D4 and D5. Part A was built in #2140. Part B is built in #2287. What part B says about a completed order is a default: the owner's words do not cover that case.
 
 **Context.** A person marks a line as finished when nothing more will be dispensed against it. Its lower limit is judged at that moment, and never again. Since #2140 this decides when an order may complete, so two gaps matter:
 
