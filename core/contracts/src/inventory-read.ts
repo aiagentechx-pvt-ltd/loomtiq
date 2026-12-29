@@ -18,6 +18,7 @@ export const inventoryReadPaths = {
   stockStateLabels: '/v1/inventory/stock-state-labels',
   stockSummary: '/v1/inventory/stock-summary',
   stock: '/v1/inventory/stock',
+  stockGroups: '/v1/inventory/stock-groups',
   stockLine: '/v1/inventory/stock/{stockKeyId}',
   stockPickOrder: '/v1/inventory/stock/pick-order',
   ledger: '/v1/inventory/ledger',
@@ -185,6 +186,7 @@ export const stockQuerySchema = z.object({
   locationType: queryText('locationType').min(1).optional(),
   status: z.enum(stockStatuses).optional(),
   stateKey: queryText('stateKey').optional(),
+  lotId: id.optional(),
   pageSize,
   pageToken: pageToken.optional(),
 });
