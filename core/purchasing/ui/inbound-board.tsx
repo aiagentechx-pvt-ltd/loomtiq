@@ -23,6 +23,7 @@ import {
   type InboundFilterValues,
 } from './inbound-filters';
 import { InboundSummaryTiles, type InboundTileProps } from './inbound-summary-tiles';
+import type { InboundRowHandlers } from './inbound-row-action';
 import { InboundTable } from './inbound-table';
 import {
   boardQuery,
@@ -74,10 +75,7 @@ interface InboundResultsProps {
   state: PagedState<InboundBoardRow>;
   isFiltered: boolean;
   emptyTitleKey: InboundTab['emptyTitleKey'];
-  onOpenRow: (row: InboundBoardRow) => void;
-  onGateIn?: (expectedReceiptId: string) => void;
-  onPrintLabels?: (expectedReceiptId: string) => void;
-  onOpenGatePass?: (expectedReceiptId: string) => void;
+  handlers: InboundRowHandlers;
   onClearFilters: () => void;
   onRetry: () => void;
 }
@@ -86,10 +84,7 @@ function InboundResults({
   state,
   isFiltered,
   emptyTitleKey,
-  onOpenRow,
-  onGateIn,
-  onPrintLabels,
-  onOpenGatePass,
+  handlers,
   onClearFilters,
   onRetry,
 }: InboundResultsProps) {
@@ -112,15 +107,7 @@ function InboundResults({
   if (state.rows.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey={emptyTitleKey} />;
   }
-  return (
-    <InboundTable
-      rows={state.rows}
-      onOpenRow={onOpenRow}
-      onGateIn={onGateIn}
-      onPrintLabels={onPrintLabels}
-      onOpenGatePass={onOpenGatePass}
-    />
-  );
+  return <InboundTable rows={state.rows} {...handlers} />;
 }
 
 interface InboundTabStripProps {
@@ -253,7 +240,7 @@ function useInboundBoardControls(api: PurchasingReadApi) {
   };
 }
 
-export interface InboundBoardProps extends InboundTileProps {
+export interface InboundBoardProps extends InboundTileProps, InboundRowHandlers {
   api: PurchasingReadApi;
   /** When set, the board offers "Upload packing list (Excel)". */
   packingListApi?: InboundPackingListApi;
@@ -261,14 +248,6 @@ export interface InboundBoardProps extends InboundTileProps {
   replaceApi?: ReplaceReceiptApi;
   /** Opens the entry of a new expected receipt; leave it out when the user may not make one. */
   onNewExpectedReceipt?: () => void;
-  /** The host decides where a row goes, such as the receiving screen. */
-  onOpenRow: (row: InboundBoardRow) => void;
-  /** Takes a vehicle in at the gate for a row's expected receipt; without it rows have no Gate in link. */
-  onGateIn?: (expectedReceiptId: string) => void;
-  /** Opens the package-label sheet for a row's expected receipt. */
-  onPrintLabels?: (expectedReceiptId: string) => void;
-  /** Opens the gate pass sheet for a row's expected receipt. */
-  onOpenGatePass?: (expectedReceiptId: string) => void;
   /** The gate's dock schedule, from the host, which shows nothing to a user who may not view it. Without it the card says that dock booking is not set up. */
   dockSchedule?: ReactNode;
 }
@@ -293,6 +272,45 @@ function InboundFooter({
   );
 }
 
+/** The deliveries of the open tab, with its filters above them and the rest of the pages below. */
+function InboundBoardCard({
+  board,
+  handlers,
+}: {
+  board: ReturnType<typeof useInboundBoardControls>;
+  handlers: InboundRowHandlers;
+}) {
+  const t = useMessages();
+  const { tabKey, tab, filters, state, suppliers, summary, ...controls } = board;
+  return (
+    <PlanTableCard
+      label={t('purchasing.title')}
+      cells="single-line"
+      toolbar={
+        <InboundBoardToolbar
+          tabKey={tabKey}
+          tab={tab}
+          filters={filters}
+          suppliers={suppliers}
+          summary={summary.state}
+          onSelectTab={controls.selectTab}
+          onChangeFilters={controls.applyFilters}
+        />
+      }
+      footer={<InboundFooter state={state} onLoadMore={controls.loadMore} />}
+    >
+      <InboundResults
+        state={state}
+        isFiltered={!tab.isSlot && hasInboundFilter(filters)}
+        emptyTitleKey={tab.emptyTitleKey}
+        handlers={handlers}
+        onClearFilters={() => controls.applyFilters(noInboundFilters)}
+        onRetry={controls.retry}
+      />
+    </PlanTableCard>
+  );
+}
+
 /** Find what is coming in by tab, supplier, stage, search or arrival date, and open it. */
 export function InboundBoard({
   api,
@@ -303,52 +321,34 @@ export function InboundBoard({
   onGateIn,
   onPrintLabels,
   onOpenGatePass,
+  onReceiveRest,
+  onCloseRest,
   dockSchedule = <DockScheduleCard />,
   ...tiles
 }: InboundBoardProps) {
-  const t = useMessages();
-  const { tabKey, tab, filters, state, suppliers, summary, ...controls } =
-    useInboundBoardControls(api);
-
+  const board = useInboundBoardControls(api);
   return (
     <InboundFrame
       api={api}
       packingListApi={packingListApi}
       replaceApi={replaceApi}
-      onImported={controls.refresh}
+      onImported={board.refresh}
       onNewExpectedReceipt={onNewExpectedReceipt}
     >
       <Stack>
-        <InboundSummaryTiles summary={summary.state} {...tiles} />
+        <InboundSummaryTiles summary={board.summary.state} {...tiles} />
         {dockSchedule}
-        <PlanTableCard
-          label={t('purchasing.title')}
-          cells="single-line"
-          toolbar={
-            <InboundBoardToolbar
-              tabKey={tabKey}
-              tab={tab}
-              filters={filters}
-              suppliers={suppliers}
-              summary={summary.state}
-              onSelectTab={controls.selectTab}
-              onChangeFilters={controls.applyFilters}
-            />
-          }
-          footer={<InboundFooter state={state} onLoadMore={controls.loadMore} />}
-        >
-          <InboundResults
-            state={state}
-            isFiltered={!tab.isSlot && hasInboundFilter(filters)}
-            emptyTitleKey={tab.emptyTitleKey}
-            onOpenRow={onOpenRow}
-            onGateIn={onGateIn}
-            onPrintLabels={onPrintLabels}
-            onOpenGatePass={onOpenGatePass}
-            onClearFilters={() => controls.applyFilters(noInboundFilters)}
-            onRetry={controls.retry}
-          />
-        </PlanTableCard>
+        <InboundBoardCard
+          board={board}
+          handlers={{
+            onOpenRow,
+            onGateIn,
+            onPrintLabels,
+            onOpenGatePass,
+            onReceiveRest,
+            onCloseRest,
+          }}
+        />
       </Stack>
     </InboundFrame>
   );
