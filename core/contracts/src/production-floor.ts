@@ -63,7 +63,8 @@ export const productionFloorErrors = {
   },
   deviationAcceptedBySelf: {
     code: 'order_deviation_accepted_by_self',
-    message: 'The person who accepted the deviation of this line cannot dispense against it.',
+    message:
+      'The person who accepted a deviation of this line cannot dispense against it, or finish it below the lower limit of its recipe. Somebody else has to do it.',
   },
   limitsReversed: {
     code: 'order_line_limits_reversed',
