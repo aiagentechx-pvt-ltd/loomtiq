@@ -1,6 +1,7 @@
 import {
   inspectionErrors,
   type InspectionStandard,
+  type SampleOrigin,
   type SamplingPlan,
   type StartInspectionInput,
 } from '@loomtiq/contracts';
@@ -14,19 +15,23 @@ import {
 } from '../domain/sampling';
 import type { JoiningUnit } from '../infra/sample-repository';
 import { refusalOf } from './field-refusal';
+import { flaggedUnitIds } from './flagged-units';
 import type { QualityPorts } from './ports';
+import type { SourceLine } from './read-request-findings';
 
 const FIRST_ROUND = 1;
 
 /** A unit of the new inspection, with the lot of its stock; null when the request does not state it. */
 export interface UnitToSample {
   readonly id: string;
+  readonly label: string;
   readonly position: number;
   readonly lotCode: string | null;
 }
 
 export interface SampleRequest {
   readonly requestId: string;
+  readonly source: SourceLine;
   readonly standard: InspectionStandard;
   readonly units: readonly UnitToSample[];
   /** False when the request names one stock key and no handling units: there is nothing to pick from. */
@@ -40,7 +45,7 @@ export interface SampleAtStart {
 
 type PlanScope = {
   readonly branchId: string;
-  readonly ports: Pick<QualityPorts, 'tenantSampling'>;
+  readonly ports: Pick<QualityPorts, 'tenantSampling' | 'receivingFindings'>;
 };
 
 /**
@@ -89,19 +94,36 @@ function unitsByLot(units: readonly UnitToSample[]): Map<string | null, UnitToSa
   return byLot;
 }
 
-/** Sizes and picks the sample lot by lot, so that no lot of the request is left out. */
-function sampleLots(plan: SamplingPlan, { requestId, units }: SampleRequest) {
+type SampledLot = {
+  readonly lot: SamplingSnapshot['lots'][number];
+  readonly joining: readonly JoiningUnit[];
+};
+
+/**
+ * Sizes the plan's count by the whole lot and picks it from the units that are not flagged: a
+ * flagged unit comes on top. When the plan takes every unit, a flagged one is simply among them.
+ */
+function sampleLot(
+  plan: SamplingPlan,
+  { lotCode, units, seed }: { lotCode: string | null; units: UnitToSample[]; seed: string },
+  flaggedIds: ReadonlySet<string>,
+): SampledLot {
   const { selection } = plan;
-  return [...unitsByLot(units)].map(([lotCode, lotUnits]) => {
-    const lotSize = lotUnits.length;
-    const targetSize = planSampleSize(plan, lotSize);
-    const seed = lotSeed(requestId, lotCode);
-    const picked =
-      selection === 'manual'
-        ? []
-        : pickUnits({ units: lotUnits, excludedIds: new Set(), selection, seed }, targetSize);
-    return { lot: { lotCode, lotSize, targetSize }, picked };
+  const isManual = selection === 'manual';
+  const lotSize = units.length;
+  const targetSize = planSampleSize(plan, lotSize);
+  const excludedIds = plan.method === 'all' && !isManual ? new Set<string>() : flaggedIds;
+  const picked = isManual ? [] : pickUnits({ units, excludedIds, selection, seed }, targetSize);
+  const flagged = units.filter((unit) => excludedIds.has(unit.id));
+  const joinAs = (origin: SampleOrigin) => (unit: UnitToSample) => ({
+    inspectionUnitId: unit.id,
+    origin,
+    lotCode,
   });
+  return {
+    lot: { lotCode, lotSize, targetSize },
+    joining: [...picked.map(joinAs('plan')), ...flagged.map(joinAs('flag'))],
+  };
 }
 
 /** The sample a new inspection starts with; null when its standard has no plan. */
@@ -120,11 +142,18 @@ export async function sampleAtStart(
     return { snapshot: { ...base, skipped: true, lots: [] }, joining: [] };
   }
   refuseUnbuiltPlan(code, plan);
-  const sampled = sampleLots(plan, request);
+  const { requestId, source, units } = request;
+  const flaggedIds = await flaggedUnitIds(session.tx, scope.ports.receivingFindings, {
+    plan,
+    source,
+    units,
+  });
+  // Lot by lot, so that no lot of the request is left out.
+  const sampled = [...unitsByLot(units)].map(([lotCode, lotUnits]) =>
+    sampleLot(plan, { lotCode, units: lotUnits, seed: lotSeed(requestId, lotCode) }, flaggedIds),
+  );
   return {
     snapshot: { ...base, skipped: false, lots: sampled.map(({ lot }) => lot) },
-    joining: sampled
-      .flatMap(({ picked }) => picked)
-      .map((unit) => ({ inspectionUnitId: unit.id, origin: 'plan', lotCode: unit.lotCode })),
+    joining: sampled.flatMap(({ joining }) => joining),
   };
 }

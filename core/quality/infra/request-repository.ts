@@ -89,6 +89,10 @@ export interface RequestToStart {
   readonly lotCode: string;
   readonly lotValue: string;
   readonly lotUnit: string;
+  readonly sourceModule: string | null;
+  readonly sourceType: string | null;
+  readonly sourceId: string | null;
+  readonly sourceLineId: string | null;
 }
 
 /** Locks the request row until the transaction ends, so two starts cannot both pass the checks. */
@@ -106,6 +110,10 @@ export async function lockRequestToStart(
       lotCode: inspectionRequest.lotCode,
       lotValue: inspectionRequest.lotValue,
       lotUnit: inspectionRequest.lotUnit,
+      sourceModule: inspectionRequest.sourceModule,
+      sourceType: inspectionRequest.sourceType,
+      sourceId: inspectionRequest.sourceId,
+      sourceLineId: inspectionRequest.sourceLineId,
     })
     .from(inspectionRequest)
     .where(eq(inspectionRequest.id, requestId))

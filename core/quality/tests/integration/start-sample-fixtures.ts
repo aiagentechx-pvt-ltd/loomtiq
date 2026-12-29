@@ -56,7 +56,7 @@ export function portsWithPlan(
 }
 
 /** The unit code at a place of the lot; the codes sort as the places do. */
-function unitCode(lotCode: string | null, place: number): string {
+export function unitCode(lotCode: string | null, place: number): string {
   return `${lotCode ?? 'NO-LOT'}-${String(place).padStart(3, '0')}`;
 }
 
