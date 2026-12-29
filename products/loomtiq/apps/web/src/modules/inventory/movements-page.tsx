@@ -15,6 +15,8 @@ import { placePathFinder } from './place-finder';
 import { useDispatchMoveWarning } from './use-dispatch-move-warning';
 
 const findPlacesToMoveTo = placePathFinder('storage,staging,receiving,quality');
+/** The server takes no return into receiving. */
+const findPlacesToReturnTo = placePathFinder('storage,staging,quality');
 const plainDateSchema = z.iso.date();
 
 function filterIn(params: URLSearchParams): MovementListFilter {
@@ -55,6 +57,7 @@ export default function MovementsPage() {
         commands,
         unitCommands,
         findPlaces: findPlacesToMoveTo,
+        findReturnPlaces: findPlacesToReturnTo,
         moveWarning,
         canTransfer: allows(menu, 'inventory.transfer.save'),
         canReturn: allows(menu, 'inventory.return-production.save'),

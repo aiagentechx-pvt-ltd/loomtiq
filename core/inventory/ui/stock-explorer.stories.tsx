@@ -98,8 +98,16 @@ const unanswered = () => Promise.reject(new Error('The story sends nothing.'));
 export const MoveOpened: Story = {
   args: {
     changes: {
-      commands: { transfer: unanswered, changeStatus: unanswered },
-      unitCommands: { transferUnits: unanswered, changeUnitStatus: unanswered },
+      commands: {
+        transfer: unanswered,
+        changeStatus: unanswered,
+        returnFromProduction: unanswered,
+      },
+      unitCommands: {
+        transferUnits: unanswered,
+        changeUnitStatus: unanswered,
+        returnUnitsFromProduction: unanswered,
+      },
       canMove: true,
       canChangeStatus: true,
       findPlaces: () =>

@@ -39,7 +39,7 @@ export interface ReturnPlace {
 }
 
 /** What sends a return: loose stock by its line, a handling unit as a whole. */
-interface ReturnApis {
+export interface ReturnApis {
   commands: Pick<InventoryCommandApi, 'returnFromProduction'>;
   unitCommands: Pick<HandlingUnitApi, 'returnUnitsFromProduction'>;
 }
@@ -108,8 +108,8 @@ async function postReturn(apis: ReturnApis, attempt: ReturnAttempt): Promise<voi
   await apis.commands.returnFromProduction(attempt.command);
 }
 
-/** Returns the stock of one line from production. */
-export function useReturnFromProduction(apis: ReturnApis, onReturned: () => void) {
+/** Returns the stock of one line from production. Without `apis` nothing is sent. */
+export function useReturnFromProduction(apis: ReturnApis | undefined, onReturned: () => void) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const { ids, sendAttempt, failHere, openOn, page } = usePageHeldCommand<
@@ -120,7 +120,7 @@ export function useReturnFromProduction(apis: ReturnApis, onReturned: () => void
   >({
     place: 'inventory.returnFromProduction',
     schema: returnAttemptSchema,
-    post: (attempt) => postReturn(apis, attempt),
+    post: apis && ((attempt) => postReturn(apis, attempt)),
     aboutOf: ({ name }) => ({ name }),
     onSaved: () => onReturned(),
   });

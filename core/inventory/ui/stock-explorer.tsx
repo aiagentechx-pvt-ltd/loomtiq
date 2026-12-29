@@ -31,7 +31,9 @@ import { StockTable } from './stock-table';
 import { useKnownLocations, type KnownLocation } from './use-known-locations';
 import { useHoldReasons } from './use-hold-reasons';
 import type { PlaceFinder } from './use-place-search';
-import { useStockChange, type StockChanger } from './use-stock-change';
+import { ReturnNotices } from './return-notices';
+import { useReturnFromProduction, type ReturnApis } from './use-return-from-production';
+import { useStockChange } from './use-stock-change';
 import type { MoveWarningRead } from './use-move-warning';
 import type { StockChangeApis } from './stock-change-commands';
 import { StockChangeDialogs } from './stock-change-dialogs';
@@ -40,10 +42,13 @@ import { useSentFilters, useStockPages } from './stock-pages';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.stock' }];
 
+/** Changes stock, and sends a return again that got no answer on the movements page. */
+type StockAndReturnApis = StockChangeApis & ReturnApis;
+
 /** What the host gives to change stock from the page, and what the person may do with it. */
 export interface StockChangeSetup
   extends
-    StockChangeApis,
+    StockAndReturnApis,
     Pick<StockLineActionSetup, 'canMove' | 'canChangeStatus' | 'onOpenInspection'> {
   /** Finds the places stock may be moved to, one page at a time. */
   findPlaces: PlaceFinder;
@@ -228,7 +233,7 @@ function StockListCard({ pages: { state, loadMore, retry }, ...results }: StockL
 
 /** The actions of the line card; none while the app gives no way to change stock. */
 function actionSetupOf(
-  changer: StockChanger,
+  { changer, returner }: Pick<ReturnType<typeof useChosenStock>, 'changer' | 'returner'>,
   changes: StockChangeSetup | undefined,
 ): StockLineActionSetup | undefined {
   return (
@@ -236,7 +241,7 @@ function actionSetupOf(
       canMove: changes.canMove,
       canChangeStatus: changes.canChangeStatus,
       onOpenInspection: changes.onOpenInspection,
-      isUnanswered: changer.unanswered !== null,
+      isUnanswered: changer.unanswered !== null || returner.unanswered !== null,
       onOpen: changer.open,
     }
   );
@@ -258,7 +263,9 @@ function useChosenStock(changes: StockChangeSetup | undefined, readPagesAgain: (
     },
     onRefused: readAgain,
   });
-  return { openStockKeyId, setOpenStockKeyId, cardReads, changer };
+  // A return kept by the movements page can be of the same stock: it is settled before a change here.
+  const returner = useReturnFromProduction(changes, readAgain);
+  return { openStockKeyId, setOpenStockKeyId, cardReads, changer, returner };
 }
 
 function StockMain({
@@ -334,7 +341,7 @@ function StockExplorerBody({
   const sentFilters = useSentFilters(filters);
   const pages = useStockPages(api, sentFilters);
   const { state, retry } = pages;
-  const { openStockKeyId, setOpenStockKeyId, cardReads, changer } = useChosenStock(changes, retry);
+  const chosen = useChosenStock(changes, retry);
   const holdReasons = useHoldReasons(api);
   const locations = useKnownLocations(state, initial.initialLocation);
   const labels = useStateLabels(states);
@@ -343,32 +350,31 @@ function StockExplorerBody({
     <>
       <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
       {changes ? (
-        <StockChangeDialogs changes={changes} changer={changer} holdReasons={holdReasons} />
+        <StockChangeDialogs changes={changes} changer={chosen.changer} holdReasons={holdReasons} />
       ) : null}
+      <ReturnNotices returner={chosen.returner} />
       <MainAside
         main={
           <StockMain
             api={api}
             filters={sentFilters}
-            stockReads={cardReads}
+            stockReads={chosen.cardReads}
             pages={pages}
             labels={labels}
-            openStockKeyId={openStockKeyId}
-            onOpen={setOpenStockKeyId}
-            onClearFilters={() => {
-              setFilters(noStockFilters);
-            }}
+            openStockKeyId={chosen.openStockKeyId}
+            onOpen={chosen.setOpenStockKeyId}
+            onClearFilters={() => setFilters(noStockFilters)}
             onOpenAllocation={onOpenAllocation}
           />
         }
         aside={
           <StockLinePanel
             // A new key reads the line again, also when it stays the chosen one.
-            key={cardReads}
+            key={chosen.cardReads}
             api={api}
-            stockKeyId={openStockKeyId}
+            stockKeyId={chosen.openStockKeyId}
             labels={labels}
-            setup={actionSetupOf(changer, changes)}
+            setup={actionSetupOf(chosen, changes)}
             reasonWords={holdReasons.wordsOf}
             printAction={printAction}
           />

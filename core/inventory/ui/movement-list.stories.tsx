@@ -58,6 +58,7 @@ export const WithActions: Story = {
         returnUnitsFromProduction: () => Promise.reject(new Error('The story returns no unit.')),
       },
       findPlaces: () => Promise.resolve({ rows: [], nextPageToken: null }),
+      findReturnPlaces: () => Promise.resolve({ rows: [], nextPageToken: null }),
       canTransfer: true,
       canReturn: true,
       onOpenCounts: () => undefined,

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { MovementListQuery, StockLine } from '@loomtiq/contracts';
 import { InlineAlert, PlainDateField, Select, Stack } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { FindStockField } from './find-stock-field';
 import type { HandlingUnitApi } from './http-handling-unit-api';
 import type { InventoryCommandApi } from './http-inventory-command-api';
@@ -29,6 +29,8 @@ export interface MovementListActions {
     'transferUnits' | 'changeUnitStatus' | 'returnUnitsFromProduction'
   >;
   findPlaces: PlaceFinder;
+  /** The places that take a return from production. */
+  findReturnPlaces: PlaceFinder;
   /** The warning before a transfer. Without it the move dialog shows none. */
   moveWarning?: MoveWarningRead;
   canTransfer: boolean;
@@ -117,11 +119,13 @@ function MovementActionDialogs({
   changer,
   returner,
   findPlaces,
+  findReturnPlaces,
   moveWarning,
 }: {
   changer: StockChanger;
   returner: Returner;
   findPlaces: PlaceFinder;
+  findReturnPlaces: PlaceFinder;
   moveWarning: MoveWarningRead | undefined;
 }) {
   const { warning, ready } = useMoveWarning(moveWarning, changer);
@@ -144,7 +148,7 @@ function MovementActionDialogs({
         <ReturnFromProductionDialog
           returner={returner}
           stock={returner.opened}
-          findPlaces={findPlaces}
+          findPlaces={findReturnPlaces}
         />
       )}
     </>
@@ -169,14 +173,16 @@ function useMovementChanger(actions: MovementListActions, onPosted: () => void) 
   });
 }
 
+/** Why nothing starts while a transfer or a return has no answer. */
+const unansweredReason: MessageKey = 'inventory.detail.unanswered';
+
 function useMovementStart(
   api: InventoryReadApi,
   actions: MovementListActions,
   onPosted: () => void,
 ) {
-  const t = useMessages();
   const [finding, setFinding] = useState<'transfer' | 'return' | null>(null);
-  const [blockedReason, setBlockedReason] = useState<string | null>(null);
+  const [blockedReason, setBlockedReason] = useState<MessageKey | null>(null);
   const beginChoice = useLatestChoice();
   const changer = useMovementChanger(actions, onPosted);
   const returner = useReturnFromProduction(actions, onPosted);
@@ -190,9 +196,9 @@ function useMovementStart(
   }
 
   function startReturn(stock: ChosenStock) {
-    if (isUnanswered) setBlockedReason(t('inventory.detail.unanswered'));
+    if (isUnanswered) setBlockedReason(unansweredReason);
     else if (waitsForQuality(stock))
-      setBlockedReason(t('inventory.movementList.return.reason.quality'));
+      setBlockedReason('inventory.movementList.return.reason.quality');
     else returner.open(stock);
   }
 
@@ -204,7 +210,7 @@ function useMovementStart(
       onOpen: (action, chosen) => changer.open(action, chosen),
     });
     if ('onPress' in offer) offer.onPress();
-    else setBlockedReason(t(offer.offReasonKey));
+    else setBlockedReason(offer.offReasonKey);
   }
 
   async function chooseLine(line: StockLine) {
@@ -213,7 +219,7 @@ function useMovementStart(
     const stock = await chosenStockOf(api, line).catch(() => null);
     if (!isLatest()) return;
     if (stock === null) {
-      setBlockedReason(t('inventory.movementList.findFailed'));
+      setBlockedReason('inventory.movementList.findFailed');
       return;
     }
     if (finding === 'return') startReturn(stock);
@@ -223,7 +229,8 @@ function useMovementStart(
 
   return {
     finding,
-    blockedReason,
+    // Once the last change is settled, its warning no longer holds.
+    blockedReason: blockedReason === unansweredReason && !isUnanswered ? null : blockedReason,
     changer,
     returner,
     startFinding,
@@ -271,6 +278,7 @@ function MovementActionsView({
   start: ReturnType<typeof useMovementStart>;
   onFilter: (filter: MovementListFilter) => void;
 }) {
+  const t = useMessages();
   const movementType = filter.movementType ?? '';
   const businessDate = filter.from ?? '';
 
@@ -300,10 +308,15 @@ function MovementActionsView({
         changer={start.changer}
         returner={start.returner}
         findPlaces={actions.findPlaces}
+        findReturnPlaces={actions.findReturnPlaces}
         moveWarning={actions.moveWarning}
       />
       {start.blockedReason === null ? null : (
-        <InlineAlert tone="warning" title={start.blockedReason} onDismiss={start.dismissBlocked} />
+        <InlineAlert
+          tone="warning"
+          title={t(start.blockedReason)}
+          onDismiss={start.dismissBlocked}
+        />
       )}
     </Stack>
   );

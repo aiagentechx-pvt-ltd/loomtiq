@@ -60,6 +60,9 @@ const bin = {
   path: 'WH1/B/07',
 };
 
+const findBin = () =>
+  Promise.resolve({ rows: [{ value: bin.id, label: bin.path }], nextPageToken: null });
+
 const moved: PlaceResult = {
   commandId: '0199b2a0-7c31-7abc-8def-770000000001',
   movementId: '0199b2a0-7c31-7abc-8def-770000000002',
@@ -102,11 +105,8 @@ function actionsOf(
       changeUnitStatus: () => Promise.reject(new Error('The test changes no unit.')),
       returnUnitsFromProduction: () => Promise.reject(new Error('The test returns no unit.')),
     },
-    findPlaces: () =>
-      Promise.resolve({
-        rows: [{ value: bin.id, label: bin.path }],
-        nextPageToken: null,
-      }),
+    findPlaces: findBin,
+    findReturnPlaces: findBin,
     canTransfer: true,
     canReturn: true,
     onOpenCounts: () => undefined,
@@ -515,5 +515,41 @@ describe('a return or a transfer without an answer that the page kept', () => {
 
     expect(await screen.findByText(settleFirst)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('#2374 TC4 offers the second kept return as soon as the first is settled', async () => {
+    const lost = { commands: commandsWith({ returnFromProduction: lostAnswer }) };
+    for (const line of [productionLine, otherProductionLine]) {
+      const kept = { ...localStorage };
+      localStorage.clear();
+      renderActions(line, lost);
+      await startOn('Return', line);
+      await chooseBin('Return to');
+      fireEvent.click(openDialog().getByRole('button', { name: 'Return' }));
+      await openDialog().findByRole('alert');
+      cleanup();
+      Object.entries(kept).forEach(([key, entry]) => localStorage.setItem(key, String(entry)));
+    }
+    renderActions([productionLine, otherProductionLine]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Send it again' }));
+
+    expect(await screen.findByText(/was returned$/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Send it again$/ })).toBeInTheDocument();
+  });
+
+  it('#2374 TC5 takes the warning away when the return is settled', async () => {
+    const returnFromProduction = vi
+      .fn(() => Promise.resolve(moved))
+      .mockImplementationOnce(lostAnswer);
+    renderActions(productionLine, { commands: commandsWith({ returnFromProduction }) });
+    await loseTheAnswerOfAReturn('1');
+    await startOn('Bin transfer', productionLine);
+    expect(await screen.findByText(settleFirst)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
+
+    expect(await screen.findByText(/was returned$/)).toBeInTheDocument();
+    expect(screen.queryByText(settleFirst)).toBeNull();
   });
 });
