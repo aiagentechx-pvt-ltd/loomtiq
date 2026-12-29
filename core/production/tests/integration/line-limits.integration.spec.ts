@@ -313,7 +313,7 @@ describe('finishing a line', () => {
       expect((await storedLines())[0]?.finishedByName).toBe(colleague().email);
     });
 
-    it('#2284 TC1, TC2 is told what they cannot do, and that somebody else has to', async () => {
+    it('#2284 TC1, TC2 is told that somebody else has to dispense, or finish on that limit', async () => {
       await dispense('500');
       await accept(lowerLimit('500'));
       const dispenseAsApprover = () =>
@@ -321,7 +321,7 @@ describe('finishing a line', () => {
       for (const attempt of [finishAsApprover, dispenseAsApprover]) {
         const { message } = await refusalOf(attempt());
         expect(message).toContain('cannot dispense against it');
-        expect(message).toContain('or finish it below the lower limit of its recipe');
+        expect(message).toContain('cannot finish it on a lower limit they accepted');
         expect(message).toContain('Somebody else has to do it.');
       }
     });
