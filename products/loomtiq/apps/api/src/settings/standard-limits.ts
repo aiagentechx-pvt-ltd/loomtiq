@@ -18,7 +18,7 @@ import {
   type SettingsDeps,
   type ValueToCheck,
 } from '@loomtiq/settings';
-import type { ResolvedQualityPack } from '../modules/pack-source';
+import type { ResolvedQualityPack } from '../modules/quality-pack';
 
 export const STANDARD_LIMITS_GROUP = 'inspection_standard_limits';
 /** All limits of a standard are one value: they are only right together. */
