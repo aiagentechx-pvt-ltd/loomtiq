@@ -72,7 +72,7 @@ export function acceptDeviationCommand({
     handle: async (session) => {
       const { tx, input, actor, stamp } = session;
       const { commandId, orderLineId, limit, reason } = input;
-      const line = await holdOpenLine(tx, { orderLineId, branchId });
+      const { line } = await holdOpenLine(tx, { orderLineId, branchId });
       const quantity = await acceptableLimit(session, line, ports);
       const row = await insertDeviation(tx, line, {
         side: limit.side,
