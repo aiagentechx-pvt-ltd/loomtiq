@@ -3,7 +3,7 @@ import { stageOf } from '../domain/inbound-stage';
 import { findUnfinishedReceipts } from '../infra/arrival-package-queries';
 import { countPackagesOfRest } from '../infra/package-scan-queries';
 import { countDeclaredPackagesByType, findLiveReceiptsOf } from '../infra/read-queries';
-import { findReceiptsWithRest } from '../infra/read-stage-queries';
+import { findRestsOf } from '../infra/read-stage-queries';
 import { activeBranchOf, businessDateFor, nextSevenDaysFrom } from './arrival-window';
 import { readInScope, type PurchasingReadCaller } from './read-support';
 
@@ -58,13 +58,13 @@ export async function readArrivalPackages(caller: PurchasingReadCaller): Promise
     const receipts = await findUnfinishedReceipts(tx, activeBranchOf(caller));
     const ids = receipts.map(({ id }) => id);
     const declared = await countDeclaredPackagesByType(tx, ids);
-    const withRest = await findReceiptsWithRest(tx, ids);
+    const rests = await findRestsOf(tx, ids);
     const ofRest = await countPackagesOfRest(tx, ids);
     const goodsReceipts = byExpectedReceipt(await findLiveReceiptsOf(tx, ids));
     const arrivals = await caller.ports.findGateArrivals(tx, ids);
     const packages = { expectedNextSevenDays: 0, atGateOrUnloading: 0, receiptOpen: 0 };
     for (const { id, expectedArrivalDate } of receipts) {
-      const hasRest = withRest.has(id);
+      const hasRest = rests.has(id);
       const figure = figureOf({
         stage: stageOf({ receipts: goodsReceipts.get(id) ?? [], hasRest }),
         isGatedIn: arrivals.has(id),
