@@ -6,12 +6,11 @@ import { applyItemChange } from '../../index';
 import { readScan } from '../../application/read-scan';
 import { findOrCreateHandlingUnits } from '../../infra/handling-unit-repository';
 import { insertLocation } from '../../infra/location-repository';
-import { findOrCreateLots } from '../../infra/lot-repository';
 import { location } from '../../infra/schema';
 import { homeTenant, tenantBranchId, tenantBranchUser } from './branch-fixture';
 import { sampleItem, sampleVariant } from './item-copy-fixtures';
 import { countingReaderOf, stockReaderOf } from './stock-read-fixture';
-import { writeStamp } from './stock-seed';
+import { storeLot, writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 
@@ -43,28 +42,6 @@ async function seedVariant(gtin: string): Promise<{ itemId: string; variantId: s
     applyItemChange({ tx, tenantId: clerk().tenantId, change: { item, variant } }),
   );
   return { itemId: item.id, variantId: variant.id };
-}
-
-async function seedLot(itemId: string, code: string): Promise<string> {
-  const stored = await asUser(database, clerk(), (tx) =>
-    findOrCreateLots(tx, writeStamp(clerk()), [
-      {
-        itemId,
-        code,
-        originPartyId: null,
-        originLotCode: null,
-        manufactureDate: null,
-        expiryDate: null,
-        expirySource: null,
-        retestDate: null,
-      },
-    ]),
-  );
-  const lotId = stored.get(itemId)?.get(code)?.id;
-  if (lotId === undefined) {
-    throw new Error(`lot ${code} was not stored`);
-  }
-  return lotId;
 }
 
 async function seedUnit(
@@ -127,7 +104,7 @@ describe('scan resolver', () => {
 
   it('INV-FA04 TC1 a GTIN and a batch give the variant and the lot, and both elements are kept', async () => {
     const { itemId, variantId } = await seedVariant(GTIN);
-    const lotId = await seedLot(itemId, 'B1');
+    const lotId = await storeLot(database, clerk(), { itemId, code: 'B1' });
     const result = await scan(`(01)${GTIN}(10)B1`);
     expect(result.references.map((reference) => reference.kind)).toEqual(['variant', 'lot']);
     expect(result.references[0]).toMatchObject({ kind: 'variant', variantId, gtin: GTIN });
@@ -149,7 +126,7 @@ describe('scan resolver', () => {
   it('INV-FA04 extra a batch that belongs to another item is not matched', async () => {
     await seedVariant(GTIN);
     const other = await seedVariant(OTHER_GTIN);
-    await seedLot(other.itemId, 'B1');
+    await storeLot(database, clerk(), { itemId: other.itemId, code: 'B1' });
     const result = await scan(`(01)${GTIN}(10)B1`);
     expect(result.references.map((reference) => reference.kind)).toEqual(['variant']);
   });
@@ -173,7 +150,7 @@ describe('scan resolver', () => {
 
   it('INV-FA04 extra a lot code in other letters gives the lot', async () => {
     const { itemId } = await seedVariant(GTIN);
-    const lotId = await seedLot(itemId, 'Lot-Mixed');
+    const lotId = await storeLot(database, clerk(), { itemId, code: 'Lot-Mixed' });
     const result = await scan('LOT-mixed');
     expect(result.references).toEqual([expect.objectContaining({ kind: 'lot', lotId })]);
   });
@@ -250,8 +227,8 @@ describe('scan resolver', () => {
   it('INV-FA04 TC6 any scan runs at most three lookup statements, whatever the matches', async () => {
     const first = await seedVariant(GTIN);
     const second = await seedVariant(OTHER_GTIN);
-    await seedLot(first.itemId, 'B1');
-    await seedLot(second.itemId, 'B1');
+    await storeLot(database, clerk(), { itemId: first.itemId, code: 'B1' });
+    await storeLot(database, clerk(), { itemId: second.itemId, code: 'B1' });
     await seedUnit(home(), 'B1');
     await seedUnit(home(), SSCC);
     await seedPlace('B1', null, 'B1');

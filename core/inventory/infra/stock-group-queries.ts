@@ -1,23 +1,11 @@
-import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import type { StockStateRule } from '../domain/stock-state';
-import { physicalLocationTypes } from '../domain/location-type';
 import { balance, itemCopy, location, lot, stockKey } from './schema';
-import { matchesSearch } from './stock-search-condition';
-import { stockStateCondition } from './stock-queries';
+import { balancesOfStockKey, itemOfStockKey, placeOfStockKey } from './stock-key-joins';
+import { stockFilter, type StockListFilter } from './stock-queries';
 
-const physicalTypes = [...physicalLocationTypes];
-
-export interface StockGroupFilter {
-  readonly groupBy: 'item_lot' | 'place';
-  readonly search?: string | undefined;
-  readonly itemId?: string | undefined;
-  readonly variantId?: string | undefined;
-  readonly locationId?: string | undefined;
-  readonly locationType?: string | undefined;
-  readonly status?: string | undefined;
-  readonly lotId?: string | undefined;
-  readonly state?: { readonly rules: readonly StockStateRule[]; readonly stateKey: string } | undefined;
+export interface StockGroupFilter extends StockListFilter {
+  groupBy: 'item_lot' | 'place';
 }
 
 export interface StockGroupRow {
@@ -32,21 +20,6 @@ export interface StockGroupRow {
   readonly baseUnitId: string;
   readonly onHand: string;
   readonly stockLineCount: number;
-}
-
-function groupFilter(tx: AppDatabase, filter: StockGroupFilter): SQL | undefined {
-  const search = filter.search?.trim();
-  return and(
-    inArray(location.locationType, physicalTypes),
-    filter.itemId ? eq(stockKey.itemId, filter.itemId) : undefined,
-    filter.variantId ? eq(stockKey.variantId, filter.variantId) : undefined,
-    filter.locationId ? eq(stockKey.locationId, filter.locationId) : undefined,
-    filter.locationType ? eq(location.locationType, filter.locationType) : undefined,
-    filter.status ? eq(stockKey.status, filter.status) : undefined,
-    filter.lotId ? eq(stockKey.lotId, filter.lotId) : undefined,
-    filter.state ? stockStateCondition(filter.state.rules, filter.state.stateKey) : undefined,
-    search ? matchesSearch(tx, search) : undefined,
-  );
 }
 
 /** Each stock key whose own on-hand is above zero. A zero key and a negative key stay out. */
@@ -67,20 +40,11 @@ function positiveStockKeys(tx: AppDatabase, filter: StockGroupFilter) {
       onHand: sql`${keyOnHand}`.as('on_hand'),
     })
     .from(stockKey)
-    .innerJoin(
-      balance,
-      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
-    )
-    .innerJoin(
-      itemCopy,
-      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
-    )
-    .innerJoin(
-      location,
-      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
-    )
+    .innerJoin(balance, balancesOfStockKey)
+    .innerJoin(itemCopy, itemOfStockKey)
+    .innerJoin(location, placeOfStockKey)
     .leftJoin(lot, and(eq(lot.tenantId, stockKey.tenantId), eq(lot.id, stockKey.lotId)))
-    .where(groupFilter(tx, filter))
+    .where(stockFilter(tx, filter))
     .groupBy(
       stockKey.id,
       stockKey.itemId,
