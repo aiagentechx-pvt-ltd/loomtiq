@@ -12,18 +12,15 @@ const ZERO = '0';
 /** The quantity still expected, by the id of the order line. */
 export type StillExpectedByOrderLine = ReadonlyMap<string, string>;
 
-/**
- * What is still expected of each order line that the expected receipt names. Refuses a delivery with
- * nothing still expected. The caller holds the expected receipt, so the answer cannot change.
- */
-export async function expectedByOrderLine(
+/** What is still expected of each order line that the expected receipt names; empty without one. */
+export async function readStillExpectedByOrderLine(
   tx: AppDatabase,
-  expectedReceiptId: string,
+  expectedReceiptId: string | null,
 ): Promise<StillExpectedByOrderLine> {
-  const { lines } = await readStillExpected(tx, expectedReceiptId);
-  if (lines.every((line) => compareDecimal(line.stillExpected, ZERO) === 0)) {
-    refuseWith(purchasingCommandErrors.nothingStillExpected, 'expectedReceiptId');
+  if (expectedReceiptId === null) {
+    return new Map();
   }
+  const { lines } = await readStillExpected(tx, expectedReceiptId);
   const byReceiptLine = new Map(
     lines.map((line) => [line.expectedReceiptLineId, line.stillExpected]),
   );
@@ -31,6 +28,21 @@ export async function expectedByOrderLine(
   return new Map(
     declared.map((line) => [line.purchaseOrderLineId, byReceiptLine.get(line.id) ?? ZERO]),
   );
+}
+
+/**
+ * As `readStillExpectedByOrderLine`, but refuses a delivery with nothing still expected. The caller holds
+ * the expected receipt, so the answer cannot change.
+ */
+export async function requireStillExpectedByOrderLine(
+  tx: AppDatabase,
+  expectedReceiptId: string,
+): Promise<StillExpectedByOrderLine> {
+  const expected = await readStillExpectedByOrderLine(tx, expectedReceiptId);
+  if ([...expected.values()].every((quantity) => compareDecimal(quantity, ZERO) === 0)) {
+    refuseWith(purchasingCommandErrors.nothingStillExpected, 'expectedReceiptId');
+  }
+  return expected;
 }
 
 /**
@@ -45,5 +57,5 @@ export async function stillExpectedOf(
     return new Map();
   }
   await findExpectedReceiptForUpdate(tx, expectedReceiptId);
-  return expectedByOrderLine(tx, expectedReceiptId);
+  return requireStillExpectedByOrderLine(tx, expectedReceiptId);
 }

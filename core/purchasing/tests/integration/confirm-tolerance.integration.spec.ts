@@ -274,7 +274,7 @@ describe('the tolerance of a part', () => {
     }
 
     it('#2295 TC1 TC4 needs a second person for two lots of 82 for 86, as the read says', async () => {
-      const id = await saveTwoLots('82', '4');
+      const id = await saveLots({ counted: '82', excess: '78' }, { counted: '82' });
 
       expect(await readGoodsReceipt(readerAtDesk(), id)).toMatchObject({
         needsApproval: true,
@@ -394,7 +394,7 @@ describe('the tolerance of a part', () => {
     });
 
     it('#2295 TC3 posts the approved lots once when the confirm is sent again', async () => {
-      const id = await saveTwoLots('82', '4');
+      const id = await saveLots({ counted: '82', excess: '78' }, { counted: '82' });
       const sent = { user: approver(), commandId: uuidv7(), inventory };
 
       const first = await confirmCount(id, sent);

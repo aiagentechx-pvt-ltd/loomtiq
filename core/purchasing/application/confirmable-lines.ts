@@ -1,9 +1,12 @@
 import { permissionKey } from '@loomtiq/auth';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { takesOffMoreThanCounted } from '../domain/accepted-quantity';
-import { differenceNeedsDiscrepancy } from '../domain/line-difference';
+import {
+  acceptsTooMuchUnexplained,
+  differenceNeedsDiscrepancy,
+  type ExplainedCount,
+} from '../domain/line-difference';
 import { goodsReceiptApprove } from '../domain/permissions';
-import type { GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
 import type { OrderLineRecord } from '../infra/purchase-order-repository';
 import {
   discrepancyLinesOf,
@@ -19,6 +22,8 @@ import type { StillExpectedByOrderLine } from './still-expected';
 
 const APPROVE = permissionKey(goodsReceiptApprove);
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
+const needsExcess =
+  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for it.';
 const takesOffTooMuch =
   'The discrepancies take off more than this lot counted. Record them on the lot that holds the goods.';
 
@@ -61,8 +66,13 @@ export function assertConfirmable(
     if (losesPartOfReturn(entry, lines)) {
       throw invalid(`${field}.discrepancies`, takesOffTooMuch);
     }
-    if (lacksDiscrepancy(line, lines)) {
+    const count = explainedCountOf(line.purchaseOrderLineId, lines);
+    if (differenceNeedsDiscrepancy(line.expectedValue, count)) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
+    }
+    const limits = [line.expectedValue, line.openValue];
+    if (limits.some((limit) => acceptsTooMuchUnexplained(limit, count))) {
+      throw invalid(`${field}.discrepancies`, needsExcess);
     }
     if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
       assertApproved(field, approval);
@@ -70,15 +80,13 @@ export function assertConfirmable(
   });
 }
 
-/**
- * True when the order line of this line differs from what was expected and no discrepancy says why.
- * Its lots are looked at together: each alone would look short of the whole order line.
- */
-function lacksDiscrepancy(line: GoodsReceiptLineRecord, entries: readonly AcceptedLine[]): boolean {
-  const orderLineId = line.purchaseOrderLineId;
-  const { counted } = sumLotsOfOrderLine(entries, orderLineId);
+/** The count of an order line over all its lots: each alone would look short of the whole line. */
+function explainedCountOf(orderLineId: string, entries: readonly AcceptedLine[]): ExplainedCount {
   const discrepancies = lotsOfOrderLine(entries, orderLineId).flatMap((lot) => lot.discrepancies);
-  return differenceNeedsDiscrepancy(line.expectedValue, counted, discrepancyLinesOf(discrepancies));
+  return {
+    counted: sumLotsOfOrderLine(entries, orderLineId).counted,
+    discrepancies: discrepancyLinesOf(discrepancies),
+  };
 }
 
 /**
