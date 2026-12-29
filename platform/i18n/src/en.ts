@@ -3410,7 +3410,7 @@ export const en = {
   'purchasing.receiving.discrepancy.kind': 'Kind',
   'purchasing.receiving.discrepancy.quantity': 'Quantity',
   'purchasing.receiving.discrepancy.quantityInvalid':
-    '"{value}" is not a quantity. Enter a number such as 12.5.',
+    '"{value}" is not a quantity. Enter a number above zero, such as 12.5.',
   'purchasing.receiving.discrepancy.reason': 'Reason',
   'purchasing.receiving.discrepancy.disposition': 'Disposition',
   'purchasing.receiving.discrepancy.note': 'Note',
@@ -4193,7 +4193,8 @@ export const en = {
   'purchasing.history.field.status': 'Status',
   'purchasing.history.field.line_count': 'Number of lines',
   'purchasing.history.field.note': 'Note',
-  'purchasing.history.field.removed_discrepancies': 'Discrepancies removed',
+  'purchasing.history.field.removed_discrepancies': 'Discrepancies removed or changed',
+  'purchasing.history.removedDiscrepancy': '{order}, line {line}: {discrepancy} ({reason})',
   'purchasing.history.field.number': 'Number',
   'purchasing.history.field.reason': 'Reason',
   'purchasing.history.field.movement_id': 'Stock movement',

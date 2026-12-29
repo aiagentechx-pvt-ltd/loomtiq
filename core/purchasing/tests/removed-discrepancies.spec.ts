@@ -15,11 +15,25 @@ function lineWith(
 }
 
 describe('discrepancies a save removes', () => {
-  it('#2388 TC3 names the one that is gone, with its line', () => {
+  it('#2388 TC3 #2392 TC3 names the one that is gone in parts, with its line', () => {
     const excess = { ...damaged, kind: 'excess' };
 
     expect(removedDiscrepancies([lineWith([damaged, excess])], [lineWith([excess])])).toEqual([
-      { purchaseOrderLineId: 'order-line-1', text: 'damaged 2 PCS, broken, return' },
+      {
+        purchaseOrderLineId: 'order-line-1',
+        kind: 'damaged',
+        quantity: { value: '2', unit: 'PCS' },
+        reasonCode: 'broken',
+        disposition: 'return',
+      },
+    ]);
+  });
+
+  it('#2392 TC3 names the parts from before when only the decision differs', () => {
+    const claimed = { ...damaged, disposition: 'claim' };
+
+    expect(removedDiscrepancies([lineWith([damaged])], [lineWith([claimed])])).toMatchObject([
+      { kind: 'damaged', disposition: 'return' },
     ]);
   });
 

@@ -24,7 +24,7 @@ function namedPhotos(input: DraftPhotos): NamedPhoto[] {
   }));
   const discrepancyPhotos = input.lines.flatMap((line, index) =>
     line.discrepancies.flatMap((discrepancy, discrepancyIndex) =>
-      discrepancy.photoFileIds.map((photoFileId) => ({
+      [...new Set(discrepancy.photoFileIds)].map((photoFileId) => ({
         field: `lines.${index}.discrepancies.${discrepancyIndex}.photoFileIds`,
         photoFileId,
       })),
@@ -42,13 +42,17 @@ async function assertPhotosInOnePlace(
   input: { goodsReceiptId: string; photos: readonly NamedPhoto[] },
 ): Promise<void> {
   const issues = await findPackageIssues(tx, input.goodsReceiptId);
-  const placed = new Set(issues.flatMap((issue) => issue.photoAttachmentIds));
+  const placed = new Set<string>();
   for (const { field, photoFileId } of input.photos) {
-    if (placed.has(photoFileId)) {
+    const flagged = issues.find((issue) => issue.photoAttachmentIds.includes(photoFileId));
+    if (flagged) {
       throw invalid(
         field,
-        `Photo ${photoFileId} is named more than once in this save, or belongs to a flagged package.`,
+        `Photo ${photoFileId} belongs to the flagged package ${flagged.packageCode}.`,
       );
+    }
+    if (placed.has(photoFileId)) {
+      throw invalid(field, `Photo ${photoFileId} is named in more than one place in this save.`);
     }
     placed.add(photoFileId);
   }

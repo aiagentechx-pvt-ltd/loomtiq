@@ -1,6 +1,7 @@
 import { keepOpenDisposition, unpostedDiscrepancyKinds, type Quantity } from '@loomtiq/contracts';
 import { Button, Checkbox, quantityText, Select, StatusChip, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { kindWords } from './discrepancy-words';
 import { differenceText, signed } from './package-weight-row';
 import { rowName } from './receiving-line-cells';
 import { rowKeyOf } from './receiving-lots';
@@ -34,13 +35,6 @@ const decisionWords = new Map<string, MessageKey>([
   ['return', 'purchasing.review.decision.return'],
   [keepOpenDisposition, 'purchasing.receiving.disposition.keep_open'],
 ]);
-
-const kindWords = {
-  short: 'purchasing.receiving.kind.short',
-  excess: 'purchasing.receiving.kind.excess',
-  damaged: 'purchasing.receiving.kind.damaged',
-  wrong_item: 'purchasing.receiving.kind.wrong_item',
-} as const satisfies Record<DiscrepancyDecisionRow['issue'], MessageKey>;
 
 /** The variance with its sign, grouped like every other quantity; the digits stay exact. */
 function varianceText(variance: Quantity): string {

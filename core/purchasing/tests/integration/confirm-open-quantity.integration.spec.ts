@@ -19,7 +19,12 @@ import {
 } from './parts-desk';
 
 const approvalRequired = {
-  fields: [{ field: 'lines.0', message: purchasingCommandErrors.approvalRequired.message }],
+  fields: [
+    {
+      field: 'lines.0',
+      message: expect.stringContaining(purchasingCommandErrors.approvalRequired.message),
+    },
+  ],
 };
 
 type CountOfLine = Omit<CountedLine, 'orderLineId'>;

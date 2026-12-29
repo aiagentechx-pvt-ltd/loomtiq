@@ -32,6 +32,17 @@ function refusal(error: { message: string }) {
   return { fields: [{ field: 'lines.0', message: error.message }] };
 }
 
+/** The refusal of a clerk alone. Its cause follows the message. */
+const needsApproval = {
+  refusalCode: purchasingCommandErrors.approvalRequired.code,
+  fields: [
+    {
+      field: 'lines.0',
+      message: expect.stringContaining(purchasingCommandErrors.approvalRequired.message),
+    },
+  ],
+};
+
 const claimsTooMuch = {
   fields: [
     {
@@ -76,9 +87,7 @@ describe('the tolerance of a part', () => {
       { counted: '70', shorts: [{ quantity: '16', disposition: 'claim' }] },
     );
 
-    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(
-      refusal(purchasingCommandErrors.approvalRequired),
-    );
+    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(needsApproval);
     await expect(confirmCount(id)).rejects.toMatchObject(
       refusal(purchasingCommandErrors.samePersonApproval),
     );
@@ -98,9 +107,7 @@ describe('the tolerance of a part', () => {
     const tooMuch = await countOf(delivery, { counted: '106', excess: '66' });
 
     expect((await confirmAsClerk(inventory, fits)).data.status).toBe('confirmed');
-    await expect(confirmAsClerk(inventory, tooMuch)).rejects.toMatchObject(
-      refusal(purchasingCommandErrors.approvalRequired),
-    );
+    await expect(confirmAsClerk(inventory, tooMuch)).rejects.toMatchObject(needsApproval);
   });
 
   it('#2096 TC5 judges a goods receipt without an expected receipt against the order line', async () => {
@@ -116,7 +123,7 @@ describe('the tolerance of a part', () => {
 
     await expect(
       confirmAsClerk(inventory, await countWithoutList('94', '6')),
-    ).rejects.toMatchObject(refusal(purchasingCommandErrors.approvalRequired));
+    ).rejects.toMatchObject(needsApproval);
     const within = await confirmAsClerk(inventory, await countWithoutList('95', '5'));
     expect(within.data.status).toBe('confirmed');
   });
@@ -133,9 +140,7 @@ describe('the tolerance of a part', () => {
       },
     );
 
-    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(
-      refusal(purchasingCommandErrors.approvalRequired),
-    );
+    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(needsApproval);
   });
 
   it('#2096 TC7 refuses a draft that keeps more open than is missing', async () => {
@@ -202,9 +207,7 @@ describe('the tolerance of a part', () => {
         lines: [{ toleranceCheck: { result: 'under' } }],
       });
 
-      await expect(confirmAsClerk(inventory, second)).rejects.toMatchObject(
-        refusal(purchasingCommandErrors.approvalRequired),
-      );
+      await expect(confirmAsClerk(inventory, second)).rejects.toMatchObject(needsApproval);
       await expect(confirmCount(second)).rejects.toMatchObject(
         refusal(purchasingCommandErrors.samePersonApproval),
       );
@@ -232,9 +235,7 @@ describe('the tolerance of a part', () => {
         ],
       });
 
-      await expect(confirmAsClerk(inventory, second)).rejects.toMatchObject(
-        refusal(purchasingCommandErrors.approvalRequired),
-      );
+      await expect(confirmAsClerk(inventory, second)).rejects.toMatchObject(needsApproval);
     });
 
     it('#2182 TC2 needs no second person for one part that leaves 4 short', async () => {
@@ -280,9 +281,7 @@ describe('the tolerance of a part', () => {
         needsApproval: true,
         lines: [{ toleranceCheck: { result: 'over' } }, { toleranceCheck: { result: 'over' } }],
       });
-      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(
-        refusal(purchasingCommandErrors.approvalRequired),
-      );
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(needsApproval);
       expect(postedQuantities(inventory)).toEqual([]);
     });
 
@@ -577,9 +576,7 @@ describe('the tolerance of a part', () => {
         const id = await saveLots(...lots);
 
         expect(await readGoodsReceipt(readerAtDesk(), id)).toMatchObject({ needsApproval: true });
-        await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(
-          refusal(purchasingCommandErrors.approvalRequired),
-        );
+        await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(needsApproval);
         await confirmCount(id, { user: approver(), inventory });
 
         expect(postedQuantities(inventory)).toEqual(posted);
