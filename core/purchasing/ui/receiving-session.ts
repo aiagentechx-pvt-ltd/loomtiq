@@ -116,16 +116,17 @@ function useLoadedReceiving(
   const load = useCallback(async () => {
     const expected = await api.expectedReceipt(expectedReceiptId);
     if (!expected) return null;
-    const orders = new Map<string, PurchaseOrderDetail>();
-    for (const orderId of new Set(expected.lines.map((line) => line.purchaseOrder.id))) {
-      const order = await api.purchaseOrder(orderId);
-      if (order) orders.set(orderId, order);
-    }
     const draft = expected.openGoodsReceiptId
       ? await api.goodsReceipt(expected.openGoodsReceiptId)
       : null;
     if (expected.openGoodsReceiptId && !draft) {
       throw new Error(`Open goods receipt ${expected.openGoodsReceiptId} was not found.`);
+    }
+    const orderedLines = [...expected.lines, ...(draft?.lines ?? [])];
+    const orders = new Map<string, PurchaseOrderDetail>();
+    for (const orderId of new Set(orderedLines.map((line) => line.purchaseOrder.id))) {
+      const order = await api.purchaseOrder(orderId);
+      if (order) orders.set(orderId, order);
     }
     return { expected, orders, draft };
   }, [api, expectedReceiptId]);

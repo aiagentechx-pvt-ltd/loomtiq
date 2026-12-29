@@ -43,6 +43,19 @@ function lineOf(args: {
 }
 
 describe('review figures', () => {
+  it('#2306 TC3 counts a line that the expected receipt does not name', () => {
+    const figures = reviewFigures([
+      lineOf({ unit: 'PCS', expected: '100', counted: '100' }),
+      lineOf({ unit: 'PCS', expected: '40', counted: '30' }),
+    ]);
+
+    expect(figures).toMatchObject({
+      expected: [{ value: '140', unit: 'PCS' }],
+      received: [{ value: '130', unit: 'PCS' }],
+      short: [{ value: '10', unit: 'PCS' }],
+    });
+  });
+
   it('RCV-U8 TC1 adds expected, received and short per unit and never across units', () => {
     const figures = reviewFigures([
       lineOf({ unit: 'ROLL', expected: '40.000000', counted: '38.000000' }),
