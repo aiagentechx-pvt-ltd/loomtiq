@@ -15,7 +15,7 @@ const hold = {
   item: { id, code: 'FAB-001', name: 'Cotton poplin' },
   lot: { id: lotId, code: 'L-2291' },
   quantity: { value: '12.5', unit: 'MTR' },
-  heldOn: '2026-12-11',
+  reservedAt: '2026-12-11T08:00:00.000Z',
   reservedBy: { id, name: 'Meena' },
 };
 

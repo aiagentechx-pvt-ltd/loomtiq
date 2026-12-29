@@ -60,8 +60,8 @@ export const allocationHoldSchema = z.object({
   item: namedRef,
   lot: z.object({ id, code: z.string() }).nullable(),
   quantity: quantitySchema,
-  /** The branch day the hold was made. */
-  heldOn: date,
+  /** When the hold was made. How long it has stood is counted from this instant. */
+  reservedAt: z.iso.datetime(),
   reservedBy: person,
 });
 
