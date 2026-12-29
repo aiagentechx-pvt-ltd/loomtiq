@@ -42,6 +42,17 @@ describe('http preferences client', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it('#1839 TC1 the preferences read keeps a saved view', async () => {
+    const view = {
+      name: 'Crew rolls',
+      filters: { search: 'ITEM-100' },
+      grouping: 'item_lot' as const,
+    };
+    const prefs = { ...empty, savedViews: [view] };
+    const client = httpPreferencesClient(reply(200, { ['data']: prefs }) as unknown as typeof fetch);
+    expect(await client.read()).toEqual(prefs);
+  });
+
   it('the app uses the http client', async () => {
     const fetchFn = reply(200, { ['data']: empty });
     vi.stubGlobal('fetch', fetchFn);

@@ -1,7 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LedgerPage, StockLine } from '@loomtiq/contracts';
+import type { LedgerPage, SavedStockView, StockLine, UserPreferences } from '@loomtiq/contracts';
 import {
   inventorySample,
   MemoryInventoryReadApi,
@@ -15,6 +16,12 @@ const session = vi.hoisted(
   (): { grants: { module: string; menu: string; actions: string[] }[] } => ({ grants: [] }),
 );
 
+const preferences = vi.hoisted(() => ({
+  savedViews: null as SavedStockView[] | null,
+  read: vi.fn(),
+  update: vi.fn(),
+}));
+
 /** The stock the page reads; the whole sample unless a test sets its own. */
 const stock = vi.hoisted((): { api: InventoryReadApi | undefined } => ({ api: undefined }));
 
@@ -24,7 +31,17 @@ vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
 }));
 
 vi.mock('../../session/session', () => ({
-  useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
+  useSession: () => ({
+    menu: {
+      user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+      menus: session.grants,
+    } satisfies Pick<MenuResponse, 'menus' | 'user'>,
+  }),
+}));
+
+vi.mock('../../session/preferences', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../session/preferences')>()),
+  preferencesClientFor: () => preferences,
 }));
 
 const stockRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
@@ -40,7 +57,39 @@ const [availableLine] = inventorySample.lines.filter((line) => line.status === '
 afterEach(() => {
   cleanup();
   stock.api = undefined;
+  preferences.savedViews = null;
 });
+
+const emptyPreferences: UserPreferences = {
+  startOn: null,
+  home: null,
+  quickAccess: null,
+  pinnedModules: null,
+  shellLayout: null,
+  savedViews: null,
+};
+
+function renderStockPage() {
+  preferences.read.mockImplementation(() =>
+    Promise.resolve({ ...emptyPreferences, savedViews: preferences.savedViews }),
+  );
+  preferences.update.mockImplementation((patch: { savedViews?: SavedStockView[] | null }) => {
+    if (patch.savedViews !== undefined) {
+      preferences.savedViews = patch.savedViews;
+    }
+    return Promise.resolve({ ...emptyPreferences, savedViews: preferences.savedViews });
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <UiKitProvider timeZone="UTC">
+        <MemoryRouter initialEntries={['/inventory/stock']}>
+          <StockPage />
+        </MemoryRouter>
+      </UiKitProvider>
+    </QueryClientProvider>,
+  );
+}
 
 function Address() {
   return <p>{useLocation().pathname}</p>;
@@ -50,13 +99,7 @@ function Address() {
 async function openMoveButton() {
   if (!availableLine?.handlingUnit) throw new Error('The sample has no such unit.');
   const { code } = availableLine.handlingUnit;
-  render(
-    <UiKitProvider timeZone="UTC">
-      <MemoryRouter initialEntries={['/inventory/stock']}>
-        <StockPage />
-      </MemoryRouter>
-    </UiKitProvider>,
-  );
+  renderStockPage();
   const table = within(await screen.findByRole('table', { name: 'Stock' }));
   const [firstItem] = table.getAllByRole('button', { name: /^ITEM-/ });
   if (firstItem === undefined) throw new Error('The table has no line.');
@@ -76,16 +119,22 @@ async function releaseAwaitingLine(ledger: MemoryInventoryReadApi['ledger']) {
   const store = new MemoryInventoryReadApi({ ...inventorySample, lines: [line] });
   store.ledger = ledger;
   stock.api = store;
+  preferences.read.mockImplementation(() =>
+    Promise.resolve({ ...emptyPreferences, savedViews: preferences.savedViews }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <UiKitProvider timeZone="UTC">
-      <MemoryRouter initialEntries={['/inventory/stock']}>
-        <Link to="/elsewhere">Leave</Link>
-        <Routes>
-          <Route path="/inventory/stock" element={<StockPage />} />
-          <Route path="*" element={<Address />} />
-        </Routes>
-      </MemoryRouter>
-    </UiKitProvider>,
+    <QueryClientProvider client={client}>
+      <UiKitProvider timeZone="UTC">
+        <MemoryRouter initialEntries={['/inventory/stock']}>
+          <Link to="/elsewhere">Leave</Link>
+          <Routes>
+            <Route path="/inventory/stock" element={<StockPage />} />
+            <Route path="*" element={<Address />} />
+          </Routes>
+        </MemoryRouter>
+      </UiKitProvider>
+    </QueryClientProvider>,
   );
   const table = within(await screen.findByRole('table', { name: 'Stock' }));
   fireEvent.click(table.getByRole('button', { name: /^ITEM-/ }));
@@ -164,5 +213,23 @@ describe('the stock page', () => {
     expect(await openMoveButton()).toBeDisabled();
 
     expect(screen.getByRole('button', { name: 'Put on hold' })).toBeEnabled();
+  });
+
+  it('#1839 TC1 keeps a view over sign-ins', async () => {
+    session.grants = [stockRight];
+    preferences.savedViews = [
+      { name: 'Crew rolls', filters: { search: 'ITEM-100' }, grouping: 'item_lot' },
+    ];
+
+    renderStockPage();
+    await screen.findByRole('table', { name: 'Stock' });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Saved views' }));
+    expect(await screen.findByTitle('Crew rolls')).toBeInTheDocument();
+
+    cleanup();
+    renderStockPage();
+    await screen.findByRole('combobox', { name: 'Saved views' });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Saved views' }));
+    expect(await screen.findByTitle('Crew rolls')).toBeInTheDocument();
   });
 });
