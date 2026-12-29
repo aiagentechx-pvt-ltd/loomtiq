@@ -8,6 +8,7 @@ import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
 import type { ReceivingLineState } from './receiving-line';
+import { lotsOfOrderLine, orderLineIdsOf, rowKeyOf, sumOfCounts } from './receiving-lots';
 import { keptOpenQuantities, quantityDifference } from './receiving-tolerance';
 
 export type DiscrepancyKind = DiscrepancyDraft['kind'];
@@ -28,8 +29,8 @@ function canAllow(kind: DiscrepancyKind): boolean {
 }
 
 /**
- * Whether a discrepancy of this kind may take this decision. A line does not know whether its goods
- * receipt has an expected receipt, so `decisionsFor` leaves "Keep open" out when there is none.
+ * Whether a discrepancy of this kind may take this decision. `decisionsFor` also leaves "Keep open"
+ * out when no expected receipt names the line.
  */
 function kindTakes(kind: DiscrepancyKind, disposition: DiscrepancyDisposition): boolean {
   if (disposition === 'accept') return canAllow(kind);
@@ -37,8 +38,8 @@ function kindTakes(kind: DiscrepancyKind, disposition: DiscrepancyDisposition): 
 }
 
 /**
- * The decisions a discrepancy is offered. What is missing can only be kept open on an expected
- * receipt, because that is what goes on expecting it.
+ * The decisions a discrepancy is offered. What is missing can only be kept open on a line that an
+ * expected receipt names, because that is what goes on expecting it.
  */
 export function decisionsFor(discrepancy: {
   kind: DiscrepancyKind;
@@ -53,7 +54,7 @@ export function decisionsFor(discrepancy: {
 
 type RowLine = Pick<
   ReceivingLineState,
-  'purchaseOrderLineId' | 'item' | 'lineNumber' | 'variantLabel'
+  'purchaseOrderLineId' | 'item' | 'lineNumber' | 'lotPosition' | 'variantLabel'
 >;
 
 /** A discrepancy the clerk records a decision for. */
@@ -74,10 +75,11 @@ export interface DiscrepancyDecisionRow {
   choices: DiscrepancyDisposition[];
 }
 
-/** A line whose count differs from the expected quantity and has no discrepancy yet. */
+/** An order line whose count, over all its lots, differs from the expected quantity with no discrepancy yet. */
 export interface UnresolvedCountRow {
   type: 'count';
   key: string;
+  /** The first lot of the order line, which takes the discrepancy. */
   line: RowLine;
   direction: 'short' | 'excess';
   supplier: Quantity;
@@ -104,12 +106,12 @@ export type DecisionRow =
 
 function discrepancyRows(
   line: ReceivingLineState,
-  hasExpectedReceipt: boolean,
+  order: { counted: string; hasExpectedReceipt: boolean },
 ): DiscrepancyDecisionRow[] {
-  const actual = { value: line.countedValue.trim(), unit: line.expectedQuantity.unit };
+  const actual = { value: order.counted, unit: line.expectedQuantity.unit };
   return line.discrepancies.map((discrepancy, index): DiscrepancyDecisionRow => ({
     type: 'discrepancy',
-    key: `${line.purchaseOrderLineId}:${index}`,
+    key: `${rowKeyOf(line)}:${index}`,
     line,
     index,
     issue: discrepancy.kind,
@@ -122,17 +124,25 @@ function discrepancyRows(
     photoCount: discrepancy.photoFileIds.length,
     note: discrepancy.note,
     disposition: discrepancy.disposition,
-    choices: decisionsFor({ kind: discrepancy.kind, hasExpectedReceipt }),
+    choices: decisionsFor({
+      kind: discrepancy.kind,
+      hasExpectedReceipt: order.hasExpectedReceipt && line.onExpectedReceipt,
+    }),
   }));
 }
 
-function unresolvedCountRow(line: ReceivingLineState): UnresolvedCountRow | null {
-  const counted = line.countedValue.trim();
+function unresolvedCountRow(
+  lots: readonly ReceivingLineState[],
+  counted: string,
+): UnresolvedCountRow | null {
+  const [line] = lots;
+  if (!line) return null;
   if (quantityDifference(line.expectedQuantity, counted) === null) return null;
   const order = compareDecimal(counted, line.expectedQuantity.value);
   if (order === 0) return null;
   const direction = order < 0 ? 'short' : 'excess';
-  if (line.discrepancies.some((discrepancy) => discrepancy.kind === direction)) return null;
+  const discrepancies = lots.flatMap((lot) => lot.discrepancies);
+  if (discrepancies.some((discrepancy) => discrepancy.kind === direction)) return null;
   const { unit } = line.expectedQuantity;
   return {
     type: 'count',
@@ -145,9 +155,14 @@ function unresolvedCountRow(line: ReceivingLineState): UnresolvedCountRow | null
   };
 }
 
-function lineRows(line: ReceivingLineState, hasExpectedReceipt: boolean): DecisionRow[] {
-  const decided = discrepancyRows(line, hasExpectedReceipt);
-  const unresolved = unresolvedCountRow(line);
+/** The rows of one order line: the discrepancies of each of its lots, then the difference left over. */
+function orderLineRows(
+  lots: readonly ReceivingLineState[],
+  hasExpectedReceipt: boolean,
+): DecisionRow[] {
+  const counted = sumOfCounts(lots.map(({ countedValue }) => countedValue));
+  const decided = lots.flatMap((lot) => discrepancyRows(lot, { counted, hasExpectedReceipt }));
+  const unresolved = unresolvedCountRow(lots, counted);
   return unresolved ? [...decided, unresolved] : decided;
 }
 
@@ -173,7 +188,10 @@ export function decisionRows(reviewed: {
     key: `issue:${issue.issueId}`,
     issue,
   }));
-  return [...lines.flatMap((line) => lineRows(line, hasExpectedReceipt)), ...weights, ...flagged];
+  const counted = orderLineIdsOf(lines).flatMap((orderLineId) =>
+    orderLineRows(lotsOfOrderLine(lines, orderLineId), hasExpectedReceipt),
+  );
+  return [...counted, ...weights, ...flagged];
 }
 
 /** The line with one discrepancy's decision changed; a decision the kind may not take changes nothing. */
@@ -195,8 +213,12 @@ export function withDisposition(
 /** Whether what is missing stays expected (`partial`) or the expected receipt is closed (`full`). */
 export type ConfirmMode = 'full' | 'partial';
 
+/** The shortages that the mode decides: those of the lines that the expected receipt names. */
 function shortagesOf(lines: readonly ReceivingLineState[]): DiscrepancyDraft[] {
-  return lines.flatMap((line) => line.discrepancies).filter(({ kind }) => kind === 'short');
+  return lines
+    .filter((line) => line.onExpectedReceipt)
+    .flatMap((line) => line.discrepancies)
+    .filter(({ kind }) => kind === 'short');
 }
 
 export function hasShortage(lines: readonly ReceivingLineState[]): boolean {
@@ -211,8 +233,12 @@ export function confirmModeOf(lines: readonly ReceivingLineState[]): ConfirmMode
   return keptOpenCount === shortages.length ? 'partial' : null;
 }
 
-/** The line with its shortages decided as the mode asks; every other decision is left as it was. */
+/**
+ * The line with its shortages decided as the mode asks; every other decision is left as it was, and
+ * so is a line that the expected receipt does not name.
+ */
 export function withConfirmMode(line: ReceivingLineState, mode: ConfirmMode): ReceivingLineState {
+  if (!line.onExpectedReceipt) return line;
   return {
     ...line,
     discrepancies: line.discrepancies.map((discrepancy) => {

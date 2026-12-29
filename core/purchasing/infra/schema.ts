@@ -246,6 +246,7 @@ export const goodsReceiptLine = purchasing.table(
     goodsReceiptId: uuid('goods_receipt_id').notNull(),
     lineNumber: integer('line_number').notNull(),
     purchaseOrderLineId: uuid('purchase_order_line_id').notNull(),
+    /** What was expected when last saved, and once confirmed what the confirm compared the count with. */
     expectedValue: quantityColumn('expected_value').notNull(),
     /** The order line's open quantity when last saved, and once confirmed the one the confirm judged. */
     openValue: quantityColumn('open_value').notNull(),
