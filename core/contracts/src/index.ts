@@ -588,6 +588,7 @@ export {
   updatePreferencesSchema,
   userPreferencesSchema,
   type HomePreferences,
+  type SavedStockView,
   type UpdatePreferencesInput,
   type UserPreferences,
 } from './preferences';

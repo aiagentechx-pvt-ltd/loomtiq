@@ -7,7 +7,7 @@ import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { useTestDatabase } from '@loomtiq/testing';
 import { seedDemo } from '../demo/seed';
-import { demoReceivedRollOrder } from '../demo/seed-data';
+import { demoReceivedRollOrder } from '../demo/seed-roll-data';
 import { buildModulePorts } from '../modules/ports';
 import { registeredPermissions } from '../permissions';
 import { hostUsers } from './host-support';
