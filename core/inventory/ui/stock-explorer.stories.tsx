@@ -46,6 +46,16 @@ export const LineOpened: Story = {
   },
 };
 
+/** Stock grouped by item and lot. Opening a group shows its lines. */
+export const GroupedByItemAndLot: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const groupBy = await canvas.findByRole('combobox', { name: 'Group by' });
+    await userEvent.click(groupBy);
+    await userEvent.click(await canvas.findByTitle('Item and lot'));
+  },
+};
+
 /** No stock has been received yet. */
 export const Empty: Story = {
   args: { api: new FixedStockApi(() => Promise.resolve({ rows: [], nextPageToken: null })) },

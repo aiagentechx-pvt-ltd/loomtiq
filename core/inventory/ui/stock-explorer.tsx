@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  inventoryReadLimits,
-  type StockLine,
-  type StockQuery,
-  type StockStateLabel,
-} from '@loomtiq/contracts';
+import { inventoryReadLimits, type StockLine, type StockStateLabel } from '@loomtiq/contracts';
 import {
   Button,
   EmptyState,
@@ -31,6 +26,8 @@ import {
   type StockFilterValues,
 } from './stock-filters';
 import { StockLinePanel } from './stock-line-panel';
+import { StockGroupCard } from './stock-group-card';
+import { stockQuery } from './stock-query';
 import { StockTable } from './stock-table';
 import { useKnownLocations, type KnownLocation } from './use-known-locations';
 import { useHoldReasons } from './use-hold-reasons';
@@ -78,18 +75,6 @@ export interface StockExplorerProps extends InitialFilters {
   changes?: StockChangeSetup;
   /** The host's print and reprint buttons for the chosen line's handling unit and place. Without it none show. */
   printAction?: StockLabelPrintAction;
-}
-
-function stockQuery(filters: StockFilterValues, pageToken: string | undefined): StockQuery {
-  const search = filters.search.trim();
-  return {
-    pageSize: inventoryReadLimits.pageSizeDefault,
-    ...(search === '' ? {} : { search }),
-    ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
-    ...(filters.status === '' ? {} : { status: filters.status }),
-    ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
-    ...(pageToken === undefined ? {} : { pageToken }),
-  };
 }
 
 interface StockResultsProps {
@@ -236,19 +221,21 @@ function useSettledSearch(search: string): string {
 /** The filters as sent: the search text once typing has paused, the other values as they are. */
 function useSentFilters(filters: StockFilterValues): StockFilterValues {
   const settledSearch = useSettledSearch(filters.search);
-  const { locationId, status, stateKey } = filters;
+  const { locationId, status, stateKey, groupBy } = filters;
   // Keyed on the values, so typing in the search field alone does not change what is sent.
   return useMemo(
-    () => ({ search: settledSearch, locationId, status, stateKey }),
-    [settledSearch, locationId, status, stateKey],
+    () => ({ search: settledSearch, locationId, status, stateKey, groupBy }),
+    [settledSearch, locationId, status, stateKey, groupBy],
   );
 }
 
 /** The pages of stock for the filters, read again whenever the values sent change. */
-function useStockPages(api: InventoryReadApi, filters: StockFilterValues) {
-  const sentFilters = useSentFilters(filters);
+function useStockPages(api: InventoryReadApi, sentFilters: StockFilterValues) {
   const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
+    (pageToken: string | undefined) =>
+      api.stock(
+        stockQuery(sentFilters, { pageSize: inventoryReadLimits.pageSizeDefault, pageToken }),
+      ),
     [api, sentFilters],
   );
   return usePagedLoad(fetchPage);
@@ -311,6 +298,61 @@ function useChosenStock(changes: StockChangeSetup | undefined, readPagesAgain: (
   return { openStockKeyId, setOpenStockKeyId, cardReads, changer };
 }
 
+function StockMain({
+  api,
+  filters,
+  stockReads,
+  pages,
+  labels,
+  openStockKeyId,
+  onOpen,
+  onClearFilters,
+  onOpenAllocation,
+}: {
+  api: InventoryReadApi;
+  filters: StockFilterValues;
+  /** Grows after each change of stock, so that the groups are read again too. */
+  stockReads: number;
+  pages: ReturnType<typeof useStockPages>;
+  labels: StateLabels;
+  openStockKeyId: string | null;
+  onOpen: (stockKeyId: string) => void;
+  onClearFilters: () => void;
+  onOpenAllocation: (() => void) | undefined;
+}) {
+  return (
+    <>
+      {filters.groupBy === 'none' ? (
+        <StockListCard
+          pages={pages}
+          labels={labels}
+          isFiltered={hasStockFilter(filters)}
+          selectedStockKeyId={openStockKeyId}
+          onOpen={onOpen}
+          onClearFilters={onClearFilters}
+        />
+      ) : (
+        <StockGroupCard
+          api={api}
+          filters={filters}
+          groupBy={filters.groupBy}
+          stockReads={stockReads}
+          labels={labels}
+          selectedStockKeyId={openStockKeyId}
+          isFiltered={hasStockFilter(filters)}
+          onOpenLine={onOpen}
+          onClearFilters={onClearFilters}
+        />
+      )}
+      <AvailabilityFootnote
+        state={pages.state}
+        selectedStockKeyId={openStockKeyId}
+        onOpenAllocation={onOpenAllocation}
+      />
+    </>
+  );
+}
+
 function StockExplorerBody({
   api,
   states,
@@ -320,7 +362,8 @@ function StockExplorerBody({
   ...initial
 }: StockExplorerBodyProps) {
   const [filters, setFilters] = useState<StockFilterValues>(() => seedFilters(states, initial));
-  const pages = useStockPages(api, filters);
+  const sentFilters = useSentFilters(filters);
+  const pages = useStockPages(api, sentFilters);
   const { state, retry } = pages;
   const { openStockKeyId, setOpenStockKeyId, cardReads, changer } = useChosenStock(changes, retry);
   const holdReasons = useHoldReasons(api);
@@ -335,23 +378,19 @@ function StockExplorerBody({
       ) : null}
       <MainAside
         main={
-          <>
-            <StockListCard
-              pages={pages}
-              labels={labels}
-              isFiltered={hasStockFilter(filters)}
-              selectedStockKeyId={openStockKeyId}
-              onOpen={setOpenStockKeyId}
-              onClearFilters={() => {
-                setFilters(noStockFilters);
-              }}
-            />
-            <AvailabilityFootnote
-              state={state}
-              selectedStockKeyId={openStockKeyId}
-              onOpenAllocation={onOpenAllocation}
-            />
-          </>
+          <StockMain
+            api={api}
+            filters={sentFilters}
+            stockReads={cardReads}
+            pages={pages}
+            labels={labels}
+            openStockKeyId={openStockKeyId}
+            onOpen={setOpenStockKeyId}
+            onClearFilters={() => {
+              setFilters(noStockFilters);
+            }}
+            onOpenAllocation={onOpenAllocation}
+          />
         }
         aside={
           <StockLinePanel

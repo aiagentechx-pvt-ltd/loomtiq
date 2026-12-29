@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
-import type { StockLine } from '@loomtiq/contracts';
+import type { StockLine, StockPage } from '@loomtiq/contracts';
 import {
+  inventorySample,
   MemoryInventoryReadApi,
   StockExplorer,
   type InventoryReadApi,
@@ -288,10 +289,7 @@ describe('stock explorer', () => {
       expect(screen.getByText(reason)).toBeVisible();
     });
 
-    it.each([
-      ['Store', 'All stores', 'Stores are not set up yet'],
-      ['Group by', 'No grouping', 'Grouping is not built yet'],
-    ])(
+    it.each([['Store', 'All stores', 'Stores are not set up yet']])(
       'INV-S1 TC3 the %s filter is turned off, labelled and names its reason',
       async (name, shown, reason) => {
         renderExplorer(new MemoryInventoryReadApi());
@@ -769,6 +767,164 @@ describe('stock explorer', () => {
       expect(stockRequests).toHaveBeenLastCalledWith(
         expect.objectContaining({ locationId: expect.any(String) }),
       );
+    });
+
+    it('#1834 TC1 opens a group into its lines', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+      choose('Group by', 'Item and lot');
+
+      const group = await screen.findByRole('button', { name: 'Open ITEM-100 · LOT-0' });
+      fireEvent.click(group);
+
+      expect(await screen.findByRole('button', { name: 'ITEM-100' })).toBeVisible();
+      expect(screen.getByText('LOT-0')).toBeVisible();
+    });
+
+    it('#1834 TC2 stays the same without a grouping', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      const table = await stockTable();
+
+      expect(within(table).getAllByRole('button', { name: /^ITEM-/ }).length).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', { name: 'Open ITEM-100 · LOT-0' })).toBeNull();
+      expect(screen.getByRole('combobox', { name: 'Group by' })).toBeEnabled();
+    });
+
+    it('#1834 TC3 says why an order cannot group', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+
+      const choice = screen.getByRole('button', { name: 'Customer order' });
+      expect(choice).toBeDisabled();
+      expect(choice).toHaveAccessibleDescription('Stock cannot be grouped by customer order yet');
+      expect(screen.getByText('Stock cannot be grouped by customer order yet')).toBeVisible();
+    });
+  });
+
+  describe('an open group', () => {
+    const [seedLine] = inventorySample.lines;
+    if (!seedLine) throw new Error('The sample has no stock lines.');
+    const lotLine = inventorySample.lines.find((line) => line.lot !== null);
+    if (!lotLine?.lot) throw new Error('The sample has no lot.');
+    const { lot } = lotLine;
+
+    /** Lines of one item: the first `lotLineCount` are of one lot, the others of none. */
+    function linesOfOneItem(lotLineCount: number, looseLineCount: number): StockLine[] {
+      return Array.from({ length: lotLineCount + looseLineCount }, (_, index) => ({
+        ...seedLine,
+        stockKeyId: `0199b2a0-7c31-7abc-8def-${String(index).padStart(12, '0')}`,
+        stateKey: 'available',
+        handlingUnit: null,
+        lot: index < lotLineCount ? lot : null,
+      }));
+    }
+
+    function apiWith(lines: StockLine[]) {
+      return new MemoryInventoryReadApi({ ...inventorySample, lines });
+    }
+
+    /** Groups the stock by item and lot and gives the button that opens the group. */
+    async function groupButton(api: MemoryInventoryReadApi, name: string) {
+      renderExplorer(api);
+      await stockTable();
+      choose('Group by', 'Item and lot');
+      return screen.findByRole('button', { name: `Open ${name}` });
+    }
+
+    /** Opens the group; gives the reads of stock made from then on. */
+    async function openGroup(api: MemoryInventoryReadApi, name: string) {
+      const opener = await groupButton(api, name);
+      const stock = vi.spyOn(api, 'stock');
+      fireEvent.click(opener);
+      return stock;
+    }
+
+    const lineButtons = () => screen.queryAllByRole('button', { name: seedLine.item.code });
+
+    it('#1834 TC4 reads its lines with the filters of the page', async () => {
+      const api = new MemoryInventoryReadApi();
+      renderExplorer(api);
+      await stockTable();
+      choose('Status', 'Available');
+      choose('Group by', 'Item and lot');
+      const opener = await screen.findByRole('button', { name: 'Open ITEM-100 · LOT-0' });
+      const stock = vi.spyOn(api, 'stock');
+      fireEvent.click(opener);
+
+      await waitFor(() => {
+        expect(stock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            status: 'available',
+            itemId: expect.any(String),
+            lotId: expect.any(String),
+          }),
+        );
+      });
+    });
+
+    it('#1834 TC5 without a lot shows only lines without one, over every page', async () => {
+      await openGroup(apiWith(linesOfOneItem(45, 10)), seedLine.item.code);
+
+      await waitFor(() => expect(lineButtons()).toHaveLength(5));
+      fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+      await waitFor(() => expect(lineButtons()).toHaveLength(10));
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    });
+
+    it('#1834 TC6 keeps the groups when its lines cannot be read, and reads them again', async () => {
+      const api = apiWith(linesOfOneItem(1, 2));
+      const opener = await groupButton(api, seedLine.item.code);
+      vi.spyOn(api, 'stock').mockRejectedValueOnce(new Error('The read failed.'));
+      fireEvent.click(opener);
+
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      expect(opener).toBeInTheDocument();
+      fireEvent.click(retry);
+      await waitFor(() => expect(lineButtons()).toHaveLength(2));
+    });
+
+    it('#1834 TC7 keeps the lines on screen when Load more fails', async () => {
+      const stock = await openGroup(apiWith(linesOfOneItem(45, 10)), seedLine.item.code);
+      await waitFor(() => expect(lineButtons()).toHaveLength(5));
+      stock.mockRejectedValueOnce(new Error('The read failed.'));
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+      await screen.findByRole('alert');
+      expect(lineButtons()).toHaveLength(5);
+    });
+
+    it('#1834 TC8 drops the lines of a group that is no longer open', async () => {
+      const api = apiWith(linesOfOneItem(3, 2));
+      const opener = await groupButton(api, `${seedLine.item.code} · ${lot.code}`);
+      let answerLate: ((page: StockPage) => void) | undefined;
+      vi.spyOn(api, 'stock').mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerLate = resolve;
+          }),
+      );
+      fireEvent.click(opener);
+      fireEvent.click(screen.getByRole('button', { name: `Open ${seedLine.item.code}` }));
+      await waitFor(() => expect(lineButtons()).toHaveLength(2));
+
+      await act(async () => {
+        answerLate?.({ rows: linesOfOneItem(3, 0), nextPageToken: null });
+        await Promise.resolve();
+      });
+      expect(lineButtons()).toHaveLength(2);
+    });
+
+    it('#1834 TC9 closes when its button is pressed again', async () => {
+      await openGroup(apiWith(linesOfOneItem(1, 2)), seedLine.item.code);
+      await waitFor(() => expect(lineButtons()).toHaveLength(2));
+
+      const opener = screen.getByRole('button', { name: `Open ${seedLine.item.code}` });
+      expect(opener).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(opener);
+
+      expect(lineButtons()).toHaveLength(0);
+      expect(opener).toHaveAttribute('aria-expanded', 'false');
     });
   });
 });

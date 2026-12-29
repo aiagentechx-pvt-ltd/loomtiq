@@ -28,57 +28,84 @@ export interface StockTableProps {
   onOpen: (stockKeyId: string) => void;
 }
 
-export function StockTable({ rows, labels, selectedStockKeyId, onOpen }: StockTableProps) {
-  const t = useMessages();
+export function StockLineRow({
+  line,
+  labels,
+  selected,
+  onOpen,
+}: {
+  line: StockLine;
+  labels: StateLabels;
+  selected: boolean;
+  onOpen: (stockKeyId: string) => void;
+}) {
   const { formatDateTime } = useBranchClock();
   return (
+    <tr aria-selected={selected ? true : undefined}>
+      <td>
+        <button
+          type="button"
+          className="lq-code-link"
+          onClick={() => {
+            onOpen(line.stockKeyId);
+          }}
+        >
+          {line.item.code}
+        </button>{' '}
+        {line.item.name}
+      </td>
+      <td>
+        <LotUnitCell line={line} />
+      </td>
+      <td>{textOrDash(line.variant?.code)}</td>
+      <td className="lq-qty">{quantityText(line.onHand)}</td>
+      <td>{line.location.code}</td>
+      <td>
+        <StateChip stateKey={line.stateKey} labels={labels} />
+      </td>
+      <td className="lq-qty">{quantityText(line.reserved)}</td>
+      <td>{formatDateTime(line.lastMovementAt)}</td>
+    </tr>
+  );
+}
+
+/** The column heads of the stock table, with and without groups. */
+export function StockTableHead() {
+  const t = useMessages();
+  return (
+    <thead>
+      <tr>
+        <th scope="col">{t('inventory.column.item')}</th>
+        <th scope="col">{t('inventory.stock.column.lotUnit')}</th>
+        <th scope="col">{t('inventory.column.variant')}</th>
+        <th scope="col" className="lq-qty">
+          {t('inventory.column.onHand')}
+        </th>
+        <th scope="col">{t('inventory.column.location')}</th>
+        <th scope="col">{t('inventory.column.state')}</th>
+        <th scope="col" className="lq-qty">
+          {t('inventory.stock.column.reserved')}
+        </th>
+        <th scope="col">{t('inventory.column.lastMovement')}</th>
+      </tr>
+    </thead>
+  );
+}
+
+export function StockTable({ rows, labels, selectedStockKeyId, onOpen }: StockTableProps) {
+  const t = useMessages();
+  return (
     <table className="lq-plan-table" aria-label={t('inventory.title')}>
-      <thead>
-        <tr>
-          <th scope="col">{t('inventory.column.item')}</th>
-          <th scope="col">{t('inventory.stock.column.lotUnit')}</th>
-          <th scope="col">{t('inventory.column.variant')}</th>
-          <th scope="col" className="lq-qty">
-            {t('inventory.column.onHand')}
-          </th>
-          <th scope="col">{t('inventory.column.location')}</th>
-          <th scope="col">{t('inventory.column.state')}</th>
-          <th scope="col" className="lq-qty">
-            {t('inventory.stock.column.reserved')}
-          </th>
-          <th scope="col">{t('inventory.column.lastMovement')}</th>
-        </tr>
-      </thead>
+      <StockTableHead />
       <tbody>
         {rows.map((line) => (
-          <tr
+          <StockLineRow
             key={line.stockKeyId}
-            aria-selected={line.stockKeyId === selectedStockKeyId ? true : undefined}
-          >
-            <td>
-              <button
-                type="button"
-                className="lq-code-link"
-                onClick={() => {
-                  onOpen(line.stockKeyId);
-                }}
-              >
-                {line.item.code}
-              </button>{' '}
-              {line.item.name}
-            </td>
-            <td>
-              <LotUnitCell line={line} />
-            </td>
-            <td>{textOrDash(line.variant?.code)}</td>
-            <td className="lq-qty">{quantityText(line.onHand)}</td>
-            <td>{line.location.code}</td>
-            <td>
-              <StateChip stateKey={line.stateKey} labels={labels} />
-            </td>
-            <td className="lq-qty">{quantityText(line.reserved)}</td>
-            <td>{formatDateTime(line.lastMovementAt)}</td>
-          </tr>
+            line={line}
+            labels={labels}
+            selected={line.stockKeyId === selectedStockKeyId}
+            onOpen={onOpen}
+          />
         ))}
       </tbody>
     </table>
