@@ -50,6 +50,7 @@ export interface QualityReader {
     | 'lookupVariants'
     | 'receivingFindings'
     | 'lookupStockPlaces'
+    | 'lookupPeople'
     | 'standards'
     | 'scoringMethods'
     | 'defectCatalogue'
@@ -81,6 +82,8 @@ interface WorklistNames {
   readonly earlierRounds: ReadonlyMap<string, number>;
   /** When the lot result was stored, for each request that awaits its decision. */
   readonly waitingSince: ReadonlyMap<string, Date>;
+  /** Display names of the people requests are given to. */
+  readonly people: ReadonlyMap<string, string>;
 }
 
 /**
@@ -125,6 +128,7 @@ function worklistRowOf(record: RequestRecord, names: WorklistNames): WorklistRow
     concessionAsked: false,
     standard: null,
     inspector: null,
+    assignee: assigneeOf(record, names.people),
     ...(names.places === undefined
       ? {}
       : {
@@ -139,6 +143,34 @@ function worklistRowOf(record: RequestRecord, names: WorklistNames): WorklistRow
     receiptResult: receiptResultOf(record, names.receiptResults),
     decisionWaitingSince: names.waitingSince.get(record.id)?.toISOString() ?? null,
   });
+}
+
+/** The person a request is given to. The id stands in when the host does not know the name. */
+function assigneeOf(
+  record: RequestRecord,
+  people: ReadonlyMap<string, string>,
+): WorklistRow['assignee'] {
+  if (record.assigneeId === null) {
+    return null;
+  }
+  return { id: record.assigneeId, name: people.get(record.assigneeId) ?? record.assigneeId };
+}
+
+/** The names of the people these requests are given to. */
+async function peopleOfRequests(
+  tx: AppDatabase,
+  reader: QualityReader,
+  records: readonly RequestRecord[],
+): Promise<ReadonlyMap<string, string>> {
+  const personIds = [
+    ...new Set(
+      records.flatMap((record) => (record.assigneeId === null ? [] : [record.assigneeId])),
+    ),
+  ];
+  if (personIds.length === 0) {
+    return new Map();
+  }
+  return (await reader.ports.lookupPeople?.(tx, reader.branchId, personIds)) ?? new Map();
 }
 
 /** The variant's id stands in for its code and label when the host does not know it. */
@@ -216,20 +248,30 @@ async function variantsOfRequests(
   return (await reader.ports.lookupVariants?.(tx, [...variantIds])) ?? new Map();
 }
 
-export async function worklistRows(
+async function mastersOfRequests(
   tx: AppDatabase,
   reader: QualityReader,
   records: readonly RequestRecord[],
-): Promise<WorklistRow[]> {
+) {
   const itemIds = [...new Set(records.map((record) => record.itemId))];
   const supplierIds = [
     ...new Set(
       records.flatMap((record) => (record.supplierId === null ? [] : [record.supplierId])),
     ),
   ];
-  const items = await reader.ports.lookupItems(tx, itemIds);
-  const suppliers = await reader.ports.lookupSuppliers(tx, supplierIds);
-  const variants = await variantsOfRequests(tx, reader, records);
+  return {
+    items: await reader.ports.lookupItems(tx, itemIds),
+    suppliers: await reader.ports.lookupSuppliers(tx, supplierIds),
+    variants: await variantsOfRequests(tx, reader, records),
+  };
+}
+
+export async function worklistRows(
+  tx: AppDatabase,
+  reader: QualityReader,
+  records: readonly RequestRecord[],
+): Promise<WorklistRow[]> {
+  const { items, suppliers, variants } = await mastersOfRequests(tx, reader, records);
   const unitKeys = await findStockKeysOfRequests(
     tx,
     records.map((record) => record.id),
@@ -261,12 +303,14 @@ export async function worklistRows(
       .concat(record.stockKeyId === null ? [] : [record.stockKeyId]),
   );
   const places = await reader.ports.lookupStockPlaces?.(tx, stockKeyIds);
+  const people = await peopleOfRequests(tx, reader, records);
   return records.map((record) =>
     worklistRowOf(record, {
       items,
       suppliers,
       variants,
       places,
+      people,
       unitKeys,
       progress,
       standards,
@@ -292,6 +336,7 @@ export async function readWorklist(
     ...(query.receiptType === undefined ? {} : { receiptType: query.receiptType }),
     ...(query.receiptId === undefined ? {} : { receiptId: query.receiptId }),
     byInspector: query.inspectorId !== undefined,
+    ...(query.mine === true ? { mineUserId: reader.auth.userId } : {}),
   };
   return inTenantScope(reader, async (tx) => {
     const found = await selectRequests(tx, {

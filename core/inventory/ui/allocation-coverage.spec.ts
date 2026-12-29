@@ -22,6 +22,7 @@ const shortRow: AllocationBoardRow = {
   waitingOnInspection: metres('0'),
   gap: metres('24'),
   coverage: 'short',
+  policyName: null,
 };
 
 describe('allocation coverage', () => {

@@ -97,6 +97,50 @@ export async function findRequestToMove(
   return { ...found, unitCount: units.length };
 }
 
+export interface RequestToAssign {
+  readonly id: string;
+  readonly branchId: string;
+  readonly version: number;
+  readonly state: string;
+  readonly assigneeId: string | null;
+}
+
+/** Locks the request so two assignments cannot both pass the version check. */
+export async function lockRequestToAssign(
+  tx: AppDatabase,
+  requestId: string,
+): Promise<RequestToAssign | null> {
+  const [found] = await tx
+    .select({
+      id: inspectionRequest.id,
+      branchId: inspectionRequest.branchId,
+      version: inspectionRequest.version,
+      state: inspectionRequest.state,
+      assigneeId: inspectionRequest.assigneeId,
+    })
+    .from(inspectionRequest)
+    .where(eq(inspectionRequest.id, requestId))
+    .limit(1)
+    .for('update');
+  return found ?? null;
+}
+
+/** The stamp carries the new version. False when the stored version moved on. */
+export async function assignRequest(
+  tx: AppDatabase,
+  request: { id: string; version: number },
+  assigned: { assigneeId: string | null; stamp: WriteStamp },
+): Promise<boolean> {
+  const changed = await tx
+    .update(inspectionRequest)
+    .set({ assigneeId: assigned.assigneeId, ...stampUpdate(assigned.stamp) })
+    .where(
+      and(eq(inspectionRequest.id, request.id), eq(inspectionRequest.version, request.version)),
+    )
+    .returning({ id: inspectionRequest.id });
+  return changed.length === 1;
+}
+
 /** The stamp carries the new version. False when the stored version moved on. */
 export async function moveRequestStock(
   tx: AppDatabase,

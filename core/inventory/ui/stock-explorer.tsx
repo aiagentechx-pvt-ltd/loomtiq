@@ -261,6 +261,7 @@ function useChosenStock(changes: StockChangeSetup | undefined, readPagesAgain: (
 function StockMain({
   api,
   filters,
+  stockReads,
   pages,
   labels,
   openStockKeyId,
@@ -270,6 +271,8 @@ function StockMain({
 }: {
   api: InventoryReadApi;
   filters: StockFilterValues;
+  /** Grows after each change of stock, so that the groups are read again too. */
+  stockReads: number;
   pages: ReturnType<typeof useStockPages>;
   labels: StateLabels;
   openStockKeyId: string | null;
@@ -293,6 +296,7 @@ function StockMain({
           api={api}
           filters={filters}
           groupBy={filters.groupBy}
+          stockReads={stockReads}
           labels={labels}
           selectedStockKeyId={openStockKeyId}
           isFiltered={hasStockFilter(filters)}
@@ -343,6 +347,7 @@ function StockExplorerBody({
           <StockMain
             api={api}
             filters={sentFilters}
+            stockReads={cardReads}
             pages={pages}
             labels={labels}
             openStockKeyId={openStockKeyId}

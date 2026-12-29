@@ -1,4 +1,18 @@
-import { and, asc, count, desc, eq, gt, inArray, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  lt,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   lookUpMovementLines,
@@ -91,15 +105,33 @@ function movementCursorCondition(cursor: MovementCursor | undefined): SQL | unde
   );
 }
 
+/** The type and the business dates the list was asked for. A missing field filters nothing. */
+export interface MovementListFilter {
+  readonly after: MovementCursor | undefined;
+  readonly limit: number;
+  readonly movementType?: string | undefined;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+}
+
+function movementListCondition(filter: MovementListFilter): SQL | undefined {
+  return and(
+    movementCursorCondition(filter.after),
+    filter.movementType === undefined ? undefined : eq(movement.movementType, filter.movementType),
+    filter.from === undefined ? undefined : gte(movement.businessDate, filter.from),
+    filter.to === undefined ? undefined : lte(movement.businessDate, filter.to),
+  );
+}
+
 /** One page of movement headers, newest first, ties by id: keyset on (posted instant, id). */
 export function pageMovements(
   tx: AppDatabase,
-  filter: { after: MovementCursor | undefined; limit: number },
+  filter: MovementListFilter,
 ): Promise<MovementHeaderRow[]> {
   return tx
     .select(headerColumns)
     .from(movement)
-    .where(movementCursorCondition(filter.after))
+    .where(movementListCondition(filter))
     .orderBy(desc(movement.postedAt), desc(movement.id))
     .limit(filter.limit);
 }

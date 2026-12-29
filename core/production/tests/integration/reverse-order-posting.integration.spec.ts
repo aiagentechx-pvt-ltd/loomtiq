@@ -9,6 +9,7 @@ import {
   finishLines,
   floor,
   kilograms,
+  operator,
   releaseWithStockAtTheLine,
   reportBody,
   storedDispensings,
@@ -151,16 +152,6 @@ describe('reversing a dispensing', () => {
     expect(dispensed.dispensed).toEqual(kilograms('30'));
   });
 
-  it('#1514 leaves a finished line finished', async () => {
-    const { orderId, take, binderLine } = await releaseWithStockAtTheLine(wired);
-    const [movementId] = await dispense(take('600'));
-    const finish = { commandId: uuidv7(), orderLineId: binderLine.id };
-    await floor(wired.ports).finishLine(supervisor(), finish);
-    await reverse(reversalOf(orderId, movementId));
-    expect((await storedLines())[0]?.finishedAt).not.toBeNull();
-    expect(await refusalOf(dispense(take('600')))).toMatchObject({ code: 'order_line_finished' });
-  });
-
   it('#1514 TC3 refuses a reversal without a reason from the list', async () => {
     const { orderId, movementId } = await orderWithDispensing();
     for (const reasonCode of [undefined, 'because']) {
@@ -251,6 +242,111 @@ describe('reversing a dispensing', () => {
   });
 });
 
+/** Which lines of the order are finished, by their numbers. */
+const finishedLineNumbers = async (orderId: string) =>
+  (await storedLines())
+    .filter((line) => line.orderId === orderId && line.finishedAt !== null)
+    .map(({ lineNumber }) => lineNumber);
+
+const finish = (orderLineId: string) =>
+  floor(wired.ports).finishLine(operator(), { commandId: uuidv7(), orderLineId });
+
+/** Completes the order at the version it has now. */
+async function complete(orderId: string) {
+  const order = (await storedOrders()).find(({ id }) => id === orderId);
+  return orders(wired.ports).complete(planner(), nextStep(orderId, order?.version ?? 0));
+}
+
+describe('reversing a dispensing of a finished line', () => {
+  beforeEach(() => setUp());
+
+  it('#2287 TC1 opens the line, and the audit keeps who had finished it', async () => {
+    const { orderId, take, binderLine } = await releaseWithStockAtTheLine(wired);
+    const [movementId] = await dispense(take('600'));
+    await finishLines(wired, orderId);
+    await reverse(reversalOf(orderId, movementId));
+    const [binder, filler] = await storedLines();
+    expect(binder).toMatchObject({ finishedAt: null, finishedById: null, finishedByName: null });
+    expect(filler?.finishedAt).not.toBeNull();
+    const audits = await asPlanner((tx) =>
+      tx.select().from(auditEntryProbe).where(eq(auditEntryProbe.entityId, binderLine.id)),
+    );
+    const finishedByAudits = audits.filter(({ fieldName }) => fieldName === 'finished_by_name');
+    const finishedBy = colleague().email;
+    expect(finishedByAudits).toHaveLength(2);
+    expect(finishedByAudits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ beforeValue: null, afterValue: finishedBy }),
+        expect.objectContaining({ beforeValue: finishedBy, afterValue: null }),
+      ]),
+    );
+  });
+
+  it('#2287 TC2 lets the order complete only once the line is finished again', async () => {
+    const { orderId, take, binderLine } = await releaseWithStockAtTheLine(wired);
+    const [movementId] = await dispense(take('600'));
+    // Alone, because finishLines accepts a limit, and who accepted one cannot dispense afterwards.
+    await finish(binderLine.id);
+    await finishLines(wired, orderId);
+    await report(orderId, made());
+    await reverse(reversalOf(orderId, movementId));
+    expect(await refusalOf(complete(orderId))).toMatchObject({
+      fields: [{ field: 'orderId', message: expect.stringContaining('not finished: 1.') }],
+    });
+    await dispense(take('598'));
+    await finish(binderLine.id);
+    await complete(orderId);
+    expect((await storedOrders()).map(({ status }) => status)).toEqual(['completed']);
+  });
+
+  it('#2287 TC3 judges the opened line against its limits, also those accepted before', async () => {
+    const { orderId, take, binderLine } = await releaseWithStockAtTheLine(wired);
+    const [movementId] = await dispense(take('500'));
+    await floor(wired.ports).acceptDeviation(planner(), {
+      commandId: uuidv7(),
+      orderLineId: binderLine.id,
+      limit: { side: 'lower', quantity: kilograms('500') },
+      reason: 'The rest of the lot is damp',
+    });
+    await finish(binderLine.id);
+    await reverse(reversalOf(orderId, movementId));
+    expect(await refusalOf(finish(binderLine.id))).toMatchObject({
+      code: 'order_line_below_limit',
+    });
+    await floor(wired.ports).dispense(operator(), take('500'));
+    await finish(binderLine.id);
+    expect(await finishedLineNumbers(orderId)).toEqual([1]);
+  });
+
+  it('#2287 TC4 opens the line also when the rest is within its limits', async () => {
+    const { orderId, take, binderLine } = await releaseWithStockAtTheLine(wired);
+    await dispense(take('600'));
+    const [movementId] = await dispense(take('1'));
+    await finish(binderLine.id);
+    await reverse(reversalOf(orderId, movementId));
+    expect(await finishedLineNumbers(orderId)).toEqual([]);
+  });
+
+  it('#2287 TC5 opens nothing when output is reversed', async () => {
+    const { orderId, take } = await releaseWithStockAtTheLine(wired);
+    await dispense(take('600'));
+    const [movementId] = await report(orderId, made());
+    await finishLines(wired, orderId);
+    await reverse(reversalOf(orderId, movementId));
+    expect(await finishedLineNumbers(orderId)).toEqual([1, 2]);
+  });
+
+  it('#2287 TC6 leaves the line finished on a completed order', async () => {
+    const { orderId, take } = await releaseWithStockAtTheLine(wired);
+    const [movementId] = await dispense(take('600'));
+    await report(orderId, made());
+    await finishLines(wired, orderId);
+    await complete(orderId);
+    expect((await reverse(reversalOf(orderId, movementId))).data.status).toBe('completed');
+    expect(await finishedLineNumbers(orderId)).toEqual([1, 2]);
+  });
+});
+
 describe('which postings an order may reverse', () => {
   beforeEach(() => setUp());
 
@@ -303,7 +399,7 @@ describe('which postings an order may reverse', () => {
     });
   });
 
-  it('#1514 undoes a return of leftovers', async () => {
+  it('#1514 #2287 TC5 undoes a return of leftovers and opens no line', async () => {
     const { orderId, binderLine, take } = await releaseWithStockAtTheLine(wired);
     await dispense(take('1'));
     const farStoreId = await createPlace('storage', 'STORE-9');
@@ -324,7 +420,9 @@ describe('which postings an order may reverse', () => {
       quantity: kilograms('5'),
       toLocationId: farStoreId,
     });
+    await finishLines(wired, orderId);
     await reverse(reversalOf(orderId, returned.movementIds[0]));
+    expect(await finishedLineNumbers(orderId)).toEqual([1, 2]);
     // 100 less the 20 brought to the line. The 5 returned are taken out again.
     expect(await onHandAt(farStoreId)).toEqual(['BINDER 80']);
   });
@@ -450,7 +548,8 @@ describe('reversing output', () => {
     expect(await onHandAt(wired.qualityId)).toEqual(['MADE 100']);
   });
 
-  it('#1514 undoes a packing with its materials, and only then the move of its bulk', async () => {
+  /** An order that made 500 kg and packed 400 of it: one movement for the bulk, then the packing. */
+  async function orderWithPacking() {
     await setUp();
     await trackByLot(items.packed.id);
     const orderId = await releasePackedOrder(wired);
@@ -466,6 +565,11 @@ describe('reversing output', () => {
       pieces: [{ toLocationId: wired.storeId, quantity: pieces('800') }],
     };
     const movementIds = await report(orderId, packed);
+    return { orderId, labelLine, movementIds };
+  }
+
+  it('#1514 undoes a packing with its materials, and only then the move of its bulk', async () => {
+    const { orderId, labelLine, movementIds } = await orderWithPacking();
     await report(orderId, made({ quantity: kilograms('600'), toLocationId: wired.placeId }));
     // The bulk of the later report would go back in its place.
     expect(await refusalOf(reverse(reversalOf(orderId, movementIds[0])))).toMatchObject({
@@ -478,6 +582,17 @@ describe('reversing output', () => {
     expect(reversal).toMatchObject({ reversesId: dispensing?.id, orderLineId: labelLine?.id });
     await reverse(reversalOf(orderId, movementIds[0]));
     expect(await onHandAt(wired.storeId)).toEqual(['MADE 500']);
+  });
+
+  it('#2287 TC7 opens the finished line of a material when its packing is reversed', async () => {
+    const { orderId, labelLine, movementIds } = await orderWithPacking();
+    await finishLines(wired, orderId);
+    const finishedBefore = await finishedLineNumbers(orderId);
+    await reverse(reversalOf(orderId, movementIds.at(-1)));
+    expect(finishedBefore).toContain(labelLine?.lineNumber);
+    expect(await finishedLineNumbers(orderId)).toEqual(
+      finishedBefore.filter((lineNumber) => lineNumber !== labelLine?.lineNumber),
+    );
   });
 
   /** Two orders that pack one item from one lot of bulk. */

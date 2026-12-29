@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { shelfLifeErrors } from '@loomtiq/contracts';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
+import { newCommandId } from '@loomtiq/ui/form';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import {
   createPurchasingReceivingSample,
@@ -83,6 +84,47 @@ function ShortLifeReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
   return <ReceivingScreen api={api} {...props} />;
 }
 
+const sampleLot = {
+  lineId: null,
+  purchaseOrderLineId: receivingSampleIds.purchaseOrderLine,
+  toLocationId: receivingSampleIds.location,
+  units: [],
+  discrepancies: [],
+};
+
+/** Another client saved a draft that counts the order line in two lots. */
+function TwoLotsReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api, setApi] = useState<MemoryPurchasingApi | null>(null);
+  useEffect(() => {
+    const store = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    void store
+      .saveGoodsReceiptDraft({
+        commandId: newCommandId(),
+        supplierId: receivingSampleIds.supplier,
+        expectedReceiptId: receivingSampleIds.expectedReceipt,
+        deliveryNoteRef: null,
+        vehicleRef: null,
+        goodsReceiptId: null,
+        expectedVersion: null,
+        photoFileIds: [],
+        lines: [
+          {
+            ...sampleLot,
+            countedQuantity: { value: '50', unit: 'PCS' },
+            lot: { code: 'LOT-A', attributes: [] },
+          },
+          {
+            ...sampleLot,
+            countedQuantity: { value: '44', unit: 'PCS' },
+            lot: { code: 'LOT-B', attributes: [] },
+          },
+        ],
+      })
+      .then(() => setApi(store));
+  }, []);
+  return api && <ReceivingScreen api={api} {...props} />;
+}
+
 const meta = {
   title: 'Purchasing/Receiving screen',
   component: FreshReceivingScreen,
@@ -100,6 +142,21 @@ type Story = StoryObj<typeof meta>;
 
 /** A submitted expected receipt with one line, counted at its open quantity. */
 export const Ready: Story = {};
+
+/** An order line counted in two lots has a row for each; both show the difference of the order line. */
+export const TwoLots: Story = {
+  render: (args) => <TwoLotsReceivingScreen {...args} />,
+};
+
+/** The review of two lots: one shortage for the order line. */
+export const TwoLotsInReview: Story = {
+  render: (args) => <TwoLotsReceivingScreen {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByRole('button', { name: /^Add discrepancy/ });
+  },
+};
 
 /** The Waiting section says how long the vehicle was held at the gate, and why. */
 export const HeldAtGate: Story = {

@@ -106,10 +106,7 @@ function StockValueFilters({ values, locations, states, onChange }: StockFilters
     all,
     ...stockStatuses.map((status) => ({ value: status, label: t(`inventory.status.${status}`) })),
   ];
-  const stateOptions = [
-    all,
-    ...states.map((state) => ({ value: state.key, label: state.label })),
-  ];
+  const stateOptions = [all, ...states.map((state) => ({ value: state.key, label: state.label }))];
   return (
     <>
       <TextField

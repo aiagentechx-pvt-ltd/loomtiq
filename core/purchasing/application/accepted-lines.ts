@@ -1,17 +1,21 @@
-import { subtractDecimal } from '@loomtiq/decimal';
+import { addDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { AppDatabase } from '@loomtiq/db';
 import { acceptedQuantity, type DiscrepancyLine } from '../domain/accepted-quantity';
+import { keptOpenQuantity } from '../domain/kept-open';
 import { needsInspectionHold } from '../domain/inspection-hold';
 import type { DiscrepancyRecord, GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
 import type { OrderLineRecord } from '../infra/purchase-order-repository';
+import type { StillExpectedByOrderLine } from './still-expected';
 
 const ZERO = '0';
+
+type OrderedLine = Pick<OrderLineRecord, 'id' | 'orderedValue'>;
 
 /** Ordered minus what confirmed receipts accepted, never below zero, by order line. */
 export async function openQuantities(
   tx: AppDatabase,
-  orderLines: readonly OrderLineRecord[],
+  orderLines: readonly OrderedLine[],
 ): Promise<Map<string, string>> {
   const received = await sumReceivedByOrderLine(
     tx,
@@ -23,6 +27,25 @@ export async function openQuantities(
       return [line.id, open.startsWith('-') ? ZERO : open];
     }),
   );
+}
+
+/**
+ * The lines of a draft with what is open and what is expected now, which the last save may no longer
+ * know. An order line that no expected receipt names is expected to bring all that is open.
+ */
+export async function withQuantitiesOfNow(
+  tx: AppDatabase,
+  lines: readonly GoodsReceiptLineRecord[],
+  basis: { orderLines: readonly OrderedLine[]; stillExpected: StillExpectedByOrderLine },
+): Promise<GoodsReceiptLineRecord[]> {
+  const open = await openQuantities(tx, basis.orderLines);
+  return lines.map((line) => {
+    // Without a visible order line the saved value stays. The confirm refuses such a line; the
+    // read throws, because it has no order line to show.
+    const openValue = open.get(line.purchaseOrderLineId) ?? line.openValue;
+    const expectedValue = basis.stillExpected.get(line.purchaseOrderLineId) ?? openValue;
+    return { ...line, openValue, expectedValue };
+  });
 }
 
 export interface AcceptedLine {
@@ -56,4 +79,26 @@ export function acceptedLines(
       holdForInspection: needsInspectionHold(parts),
     };
   });
+}
+
+/** The lines of a goods receipt that count this order line, one for each lot. */
+export function lotsOfOrderLine(
+  entries: readonly AcceptedLine[],
+  orderLineId: string,
+): AcceptedLine[] {
+  return entries.filter(({ line }) => line.purchaseOrderLineId === orderLineId);
+}
+
+/** What a goods receipt counts and keeps open of an order line, over all its lots. */
+export function sumLotsOfOrderLine(
+  entries: readonly AcceptedLine[],
+  orderLineId: string,
+): { counted: string; keptOpen: string } {
+  const lots = lotsOfOrderLine(entries, orderLineId);
+  const sumOf = (quantityOf: (entry: AcceptedLine) => string) =>
+    lots.reduce((total, entry) => addDecimal(total, quantityOf(entry)), ZERO);
+  return {
+    counted: sumOf(({ line }) => line.countedValue),
+    keptOpen: sumOf(({ discrepancies }) => keptOpenQuantity(discrepancyLinesOf(discrepancies))),
+  };
 }

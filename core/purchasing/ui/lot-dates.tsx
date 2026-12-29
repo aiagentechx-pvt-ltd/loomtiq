@@ -3,6 +3,7 @@ import { PlainDateField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { rowName, type LineCellProps } from './receiving-line-cells';
 import { hasLotDatesInOrder } from './receiving-draft';
+import { rowKeyOf } from './receiving-lots';
 
 /** The lot's dates, for a line whose item is tracked by lot. They belong to a lot, so they wait for its code. */
 export function LotDates({ line, onChange }: LineCellProps) {
@@ -23,14 +24,14 @@ export function LotDates({ line, onChange }: LineCellProps) {
       )}
       <PlainDateField
         labelKey="purchasing.receiving.manufactureDate"
-        name={`manufactureDate-${line.purchaseOrderLineId}`}
+        name={`manufactureDate-${rowKeyOf(line)}`}
         value={line.manufactureDate ?? undefined}
         disabled={!hasLotCode}
         onChange={(manufactureDate) => onChange({ ...line, manufactureDate })}
       />
       <PlainDateField
         labelKey="purchasing.receiving.expiryDate"
-        name={`expiryDate-${line.purchaseOrderLineId}`}
+        name={`expiryDate-${rowKeyOf(line)}`}
         value={line.expiryDate ?? undefined}
         disabled={!hasLotCode}
         error={

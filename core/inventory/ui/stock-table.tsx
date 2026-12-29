@@ -69,26 +69,34 @@ export function StockLineRow({
   );
 }
 
+/** The column heads of the stock table, with and without groups. */
+export function StockTableHead() {
+  const t = useMessages();
+  return (
+    <thead>
+      <tr>
+        <th scope="col">{t('inventory.column.item')}</th>
+        <th scope="col">{t('inventory.stock.column.lotUnit')}</th>
+        <th scope="col">{t('inventory.column.variant')}</th>
+        <th scope="col" className="lq-qty">
+          {t('inventory.column.onHand')}
+        </th>
+        <th scope="col">{t('inventory.column.location')}</th>
+        <th scope="col">{t('inventory.column.state')}</th>
+        <th scope="col" className="lq-qty">
+          {t('inventory.stock.column.reserved')}
+        </th>
+        <th scope="col">{t('inventory.column.lastMovement')}</th>
+      </tr>
+    </thead>
+  );
+}
+
 export function StockTable({ rows, labels, selectedStockKeyId, onOpen }: StockTableProps) {
   const t = useMessages();
   return (
     <table className="lq-plan-table" aria-label={t('inventory.title')}>
-      <thead>
-        <tr>
-          <th scope="col">{t('inventory.column.item')}</th>
-          <th scope="col">{t('inventory.stock.column.lotUnit')}</th>
-          <th scope="col">{t('inventory.column.variant')}</th>
-          <th scope="col" className="lq-qty">
-            {t('inventory.column.onHand')}
-          </th>
-          <th scope="col">{t('inventory.column.location')}</th>
-          <th scope="col">{t('inventory.column.state')}</th>
-          <th scope="col" className="lq-qty">
-            {t('inventory.stock.column.reserved')}
-          </th>
-          <th scope="col">{t('inventory.column.lastMovement')}</th>
-        </tr>
-      </thead>
+      <StockTableHead />
       <tbody>
         {rows.map((line) => (
           <StockLineRow
