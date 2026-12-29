@@ -130,7 +130,11 @@ describe('how the receiving screen judges a part', () => {
       (update) => {
         lines = update(lines);
       },
-      { setShortLifeRefusal: () => undefined, setDiscrepancyRowKey: () => undefined },
+      {
+        setShortLifeRefusal: () => undefined,
+        setDiscrepancyRowKey: () => undefined,
+        keepPhotos: () => undefined,
+      },
     );
 
     editors.setDisposition(kept.purchaseOrderLineId, 0, 'claim');

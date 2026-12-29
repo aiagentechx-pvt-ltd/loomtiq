@@ -91,6 +91,8 @@ function ReceivingLines(props: {
         }
         onChange={props.session.updateLine}
         onAddDiscrepancy={props.session.setDiscrepancyRowKey}
+        onRemoveDiscrepancy={props.session.removeDiscrepancy}
+        removalDisabled={props.session.busy || props.session.confirmedNumber !== null}
       />
     </SectionCard>
   );

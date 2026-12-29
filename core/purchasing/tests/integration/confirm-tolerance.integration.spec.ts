@@ -527,7 +527,7 @@ describe('the tolerance of a part', () => {
           {
             field: 'lines.0.discrepancies',
             message:
-              'More is on record as excess than was counted above what is due: 20 EA recorded, at most 0 EA possible. Correct the count, or discard the draft and count again: goods sent back for another reason are damaged or wrong.',
+              'More is on record as excess than was counted above what is due: 20 EA recorded, at most 0 EA possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.',
           },
         ],
       });

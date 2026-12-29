@@ -3215,6 +3215,14 @@ export const en = {
   'purchasing.receiving.hideUnits': 'Hide declared units',
   'purchasing.receiving.discrepancies': 'Discrepancies',
   'purchasing.receiving.addDiscrepancy': 'Add discrepancy',
+  'purchasing.receiving.removeDiscrepancy': 'Remove',
+  'purchasing.receiving.removeDiscrepancy.for': 'Remove {discrepancy}, {row}',
+  'purchasing.receiving.removeDiscrepancy.title': 'Remove this discrepancy?',
+  'purchasing.receiving.removeDiscrepancy.body':
+    '{discrepancy}, on {row}. Save the draft to keep the change.',
+  'purchasing.receiving.removeDiscrepancy.photosStay':
+    'Its photos stay with the photos of the goods receipt.',
+  'purchasing.receiving.removeDiscrepancy.confirm': 'Remove discrepancy',
   'purchasing.receiving.saveDraft': 'Save draft',
   'purchasing.receiving.reviewAndConfirm': 'Review & confirm GRN',
   'purchasing.receiving.confirmGrn': 'Confirm GRN',

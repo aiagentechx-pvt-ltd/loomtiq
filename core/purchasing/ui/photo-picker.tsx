@@ -27,19 +27,27 @@ export interface PhotoList {
   retry: (key: string) => void;
   remove: (key: string) => void;
   markSaved: (fileIds: readonly string[]) => void;
+  /** Adds photos that are stored already, such as those of a removed discrepancy. */
+  addStored: (fileIds: readonly string[]) => void;
   /** Replaces the list with the photos an open draft holds. */
   showSaved: (fileIds: readonly string[]) => void;
 }
 
-function savedEntries(fileIds: readonly string[]): PhotoEntry[] {
+/** Entries for stored photos, numbered after the `shownCount` photos the list shows already. */
+function savedEntries(fileIds: readonly string[], shownCount = 0): PhotoEntry[] {
   return fileIds.map((fileId, index) => ({
     key: fileId,
-    name: translate('purchasing.receiving.photos.savedName', { number: index + 1 }),
+    name: translate('purchasing.receiving.photos.savedName', { number: shownCount + index + 1 }),
     state: 'done',
     fileId,
     saved: true,
     file: null,
   }));
+}
+
+/** Stored photos that open once the goods receipt is saved with them. */
+function storedEntries(fileIds: readonly string[], shownCount: number): PhotoEntry[] {
+  return savedEntries(fileIds, shownCount).map((entry) => ({ ...entry, saved: false }));
 }
 
 /** Uploads photos one by one; a failed one stays in the list with its file, so it can be retried. */
@@ -50,16 +58,15 @@ export function usePhotoList(
   const [photos, setPhotos] = useState<PhotoEntry[]>([]);
 
   function change(key: string, update: Partial<PhotoEntry>) {
-    setPhotos((current) => current.map((entry) => (entry.key === key ? { ...entry, ...update } : entry)));
+    setPhotos((current) =>
+      current.map((entry) => (entry.key === key ? { ...entry, ...update } : entry)),
+    );
   }
 
   async function send(key: string, file: File) {
     change(key, { state: 'uploading' });
     const result = await upload(file).catch(() => null);
-    change(
-      key,
-      result?.ok ? { state: 'done', fileId: result.photo.id } : { state: 'failed' },
-    );
+    change(key, result?.ok ? { state: 'done', fileId: result.photo.id } : { state: 'failed' });
   }
 
   function add(files: File[]) {
@@ -84,7 +91,9 @@ export function usePhotoList(
 
   return {
     photos,
-    fileIds: photos.flatMap((entry) => (entry.state === 'done' && entry.fileId ? [entry.fileId] : [])),
+    fileIds: photos.flatMap((entry) =>
+      entry.state === 'done' && entry.fileId ? [entry.fileId] : [],
+    ),
     uploading: photos.some((entry) => entry.state === 'uploading'),
     full: photos.length >= limit,
     add,
@@ -94,10 +103,14 @@ export function usePhotoList(
     },
     remove: (key) => setPhotos((current) => current.filter((entry) => entry.key !== key)),
     showSaved,
+    addStored: (fileIds) =>
+      setPhotos((current) => [...current, ...storedEntries(fileIds, current.length)]),
     markSaved: (fileIds) =>
       setPhotos((current) =>
         current.map((entry) =>
-          entry.fileId !== null && fileIds.includes(entry.fileId) ? { ...entry, saved: true } : entry,
+          entry.fileId !== null && fileIds.includes(entry.fileId)
+            ? { ...entry, saved: true }
+            : entry,
         ),
       ),
   };
