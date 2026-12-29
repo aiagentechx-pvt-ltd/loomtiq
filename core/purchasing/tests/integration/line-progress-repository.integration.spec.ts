@@ -1,5 +1,5 @@
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { asUser, useTestDatabase, type SeededTenant } from '@loomtiq/testing';
+import { uuidv7 } from '@loomtiq/db';
+import type { SeededTenant } from '@loomtiq/testing';
 import { findConfirmedPartsOf, findDeclaredLinesOf } from '../../infra/line-progress-facts';
 import {
   findProgressOf,
@@ -7,39 +7,13 @@ import {
   type LineProgressValues,
 } from '../../infra/line-progress-repository';
 import {
-  insertExpectedReceiptWithLines,
-  insertPart,
+  inTenant,
+  partOf,
+  receiptWithLines,
+  resetPartsDatabase,
+  tenantAt,
   type ExpectedReceiptWithLines,
-  type NewPart,
 } from './parts-fixture';
-import { writerAt } from './purchasing-fixtures';
-
-const database = useTestDatabase();
-
-function tenantAt(index: number): SeededTenant {
-  const tenant = database.fixture.tenants[index];
-  if (!tenant) {
-    throw new Error(`the line progress specs need seeded tenant ${index}`);
-  }
-  return tenant;
-}
-
-function inTenant<T>(tenant: SeededTenant, work: (tx: AppDatabase) => Promise<T>): Promise<T> {
-  return asUser(database, tenant.users.corporate, work);
-}
-
-function receiptWithLines(
-  tenant: SeededTenant,
-  declared: readonly string[],
-): Promise<ExpectedReceiptWithLines> {
-  return inTenant(tenant, (tx) =>
-    insertExpectedReceiptWithLines(tx, writerAt(tenant, 0), { supplierId: uuidv7(), declared }),
-  );
-}
-
-function partOf(tenant: SeededTenant, part: NewPart): Promise<string> {
-  return inTenant(tenant, (tx) => insertPart(tx, writerAt(tenant, 0), part));
-}
 
 /** The first part of 86 counted 82 and keeps 4 open; the second line is untouched. */
 function progressOf(expected: ExpectedReceiptWithLines): LineProgressValues[] {
@@ -83,7 +57,7 @@ function store(
 
 describe('progress of an expected receipt', () => {
   beforeEach(async () => {
-    await database.reset();
+    await resetPartsDatabase();
   });
 
   it('#2091 TC1 reads the progress of each line as it was stored', async () => {
