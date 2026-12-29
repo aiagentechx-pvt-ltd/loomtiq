@@ -1,7 +1,14 @@
 import { homePreferencesSchema, updatePreferencesSchema, userPreferencesSchema } from '../src';
 
 const home = { widgets: [{ id: 'working-context', span: 12 }], suggestions: 'shown', dismissed: [] };
-const prefs = { startOn: null, home, quickAccess: null, pinnedModules: null, shellLayout: null };
+const prefs = {
+  startOn: null,
+  home,
+  quickAccess: null,
+  pinnedModules: null,
+  shellLayout: null,
+  savedViews: null,
+};
 
 describe('preferences contracts', () => {
   it('reads the whole object, every key nullable', () => {
