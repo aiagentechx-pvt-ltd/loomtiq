@@ -247,7 +247,7 @@ export const goodsReceiptLine = purchasing.table(
     lineNumber: integer('line_number').notNull(),
     purchaseOrderLineId: uuid('purchase_order_line_id').notNull(),
     expectedValue: quantityColumn('expected_value').notNull(),
-    /** The order line's open quantity when last saved, so the tolerance check reads the same later. */
+    /** The order line's open quantity when last saved, and once confirmed the one the confirm judged. */
     openValue: quantityColumn('open_value').notNull(),
     countedValue: quantityColumn('counted_value').notNull(),
     acceptedValue: quantityColumn('accepted_value').notNull(),
