@@ -135,6 +135,7 @@ export interface VisitRow {
   grossWeightUnit: string | null;
   invoiceGrossWeightValue: string | null;
   invoiceGrossWeightUnit: string | null;
+  gateStopId: string | null;
 }
 
 export interface ReceiptLinkRow {
@@ -171,6 +172,7 @@ const visitColumns = {
   grossWeightUnit: gateVisit.grossWeightUnit,
   invoiceGrossWeightValue: gateVisit.invoiceGrossWeightValue,
   invoiceGrossWeightUnit: gateVisit.invoiceGrossWeightUnit,
+  gateStopId: gateVisit.gateStopId,
 };
 
 /** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
