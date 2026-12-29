@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MovementListQuery, StockLine } from '@loomtiq/contracts';
 import { InlineAlert, PlainDateField, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -173,6 +173,24 @@ function MovementActionDialogs({
   );
 }
 
+/** Begins a choice and returns whether it is still the last one, so an earlier slow read is ignored. */
+function useLatestChoice(): () => () => boolean {
+  const latest = useRef(0);
+  return () => {
+    latest.current += 1;
+    const choice = latest.current;
+    return () => choice === latest.current;
+  };
+}
+
+function useMovementChanger(actions: MovementListActions, onPosted: () => void) {
+  return useStockChange({
+    apis: { commands: actions.commands, unitCommands: actions.unitCommands },
+    onChanged: () => onPosted(),
+    onRefused: () => onPosted(),
+  });
+}
+
 function useMovementStart(
   api: InventoryReadApi,
   actions: MovementListActions,
@@ -183,13 +201,11 @@ function useMovementStart(
   const [returning, setReturning] = useState<ChosenStock | null>(null);
   const [returnedName, setReturnedName] = useState<string | null>(null);
   const [blockedReason, setBlockedReason] = useState<string | null>(null);
-  const changer = useStockChange({
-    apis: { commands: actions.commands, unitCommands: actions.unitCommands },
-    onChanged: () => onPosted(),
-    onRefused: () => onPosted(),
-  });
+  const beginChoice = useLatestChoice();
+  const changer = useMovementChanger(actions, onPosted);
 
   function startFinding(next: 'transfer' | 'return') {
+    beginChoice();
     setBlockedReason(null);
     setFinding(next);
   }
@@ -211,8 +227,10 @@ function useMovementStart(
   }
 
   async function chooseLine(line: StockLine) {
+    const isLatest = beginChoice();
     setBlockedReason(null);
     const stock = await chosenStockOf(api, line).catch(() => null);
+    if (!isLatest()) return;
     if (stock === null) {
       setBlockedReason(t('inventory.movementList.findFailed'));
       return;

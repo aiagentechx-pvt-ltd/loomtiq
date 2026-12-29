@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -35,6 +35,17 @@ const productionLine: StockLine = {
     path: 'Floor / FL-1',
   },
 };
+
+const sampleUnitLine = inventorySample.lines.find((line) => line.handlingUnit !== null);
+if (!sampleUnitLine?.handlingUnit) throw new Error('The sample has no line in a unit.');
+
+const unitProductionLine: StockLine = {
+  ...sampleUnitLine,
+  status: 'available',
+  statusReason: null,
+  location: productionLine.location,
+};
+const unitCode = sampleUnitLine.handlingUnit.code;
 
 const otherProductionLine: StockLine = {
   ...productionLine,
@@ -361,5 +372,30 @@ describe('starting a movement from the list', () => {
     await startOn('Return', productionLine);
     expect(await screen.findByRole('button', { name: 'Send it again' })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`^${productionLine.lot?.code} · `))).toBeInTheDocument();
+  });
+
+  it('#1829 TC13 keeps the last choice when the unit of an earlier one is read late', async () => {
+    const { api } = renderActions([unitProductionLine, productionLine]);
+    const readUnit = api.handlingUnit.bind(api);
+    let answerUnit: (answer: null) => void = () => undefined;
+    const asked = new Promise<null>((resolve) => {
+      answerUnit = resolve;
+    });
+    const unitRead = vi.spyOn(api, 'handlingUnit').mockImplementation(async (unitId) => {
+      await asked;
+      return readUnit(unitId);
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Return' }));
+    await findAndChoose(unitCode);
+    await findAndChoose(productionLine.lot?.code ?? '');
+    const title = `Return ${productionLine.lot?.code}`;
+    await screen.findByRole('dialog', { name: title });
+    await act(async () => {
+      answerUnit(null);
+      await unitRead.mock.results[0]?.value;
+    });
+
+    expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
   });
 });
