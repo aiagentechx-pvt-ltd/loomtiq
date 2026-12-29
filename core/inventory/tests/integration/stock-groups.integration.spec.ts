@@ -152,7 +152,7 @@ describe('stock groups', () => {
     for (const line of lines.rows) {
       const groupId = line.lot?.id ?? 'none';
       const previous = fromLines.get(groupId) ?? '0';
-      fromLines.set(groupId, plainString(parseDecimal(addDecimal(previous, line.quantity.value))));
+      fromLines.set(groupId, plainString(parseDecimal(addDecimal(previous, line.onHand.value))));
     }
     const groupedAgain = await readGroups({ groupBy: 'item_lot', itemId: readItem, pageSize: 50 });
     for (const row of groupedAgain.rows) {
