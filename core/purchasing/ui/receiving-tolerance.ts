@@ -58,18 +58,22 @@ export function stillExpectedOf(
   return line.progress?.stillExpected ?? line.quantity;
 }
 
-/** What the delivery declared of a line, and what was closed of it before the next part. */
+/** What the delivery declared of a line, and what it lost before the next part. */
 export interface ClosedBefore {
   readonly declared: Quantity;
   readonly closed: Quantity;
+  /** What earlier parts recorded as damaged or wrong. */
+  readonly damagedOrWrong: Quantity;
 }
 
-/** What was closed of a line before the next part, or null when the server does not say. */
+/** What a line lost before the next part, or null when the server does not say. */
 export function closedBeforeOf(
   line: Pick<ExpectedReceiptDetail['lines'][number], 'progress'>,
 ): ClosedBefore | null {
-  const { declared, closed } = line.progress ?? {};
-  return declared && closed ? { declared, closed } : null;
+  const { declared, closed, damagedOrWrong } = line.progress ?? {};
+  if (!declared || !closed) return null;
+  // An older server leaves it out, and never judged it either.
+  return { declared, closed, damagedOrWrong: damagedOrWrong ?? { ...closed, value: '0' } };
 }
 
 type KeptOpenRow = Pick<GoodsReceiptLine['discrepancies'][number], 'disposition' | 'quantity'>;

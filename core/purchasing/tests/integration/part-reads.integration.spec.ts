@@ -43,7 +43,12 @@ describe('reading a delivery received in parts', () => {
     const { expectedReceiptId } = await partlyReceived('82', '4');
 
     expect(await progressOn(expectedReceiptId)).toEqual([
-      { declared: pieces('86'), stillExpected: pieces('4'), closed: pieces('0') },
+      {
+        declared: pieces('86'),
+        stillExpected: pieces('4'),
+        closed: pieces('0'),
+        damagedOrWrong: pieces('0'),
+      },
     ]);
   });
 
@@ -56,15 +61,39 @@ describe('reading a delivery received in parts', () => {
     expect(line?.progress).toEqual({ declared: pieces('86'), stillExpected: pieces('4') });
   });
 
+  it('#2390 TC5 says to staff what was damaged on earlier parts, and not to a supplier', async () => {
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+    const [orderLineId = ''] = orderLineIds;
+    const shorts = [{ quantity: '4', disposition: 'keep_open' as const }];
+    await confirmCount(
+      await saveCount(expectedReceiptId, [{ orderLineId, counted: '82', shorts, damaged: '3' }]),
+    );
+    const asSupplier = { ...readerAtDesk(), partyId: parties.supplierId };
+
+    expect(await progressOn(expectedReceiptId)).toMatchObject([{ damagedOrWrong: pieces('3') }]);
+    const [line] = (await readExpectedReceipt(asSupplier, expectedReceiptId)).lines;
+    expect(line?.progress).toEqual({ declared: pieces('86'), stillExpected: pieces('4') });
+  });
+
   it('#2107 TC2 expects all of a delivery without a part, and nothing of one confirmed before parts were kept', async () => {
     const { expectedReceiptId: untouched } = await declareDelivery(['86']);
     const beforeParts = await confirmedBeforeParts();
 
     expect(await progressOn(untouched)).toEqual([
-      { declared: pieces('86'), stillExpected: pieces('86'), closed: pieces('0') },
+      {
+        declared: pieces('86'),
+        stillExpected: pieces('86'),
+        closed: pieces('0'),
+        damagedOrWrong: pieces('0'),
+      },
     ]);
     expect(await progressOn(beforeParts)).toEqual([
-      { declared: pieces('86'), stillExpected: pieces('0'), closed: pieces('0') },
+      {
+        declared: pieces('86'),
+        stillExpected: pieces('0'),
+        closed: pieces('0'),
+        damagedOrWrong: pieces('0'),
+      },
     ]);
   });
 

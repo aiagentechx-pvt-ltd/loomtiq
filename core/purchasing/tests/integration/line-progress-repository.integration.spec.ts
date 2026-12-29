@@ -149,13 +149,18 @@ describe('progress of an expected receipt', () => {
         confirmedBy: tenant.users.corporate.id,
         lastSavedBy: clerk?.id,
         byOrderLine: new Map([
-          [orderLineId, { countedValue: '82.000000', keptOpenValue: '4.000000' }],
+          [
+            orderLineId,
+            { countedValue: '82.000000', keptOpenValue: '4.000000', damagedOrWrongValue: '0' },
+          ],
         ]),
       },
       expect.objectContaining({
         goodsReceiptId: second,
         confirmedOn: '2026-12-04',
-        byOrderLine: new Map([[orderLineId, { countedValue: '4.000000', keptOpenValue: '0' }]]),
+        byOrderLine: new Map([
+          [orderLineId, { countedValue: '4.000000', keptOpenValue: '0', damagedOrWrongValue: '0' }],
+        ]),
       }),
     ]);
   });
@@ -230,7 +235,12 @@ describe('progress of an expected receipt', () => {
     const [part] = await inTenant(tenant, (tx) => findConfirmedPartsOf(tx, expected.id));
 
     expect(part?.byOrderLine).toEqual(
-      new Map([[line?.orderLineId, { countedValue: '82.000000', keptOpenValue: '3.000000' }]]),
+      new Map([
+        [
+          line?.orderLineId,
+          { countedValue: '82.000000', keptOpenValue: '3.000000', damagedOrWrongValue: '0' },
+        ],
+      ]),
     );
   });
 });

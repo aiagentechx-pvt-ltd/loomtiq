@@ -22,7 +22,8 @@ export function orderLineIdsOf(lines: readonly { purchaseOrderLineId: string }[]
   return [...new Set(lines.map((line) => line.purchaseOrderLineId))];
 }
 
-function isNumber(typed: string): boolean {
+/** Whether what is typed is an exact number already. */
+export function isNumber(typed: string): boolean {
   try {
     parseDecimal(typed);
     return true;

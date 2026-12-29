@@ -75,12 +75,22 @@ export function checkReceiptTolerance(receipt: ReceiptToleranceInput): Tolerance
   return againstExpected.result === 'under' ? againstExpected : toleranceCheckOf('within');
 }
 
+/** What a goods receipt says of an order line, over all its lots. */
+export interface CountOfLine {
+  readonly counted: string;
+  readonly keptOpen: string;
+  readonly damagedOrWrong: string;
+}
+
 /**
- * Judges the goods on record as damaged or wrong as if as many were missing of what is due: a clerk
- * alone does not take off more than the under-tolerance (ADR-0025, R6, 30 Dec 2026).
+ * Judges what one goods receipt leaves usable of what is due: missing, damaged and wrong goods are
+ * added up, so a clerk alone cannot split a loss between them (ADR-0025, R6, 30 Dec 2026). A quantity
+ * kept open is not missing. Goods above what is due do not make up for damaged ones.
  */
-export function checkDamagedOrWrongTolerance(due: string, damagedOrWrong: string): ToleranceCheck {
-  return checkTolerance(due, subtractDecimal(due, damagedOrWrong));
+export function checkUsableTolerance(due: string, count: CountOfLine): ToleranceCheck {
+  const arrivedOrKeptOpen = addDecimal(count.counted, count.keptOpen);
+  const arrivedOfDue = compareDecimal(arrivedOrKeptOpen, due) < 0 ? arrivedOrKeptOpen : due;
+  return checkTolerance(due, subtractDecimal(arrivedOfDue, count.damagedOrWrong));
 }
 
 /** What will not come of a line of an expected receipt. */
@@ -103,4 +113,23 @@ export function checkClosedShortageTolerance(shortage: ClosedShortage): Toleranc
   }
   const closedInAll = addDecimal(shortage.alreadyClosed, shortage.closing);
   return checkTolerance(shortage.declared, subtractDecimal(shortage.declared, closedInAll));
+}
+
+/** What a line of an expected receipt lost: what will not come, and what came damaged or wrong. */
+export interface LineLoss extends ClosedShortage {
+  /** What the parts before this one recorded as damaged or wrong. */
+  readonly alreadyDamagedOrWrong: string;
+  readonly damagedOrWrong: string;
+}
+
+/**
+ * Judges all that is lost of a line, over all its parts, as if it were one closed shortage. A part or
+ * a closing that loses nothing more is within.
+ */
+export function checkLossTolerance(loss: LineLoss): ToleranceCheck {
+  return checkClosedShortageTolerance({
+    declared: loss.declared,
+    alreadyClosed: addDecimal(loss.alreadyClosed, loss.alreadyDamagedOrWrong),
+    closing: addDecimal(loss.closing, loss.damagedOrWrong),
+  });
 }

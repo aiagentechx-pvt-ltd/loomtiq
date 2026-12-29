@@ -37,7 +37,14 @@ import {
   type ClosingBody,
 } from './rest-fixture';
 import { insertExpectedReceiptWithLines, insertPart } from './parts-fixture';
-import { declareDelivery, hostOptions, parties, progressOf, saveCount } from './parts-desk';
+import {
+  confirmCount,
+  declareDelivery,
+  hostOptions,
+  parties,
+  progressOf,
+  saveCount,
+} from './parts-desk';
 import { expectedReceiptBody } from './receiving-fixture';
 
 const withoutApprove = ALL_KEYS.filter((key) => !key.endsWith('goods-receipt.approve'));
@@ -122,6 +129,22 @@ describe('closing the rest of a delivery', () => {
     expect((await readForClosing(expectedReceiptId)).version).toBe(closed.data.version);
     expect(await auditedValues(home().user, closure?.id ?? '', 'decision')).toEqual(['claim']);
     expect(await auditedValues(home().user, expectedReceiptId, 'status')).toContain('received');
+  });
+
+  it('#2390 TC3 adds the damaged goods of the parts to the rest that is closed', async () => {
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+    const [orderLineId = ''] = orderLineIds;
+    const shorts = [{ quantity: '4', disposition: 'keep_open' as const }];
+    await confirmCount(
+      await saveCount(expectedReceiptId, [{ orderLineId, counted: '82', shorts, damaged: '4' }]),
+      { granted: withoutApprove },
+    );
+    const body = await closingOf(expectedReceiptId, '4');
+
+    await expect(closeRest(body, { granted: withoutApprove })).rejects.toMatchObject(
+      refusal(purchasingCommandErrors.approvalRequired, 'lines.0'),
+    );
+    expect((await closeRest(body, { user: secondPerson() })).data.status).toBe('received');
   });
 
   it('#2102 TC2 needs a second person beyond the tolerance, and says so on the row', async () => {
