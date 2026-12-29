@@ -37,8 +37,10 @@ export function auditedDecision(input: {
   state: string;
   lineCount: number;
   decidedOn: string | null;
+  /** Only for a decision that asks for more units. */
+  furtherUnits?: number;
 }): readonly AuditedRow[] {
-  const { branchId, dispositionId, request } = input;
+  const { branchId, dispositionId, request, furtherUnits } = input;
   return [
     {
       entity: 'disposition',
@@ -51,6 +53,9 @@ export function auditedDecision(input: {
         { field: 'state', after: input.state },
         { field: 'line_count', after: String(input.lineCount) },
         { field: 'decided_on', after: input.decidedOn },
+        ...(furtherUnits === undefined
+          ? []
+          : [{ field: 'further_units', after: String(furtherUnits) }]),
       ],
     },
     {

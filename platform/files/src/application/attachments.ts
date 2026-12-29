@@ -20,6 +20,7 @@ import {
   findUploadedBy,
   insertAttachment,
   listForRecord,
+  listForRecords,
   settleAttachment,
   type AttachmentRow,
   type RecordRef,
@@ -382,6 +383,28 @@ export async function listRecordAttachments(
   record: RecordRef,
 ): Promise<AttachmentView[]> {
   return (await listForRecord(tx, record)).map(toView);
+}
+
+/**
+ * The attachments of many records of one entity, by record id, read in one statement. Every id
+ * asked for has a list. Like `listRecordAttachments` it does not check access to the records.
+ */
+export async function listAttachmentsOfRecords(
+  tx: AppDatabase,
+  owner: Omit<RecordRef, 'id'>,
+  recordIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly AttachmentView[]>> {
+  const viewsByRecord = new Map<string, AttachmentView[]>(recordIds.map((id) => [id, []]));
+  const readableIds = recordIds.filter((id) => UUID.test(id));
+  if (readableIds.length === 0) {
+    return viewsByRecord;
+  }
+  for (const row of await listForRecords(tx, owner, readableIds)) {
+    if (row.recordId !== null) {
+      viewsByRecord.get(row.recordId)?.push(toView(row));
+    }
+  }
+  return viewsByRecord;
 }
 
 /** What a download needs to read an attachment back: its key and how to present it. */

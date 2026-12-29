@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, gte, inArray, ne } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import type { UnloadingFact } from '../domain/unloading-state';
@@ -49,10 +49,14 @@ export async function insertWaitingCharge(
   return inserted.length > 0;
 }
 
-/** The unloading events of every goods receipt, not discarded, of these expected receipts, one list per receipt. */
+/**
+ * The unloading events of every goods receipt, not discarded, of these expected receipts, one list
+ * per receipt. Events before `notBefore` are left out when that instant is given.
+ */
 export async function findVisitUnloadingEvents(
   tx: AppDatabase,
   expectedReceiptIds: readonly string[],
+  notBefore?: Date,
 ): Promise<UnloadingFact[][]> {
   const rows = await tx
     .select({
@@ -66,6 +70,7 @@ export async function findVisitUnloadingEvents(
       and(
         inArray(goodsReceipt.expectedReceiptId, [...expectedReceiptIds]),
         ne(goodsReceipt.status, 'discarded'),
+        ...(notBefore ? [gte(goodsReceiptUnloadingEvent.at, notBefore)] : []),
       ),
     );
   const byReceipt = new Map<string, UnloadingFact[]>();

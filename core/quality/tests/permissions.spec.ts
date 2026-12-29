@@ -1,12 +1,15 @@
 import { permissionKey } from '@loomtiq/auth';
 import {
   dispositionSave,
+  inspectionApprove,
   inspectionMoveSave,
   inspectionSave,
   inspectionView,
   permissions,
   requestSave,
   requestView,
+  samplingPlanEdit,
+  samplingPlanView,
   standardLimitEdit,
   standardLimitView,
 } from '../domain/permissions';
@@ -20,8 +23,11 @@ describe('quality permissions', () => {
       'quality.inspection-move.save',
       'quality.inspection.view',
       'quality.inspection.save',
+      'quality.inspection.approve',
       'quality.standard-limit.view',
       'quality.standard-limit.edit',
+      'quality.sampling-plan.view',
+      'quality.sampling-plan.edit',
     ]);
     for (const definition of [
       requestView,
@@ -43,9 +49,22 @@ describe('quality permissions', () => {
     });
   });
 
+  it('#2063 TC6 labels the approval of a further inspection for the role editor', () => {
+    expect(inspectionApprove).toMatchObject({
+      group: 'transaction',
+      label: 'Approve further inspection of a failed lot',
+    });
+  });
+
   it('#1222 TC11 the limits of a standard have keys of their own among the setup screens', () => {
     for (const definition of [standardLimitView, standardLimitEdit]) {
       expect(definition).toMatchObject({ group: 'setup', menuLabel: 'Standard limits' });
+    }
+  });
+
+  it('#2045 TC7 the numbers of a sampling plan have keys of their own among the setup screens', () => {
+    for (const definition of [samplingPlanView, samplingPlanEdit]) {
+      expect(definition).toMatchObject({ group: 'setup', menuLabel: 'Sampling plans' });
     }
   });
 });

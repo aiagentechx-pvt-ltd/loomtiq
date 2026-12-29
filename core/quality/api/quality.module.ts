@@ -21,6 +21,8 @@ export interface QualityModuleOptions {
   resolver: ScopeResolver;
   /** The host wires one port object per module (inventory, master data, parties). */
   ports: QualityPorts;
+  /** The file storage the files module uses, so the photo of a defect can be read back. */
+  storage?: QualityDeps['storage'];
   businessDateOf?: QualityDeps['businessDateOf'];
   db?: AppDatabase;
   pool?: Pool;
@@ -36,6 +38,7 @@ export class QualityModule {
       catalogue: options.catalogue,
       resolver: options.resolver,
       ports: options.ports,
+      ...(options.storage ? { storage: options.storage } : {}),
       ...(options.businessDateOf ? { businessDateOf: options.businessDateOf } : {}),
     };
     return {

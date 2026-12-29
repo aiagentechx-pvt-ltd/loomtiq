@@ -153,6 +153,8 @@ async function refuseUnrejectable(
   branchId: string,
   input: RejectReceiptInput,
 ): Promise<readonly RequestOfReceipt[]> {
+  // Twice: a decision to inspect more, which the first lock may wait for, adds a request to the receipt.
+  await lockRequestsOfReceipt(tx, branchId, input.receipt);
   const requests = await lockRequestsOfReceipt(tx, branchId, input.receipt);
   if (requests.length === 0) {
     throw new DecisionRefusal(qualityDecisionErrors.receiptNotFound, 'receipt', [input.receipt.id]);

@@ -140,7 +140,7 @@ describe('deciding a produced lot as adjust', () => {
           module: 'production',
           type: 'production_order',
           id: 'MO-1',
-          lineId: 'L-4',
+          lineId: null,
         },
       }),
     );

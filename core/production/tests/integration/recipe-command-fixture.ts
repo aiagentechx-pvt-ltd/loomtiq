@@ -33,6 +33,8 @@ export const items = {
   made: item('MADE'),
   binder: item('BINDER'),
   filler: item('FILLER'),
+  /** On no recipe of these fixtures. */
+  additive: item('ADDITIVE'),
   packed: item('PACKED', { baseUnit: 'H87', baseDecimals: 0 }),
   label: item('LABEL', { baseUnit: 'H87', baseDecimals: 0 }),
   liquid: item('LIQUID', { baseUnit: 'LTR' }),

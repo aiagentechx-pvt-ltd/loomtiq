@@ -105,6 +105,20 @@ async function dispensePackages(plant: Plant, orderId: string): Promise<void> {
   }
 }
 
+/** For an order whose packs are filled, but whose batch materials were not dispensed yet: the operator takes all of each from the store and finishes every line. */
+export async function dispenseAndFinishLines(plant: Plant, orderId: string): Promise<void> {
+  const operator = plant.as('OPR-1');
+  const { lines } = await readOrder(plant, orderId);
+  for (const { packedOutputNo, item, rounded } of lines) {
+    if (packedOutputNo === null && rounded !== null) {
+      await dispense(plant, { orderId, itemCode: item.code, kilos: rounded.value });
+    }
+  }
+  for (const { lineId: orderLineId } of lines) {
+    await operator.post(productionFloorPaths.finishLine, { orderLineId });
+  }
+}
+
 /** The operator fills packs from one released batch lot into the finished goods store. */
 export async function fillPacks(
   plant: Plant,

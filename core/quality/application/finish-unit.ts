@@ -1,6 +1,6 @@
 import { captureResultSchema, finishUnitSchema, type FinishUnitInput } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   WriteError,
   WriteErrorCode,
@@ -14,8 +14,12 @@ import {
   findInspectionToScore,
   insertUnitResult,
   markUnitFinished,
+  type InspectionToScore,
 } from '../infra/result-repository';
-import { loadOpenUnit, type CaptureResult } from './capture-support';
+import { type CaptureResult, type OpenUnit } from './capture-support';
+import { growSample } from './grow-sample';
+import { piecesToStore } from './pieces';
+import { loadUnitToInspect } from './sampled-unit';
 import { measuresOf, scoreUnit, scoringOf, type ScoringPorts } from './scoring-support';
 
 const OPEN_STATE = 'open';
@@ -31,13 +35,24 @@ function conflict(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
 }
 
+async function inspectionOf(tx: AppDatabase, unit: OpenUnit): Promise<InspectionToScore> {
+  const run = await findInspectionToScore(tx, unit.inspectionId);
+  if (!run) {
+    throw new Error(
+      `Inspection unit ${unit.id} names inspection ${unit.inspectionId}, which is missing.`,
+    );
+  }
+  return run;
+}
+
 function auditedFinish(input: {
   branchId: string;
   resultId: string;
   unitId: string;
+  piecesChecked: number | null;
   score: ScoreResult;
 }): readonly AuditedRow[] {
-  const { branchId, resultId, unitId, score } = input;
+  const { branchId, resultId, unitId, piecesChecked, score } = input;
   return [
     {
       entity: 'unit_result',
@@ -59,14 +74,20 @@ function auditedFinish(input: {
       entityId: unitId,
       action: 'update',
       branchId,
-      fields: [{ field: 'state', before: OPEN_STATE, after: FINISHED_STATE }],
+      fields: [
+        { field: 'state', before: OPEN_STATE, after: FINISHED_STATE },
+        ...(piecesChecked === null
+          ? []
+          : [{ field: 'pieces_checked', after: String(piecesChecked) }]),
+      ],
     },
   ];
 }
 
 /**
  * Scores an open unit from its current lines with the registered method, stores the result and
- * its measures, and freezes the unit. Nothing is stored when a required measurement is missing.
+ * its measures, and freezes the unit. The first unit that fails can make the sample larger, as the
+ * plan says. Nothing is stored when a required measurement is missing.
  */
 export function finishUnitCommand(
   factory: FinishUnitFactoryInput,
@@ -80,14 +101,13 @@ export function finishUnitCommand(
     resultSchema: captureResultSchema,
     handle: async (session) => {
       const { input, tx, stamp, actor } = session;
-      const unit = await loadOpenUnit(session, factory.branchId, input.inspectionUnitId);
-      const run = await findInspectionToScore(tx, unit.inspectionId);
-      if (!run) {
-        throw new Error(
-          `Inspection unit ${unit.id} names inspection ${unit.inspectionId}, which is missing.`,
-        );
-      }
-      const scoring = scoringOf(factory.ports, run);
+      const { unit, auditedJoining } = await loadUnitToInspect(
+        session,
+        factory.branchId,
+        input.inspectionUnitId,
+      );
+      const piecesChecked = piecesToStore(unit, input.piecesChecked);
+      const scoring = scoringOf(factory.ports, await inspectionOf(tx, unit));
       const score = await scoreUnit(tx, scoring, unit.id);
       const resultId = uuidv7();
       await insertUnitResult(tx, stamp, {
@@ -99,17 +119,25 @@ export function finishUnitCommand(
         finishedByName: actor.label,
         measures: measuresOf(scoring.standard, score),
       });
-      if (!(await markUnitFinished(tx, unit, { ...stamp, version: unit.version + 1 }))) {
+      const finished = { ...unit, piecesChecked };
+      if (!(await markUnitFinished(tx, finished, { ...stamp, version: unit.version + 1 }))) {
         throw conflict();
       }
+      const auditedGrowth =
+        score.verdict === 'fail' ? await growSample(session, factory.branchId, unit) : [];
       return {
         result: { commandId: input.commandId, lineId: resultId },
-        auditedRows: auditedFinish({
-          branchId: factory.branchId,
-          resultId,
-          unitId: unit.id,
-          score,
-        }),
+        auditedRows: [
+          ...auditedJoining,
+          ...auditedFinish({
+            branchId: factory.branchId,
+            resultId,
+            unitId: unit.id,
+            piecesChecked,
+            score,
+          }),
+          ...auditedGrowth,
+        ],
       };
     },
   };
