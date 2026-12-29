@@ -16,6 +16,7 @@ describe('quality routes check their own action', () => {
     ['decide', 'quality.disposition.save'],
     ['recordReceiptResult', 'quality.disposition.save'],
     ['rejectReceipt', 'quality.disposition.save'],
+    ['assign', 'quality.request.edit'],
     ['moveToInspection', 'quality.inspection-move.save'],
   ])('QA-T03 TC9 %s requires %s', (method, key) => {
     expect(permissionOf(method)).toBe(key);
@@ -49,6 +50,10 @@ describe('quality routes check their own action', () => {
 
   it('#950 TC8 inspectionRun requires quality.inspection.view', () => {
     expect(permissionOf('inspectionRun')).toBe('quality.inspection.view');
+  });
+
+  it('#1824 TC4 needs the permission', () => {
+    expect(permissionOf('unitLastResults')).toBe('quality.inspection.view');
   });
 
   it('#2065 TC5 defectPhoto requires quality.inspection.view', () => {
@@ -85,6 +90,7 @@ describe('quality routes check their own action', () => {
       (name) => name !== 'constructor' && name !== 'reader' && name !== 'callerOf',
     );
     expect(handlers.sort()).toEqual([
+      'assign',
       'decide',
       'defectPhoto',
       'findings',
@@ -100,6 +106,7 @@ describe('quality routes check their own action', () => {
       'removeSampleUnit',
       'request',
       'startInspection',
+      'unitLastResults',
       'voidResultLine',
       'worklist',
     ]);

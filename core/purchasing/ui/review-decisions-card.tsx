@@ -3,6 +3,7 @@ import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import { InlineAlert, PlanTableCard, quantityText, SectionCard } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { rowName } from './receiving-line-cells';
+import { rowKeyOf } from './receiving-lots';
 import type { ReceivingSession } from './receiving-session';
 import { ReviewApplyBar } from './review-apply-bar';
 import { DecisionTable, decisionText, discrepancyName } from './review-decision-row-views';
@@ -39,7 +40,7 @@ function useBulkDecision(session: ReceivingSession, rows: readonly DecisionRow[]
   const apply = () => {
     const plan = planBulkDecision(rows, selected, disposition);
     for (const row of plan.apply) {
-      session.setDisposition(row.line.purchaseOrderLineId, row.index, disposition);
+      session.setDisposition(rowKeyOf(row.line), row.index, disposition);
     }
     setSkipped(plan.skipped.length === 0 ? null : { disposition, rows: plan.skipped });
     setSelected(new Set());
@@ -48,8 +49,15 @@ function useBulkDecision(session: ReceivingSession, rows: readonly DecisionRow[]
 }
 
 /** What each line posts to stock, as the server last saved it; it is never worked out here. */
-function AcceptedQuantities({ draft }: { draft: GoodsReceiptDetail }) {
+function AcceptedQuantities(props: { draft: GoodsReceiptDetail; rows: ReceivingSession['lines'] }) {
   const t = useMessages();
+  const { draft, rows } = props;
+  // The page's row names the order line and its lot; the saved line only knows its place on the receipt.
+  const nameOf = (saved: GoodsReceiptDetail['lines'][number]) =>
+    rowName(
+      rows.find(({ lineId }) => lineId === saved.lineId) ?? { ...saved, lotPosition: null },
+      t,
+    );
   return (
     <div>
       <div className="lq-field-hint">{t('purchasing.review.accepted.title')}</div>
@@ -57,7 +65,7 @@ function AcceptedQuantities({ draft }: { draft: GoodsReceiptDetail }) {
         {draft.lines.map((line) => (
           <li key={line.lineId} className="lq-qty">
             {t('purchasing.review.accepted.line', {
-              line: rowName(line, t),
+              line: nameOf(line),
               quantity: quantityText(line.acceptedQuantity),
             })}
           </li>
@@ -101,7 +109,7 @@ function CardBody(props: {
           onToggle={bulk.toggle}
         />
       </PlanTableCard>
-      <AcceptedQuantities draft={props.draft} />
+      <AcceptedQuantities draft={props.draft} rows={props.session.lines} />
     </>
   );
 }

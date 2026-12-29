@@ -10,8 +10,8 @@ export type ReceivingView = 'work' | 'review';
 export function useReceivingUiState() {
   const [goodsReceiptId, setGoodsReceiptId] = useState<string | null>(null);
   const [version, setVersion] = useState<number | null>(null);
-  const [expandedLine, setExpandedLine] = useState<string | null>(null);
-  const [discrepancyLineId, setDiscrepancyLineId] = useState<string | null>(null);
+  const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
+  const [discrepancyRowKey, setDiscrepancyRowKey] = useState<string | null>(null);
   const [view, setView] = useState<ReceivingView>('work');
   const [reviewOpened, setReviewOpened] = useState(false);
   const [savedDraft, setSavedDraft] = useState<GoodsReceiptDetail | null>(null);
@@ -32,10 +32,10 @@ export function useReceivingUiState() {
     setGoodsReceiptId,
     version,
     setVersion,
-    expandedLine,
-    setExpandedLine,
-    discrepancyLineId,
-    setDiscrepancyLineId,
+    expandedRowKey,
+    setExpandedRowKey,
+    discrepancyRowKey,
+    setDiscrepancyRowKey,
     view,
     setView,
     reviewOpened,

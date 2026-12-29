@@ -418,6 +418,8 @@ export class MemoryMaterialRequestApi implements MaterialRequestApi {
       waitingOnInspection: withUnit(waiting, unit),
       gap: withUnit(gap, unit),
       coverage: coverageOf({ toCover, waiting, gap }),
+      // Naming the policy is #1841. Until then a board row has none.
+      policyName: null,
     };
   }
 

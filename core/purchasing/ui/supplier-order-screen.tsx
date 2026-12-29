@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { SupplierPortalOrderDetail, SupplierPortalOrderLine } from '@loomtiq/contracts';
-import { compareDecimal } from '@loomtiq/decimal';
+import { compareDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import {
   EmptyState,
   ErrorState,
@@ -76,6 +76,21 @@ function lineStatusOf(line: SupplierPortalOrderLine): keyof typeof lineStatusWor
   return isReceived ? 'received' : line.status;
 }
 
+/** Trailing zeros after the last significant decimal are removed; the amount is never rounded. */
+function unitPriceText(
+  unitPrice: SupplierPortalOrderLine['unitPrice'],
+  t: ReturnType<typeof useMessages>,
+): string {
+  if (unitPrice === null) {
+    return '';
+  }
+  return t('purchasing.supplierPortal.order.price', {
+    amount: plainString(parseDecimal(unitPrice.amount)),
+    currency: unitPrice.currency,
+    unit: unitPrice.unit,
+  });
+}
+
 function OrderLineRow({ line }: { line: SupplierPortalOrderLine }) {
   const t = useMessages();
   const word = lineStatusWords[lineStatusOf(line)];
@@ -89,6 +104,7 @@ function OrderLineRow({ line }: { line: SupplierPortalOrderLine }) {
       <td className="lq-qty">{quantityText(line.receivedQuantity)}</td>
       {/* Nothing more is wanted on a closed or cancelled line, whatever was not received. */}
       <td className="lq-qty">{quantityText(line.status === 'open' ? line.openQuantity : null)}</td>
+      <td className="lq-qty">{unitPriceText(line.unitPrice, t)}</td>
       <td>{textOrDash(line.expectedDate === null ? null : formatPlainDate(line.expectedDate))}</td>
       <td>
         <StatusChip tone={word.tone} dot>
@@ -118,6 +134,9 @@ function OrderLines({ lines }: { lines: readonly SupplierPortalOrderLine[] }) {
                 </th>
                 <th scope="col" className="lq-qty">
                   {t('purchasing.orderDetail.column.open')}
+                </th>
+                <th scope="col" className="lq-qty">
+                  {t('purchasing.supplierPortal.order.unitPrice')}
                 </th>
                 <th scope="col">{t('purchasing.supplierPortal.order.expected')}</th>
                 <th scope="col">{t('purchasing.supplierPortal.order.lineStatus')}</th>
@@ -226,7 +245,7 @@ function OrderRead({
   return <OrderPage order={order} branchNames={branchNames} homeHref={homeHref} />;
 }
 
-/** One confirmed order of the signed-in supplier: its lines with ordered, received and open quantities, no price. */
+/** One confirmed order of the signed-in supplier: its lines with ordered, received and open quantities, and each line's unit price. */
 export function SupplierOrderScreen(props: SupplierOrderScreenProps) {
   const [attempt, setAttempt] = useState(0);
   return (
