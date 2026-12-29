@@ -34,25 +34,42 @@ function itemLot(hold: AllocationHold): string {
   return hold.lot === null ? hold.item.name : `${hold.item.name} · ${hold.lot.code}`;
 }
 
-function ReleaseHold({ canRelease, onRelease }: { canRelease: boolean; onRelease: () => void }) {
+function ReleaseHold({
+  canRelease,
+  held,
+  onRelease,
+}: {
+  canRelease: boolean;
+  held: boolean;
+  onRelease: () => void;
+}) {
   const t = useMessages();
-  if (canRelease) {
-    return <Button onClick={onRelease}>{t('inventory.allocation.holds.release')}</Button>;
+  if (!canRelease) {
+    return (
+      <DisabledReason reason={t('inventory.allocation.holds.noReleaseRight')}>
+        {t('inventory.allocation.holds.release')}
+      </DisabledReason>
+    );
   }
-  return (
-    <DisabledReason reason={t('inventory.allocation.holds.noReleaseRight')}>
-      {t('inventory.allocation.holds.release')}
-    </DisabledReason>
-  );
+  if (held) {
+    return (
+      <DisabledReason reason={t('inventory.allocation.holds.sendLastAgain')}>
+        {t('inventory.allocation.holds.release')}
+      </DisabledReason>
+    );
+  }
+  return <Button onClick={onRelease}>{t('inventory.allocation.holds.release')}</Button>;
 }
 
 function HoldsTable({
   rows,
   canRelease,
+  held,
   onRelease,
 }: {
   rows: readonly AllocationHold[];
   canRelease: boolean;
+  held: boolean;
   onRelease: (hold: AllocationHold) => void;
 }) {
   const t = useMessages();
@@ -84,7 +101,7 @@ function HoldsTable({
             <td className="lq-qty">{daysHeld(hold.reservedAt, now)}</td>
             <td>{hold.reservedBy.name}</td>
             <td>
-              <ReleaseHold canRelease={canRelease} onRelease={() => onRelease(hold)} />
+              <ReleaseHold canRelease={canRelease} held={held} onRelease={() => onRelease(hold)} />
             </td>
           </tr>
         ))}
@@ -96,11 +113,13 @@ function HoldsTable({
 function HoldsBody({
   state,
   canRelease,
+  held,
   onRetry,
   onRelease,
 }: {
   state: HoldsState;
   canRelease: boolean;
+  held: boolean;
   onRetry: () => void;
   onRelease: (hold: AllocationHold) => void;
 }) {
@@ -115,7 +134,7 @@ function HoldsBody({
         <EmptyState kind="nothing-yet" titleKey="inventory.allocation.holds.empty" compact />
       ) : null}
       {state.kind === 'ready' && state.rows.length > 0 ? (
-        <HoldsTable rows={state.rows} canRelease={canRelease} onRelease={onRelease} />
+        <HoldsTable rows={state.rows} canRelease={canRelease} held={held} onRelease={onRelease} />
       ) : null}
     </PlanTableCard>
   );
@@ -123,20 +142,21 @@ function HoldsBody({
 
 function ReleaseNotice({
   release,
-  releasing,
+  dialogOpen,
 }: {
   release: ReturnType<typeof useReleaseHold>;
-  releasing: AllocationHold | null;
+  dialogOpen: boolean;
 }) {
   const t = useMessages();
+  const heldReservationId = release.heldReservationId;
   return (
     <>
-      {release.failure ? <InlineAlert tone="error" title={release.failure} /> : null}
-      {release.held && releasing ? (
-        <Button busy={release.isBusy} onClick={() => void release.confirm(releasing.reservationId)}>
+      {release.failure && !dialogOpen ? <InlineAlert tone="error" title={release.failure} /> : null}
+      {heldReservationId === null ? null : (
+        <Button busy={release.isBusy} onClick={() => void release.confirm(heldReservationId)}>
           {t('form.held.sendAgain')}
         </Button>
-      ) : null}
+      )}
     </>
   );
 }
@@ -175,22 +195,26 @@ export function AllocationHoldsSlot({
 
   useEffect(readHolds, [readHolds, reloadKey]);
 
-  const release = useReleaseHold({
-    api,
-    onReleased: () => {
-      setReleasing(null);
-      readHolds();
-      onReleased();
-    },
-  });
+  const readAgain = () => {
+    setReleasing(null);
+    readHolds();
+    onReleased();
+  };
+  const release = useReleaseHold({ api, onReleased: readAgain, onRefused: readAgain });
 
   return (
     <SectionCard
       title={t('inventory.allocation.holds.title')}
       headerEnd={t('inventory.allocation.holds.caption')}
     >
-      <HoldsBody state={state} canRelease={canRelease} onRetry={readHolds} onRelease={setReleasing} />
-      <ReleaseNotice release={release} releasing={releasing} />
+      <HoldsBody
+        state={state}
+        canRelease={canRelease}
+        held={release.heldReservationId !== null}
+        onRetry={readHolds}
+        onRelease={setReleasing}
+      />
+      <ReleaseNotice release={release} dialogOpen={releasing !== null} />
       <div className="lq-page-actions">
         <DisabledReason reason={t('inventory.allocation.holds.askReason')}>
           {t('inventory.allocation.holds.ask')}
@@ -206,7 +230,9 @@ export function AllocationHoldsSlot({
           busy={release.isBusy}
           onConfirm={() => void release.confirm(releasing.reservationId)}
           onCancel={() => setReleasing(null)}
-        />
+        >
+          {release.failure ? <InlineAlert tone="error" title={release.failure} /> : null}
+        </ConfirmDialog>
       ) : null}
     </SectionCard>
   );

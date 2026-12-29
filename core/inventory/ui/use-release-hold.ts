@@ -15,10 +15,12 @@ export interface UseReleaseHoldOptions {
   api: MaterialRequestApi;
   /** Runs once the hold is released. */
   onReleased: () => void;
+  /** Runs when the server refuses the release. The holds and the board are read again. */
+  onRefused: () => void;
 }
 
 /** Sends one release for the hold the planner confirmed, and sends the same one again if its answer was lost. */
-export function useReleaseHold({ api, onReleased }: UseReleaseHoldOptions) {
+export function useReleaseHold({ api, onReleased, onRefused }: UseReleaseHoldOptions) {
   const t = useMessages();
   const ids = useIntentCommandId();
   const { held, send, notJudgedWords } = useHeldCommand<ReleaseReservationsCommand>();
@@ -52,10 +54,11 @@ export function useReleaseHold({ api, onReleased }: UseReleaseHoldOptions) {
       }
       setFailure(error.message);
       ids.finish();
+      onRefused();
     } finally {
       setIsBusy(false);
     }
   }
 
-  return { failure, isBusy, held, confirm };
+  return { failure, isBusy, held, heldReservationId: held?.reservationIds[0] ?? null, confirm };
 }

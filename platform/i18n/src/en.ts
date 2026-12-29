@@ -2469,6 +2469,7 @@ export const en = {
   'inventory.allocation.holds.empty': 'Long-held stock is not listed here yet.',
   'inventory.allocation.holds.release': 'Release',
   'inventory.allocation.holds.noReleaseRight': 'Release is off: it needs access to release a hold.',
+  'inventory.allocation.holds.sendLastAgain': 'Release is off: send the last one again first.',
   'inventory.allocation.holds.releaseTitle': 'Release this hold',
   'inventory.allocation.holds.releaseBody':
     'The stock held for {number} becomes available to allocate again.',
