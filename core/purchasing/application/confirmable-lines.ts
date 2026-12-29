@@ -36,6 +36,7 @@ export function assertConfirmable(
     lines.map(({ line, discrepancies }) => ({ ...line, discrepancies })),
     basis.stillExpected,
   );
+  const { closedShortages } = basis;
   lines.forEach((entry, index) => {
     const { line } = entry;
     const field = `lines.${index}`;
@@ -57,7 +58,7 @@ export function assertConfirmable(
     ) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
-    if (checkLineTolerance(entry, basis.closedShortages).needsApproval) {
+    if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
       assertApproved(field, approval);
     }
   });

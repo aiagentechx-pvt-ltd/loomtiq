@@ -1,12 +1,11 @@
-import { addDecimal, subtractDecimal } from '@loomtiq/decimal';
+import { subtractDecimal } from '@loomtiq/decimal';
 import type { AppDatabase } from '@loomtiq/db';
-import { keptOpenQuantity } from '../domain/kept-open';
 import { foldLineProgress, type LineProgressEvent } from '../domain/line-progress';
 import type { ClosedShortage } from '../domain/receipt-tolerance';
 import type { GoodsReceiptRecord } from '../infra/goods-receipt-repository';
 import { findClosuresOf } from '../infra/line-closure-repository';
 import { findConfirmedPartsOf, findDeclaredLinesOf } from '../infra/line-progress-facts';
-import { discrepancyLinesOf, type AcceptedLine } from './accepted-lines';
+import { sumLotsOfOrderLine, type AcceptedLine } from './accepted-lines';
 import { timedEventsOf } from './line-progress';
 
 /**
@@ -15,18 +14,6 @@ import { timedEventsOf } from './line-progress';
  * because a missing entry means that the expected receipt does not name the order line.
  */
 export type ClosedShortages = ReadonlyMap<string, ClosedShortage>;
-
-/** What the goods receipt counts and keeps open of an order line, over all its lots. */
-function ownPartEventOf(entries: readonly AcceptedLine[], orderLineId: string): LineProgressEvent {
-  const ofOrderLine = entries.filter(({ line }) => line.purchaseOrderLineId === orderLineId);
-  const sumOf = (quantityOf: (entry: AcceptedLine) => string) =>
-    ofOrderLine.reduce((total, entry) => addDecimal(total, quantityOf(entry)), '0');
-  return {
-    kind: 'part',
-    counted: sumOf(({ line }) => line.countedValue),
-    keptOpen: sumOf(({ discrepancies }) => keptOpenQuantity(discrepancyLinesOf(discrepancies))),
-  };
-}
 
 /** All that happened to a line before this goods receipt: everything so far, while it is a draft. */
 function eventsBefore(
@@ -58,7 +45,10 @@ export async function findClosedShortages(
       .map((line) => {
         const { quantityValue: declared, purchaseOrderLineId } = line;
         const before = eventsBefore(goodsReceiptId, timedEventsOf(line, parts, closures));
-        const ownPart = ownPartEventOf(entries, purchaseOrderLineId);
+        const ownPart = {
+          kind: 'part',
+          ...sumLotsOfOrderLine(entries, purchaseOrderLineId),
+        } as const;
         const alreadyClosed = foldLineProgress(declared, before).closed;
         const closedAfter = foldLineProgress(declared, [...before, ownPart]).closed;
         const closing = subtractDecimal(closedAfter, alreadyClosed);

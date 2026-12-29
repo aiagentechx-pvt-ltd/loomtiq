@@ -1,6 +1,7 @@
-import { subtractDecimal } from '@loomtiq/decimal';
+import { addDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { AppDatabase } from '@loomtiq/db';
 import { acceptedQuantity, type DiscrepancyLine } from '../domain/accepted-quantity';
+import { keptOpenQuantity } from '../domain/kept-open';
 import { needsInspectionHold } from '../domain/inspection-hold';
 import type { DiscrepancyRecord, GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
@@ -56,4 +57,18 @@ export function acceptedLines(
       holdForInspection: needsInspectionHold(parts),
     };
   });
+}
+
+/** What a goods receipt counts and keeps open of an order line, over all its lots. */
+export function sumLotsOfOrderLine(
+  entries: readonly AcceptedLine[],
+  orderLineId: string,
+): { counted: string; keptOpen: string } {
+  const lots = entries.filter(({ line }) => line.purchaseOrderLineId === orderLineId);
+  const sumOf = (quantityOf: (entry: AcceptedLine) => string) =>
+    lots.reduce((total, entry) => addDecimal(total, quantityOf(entry)), ZERO);
+  return {
+    counted: sumOf(({ line }) => line.countedValue),
+    keptOpen: sumOf(({ discrepancies }) => keptOpenQuantity(discrepancyLinesOf(discrepancies))),
+  };
 }
