@@ -2350,6 +2350,8 @@ export const en = {
   'inventory.movementList.returnTo': 'Return to',
   'inventory.movementList.returnDone': '{name} was returned',
   'inventory.movementList.returnWholeUnit': 'Returns the whole unit {code}',
+  'inventory.movementList.return.sent': 'It returns {quantity} to {place}.',
+  'inventory.movementList.return.sentUnit': 'It returns the whole unit to {place}.',
   'inventory.movementList.return.reason.quality':
     'This stock waits for quality. It can be returned after the inspection is decided.',
   'inventory.movementList.return.error.invalid':

@@ -1,21 +1,16 @@
 import { useState } from 'react';
-import { FormDialog, HeldCommandNotice, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
+import { FormDialog, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { LooseQuantity, startingQuantityOf, type LooseQuantityProps } from './amount-to-change';
-import type { HandlingUnitApi } from './http-handling-unit-api';
-import type { InventoryCommandApi } from './http-inventory-command-api';
 import { lineTitle } from './line-title';
 import type { ChosenStock } from './stock-change-commands';
 import { usePlaceSearch, type PlaceFinder } from './use-place-search';
-import { useReturnFromProduction } from './use-return-from-production';
+import type { Returner, ReturnPlace } from './use-return-from-production';
 
 export interface ReturnFromProductionDialogProps {
+  returner: Returner;
   stock: ChosenStock;
-  commands: Pick<InventoryCommandApi, 'returnFromProduction'>;
-  unitCommands: Pick<HandlingUnitApi, 'returnUnitsFromProduction'>;
   findPlaces: PlaceFinder;
-  onClose: () => void;
-  onReturned: (name: string) => void;
 }
 
 function ReturnAmount({ line, ...quantityProps }: LooseQuantityProps) {
@@ -28,19 +23,19 @@ function ReturnAmount({ line, ...quantityProps }: LooseQuantityProps) {
   );
 }
 
-function ReturnPlace({
+function ReturnPlaceField({
   findPlaces,
-  placeId,
+  place,
   isLocked,
   onChange,
 }: {
   findPlaces: PlaceFinder;
-  placeId: string;
+  place: ReturnPlace | null;
   isLocked: boolean;
-  onChange: (placeId: string) => void;
+  onChange: (place: ReturnPlace) => void;
 }) {
   const t = useMessages();
-  const places = usePlaceSearch(findPlaces, placeId === '' ? undefined : placeId);
+  const places = usePlaceSearch(findPlaces, place?.id);
   return (
     <>
       <label className="lq-field-label" htmlFor="return-stock-place">
@@ -50,14 +45,17 @@ function ReturnPlace({
         id="return-stock-place"
         aria-label={t('inventory.movementList.returnTo')}
         placeholder={t('inventory.detail.move.choosePlace')}
-        value={placeId === '' ? undefined : placeId}
+        value={place?.id}
         options={places.options}
         disabled={isLocked}
         loading={places.loading}
         hasMore={places.hasMore}
         onSearch={places.search}
         onLoadMore={places.loadMore}
-        onChange={onChange}
+        onChange={(id) => {
+          const name = places.options.find((option) => option.value === id)?.label ?? '';
+          onChange({ id, name });
+        }}
       />
     </>
   );
@@ -65,52 +63,38 @@ function ReturnPlace({
 
 /** Returns stock from a production place to a bin, in one movement. */
 export function ReturnFromProductionDialog({
+  returner,
   stock,
-  commands,
-  unitCommands,
   findPlaces,
-  onClose,
-  onReturned,
 }: ReturnFromProductionDialogProps) {
   const t = useMessages();
   const { line } = stock;
   const [quantity, setQuantity] = useState(() => startingQuantityOf(line));
-  const [toLocationId, setToLocationId] = useState('');
-  const returning = useReturnFromProduction({ stock, commands, unitCommands, onReturned });
+  const [place, setPlace] = useState<ReturnPlace | null>(null);
+  const isLocked = returner.isBusy || returner.unanswered !== null;
 
   return (
     <FormDialog
       open
       title={t('inventory.movementList.returnTitle', { name: lineTitle(line) })}
       confirmLabel={t('inventory.movementList.return')}
-      confirmDisabled={toLocationId === '' && returning.held === null}
-      busy={returning.busy}
-      onConfirm={() => void returning.sendReturn(quantity, toLocationId)}
-      onCancel={() => {
-        if (returning.busy) return;
-        onClose();
+      confirmDisabled={place === null}
+      busy={returner.isBusy}
+      onConfirm={() => {
+        if (place !== null) void returner.confirm(stock, quantity, place);
       }}
+      onCancel={returner.close}
     >
       <Stack gap="small">
-        <HeldCommandNotice
-          offer={returning.offer}
-          subject={lineTitle(line)}
-          isBusy={returning.busy}
-          onSendAgain={() => void returning.sendReturn(quantity, toLocationId)}
-          onDrop={returning.drop}
-        />
-        {returning.failure ? <InlineAlert tone="error" title={returning.failure} /> : null}
-        <ReturnAmount
-          line={line}
-          quantity={quantity}
-          isLocked={returning.isLocked}
-          onChange={setQuantity}
-        />
-        <ReturnPlace
+        {returner.outcome?.kind === 'failed' ? (
+          <InlineAlert tone="error" title={returner.outcome.words} />
+        ) : null}
+        <ReturnAmount line={line} quantity={quantity} isLocked={isLocked} onChange={setQuantity} />
+        <ReturnPlaceField
           findPlaces={findPlaces}
-          placeId={toLocationId}
-          isLocked={returning.isLocked}
-          onChange={setToLocationId}
+          place={place}
+          isLocked={isLocked}
+          onChange={setPlace}
         />
       </Stack>
     </FormDialog>
