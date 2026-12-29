@@ -1,6 +1,6 @@
 import { qualityHoldReasonCode, type StockLine } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/ui/shell';
-import type { ChosenStock, StockAction } from './stock-change-commands';
+import { linesTakenWith, type ChosenStock, type StockAction } from './stock-change-commands';
 
 /** What the person may do with the chosen line, and what each button starts. */
 export interface StockLineActionSetup {
@@ -24,9 +24,8 @@ function isAwaitingQuality(line: StockLine): boolean {
 }
 
 /** The line that waits for quality: the chosen one, or one in its handling unit. */
-function lineAwaitingQuality({ line, unit }: ChosenStock): StockLine | undefined {
-  const lines = unit === null ? [] : [...unit.contents, ...unit.nestedContents];
-  return [line, ...lines].find(isAwaitingQuality);
+function lineAwaitingQuality(stock: ChosenStock): StockLine | undefined {
+  return linesTakenWith(stock).find(isAwaitingQuality);
 }
 
 /** Whether the chosen line, or a line in its handling unit, still waits for its inspection. */

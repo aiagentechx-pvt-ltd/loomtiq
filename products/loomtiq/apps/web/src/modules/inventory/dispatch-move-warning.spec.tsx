@@ -166,6 +166,14 @@ function watchTransfers() {
   return transferUnits;
 }
 
+/** Move alone sends nothing: only the second confirmation does. */
+async function confirmMove(dialog: MoveDialog, transferUnits: ReturnType<typeof watchTransfers>) {
+  await pressMove(dialog);
+  expect(transferUnits).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm move' }));
+  await vi.waitFor(() => expect(transferUnits).toHaveBeenCalledTimes(1));
+}
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -190,10 +198,7 @@ describe('moving a unit that holds stock on a ready dispatch', () => {
     expect(read.mock.calls.flat().sort()).toEqual(
       [chosenLine, palletLine, nestedLine].map((asked) => asked.stockKeyId).sort(),
     );
-    await pressMove(dialog);
-    expect(transferUnits).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm move' }));
-    await vi.waitFor(() => expect(transferUnits).toHaveBeenCalledTimes(1));
+    await confirmMove(dialog, transferUnits);
   });
 
   it('#2370 TC2 warns for a Bin transfer on the movements page', async () => {
@@ -202,10 +207,7 @@ describe('moving a unit that holds stock on a ready dispatch', () => {
     const dialog = await openBinTransfer();
 
     expect(await dialog.findByText(onDispatch)).toBeInTheDocument();
-    await pressMove(dialog);
-    expect(transferUnits).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm move' }));
-    await vi.waitFor(() => expect(transferUnits).toHaveBeenCalledTimes(1));
+    await confirmMove(dialog, transferUnits);
   });
 
   it.each(pages)(
@@ -224,26 +226,45 @@ describe('moving a unit that holds stock on a ready dispatch', () => {
   );
 
   it.each(pages)(
-    '#2370 TC4 names a found dispatch on %s when another read fails',
+    '#2370 TC4 names a found dispatch on %s, and asks to confirm, when another read fails',
     async (_page, open) => {
       const read = putOnDispatch(nestedLine);
       host.readyDispatchesOfStock = (stockKeyId) =>
         stockKeyId === palletLine.stockKeyId
           ? Promise.reject(new Error('The read failed.'))
           : read(stockKeyId);
+      const transferUnits = watchTransfers();
       const dialog = await open();
 
       expect(await dialog.findByText(onDispatch)).toBeInTheDocument();
+      await confirmMove(dialog, transferUnits);
     },
   );
 
-  it('#2370 TC5 says that it could not check when one read fails and none is found', async () => {
-    host.readyDispatchesOfStock = (stockKeyId) =>
-      stockKeyId === nestedLine.stockKeyId
-        ? Promise.reject(new Error('The read failed.'))
-        : Promise.resolve([]);
-    const dialog = await openBinTransfer();
+  it.each(pages)(
+    '#2370 TC5 says on %s that it could not check, and asks nothing more, when none is found',
+    async (_page, open) => {
+      host.readyDispatchesOfStock = (stockKeyId) =>
+        stockKeyId === nestedLine.stockKeyId
+          ? Promise.reject(new Error('The read failed.'))
+          : Promise.resolve([]);
+      const transferUnits = watchTransfers();
+      const dialog = await open();
 
-    expect(await dialog.findByText(couldNotCheck)).toBeInTheDocument();
+      expect(await dialog.findByText(couldNotCheck)).toBeInTheDocument();
+      await pressMove(dialog);
+      await vi.waitFor(() => expect(transferUnits).toHaveBeenCalledTimes(1));
+      expect(screen.queryByRole('button', { name: 'Confirm move' })).toBeNull();
+    },
+  );
+
+  it('#2395 TC2 names the dispatches of several stock keys newest first, each once', async () => {
+    const older = { dispatchId: '0199b2a0-7c31-7abc-8def-770000000010', number: 'DSP-00012' };
+    const newer = { dispatchId: '0199b2a0-7c31-7abc-8def-770000000011', number: 'DSP-00013' };
+    host.readyDispatchesOfStock = (stockKeyId) =>
+      Promise.resolve(stockKeyId === chosenLine.stockKeyId ? [older] : [newer, older]);
+    const dialog = await openMoveOnStockPage();
+
+    expect(await dialog.findByText(/DSP-00013, DSP-00012:/)).toBeInTheDocument();
   });
 });

@@ -356,7 +356,7 @@ function StockExplorerBody({
       {changes ? (
         <StockChangeDialogs changes={changes} changer={chosen.changer} holdReasons={holdReasons} />
       ) : null}
-      <ReturnNotices returner={chosen.returner} />
+      {changes ? <ReturnNotices returner={chosen.returner} /> : null}
       <MainAside
         main={
           <StockMain
