@@ -34,7 +34,7 @@ function useSettledSearch(search: string): string {
 }
 
 /** The filters as sent: the search text once typing has paused, the other values as they are. */
-function useSentFilters(filters: StockFilterValues): StockFilterValues {
+export function useSentFilters(filters: StockFilterValues): StockFilterValues {
   const settledSearch = useSettledSearch(filters.search);
   const { locationId, status, stateKey, groupBy } = filters;
   // Keyed on the values, so typing in the search field alone does not change what is sent.
@@ -45,8 +45,7 @@ function useSentFilters(filters: StockFilterValues): StockFilterValues {
 }
 
 /** The pages of stock for the filters, read again whenever the values sent change. */
-export function useStockPages(api: InventoryReadApi, filters: StockFilterValues) {
-  const sentFilters = useSentFilters(filters);
+export function useStockPages(api: InventoryReadApi, sentFilters: StockFilterValues) {
   const fetchPage = useCallback(
     (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
     [api, sentFilters],

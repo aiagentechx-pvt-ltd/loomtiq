@@ -778,7 +778,7 @@ describe('stock explorer', () => {
       await stockTable();
       choose('Group by', 'Item and lot');
 
-      const group = await screen.findByRole('button', { name: 'ITEM-100 · LOT-0' });
+      const group = await screen.findByRole('button', { name: 'Open ITEM-100 · LOT-0' });
       fireEvent.click(group);
 
       expect(await screen.findByRole('button', { name: 'ITEM-100' })).toBeVisible();
@@ -790,7 +790,7 @@ describe('stock explorer', () => {
       const table = await stockTable();
 
       expect(within(table).getAllByRole('button', { name: /^ITEM-/ }).length).toBeGreaterThan(0);
-      expect(screen.queryByRole('button', { name: 'ITEM-100 · LOT-0' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Open ITEM-100 · LOT-0' })).toBeNull();
       expect(screen.getByRole('combobox', { name: 'Group by' })).toBeEnabled();
     });
 

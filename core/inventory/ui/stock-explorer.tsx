@@ -35,7 +35,7 @@ import { useStockChange, type StockChanger } from './use-stock-change';
 import type { StockChangeApis } from './stock-change-commands';
 import { StockChanges } from './stock-changes';
 import type { StockLineActionSetup } from './stock-line-offers';
-import { useStockPages } from './stock-pages';
+import { useSentFilters, useStockPages } from './stock-pages';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.stock' }];
 
@@ -324,7 +324,8 @@ function StockExplorerBody({
   useEffect(() => {
     onFiltersShown(filters);
   }, [filters, onFiltersShown]);
-  const pages = useStockPages(api, filters);
+  const sentFilters = useSentFilters(filters);
+  const pages = useStockPages(api, sentFilters);
   const { state, retry } = pages;
   const { openStockKeyId, setOpenStockKeyId, cardReads, changer } = useChosenStock(changes, retry);
   const holdReasons = useHoldReasons(api);
@@ -341,7 +342,7 @@ function StockExplorerBody({
         main={
           <StockMain
             api={api}
-            filters={filters}
+            filters={sentFilters}
             pages={pages}
             labels={labels}
             openStockKeyId={openStockKeyId}
