@@ -15,7 +15,8 @@ import { usePageHeldCommand } from './use-page-held-command';
 const attemptFields = {
   /** Names the stock and the bin for the person, also after a reload. */
   name: z.string(),
-  placeName: z.string().min(1),
+  /** An empty name is still read: a kept return must stop the next move of the same stock. */
+  placeName: z.string(),
 };
 
 const returnAttemptSchema = z.discriminatedUnion('kind', [

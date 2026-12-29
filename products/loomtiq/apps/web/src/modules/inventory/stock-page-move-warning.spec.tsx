@@ -205,13 +205,13 @@ describe('moving stock that may be on a ready dispatch', () => {
   it('#2141 TC6 names several dispatches in the plural', async () => {
     shipping.readyDispatchesOfStock = () =>
       Promise.resolve([
-        { dispatchId, number: 'DSP-00012' },
         { dispatchId: '0199b2a0-7c31-7abc-8def-770000000011', number: 'DSP-00013' },
+        { dispatchId, number: 'DSP-00012' },
       ]);
 
     const form = await openMove();
     expect(
-      form.getByText('On dispatches DSP-00012, DSP-00013: moving the stock stops their gate-out'),
+      form.getByText('On dispatches DSP-00013, DSP-00012: moving the stock stops their gate-out'),
     ).toBeInTheDocument();
   });
 

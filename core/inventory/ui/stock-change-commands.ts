@@ -26,6 +26,11 @@ export interface ChosenStock {
   unit: HandlingUnitView | null;
 }
 
+/** The lines that a change takes: a handling unit goes whole, with the units nested in it. */
+export function linesTakenWith({ line, unit }: ChosenStock): StockLine[] {
+  return unit === null ? [line] : [line, ...unit.contents, ...unit.nestedContents];
+}
+
 /** What the person entered. The quantity is of loose stock; a handling unit changes whole. */
 export type StockChange =
   | { action: 'move'; quantity: string; toLocationId: string }

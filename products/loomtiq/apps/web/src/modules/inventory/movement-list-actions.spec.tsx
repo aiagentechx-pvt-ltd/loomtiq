@@ -457,13 +457,26 @@ describe('starting a movement from the list', () => {
   });
 });
 
+const MILLISECONDS_PER_DAY = 86_400_000;
+
+interface KeptEntry {
+  sentAt: string;
+  command: Record<string, unknown>;
+}
+
+/** Rewrites every command kept in the browser, and leaves what else is stored there. */
+function changeKeptCommands(change: (entry: KeptEntry) => KeptEntry) {
+  const keptKeys = Object.keys(localStorage).filter((key) => key.startsWith('loomtiq.keptCommand'));
+  for (const key of keptKeys) {
+    const entry: KeptEntry = JSON.parse(localStorage.getItem(key) ?? '');
+    localStorage.setItem(key, JSON.stringify(change(entry)));
+  }
+}
+
 /** Makes every command kept in the browser this many days old. */
 function ageKeptCommands(days: number) {
-  const sentAt = new Date(Date.now() - days * 86_400_000).toISOString();
-  for (const key of Object.keys(localStorage)) {
-    const entry: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
-    localStorage.setItem(key, JSON.stringify(Object.assign({}, entry, { sentAt })));
-  }
+  const sentAt = new Date(Date.now() - days * MILLISECONDS_PER_DAY).toISOString();
+  changeKeptCommands((entry) => ({ ...entry, sentAt }));
 }
 
 describe('a return or a transfer without an answer that the page kept', () => {
@@ -552,4 +565,22 @@ describe('a return or a transfer without an answer that the page kept', () => {
     expect(await screen.findByText(/was returned$/)).toBeInTheDocument();
     expect(screen.queryByText(settleFirst)).toBeNull();
   });
+
+  it.each(['Bin transfer', 'Return'] as const)(
+    '#2395 TC1 starts no %s while a kept return without a bin name has no answer',
+    async (action) => {
+      const overrides = { commands: commandsWith({ returnFromProduction: lostAnswer }) };
+      renderActions(productionLine, overrides);
+      await loseTheAnswerOfAReturn('1');
+      cleanup();
+      changeKeptCommands((entry) => ({ ...entry, command: { ...entry.command, placeName: '' } }));
+      renderActions(productionLine, overrides);
+      expect(await screen.findByRole('button', { name: 'Send it again' })).toBeInTheDocument();
+
+      await startOn(action, productionLine);
+
+      expect(await screen.findByText(settleFirst)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    },
+  );
 });

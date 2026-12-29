@@ -8,7 +8,10 @@ import { allowsScreen } from '../registry';
 /** A dispatch read still open after this long is treated as a failed check. */
 const DISPATCH_READ_WAIT_MS = 5000;
 
-/** The numbers of the ready dispatches of the stock, each once, and if every read answered in time. */
+/**
+ * The numbers of the ready dispatches of the stock, each once and newest first, and if every read
+ * answered in time.
+ */
 async function readyDispatchNumbers(shipping: ShippingApi, stockKeyIds: readonly string[]) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const waitEnd = new Promise<never>((_, reject) => {
@@ -24,8 +27,15 @@ async function readyDispatchNumbers(shipping: ShippingApi, stockKeyIds: readonly
   );
   clearTimeout(timer);
   const answered = reads.filter((read) => read.status === 'fulfilled');
-  const numbers = answered.flatMap((read) => read.value.map((dispatch) => dispatch.number));
-  return { numbers: [...new Set(numbers)], isComplete: answered.length === reads.length };
+  const numberById = new Map(
+    answered.flatMap((read) => read.value).map(({ dispatchId, number }) => [dispatchId, number]),
+  );
+  // Dispatch ids grow with time, and the server orders one read by them too.
+  const newestFirst = [...numberById].sort(([left], [right]) => right.localeCompare(left));
+  return {
+    numbers: newestFirst.map(([, number]) => number),
+    isComplete: answered.length === reads.length,
+  };
 }
 
 /**
