@@ -1,6 +1,24 @@
-import { and, asc, eq, gt, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import {
+  disposition,
   inspection,
   inspectionRequest,
   inspectionRequestStockKey,
@@ -124,6 +142,92 @@ export async function countRequestsByState(
     .where(and(...filterConditions(tx, filter)))
     .groupBy(inspectionRequest.state);
   return new Map(rows.map((row) => [row.state, row.total]));
+}
+
+const CLOSED_STATES = ['decided', 'cancelled'];
+
+export interface DueCounts {
+  readonly dueToday: number;
+  readonly overdue: number;
+  readonly awaitingDecision: number;
+}
+
+/** Open requests of the branch, counted by the branch's business date. One statement. */
+export async function countDueRequests(
+  tx: AppDatabase,
+  branchId: string,
+  businessDate: string,
+): Promise<DueCounts> {
+  const open = and(
+    eq(inspectionRequest.branchId, branchId),
+    notInArray(inspectionRequest.state, CLOSED_STATES),
+  );
+  const [counts] = await tx
+    .select({
+      dueToday: sql<number>`(count(*) filter (where ${inspectionRequest.dueDate} = ${businessDate}))::int`,
+      overdue: sql<number>`(count(*) filter (where ${inspectionRequest.dueDate} < ${businessDate}))::int`,
+      awaitingDecision: sql<number>`(count(*) filter (where ${inspectionRequest.state} = 'awaiting_decision'))::int`,
+    })
+    .from(inspectionRequest)
+    .where(open);
+  return {
+    dueToday: counts?.dueToday ?? 0,
+    overdue: counts?.overdue ?? 0,
+    awaitingDecision: counts?.awaitingDecision ?? 0,
+  };
+}
+
+/** The open request whose due date is furthest before the business date. */
+export async function findOldestOverdue(
+  tx: AppDatabase,
+  branchId: string,
+  businessDate: string,
+): Promise<{ requestId: string; number: string; dueDate: string } | null> {
+  const [found] = await tx
+    .select({
+      requestId: inspectionRequest.id,
+      number: inspectionRequest.number,
+      dueDate: inspectionRequest.dueDate,
+    })
+    .from(inspectionRequest)
+    .where(
+      and(
+        eq(inspectionRequest.branchId, branchId),
+        notInArray(inspectionRequest.state, CLOSED_STATES),
+        isNotNull(inspectionRequest.dueDate),
+        lt(inspectionRequest.dueDate, businessDate),
+      ),
+    )
+    .orderBy(asc(inspectionRequest.dueDate), asc(inspectionRequest.id))
+    .limit(1);
+  if (found?.dueDate === undefined || found.dueDate === null) {
+    return null;
+  }
+  return { requestId: found.requestId, number: found.number, dueDate: found.dueDate };
+}
+
+/** Minutes from each first request to its decision, for decisions dated inside the window. */
+export async function listFirstTurnaroundMinutes(
+  tx: AppDatabase,
+  branchId: string,
+  window: { from: string; to: string },
+): Promise<number[]> {
+  const rows = await tx
+    .select({
+      minutes: sql<number>`(extract(epoch from (${disposition.createdAt} - ${inspectionRequest.createdAt})) / 60)::int`,
+    })
+    .from(disposition)
+    .innerJoin(inspectionRequest, eq(inspectionRequest.id, disposition.requestId))
+    .where(
+      and(
+        eq(disposition.branchId, branchId),
+        isNull(inspectionRequest.previousRequestId),
+        isNotNull(disposition.decidedOn),
+        gte(disposition.decidedOn, window.from),
+        lte(disposition.decidedOn, window.to),
+      ),
+    );
+  return rows.map((row) => row.minutes);
 }
 
 export async function findRequest(

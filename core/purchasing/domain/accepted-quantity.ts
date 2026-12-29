@@ -45,6 +45,13 @@ export function claimedShortage(discrepancies: readonly DiscrepancyLine[]): stri
   );
 }
 
+/** The goods that came and that the supplier is asked to answer for: damaged, wrong or too many. */
+export function claimedArrivals(discrepancies: readonly DiscrepancyLine[]): string {
+  return plainString(
+    sumOf(discrepancies.filter((entry) => entry.kind !== 'short' && entry.disposition === 'claim')),
+  );
+}
+
 /** True when the discrepancies take off more goods than were counted. */
 export function takesOffMoreThanCounted(
   counted: string,
