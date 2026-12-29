@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import type { StockLine } from '@loomtiq/contracts';
@@ -5,6 +6,8 @@ import {
   MemoryInventoryReadApi,
   StockExplorer,
   type InventoryReadApi,
+  type SavedStockView,
+  type SavedStockViewsSetup,
   type StockLabelPrintAction,
   type StockLabelPrintJob,
 } from '@loomtiq/inventory/ui';
@@ -801,4 +804,97 @@ describe('stock explorer', () => {
       expect(screen.getByText('Stock cannot be grouped by customer order yet')).toBeVisible();
     });
   });
+
+  describe('#1838', () => {
+    it('#1838 TC1 restores a view', async () => {
+      renderExplorerWithViews(async () => undefined);
+      await stockTable();
+
+      fireEvent.change(screen.getByLabelText('Search item, handling unit or lot'), {
+        target: { value: 'ITEM-100' },
+      });
+      choose('Group by', 'Item and lot');
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Save view' })).toBeEnabled();
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+      const saveDialog = await screen.findByRole('dialog', { name: 'Save view' });
+      fireEvent.change(within(saveDialog).getByRole('textbox', { name: 'Name' }), {
+        target: { value: 'Crew rolls' },
+      });
+      fireEvent.click(within(saveDialog).getByRole('button', { name: 'Save view' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Save view' })).toBeNull();
+      });
+      await screen.findByRole('combobox', { name: 'Saved views' });
+
+      fireEvent.change(screen.getByLabelText('Search item, handling unit or lot'), {
+        target: { value: '' },
+      });
+      choose('Group by', 'No grouping');
+      choose('Saved views', 'Crew rolls');
+
+      expect(await screen.findByLabelText('Search item, handling unit or lot')).toHaveValue(
+        'ITEM-100',
+      );
+      expect(await screen.findByRole('button', { name: 'ITEM-100 · LOT-0' })).toBeVisible();
+    });
+
+    it('#1838 TC2 keeps the filters when saving fails', async () => {
+      renderExplorerWithViews(() => Promise.reject(new Error('The view was not stored.')));
+      await stockTable();
+
+      fireEvent.change(screen.getByLabelText('Search item, handling unit or lot'), {
+        target: { value: 'ITEM-100' },
+      });
+      choose('Group by', 'Item and lot');
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Save view' })).toBeEnabled();
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+      const saveDialog = await screen.findByRole('dialog', { name: 'Save view' });
+      fireEvent.change(within(saveDialog).getByRole('textbox', { name: 'Name' }), {
+        target: { value: 'Crew rolls' },
+      });
+      fireEvent.click(within(saveDialog).getByRole('button', { name: 'Save view' }));
+
+      expect(
+        await screen.findByText('The view could not be saved. The filters are unchanged.'),
+      ).toBeVisible();
+      expect(screen.getByLabelText('Search item, handling unit or lot')).toHaveValue('ITEM-100');
+      expect(await screen.findByRole('button', { name: 'ITEM-100 · LOT-0' })).toBeVisible();
+    });
+
+    it('#1838 TC3 works without views', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+
+      expect(screen.queryByRole('combobox', { name: 'Saved views' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save view' })).toBeDisabled();
+    });
+  });
 });
+
+function renderExplorerWithViews(save: SavedStockViewsSetup['save']) {
+  function Host() {
+    const [api] = useState(() => new MemoryInventoryReadApi());
+    const [views, setViews] = useState<SavedStockView[]>([]);
+    return (
+      <StockExplorer
+        api={api}
+        savedViews={{
+          views,
+          save: async (view) => {
+            await save(view);
+            setViews((current) => [...current, view]);
+          },
+        }}
+      />
+    );
+  }
+  return render(
+    <UiKitProvider timeZone="UTC" colorScheme="light">
+      <Host />
+    </UiKitProvider>,
+  );
+}
