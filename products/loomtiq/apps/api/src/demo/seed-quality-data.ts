@@ -1,3 +1,5 @@
+import type { SamplingPlan } from '@loomtiq/contracts';
+
 /** The second person for a failed lot: decides whether more is inspected, and records no result. */
 export const demoQualityLead = {
   code: 'quality-lead',
@@ -14,3 +16,14 @@ export const demoQualityLead = {
     'inventory.status-change.save',
   ],
 } as const;
+
+/** Takes 10 % of a lot, at least 3 rolls, and half of it once a roll fails. */
+export const demoSamplingPlan = {
+  method: 'percentage',
+  basis: 'units',
+  selection: 'systematic',
+  percentage: '10',
+  minimum: 3,
+  flaggedUnitsJoin: true,
+  onUnitFail: { action: 'raise', raisedPercentage: '50' },
+} as const satisfies SamplingPlan;

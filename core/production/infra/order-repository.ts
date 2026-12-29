@@ -1,4 +1,4 @@
-import { and, asc, eq, max } from 'drizzle-orm';
+import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
 import type { productionOrderEventReasons, productionOrderStatuses } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
@@ -336,6 +336,28 @@ export async function finishOrderLine(
     .returning({ id: productionOrderLine.id });
   if (changed.length === 0) {
     throw new Error(`Order line ${id} is not at the version ${version} that was locked.`);
+  }
+}
+
+/** Opens lines that were finished. The caller holds the order. */
+export async function reopenOrderLines(
+  tx: AppDatabase,
+  orderLineIds: readonly string[],
+  stamp: WriteStamp,
+): Promise<void> {
+  const changed = await tx
+    .update(productionOrderLine)
+    .set({
+      finishedAt: null,
+      finishedById: null,
+      finishedByName: null,
+      ...stampUpdate(stamp),
+      version: sql`${productionOrderLine.version} + 1`,
+    })
+    .where(inArray(productionOrderLine.id, [...orderLineIds]))
+    .returning({ id: productionOrderLine.id });
+  if (changed.length !== orderLineIds.length) {
+    throw new Error(`Not all of the order lines ${orderLineIds.join(', ')} could be opened.`);
   }
 }
 

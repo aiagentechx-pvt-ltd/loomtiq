@@ -4,16 +4,19 @@ import {
   type WaitingStatusPage,
   type WaitingTerms,
 } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import { money } from '@loomtiq/money';
+import { isOfEarlierVisit } from '../domain/visit-of-receipt';
 import {
   firstUnloadingStart,
   waitingCharge,
   waitingPhase,
   waitingSeconds,
 } from '../domain/waiting-charge';
+import { findFirstUnloadingStartsOfReceipts } from '../infra/measure-queries';
 import {
+  findConfirmations,
   findExpectedReceiptParties,
-  findLastConfirmations,
   findUnloadingStartsByExpectedReceipt,
 } from '../infra/read-waiting-queries';
 import {
@@ -22,7 +25,7 @@ import {
 } from '../infra/supplier-waiting-terms-repository';
 import { invalid } from './errors';
 import { heldStopOf } from './gate-stop-summary';
-import type { GateArrival, PurchasingPorts } from './ports';
+import type { GateArrival, GateVisit, PurchasingPorts } from './ports';
 import { parseQuery, readInScope, type PurchasingReadCaller } from './read-support';
 
 interface Party {
@@ -41,15 +44,47 @@ function termsOf(record: SupplierWaitingTermsRecord): WaitingTerms {
   };
 }
 
-/** Every expected receipt of the visit has a goods receipt confirmed since the vehicle came in. */
-function isEveryReceiptConfirmedSinceGateIn(
+interface ConfirmedPart {
+  readonly expectedReceiptId: string;
+  readonly confirmedAt: Date;
+  /** What ties the part to its vehicle: its first unloading start, or its confirm time without one. */
+  readonly anchor: Date;
+}
+
+async function findConfirmedParts(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<ConfirmedPart[]> {
+  const confirmations = await findConfirmations(tx, expectedReceiptIds);
+  const starts = await findFirstUnloadingStartsOfReceipts(
+    tx,
+    confirmations.map(({ goodsReceiptId }) => goodsReceiptId),
+  );
+  return confirmations.map(({ goodsReceiptId, expectedReceiptId, confirmedAt }) => ({
+    expectedReceiptId,
+    confirmedAt,
+    anchor: starts.get(goodsReceiptId) ?? confirmedAt,
+  }));
+}
+
+/**
+ * Every expected receipt of the visit has a goods receipt confirmed since the vehicle came in. One
+ * whose unloading started on an earlier visit does not count; without a start its confirm time
+ * decides, so a part of an earlier vehicle received without the timer and confirmed late counts.
+ */
+function isEveryReceiptConfirmed(
   visit: GateArrival,
-  lastConfirmations: ReadonlyMap<string, Date>,
+  confirmedParts: readonly ConfirmedPart[],
+  visitsByReceipt: ReadonlyMap<string, readonly GateVisit[]>,
 ): boolean {
-  return visit.expectedReceiptIds.every((id) => {
-    const confirmedAt = lastConfirmations.get(id);
-    return confirmedAt !== undefined && confirmedAt >= visit.gateInAt;
-  });
+  return visit.expectedReceiptIds.every((id) =>
+    confirmedParts.some(
+      ({ expectedReceiptId, confirmedAt, anchor }) =>
+        expectedReceiptId === id &&
+        confirmedAt >= visit.gateInAt &&
+        !isOfEarlierVisit(visit, visitsByReceipt.get(id) ?? [], anchor),
+    ),
+  );
 }
 
 interface StatusFacts {
@@ -85,8 +120,9 @@ export function waitingStatusOf(facts: StatusFacts) {
 /**
  * The waiting so far of the newest gate visit of each asked expected receipt, as of the host's
  * clock. Waiting ends at the visit's first unloading start, otherwise now. Starts and confirmations
- * from before its gate-in belong to an earlier visit and are ignored. An expected receipt that
- * is not visible to the caller or has no visit has no row. The queries are one per page.
+ * from before its gate-in, and late confirmations of an earlier vehicle's goods, are ignored. An
+ * expected receipt that is not visible to the caller or has no visit has no row. The queries are
+ * one per page.
  */
 export async function readWaitingStatus(
   caller: PurchasingReadCaller,
@@ -106,7 +142,10 @@ export async function readWaitingStatus(
       ...new Set([...arrivals.values()].flatMap((visit) => visit.expectedReceiptIds)),
     ];
     const starts = await findUnloadingStartsByExpectedReceipt(tx, visitReceiptIds);
-    const lastConfirmations = await findLastConfirmations(tx, visitReceiptIds);
+    const confirmedParts = await findConfirmedParts(tx, visitReceiptIds);
+    const visitsByReceipt =
+      (await caller.ports.findGateVisitsOfReceipts?.(tx, visitReceiptIds)) ??
+      new Map<string, readonly GateVisit[]>();
     const terms = new Map(
       (await findSupplierWaitingTermsOf(tx, [...parties.values()])).map((record) => [
         termsKey(record),
@@ -127,7 +166,7 @@ export async function readWaitingStatus(
           visit.expectedReceiptIds.map((id) => starts.get(id) ?? []),
           visit.gateInAt,
         ),
-        everyReceiptConfirmed: isEveryReceiptConfirmedSinceGateIn(visit, lastConfirmations),
+        everyReceiptConfirmed: isEveryReceiptConfirmed(visit, confirmedParts, visitsByReceipt),
         now,
         stopReasonLabels: caller.ports.gateStopReasonLabels,
       });

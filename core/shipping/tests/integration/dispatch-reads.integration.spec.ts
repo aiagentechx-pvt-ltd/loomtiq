@@ -1,6 +1,13 @@
+import { dispatchLimits } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, countingDatabase, type CountingDatabase, type SeededUser } from '@loomtiq/testing';
-import { lookupDispatch, readDispatch, readDispatches, type ShippingReader } from '../../index';
+import {
+  lookupDispatch,
+  readDispatch,
+  readDispatches,
+  readReadyDispatchesOfStock,
+  type ShippingReader,
+} from '../../index';
 import { branchOf, database, home, insertDispatch, insertLine } from './dispatch-fixture';
 
 let counting: CountingDatabase;
@@ -43,6 +50,21 @@ function storeDispatch(
     for (let lineNumber = 1; lineNumber <= lineCount; lineNumber += 1) {
       await insertLine(tx, at, { dispatchId, lineNumber, branchId });
     }
+    return dispatchId;
+  });
+}
+
+/** A dispatch of the home tenant with one line for this stock key. */
+async function storeDispatchOf(
+  stockKeyId: string,
+  overrides: Parameters<typeof insertDispatch>[2] = {},
+  line: Partial<Parameters<typeof insertLine>[2]> = {},
+): Promise<string> {
+  const at = home();
+  const branchId = overrides.branchId ?? branchOf(at);
+  return asUser(database, at.users.corporate, async (tx) => {
+    const dispatchId = await insertDispatch(tx, at, overrides);
+    await insertLine(tx, at, { ...line, dispatchId, branchId, stockKeyId });
     return dispatchId;
   });
 }
@@ -207,6 +229,89 @@ describe('dispatch reads', () => {
     expect(unknownPass.dispatch).toBeNull();
     expect(outOfScope.dispatch).toBeNull();
     expect(readOutOfScope).toBeNull();
+  });
+
+  it('#2276 TC1 names every ready dispatch of a stock key, newest first, and none of other stock', async () => {
+    const stockKeyId = uuidv7();
+    const first = await storeDispatchOf(stockKeyId, { number: 'DSP-81001' });
+    const second = await storeDispatchOf(stockKeyId, { number: 'DSP-81002' });
+    await storeDispatchOf(uuidv7());
+
+    const found = await readReadyDispatchesOfStock(await readerFor(), { stockKeyId });
+
+    expect(found.dispatches).toEqual([
+      { dispatchId: second, number: 'DSP-81002' },
+      { dispatchId: first, number: 'DSP-81001' },
+    ]);
+  });
+
+  it('#2276 TC1 names only the newest dispatches when a stock key is on more than the list holds', async () => {
+    const stockKeyId = uuidv7();
+    const oldest = await storeDispatchOf(stockKeyId);
+    for (let more = 0; more < dispatchLimits.listMax; more += 1) {
+      await storeDispatchOf(stockKeyId);
+    }
+
+    const { dispatches } = await readReadyDispatchesOfStock(await readerFor(), { stockKeyId });
+
+    expect(dispatches).toHaveLength(dispatchLimits.listMax);
+    expect(dispatches.map((row) => row.dispatchId)).not.toContain(oldest);
+  });
+
+  it('#2276 TC2 names no dispatch that was shipped or cancelled, and none for stock never on one', async () => {
+    const stockKeyId = uuidv7();
+    await storeDispatchOf(stockKeyId, shippedFields());
+    await storeDispatchOf(stockKeyId, { status: 'cancelled' });
+    const reader = await readerFor();
+
+    const ended = await readReadyDispatchesOfStock(reader, { stockKeyId });
+    const neverOnOne = await readReadyDispatchesOfStock(reader, { stockKeyId: uuidv7() });
+
+    expect(ended.dispatches).toEqual([]);
+    expect(neverOnOne.dispatches).toEqual([]);
+  });
+
+  it('#2276 TC3 names the dispatch of stock inside a unit named on it', async () => {
+    const stockKeyId = uuidv7();
+    const dispatchId = await storeDispatchOf(
+      stockKeyId,
+      {},
+      {
+        unitId: uuidv7(),
+        unitCode: 'C1',
+        unitTypeKey: 'unit_type_a',
+        namedUnitId: uuidv7(),
+        namedUnitCode: 'P1',
+      },
+    );
+
+    const found = await readReadyDispatchesOfStock(await readerFor(), { stockKeyId });
+
+    expect(found.dispatches.map((row) => row.dispatchId)).toEqual([dispatchId]);
+  });
+
+  it('#2276 TC4 names no dispatch of a branch outside the scope, or of another tenant', async () => {
+    const stockKeyId = uuidv7();
+    const otherBranch = home().branches[1];
+    const otherTenant = database.fixture.tenants[1];
+    if (!otherBranch || !otherTenant) {
+      throw new Error('the fixture needs a second branch and a second tenant');
+    }
+    const elsewhere = await storeDispatchOf(stockKeyId, { branchId: otherBranch.id });
+
+    const seenByCorporate = await readReadyDispatchesOfStock(await readerFor(), { stockKeyId });
+    const seenByBranchUser = await readReadyDispatchesOfStock(
+      await readerFor(home().users.branch[0]),
+      { stockKeyId },
+    );
+    const seenByStranger = await readReadyDispatchesOfStock(
+      await readerFor(otherTenant.users.corporate),
+      { stockKeyId },
+    );
+
+    expect(seenByCorporate.dispatches.map((row) => row.dispatchId)).toEqual([elsewhere]);
+    expect(seenByBranchUser.dispatches).toEqual([]);
+    expect(seenByStranger.dispatches).toEqual([]);
   });
 
   it('FGD-T08 TC4 takes the same statements to list 1 dispatch and 5', async () => {
