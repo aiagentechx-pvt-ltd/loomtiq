@@ -41,15 +41,29 @@ describe('saved stock views', () => {
 
     const repeated = userPreferencesSchema.safeParse({
       ...older,
-      savedViews: [navy, { ...rack, name: navy.name }],
+      savedViews: [navy, { ...rack, name: 'navy twill' }],
     });
     expect(repeated.success).toBe(false);
     if (!repeated.success) {
-      expect(repeated.error.issues.some((issue) => issue.message.includes(navy.name))).toBe(true);
+      expect(repeated.error.issues.some((issue) => issue.message.includes('navy twill'))).toBe(true);
     }
   });
 
   it('#1836 TC3 reads older preferences', () => {
     expect(userPreferencesSchema.parse(older).savedViews).toBeNull();
+  });
+
+  it('#1836 TC4 trims a name and refuses an unknown grouping', () => {
+    const parsed = userPreferencesSchema.parse({
+      ...older,
+      savedViews: [{ ...navy, name: '  Navy twill  ' }],
+    });
+    expect(parsed.savedViews?.[0]?.name).toBe('Navy twill');
+    expect(
+      userPreferencesSchema.safeParse({
+        ...older,
+        savedViews: [{ ...navy, grouping: 'customer_order' }],
+      }).success,
+    ).toBe(false);
   });
 });
