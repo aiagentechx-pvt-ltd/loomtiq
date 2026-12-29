@@ -1,5 +1,5 @@
-import { parseDecimal } from '@loomtiq/decimal';
-import { acceptedQuantity, type DiscrepancyLine } from './accepted-quantity';
+import { compareDecimal, parseDecimal, subtractDecimal } from '@loomtiq/decimal';
+import { acceptedQuantity, postedExcess, type DiscrepancyLine } from './accepted-quantity';
 import { checkTolerance } from './receipt-tolerance';
 
 /** What was counted of an order line, and the discrepancies recorded for it. */
@@ -9,18 +9,19 @@ export interface ExplainedCount {
 }
 
 /**
- * True when more than `limit` and its over-tolerance would be accepted and no excess is on record.
- * Damaged, wrong and returned goods are taken off first: they are explained and are not posted.
+ * True when more than `limit` and its over-tolerance would be accepted and the excess on record is
+ * less than what is accepted above `limit`. Damaged, wrong and returned goods are taken off first:
+ * they are explained and are not posted.
  */
 export function acceptsTooMuchUnexplained(
   limit: string,
   { counted, discrepancies }: ExplainedCount,
 ): boolean {
   const accepted = acceptedQuantity(counted, discrepancies);
-  return (
-    checkTolerance(limit, accepted).result === 'over' &&
-    !discrepancies.some(({ kind }) => kind === 'excess')
-  );
+  if (checkTolerance(limit, accepted).result !== 'over') {
+    return false;
+  }
+  return compareDecimal(postedExcess(discrepancies), subtractDecimal(accepted, limit)) < 0;
 }
 
 /**

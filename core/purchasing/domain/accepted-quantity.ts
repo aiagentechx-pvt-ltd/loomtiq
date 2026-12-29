@@ -20,13 +20,22 @@ function isRemoved(discrepancy: DiscrepancyLine): boolean {
   );
 }
 
+function sumOf(discrepancies: readonly DiscrepancyLine[]) {
+  return discrepancies.reduce(
+    (total, discrepancy) => total.plus(parseDecimal(discrepancy.quantity)),
+    new ExactDecimal(0),
+  );
+}
+
 function removedQuantity(discrepancies: readonly DiscrepancyLine[]) {
-  return discrepancies
-    .filter(isRemoved)
-    .reduce(
-      (total, discrepancy) => total.plus(parseDecimal(discrepancy.quantity)),
-      new ExactDecimal(0),
-    );
+  return sumOf(discrepancies.filter(isRemoved));
+}
+
+/** The goods on record as excess that are posted all the same: accepted, or kept for inspection. */
+export function postedExcess(discrepancies: readonly DiscrepancyLine[]): string {
+  return plainString(
+    sumOf(discrepancies.filter((entry) => entry.kind === 'excess' && !isRemoved(entry))),
+  );
 }
 
 /** True when the discrepancies take off more goods than were counted. */

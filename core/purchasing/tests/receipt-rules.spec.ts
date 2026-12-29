@@ -244,6 +244,21 @@ describe('line difference', () => {
     expect(isUnexplained('100', '110', discrepancy('wrong_item', '1'))).toBe(true);
   });
 
+  it('#2347 TC1 TC2 needs an excess as large as what would be accepted above the limit', () => {
+    expect(isUnexplained('86', '100', discrepancy('excess', '13.999'))).toBe(true);
+    expect(isUnexplained('86', '100', discrepancy('excess', '14'))).toBe(false);
+    expect(isUnexplained('86', '100', discrepancy('excess', '14', 'inspect'))).toBe(false);
+  });
+
+  it('#2347 TC4 takes no returned excess as the reason for what is still accepted', () => {
+    expect(isUnexplained('86', '100', discrepancy('excess', '1', 'return'))).toBe(true);
+    expect(isUnexplained('86', '100', discrepancy('excess', '14', 'return'))).toBe(false);
+  });
+
+  it('#2347 TC5 asks for no excess within the upper limit', () => {
+    expect(isUnexplained('100', '105', discrepancy('damaged', '0.001'))).toBe(false);
+  });
+
   it('#2308 TC9 asks for no excess when wrong or damaged goods are all that is too much', () => {
     expect(isUnexplained('100', '110', discrepancy('wrong_item', '10'))).toBe(false);
     expect(isUnexplained('100', '110', discrepancy('damaged', '10'))).toBe(false);

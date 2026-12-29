@@ -241,6 +241,25 @@ export function approvalFailure(
   return null;
 }
 
+function sumDiscrepancies(
+  lots: readonly GoodsReceiptLine[],
+  isWanted: (entry: GoodsReceiptLine['discrepancies'][number]) => boolean,
+): string {
+  const wanted = lots.flatMap((lot) => lot.discrepancies).filter(isWanted);
+  return wanted.reduce((total, { quantity }) => addDecimal(total, quantity.value), '0');
+}
+
+/** Mirrors `acceptsTooMuchUnexplained` in domain/line-difference.ts. */
+function acceptsTooMuchUnexplained(limit: Quantity, lots: readonly GoodsReceiptLine[]): boolean {
+  const accepted = acceptedOfLots(lots);
+  if (toleranceResult(limit, accepted) !== 'over') return false;
+  const postedExcess = sumDiscrepancies(
+    lots,
+    (entry) => entry.kind === 'excess' && !isRemovedFromCount(entry),
+  );
+  return compareDecimal(postedExcess, subtractDecimal(accepted, limit.value)) < 0;
+}
+
 function acceptedOfLots(lots: readonly GoodsReceiptLine[]): string {
   return sumOfCounts(lots.map(({ acceptedQuantity }) => acceptedQuantity.value));
 }
@@ -248,7 +267,7 @@ function acceptedOfLots(lots: readonly GoodsReceiptLine[]): string {
 /** The texts of the server's confirm, `application/confirmable-lines.ts`. */
 const NEEDS_DISCREPANCY = 'A difference from the expected quantity needs a discrepancy.';
 const NEEDS_EXCESS =
-  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for it.';
+  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
 
 export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
   for (const line of receipt.lines) {
@@ -266,10 +285,9 @@ export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
       return { code: 'WRITE-001', message: NEEDS_DISCREPANCY };
     }
     if (
-      [line.expectedQuantity, line.toleranceCheck.openQuantity].some(
-        (limit) => toleranceResult(limit, acceptedOfLots(lots)) === 'over',
-      ) &&
-      !discrepancies.some((row) => row.kind === 'excess')
+      [line.expectedQuantity, line.toleranceCheck.openQuantity].some((limit) =>
+        acceptsTooMuchUnexplained(limit, lots),
+      )
     ) {
       return { code: 'WRITE-001', message: NEEDS_EXCESS };
     }

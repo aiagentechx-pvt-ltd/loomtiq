@@ -344,6 +344,44 @@ describe('the tolerance of a part', () => {
       expect(postedQuantities(inventory)).toEqual(['43', '47']);
     });
 
+    it.each([
+      { record: 'too small an excess', lot: { counted: '100', excess: '1' } },
+      { record: 'an excess that is sent back', lot: { counted: '100', returned: '1' } },
+    ])('#2347 TC1 TC4 refuses 100 for 86 with $record', async ({ lot }) => {
+      const id = await saveLots(lot);
+
+      await expect(confirmCount(id, { user: approver(), inventory })).rejects.toMatchObject({
+        fields: [
+          {
+            field: 'lines.0.discrepancies',
+            message: expect.stringContaining('for all that is too much'),
+          },
+        ],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it.each([
+      { place: 'one lot', lots: [{ counted: '100', excess: '14' }], posted: ['100'] },
+      {
+        place: 'two lots',
+        lots: [
+          { counted: '50', excess: '7' },
+          { counted: '50', excess: '7' },
+        ],
+        posted: ['50', '50'],
+      },
+    ])(
+      '#2347 TC2 TC3 posts 100 for 86 with an excess of 14 on $place',
+      async ({ lots, posted }) => {
+        const id = await saveLots(...lots);
+
+        await confirmCount(id, { user: approver(), inventory });
+
+        expect(postedQuantities(inventory)).toEqual(posted);
+      },
+    );
+
     it('#2303 TC2 asks the first lot for the shortage of the order line', async () => {
       const id = await saveLots({ counted: '40' }, { counted: '40' });
 
