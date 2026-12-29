@@ -3,6 +3,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { countingDatabase, type CountingDatabase } from '@loomtiq/testing';
 import type { ProductionPorts } from '../../index';
 import {
+  finishLines,
   floor,
   kilograms,
   releaseWithStockAtTheLine,
@@ -334,6 +335,7 @@ describe('a released order', () => {
       ],
     };
     expect(await opened(orderId)).toMatchObject(expected);
+    await finishLines(wired, orderId);
     await orders(wired.ports).complete(planner(), nextStep(orderId, 3));
     expect(await opened(orderId)).toMatchObject({ status: 'completed', ...expected });
     await orders(wired.ports).close(planner(), nextStep(orderId, 4));
