@@ -401,7 +401,13 @@ describe('purchasing goods receipt confirm', () => {
     const id = await saveDraft(lineIds, over);
     const withoutApprove = ALL_KEYS.filter((key) => !key.endsWith('goods-receipt.approve'));
     await expect(confirm(id, inventory, { granted: withoutApprove })).rejects.toMatchObject({
-      fields: [{ message: purchasingCommandErrors.approvalRequired.message }],
+      fields: [
+        {
+          message: expect.stringContaining(
+            '(the count: 11 EA counted, 10 EA open on the order line)',
+          ),
+        },
+      ],
     });
     await expect(confirm(id, inventory)).rejects.toMatchObject({
       fields: [{ message: purchasingCommandErrors.samePersonApproval.message }],

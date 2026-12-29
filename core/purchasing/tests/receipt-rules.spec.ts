@@ -3,8 +3,9 @@ import {
   claimableShortage,
   checkReceiptTolerance,
   checkClosedShortageTolerance,
-  checkDamagedOrWrongTolerance,
+  checkLossTolerance,
   checkTolerance,
+  checkUsableTolerance,
   differenceNeedsDiscrepancy,
   dueQuantity,
   recordableExcess,
@@ -349,7 +350,33 @@ describe('line difference', () => {
   ])(
     '#2386 TC2 with $damaged damaged of $due due needs a second person: $needsApproval',
     ({ due, damaged, needsApproval }) => {
-      expect(checkDamagedOrWrongTolerance(due, damaged).needsApproval).toBe(needsApproval);
+      const complete = { counted: due, keptOpen: '0', damagedOrWrong: damaged };
+      expect(checkUsableTolerance(due, complete).needsApproval).toBe(needsApproval);
+    },
+  );
+
+  it.each([
+    { counted: '82', keptOpen: '0', damagedOrWrong: '4', needsApproval: true },
+    { counted: '84', keptOpen: '0', damagedOrWrong: '2', needsApproval: false },
+    { counted: '82', keptOpen: '4', damagedOrWrong: '4', needsApproval: false },
+    { counted: '96', keptOpen: '0', damagedOrWrong: '10', needsApproval: true },
+  ])(
+    '#2390 TC1 with $counted counted of 86, $keptOpen kept open and $damagedOrWrong damaged needs a second person: $needsApproval',
+    ({ needsApproval, ...count }) => {
+      expect(checkUsableTolerance('86', count).needsApproval).toBe(needsApproval);
+    },
+  );
+
+  it.each([
+    { closing: '0', damagedOrWrong: '3', needsApproval: true },
+    { closing: '3', damagedOrWrong: '0', needsApproval: true },
+    { closing: '1', damagedOrWrong: '0', needsApproval: false },
+    { closing: '0', damagedOrWrong: '0', needsApproval: false },
+  ])(
+    '#2390 TC3 with 2 short and 2 damaged of 100 before, $closing short and $damagedOrWrong damaged need a second person: $needsApproval',
+    ({ needsApproval, ...lostNow }) => {
+      const before = { declared: '100', alreadyClosed: '2', alreadyDamagedOrWrong: '2' };
+      expect(checkLossTolerance({ ...before, ...lostNow }).needsApproval).toBe(needsApproval);
     },
   );
 

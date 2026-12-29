@@ -222,18 +222,21 @@ export function withTolerance(
 ): ReceivingLineState {
   const orderLineId = next.purchaseOrderLineId;
   const discrepancies = lotsOfOrderLine(lines, orderLineId).flatMap((lot) => lot.discrepancies);
+  const { expectedQuantity, openQuantity, closedBefore } = next;
+  const countedValue = countedOfOrderLine(lines, orderLineId) || '0';
   const result = partToleranceResult({
-    orderLineOpen: next.openQuantity,
-    stillExpected: next.expectedQuantity,
-    closedBefore: next.closedBefore,
-    countedValue: countedOfOrderLine(lines, orderLineId) || '0',
+    orderLineOpen: openQuantity,
+    stillExpected: expectedQuantity,
+    closedBefore,
+    countedValue,
     discrepancies,
   });
-  const { expectedQuantity, openQuantity } = next;
   const needsApproval = needsSecondPerson({
     countResult: result,
     expectedQuantity,
     openQuantity,
+    closedBefore,
+    countedValue,
     discrepancies,
   });
   return { ...next, toleranceResult: result, needsApproval };

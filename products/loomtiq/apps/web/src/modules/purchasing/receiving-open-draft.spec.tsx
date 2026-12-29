@@ -258,4 +258,47 @@ describe('history on the receiving screen', () => {
     expect(await screen.findAllByRole('table', { name: 'History' })).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'Goods receipt history' })).toBeNull();
   });
+
+  it('#2392 TC3 words the discrepancies that a save removed or changed', async () => {
+    const goodsReceiptId = '0199b2a0-7c31-7abc-8def-0000000001c2';
+    const removed = {
+      orderNumber: 'PO-0001',
+      orderLineNumber: 2,
+      kind: 'damaged',
+      quantity: { value: '2', unit: 'KG' },
+      reasonCode: 'broken',
+      disposition: 'return',
+    };
+    const row = historyRow('0199b2a0-7c31-7abc-8def-0000000001b3', 'removed_discrepancies');
+    const historyApi = new MemoryDocumentHistoryApi({
+      [goodsReceiptId]: [
+        { ...row, after: JSON.stringify([removed]) },
+        {
+          ...row,
+          id: '0199b2a0-7c31-7abc-8def-0000000001b4',
+          fieldName: 'removed_discrepancies_2',
+          after: JSON.stringify([{ ...removed, orderLineNumber: 3 }]),
+        },
+      ],
+    });
+    render(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <ReceivingScreen
+          {...screenProps}
+          api={newApi()}
+          onConfirmed={vi.fn()}
+          historyApi={historyApi}
+          historyGoodsReceiptId={goodsReceiptId}
+        />
+      </UiKitProvider>,
+    );
+
+    expect(await screen.findAllByText('Discrepancies removed or changed')).toHaveLength(2);
+    expect(
+      screen.getByText('PO-0001, line 2: Damaged · 2 KG · Return (broken)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('PO-0001, line 3: Damaged · 2 KG · Return (broken)'),
+    ).toBeInTheDocument();
+  });
 });

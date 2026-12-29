@@ -2988,7 +2988,7 @@ export const en = {
   'purchasing.closeRest.noReasons':
     'No reason to close a rest is set up, so it cannot be closed here.',
   'purchasing.closeRest.needsSecondPerson':
-    'The shortage is beyond the tolerance. A second person with the approval right must close the rest.',
+    'The shortage, with what earlier parts left short, damaged or wrong, is beyond the tolerance. A second person with the approval right must close the rest.',
   'purchasing.closeRest.samePerson':
     'A person who saved or confirmed a part of this delivery cannot close its rest. Someone else with the approval right must close it.',
   'purchasing.closeRest.changed': 'What is still expected has changed since this was opened.',
@@ -3315,7 +3315,7 @@ export const en = {
   'purchasing.review.noteTooLong': 'A note is at most {max} characters.',
   'purchasing.review.approval.title': 'Approval',
   'purchasing.review.approval.needed':
-    'Needed because a line is beyond tolerance, or too much of it is damaged or wrong. Someone with the approve permission, other than the person who saved the draft, must confirm.',
+    'Needed because a line is beyond tolerance, or too much of it is short, damaged or wrong, earlier parts included. Someone with the approve permission, other than the person who saved the draft, must confirm.',
   'purchasing.review.approval.notNeeded':
     'No approval needed: every line is within tolerance, and little is damaged or wrong.',
   'purchasing.review.reject': 'Reject GRN',
@@ -3410,7 +3410,7 @@ export const en = {
   'purchasing.receiving.discrepancy.kind': 'Kind',
   'purchasing.receiving.discrepancy.quantity': 'Quantity',
   'purchasing.receiving.discrepancy.quantityInvalid':
-    '"{value}" is not a quantity. Enter a number such as 12.5.',
+    '"{value}" is not a quantity. Enter a number above zero, such as 12.5.',
   'purchasing.receiving.discrepancy.reason': 'Reason',
   'purchasing.receiving.discrepancy.disposition': 'Disposition',
   'purchasing.receiving.discrepancy.note': 'Note',
@@ -4193,7 +4193,8 @@ export const en = {
   'purchasing.history.field.status': 'Status',
   'purchasing.history.field.line_count': 'Number of lines',
   'purchasing.history.field.note': 'Note',
-  'purchasing.history.field.removed_discrepancies': 'Discrepancies removed',
+  'purchasing.history.field.removed_discrepancies': 'Discrepancies removed or changed',
+  'purchasing.history.removedDiscrepancy': '{order}, line {line}: {discrepancy} ({reason})',
   'purchasing.history.field.number': 'Number',
   'purchasing.history.field.reason': 'Reason',
   'purchasing.history.field.movement_id': 'Stock movement',

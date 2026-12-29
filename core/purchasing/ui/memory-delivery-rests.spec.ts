@@ -45,7 +45,13 @@ async function saveCount(
   {
     counted,
     short,
-  }: { counted: string; short?: { value: string; disposition: 'keep_open' | 'claim' } },
+    damaged,
+  }: {
+    counted: string;
+    short?: { value: string; disposition: 'keep_open' | 'claim' };
+    /** Damaged goods, all sent back. */
+    damaged?: string;
+  },
 ): Promise<string> {
   const saved = await api.saveGoodsReceiptDraft({
     commandId: newCommandId(),
@@ -64,19 +70,19 @@ async function saveCount(
         toLocationId: receivingSampleIds.location,
         lot: null,
         units: [],
-        discrepancies:
-          short === undefined
+        discrepancies: [
+          ...(short === undefined ? [] : [{ kind: 'short' as const, ...short }]),
+          ...(damaged === undefined
             ? []
-            : [
-                {
-                  kind: 'short',
-                  quantity: pieces(short.value),
-                  reasonCode: 'short_delivery',
-                  disposition: short.disposition,
-                  note: null,
-                  photoFileIds: [],
-                },
-              ],
+            : [{ kind: 'damaged' as const, value: damaged, disposition: 'return' as const }]),
+        ].map(({ kind, value, disposition }) => ({
+          kind,
+          quantity: pieces(value),
+          reasonCode: 'short_delivery',
+          disposition,
+          note: null,
+          photoFileIds: [],
+        })),
       },
     ],
   });
@@ -189,6 +195,28 @@ describe('a delivery received in parts, in memory', () => {
     const draft = await api.goodsReceipt(await saveCount(api, { counted: '4' }));
 
     expect(draft?.lines[0]?.expectedQuantity).toEqual(pieces('4'));
+  });
+
+  it('#2390 TC5 adds the damaged goods of a part to the rest a clerk closes', async () => {
+    const api = apiWithDeliveryOf86();
+    const short = { value: '4', disposition: 'keep_open' } as const;
+    await confirm(api, await saveCount(api, { counted: '82', short, damaged: '4' }));
+
+    expect(await api.closeExpectedReceiptRest(await closingBody(api))).toMatchObject({
+      ok: false,
+      failure: { code: purchasingCommandErrors.approvalRequired.code },
+    });
+  });
+
+  it('#2390 TC5 adds the damaged goods of the parts a clerk confirms', async () => {
+    const api = apiWithDeliveryOf86();
+    const short = { value: '61', disposition: 'keep_open' } as const;
+    await confirm(api, await saveCount(api, { counted: '25', short, damaged: '3' }));
+
+    const second = await saveCount(api, { counted: '61', damaged: '2' });
+
+    expect((await api.goodsReceipt(second))?.needsApproval).toBe(true);
+    await expect(confirm(api, second)).rejects.toThrow();
   });
 
   it('#2112 TC4 refuses a closing that is not all of the rest', async () => {

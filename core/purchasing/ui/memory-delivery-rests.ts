@@ -8,12 +8,13 @@ import {
   type InboundBoardRow,
   type RestClosureReasons,
 } from '@loomtiq/contracts';
-import { addDecimal, compareDecimal } from '@loomtiq/decimal';
+import { addDecimal, compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import { restLinesOf, type RestLine } from './close-rest-logic';
 import { MemoryExpectedReceipts, type Refusal } from './memory-expected-receipts';
 import { fail, openDraftIdOf, progressAfterPart } from './memory-receiving-helpers';
 import type { CloseRestWriteResult } from './purchasing-read-api';
 import { toleranceResult } from './receiving-tolerance';
+import { damagedOrWrongValue } from './recorded-discrepancies';
 
 type ClosedLine = CloseExpectedReceiptRestInput['lines'][number];
 
@@ -165,7 +166,7 @@ export class MemoryDeliveryRests extends MemoryExpectedReceipts {
     if (unknownReasonIndex >= 0) {
       return fail(closeRestErrors.restReasonUnknown, `lines.${unknownReasonIndex}.reasonCode`);
     }
-    const needsApproval = rests.some((rest) => this.isShortBeyondTolerance(expected.id, rest));
+    const needsApproval = rests.some((rest) => this.isLossBeyondTolerance(expected.id, rest));
     return needsApproval && !this.rests?.canApprove
       ? fail(purchasingCommandErrors.approvalRequired, 'lines')
       : null;
@@ -187,13 +188,20 @@ export class MemoryDeliveryRests extends MemoryExpectedReceipts {
     );
   }
 
-  /** Once the rest is closed, only what was counted has arrived of the declared quantity. */
-  private isShortBeyondTolerance(expectedReceiptId: string, { line }: RestLine): boolean {
-    const counted = this.confirmedPartsOf(expectedReceiptId)
+  /** Once the rest is closed, only what was counted has arrived, less what was damaged or wrong. */
+  private isLossBeyondTolerance(expectedReceiptId: string, { line }: RestLine): boolean {
+    const usable = this.confirmedPartsOf(expectedReceiptId)
       .flatMap((part) => part.lines)
       .filter(({ purchaseOrderLineId }) => purchaseOrderLineId === line.purchaseOrderLineId)
-      .reduce((total, { countedQuantity }) => addDecimal(total, countedQuantity.value), '0');
-    return toleranceResult(line.quantity, counted) === 'under';
+      .reduce(
+        (total, { countedQuantity, discrepancies }) =>
+          subtractDecimal(
+            addDecimal(total, countedQuantity.value),
+            damagedOrWrongValue(discrepancies),
+          ),
+        '0',
+      );
+    return toleranceResult(line.quantity, usable) === 'under';
   }
 }
 

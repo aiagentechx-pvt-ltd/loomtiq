@@ -222,8 +222,9 @@ describe('receiving lines table', () => {
     { typed: '.5', kind: 'Damaged', disposition: 'Return' },
     { typed: '1,5', kind: 'Damaged', disposition: 'Return' },
     { typed: '05', kind: 'Short', disposition: 'Claim' },
+    { typed: '0.00', kind: 'Damaged', disposition: 'Return' },
   ])(
-    '#2386 TC6 refuses $typed as the quantity of a discrepancy and keeps the counts',
+    '#2386 TC6 #2392 TC5 refuses $typed as the quantity of a discrepancy and keeps the counts',
     async ({ typed, kind, disposition }) => {
       renderReceiving(newApi());
       await waitForLines();
@@ -232,7 +233,7 @@ describe('receiving lines table', () => {
       await addDiscrepancy({ kind, quantity: typed, disposition });
 
       expect(screen.getByRole('alert')).toHaveTextContent(
-        `"${typed}" is not a quantity. Enter a number such as 12.5.`,
+        `"${typed}" is not a quantity. Enter a number above zero, such as 12.5.`,
       );
       expect(screen.queryByRole('region', { name: 'Discrepancies' })).toBeNull();
       expect(screen.getByLabelText('Counted, line 1, ITEM-001')).toHaveValue('96.500');

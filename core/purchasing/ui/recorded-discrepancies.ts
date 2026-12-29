@@ -7,7 +7,8 @@ import {
   plainString,
   subtractDecimal,
 } from '@loomtiq/decimal';
-import { keptOpenValue, toleranceResult } from './receiving-tolerance';
+import { isNumber } from './receiving-lots';
+import { keptOpenValue, toleranceResult, type ClosedBefore } from './receiving-tolerance';
 
 type RecordedDiscrepancy = Pick<
   GoodsReceiptLine['discrepancies'][number],
@@ -29,6 +30,11 @@ function isRemovedFromCount(entry: RecordedDiscrepancy): boolean {
 
 function sumOf(discrepancies: readonly RecordedDiscrepancy[]): string {
   return discrepancies.reduce((total, { quantity }) => addDecimal(total, quantity.value), '0');
+}
+
+/** The goods on record as damaged or wrong, whatever is decided about them. */
+export function damagedOrWrongValue(discrepancies: readonly RecordedDiscrepancy[]): string {
+  return sumOf(discrepancies.filter(isDamagedOrWrong));
 }
 
 /** What is posted of a count: damaged, wrong and returned goods are taken off, never below zero. */
@@ -95,26 +101,51 @@ export function recordableExcessValue(due: string, count: CountOfLots): string {
 
 /** Mirrors `usableQuantity` in domain/line-difference.ts. */
 function usableQuantity({ countedValue, discrepancies }: CountOfLots): string {
-  return neverNegative(
-    subtractDecimal(countedValue, sumOf(discrepancies.filter(isDamagedOrWrong))),
-  );
+  return neverNegative(subtractDecimal(countedValue, damagedOrWrongValue(discrepancies)));
+}
+
+/** What is judged of an order line, over all its lots, besides its count alone. */
+interface JudgedCount {
+  countResult: ReturnType<typeof toleranceResult>;
+  expectedQuantity: Quantity;
+  openQuantity: Quantity;
+  closedBefore: ClosedBefore | null;
+  countedValue: string;
+  discrepancies: readonly RecordedDiscrepancy[];
+}
+
+/** Mirrors `checkUsableTolerance` in domain/receipt-tolerance.ts. */
+function isUsableTooLittle(count: JudgedCount, damagedOrWrong: string): boolean {
+  const { expectedQuantity, openQuantity, countedValue, discrepancies } = count;
+  const due = dueValue(expectedQuantity, openQuantity);
+  const arrivedOfDue = smallerOf(due, addDecimal(countedValue, keptOpenValue(discrepancies)));
+  const usable = subtractDecimal(arrivedOfDue, damagedOrWrong);
+  return toleranceResult({ value: due, unit: expectedQuantity.unit }, usable) === 'under';
+}
+
+/** Mirrors `checkLossTolerance` in domain/receipt-tolerance.ts. */
+function isLossTooMuch(count: JudgedCount, damagedOrWrong: string): boolean {
+  const { closedBefore, countedValue, discrepancies, expectedQuantity } = count;
+  if (closedBefore === null) return false;
+  const arrivedOrKeptOpen = addDecimal(countedValue, keptOpenValue(discrepancies));
+  const closing = neverNegative(subtractDecimal(expectedQuantity.value, arrivedOrKeptOpen));
+  const lost = addDecimal(closing, damagedOrWrong);
+  if (compareDecimal(lost, '0') === 0) return false;
+  const { declared, closed, damagedOrWrong: damagedOrWrongBefore } = closedBefore;
+  const lostInAll = [closed.value, damagedOrWrongBefore.value, lost].reduce(addDecimal);
+  return toleranceResult(declared, subtractDecimal(declared.value, lostInAll)) === 'under';
 }
 
 /**
  * Mirrors `checkLineTolerance` of the server: a count beyond the tolerance needs a second person, and
- * so do more damaged and wrong goods than the under-tolerance of what is due.
+ * so does too much that is short, damaged or wrong, on this goods receipt or over all parts. A count
+ * that is not a number yet is judged once it is one, as in `partToleranceResult`.
  */
-export function needsSecondPerson(line: {
-  countResult: ReturnType<typeof toleranceResult>;
-  expectedQuantity: Quantity;
-  openQuantity: Quantity;
-  discrepancies: readonly RecordedDiscrepancy[];
-}): boolean {
-  if (line.countResult !== 'within') return true;
-  const due = dueValue(line.expectedQuantity, line.openQuantity);
-  const damagedOrWrong = sumOf(line.discrepancies.filter(isDamagedOrWrong));
-  const goodsLeft = subtractDecimal(due, damagedOrWrong);
-  return toleranceResult({ value: due, unit: line.expectedQuantity.unit }, goodsLeft) === 'under';
+export function needsSecondPerson(count: JudgedCount): boolean {
+  if (count.countResult !== 'within') return true;
+  if (!isNumber(count.countedValue)) return false;
+  const damagedOrWrong = damagedOrWrongValue(count.discrepancies);
+  return isUsableTooLittle(count, damagedOrWrong) || isLossTooMuch(count, damagedOrWrong);
 }
 
 /** Mirrors `claimableShortage` in domain/line-difference.ts. */

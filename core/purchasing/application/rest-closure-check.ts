@@ -8,12 +8,13 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
 import { goodsReceiptApprove } from '../domain/permissions';
-import { checkClosedShortageTolerance } from '../domain/receipt-tolerance';
+import { checkLossTolerance } from '../domain/receipt-tolerance';
 import {
   findConfirmedPartsOf,
   findDeclaredLinesOf,
   type ConfirmedPart,
 } from '../infra/line-progress-facts';
+import { damagedOrWrongOfParts } from './closed-shortages';
 import { refuseWith } from './errors';
 import { readStillExpected, type StillExpectedLine } from './line-progress';
 
@@ -32,6 +33,12 @@ interface Closer {
 interface MatchedLine {
   readonly field: string;
   readonly rest: StillExpectedLine;
+}
+
+/** A matched line with its order line, and what the parts recorded as damaged or wrong of it. */
+interface JudgedLine extends MatchedLine {
+  readonly orderLineId: string;
+  readonly alreadyDamagedOrWrong: string;
 }
 
 function isRestOf(rest: StillExpectedLine, line: ClosedLine): boolean {
@@ -103,18 +110,20 @@ function peopleWhoLeftOpen(orderLineId: string, parts: readonly ConfirmedPart[])
   return new Set(barred.flatMap((part) => [part.confirmedBy, part.lastSavedBy]));
 }
 
-function isBeyondTolerance({ rest }: MatchedLine): boolean {
+/** The rest is added to all that the parts lost of the line, short, damaged or wrong. */
+function isBeyondTolerance({ rest, alreadyDamagedOrWrong }: JudgedLine): boolean {
   const { declared, closed: alreadyClosed, stillExpected: closing } = rest;
-  return checkClosedShortageTolerance({ declared, alreadyClosed, closing }).needsApproval;
+  const loss = { declared, alreadyClosed, closing, alreadyDamagedOrWrong, damagedOrWrong: '0' };
+  return checkLossTolerance(loss).needsApproval;
 }
 
 function assertSecondPerson(
-  { field, rest }: MatchedLine,
+  { field, rest, alreadyDamagedOrWrong }: JudgedLine,
   barred: ReadonlySet<string>,
   closer: Closer,
 ): void {
   const { expectedReceiptLineId, declared, closed, stillExpected, unit } = rest;
-  const detail = `line ${expectedReceiptLineId}: ${stillExpected} ${unit} closed after ${closed}, ${declared} declared`;
+  const detail = `line ${expectedReceiptLineId}: ${stillExpected} ${unit} closed after ${closed}, ${alreadyDamagedOrWrong} damaged or wrong, ${declared} declared`;
   if (!closer.granted.has(APPROVE)) {
     refuseWith(purchasingCommandErrors.approvalRequired, field, detail);
   }
@@ -146,19 +155,20 @@ export async function assertRestClosable(
   const { lines } = await readStillExpected(tx, closing.expectedReceiptId);
   const matched = matchRests(closing.lines, lines);
   assertReasonsKnown(closing.lines, closing.reasons);
-  const beyond = matched.filter(isBeyondTolerance);
-  if (beyond.length === 0) {
-    return { neededApproval: false };
-  }
   const parts = await findConfirmedPartsOf(tx, closing.expectedReceiptId);
   const orderLines = await orderLinesOf(tx, closing.expectedReceiptId);
-  for (const line of beyond) {
+  const judged = matched.map((line): JudgedLine => {
     const lineId = line.rest.expectedReceiptLineId;
     const orderLineId = orderLines.get(lineId);
     if (orderLineId === undefined) {
       throw new Error(`Expected receipt line ${lineId} has progress but is not declared.`);
     }
-    assertSecondPerson(line, peopleWhoLeftOpen(orderLineId, parts), closer);
+    const alreadyDamagedOrWrong = damagedOrWrongOfParts(parts, orderLineId);
+    return { ...line, orderLineId, alreadyDamagedOrWrong };
+  });
+  const beyond = judged.filter(isBeyondTolerance);
+  for (const line of beyond) {
+    assertSecondPerson(line, peopleWhoLeftOpen(line.orderLineId, parts), closer);
   }
-  return { neededApproval: true };
+  return { neededApproval: beyond.length > 0 };
 }
