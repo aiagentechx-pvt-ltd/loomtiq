@@ -200,7 +200,7 @@ describe('gate page', () => {
     expect(screen.getByText(doorsNotRead)).toBeInTheDocument();
   });
 
-  it('#2273 TC4 still says that docks are not set up for a branch without doors', async () => {
+  it('#2273 TC4 #2285 TC6 still says that docks are not set up for a branch without doors', async () => {
     session.grants = guardWithDoors;
     renderPage();
 
@@ -222,15 +222,17 @@ describe('gate page', () => {
     expect(screen.queryByText(doorsNotRead)).toBeNull();
   });
 
-  it('#2026 does not ask for the doors without gate.dock-door.view', async () => {
+  it('#2026 #2285 TC5 leaves Assign dock out without gate.dock-door.view, and asks for no doors', async () => {
     session.grants = [{ module: 'gate', menu: 'visit', actions: ['view', 'save', 'edit'] }];
     const gate = new MemoryGateApi({ withSampleDoors: true });
     const readDoors = vi.spyOn(gate, 'dockDoors');
     gateApi.current = gate;
     renderPage();
 
-    await screen.findByRole('button', { name: 'Gate in' });
+    expect(await screen.findByRole('button', { name: 'Gate in' })).toBeEnabled();
     expect(readDoors).not.toHaveBeenCalled();
+    expect(screen.queryByRole('combobox', { name: 'Assign dock' })).toBeNull();
+    expect(screen.queryByText(/Docks are not set up/)).toBeNull();
   });
 
   it('PICK-09 TC5 waiting figures are read in groups of at most 50 receipts and joined', async () => {

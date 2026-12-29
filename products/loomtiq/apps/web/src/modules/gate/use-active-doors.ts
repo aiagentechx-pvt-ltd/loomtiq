@@ -8,7 +8,7 @@ const noDoors: readonly DockDoor[] = [];
 /**
  * The active dock doors of the branch, and a function to read them again. Null until the first
  * answer, and none for a person who may not view doors. When the first read fails there are none
- * and `hasReadFailed` is true, until a later read brings the doors.
+ * and `hasDoorsReadFailed` is true, until a later read brings the doors.
  */
 export function useActiveDoors(api: Pick<GateApi, 'dockDoors'>, canViewDoors: boolean) {
   const read = useCallback(
@@ -16,6 +16,6 @@ export function useActiveDoors(api: Pick<GateApi, 'dockDoors'>, canViewDoors: bo
     [api, canViewDoors],
   );
   const { value, refresh } = useLatestRead<readonly DockDoor[] | 'failed'>(read, 'failed');
-  const hasReadFailed = value === 'failed';
-  return { doors: hasReadFailed ? noDoors : value, hasReadFailed, refreshDoors: refresh };
+  const hasDoorsReadFailed = value === 'failed';
+  return { doors: hasDoorsReadFailed ? noDoors : value, hasDoorsReadFailed, refreshDoors: refresh };
 }

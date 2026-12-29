@@ -8,7 +8,7 @@ import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
 import { GateOutCard } from './gate-out-card';
 import { HeldVehicles } from './held-vehicles-table';
-import { HoldVehicleCard } from './hold-vehicle-card';
+import { HoldVehicleCard, type StopReasonsFailed } from './hold-vehicle-card';
 import { OnSiteSection } from './on-site-section';
 import {
   BranchPostingsBanner,
@@ -41,12 +41,17 @@ export interface GateScreenProps {
   canRecordGateOut: boolean;
   /** The edition's reasons to stop a vehicle; without any the hold card is off and says so. */
   stopReasons?: readonly GateStopReason[];
+  /** Set when the host could not read the reasons: the hold card says so and offers a retry. */
+  stopReasonsFailed?: StopReasonsFailed;
   /** Shows the vehicles held at the gate; without it they are not asked for. */
   canViewStops?: boolean;
   canHold?: boolean;
   /** May decide a stop: turn a vehicle away, at once or after it was held, or let a held one in. */
   canTurnAway?: boolean;
-  /** The active dock doors of the branch; without any the door parts are off and say so. */
+  /**
+   * The active dock doors of the branch. An empty list turns the door parts off, and they say so. A
+   * host passes none at all for a person who may not view doors: Assign dock is then left out.
+   */
   dockDoors?: readonly DockDoor[];
   /** The host could not read the doors: the page says so and offers a retry, instead of "not set up". */
   hasDoorsReadFailed?: boolean;
@@ -137,6 +142,7 @@ function GateInSlot({ heldStops, lettingIn, ...props }: GateInSlotProps) {
       key={stop?.id}
       letIn={stop ? { stop, reasons: props.stopReasons ?? [], onCancel: end } : undefined}
       heldStops={heldRowsOf(heldStops)}
+      canViewDoors={props.dockDoors !== undefined}
       doors={props.doors}
       hasDoorsReadFailed={props.hasDoorsReadFailed}
       onRefused={() => {
@@ -220,6 +226,7 @@ function ArrivalCards({ heldStops, lettingIn, onRecorded, ...props }: GateInSlot
         api={props.api}
         choices={props.expectedReceiptChoices}
         stopReasons={props.stopReasons}
+        stopReasonsFailed={props.stopReasonsFailed}
         heldStops={heldRowsOf(heldStops)}
         canHold={props.canHold ?? false}
         canTurnAway={props.canTurnAway ?? false}
