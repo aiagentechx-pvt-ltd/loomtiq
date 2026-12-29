@@ -197,23 +197,54 @@ describe('accepted quantity', () => {
 
 describe('line difference', () => {
   it('PUR-T02 TC4 flags a difference with no discrepancy', () => {
-    expect(differenceNeedsDiscrepancy('10', '9.8', [])).toBe(true);
-    expect(differenceNeedsDiscrepancy('10', '10', [])).toBe(false);
+    expect(differenceNeedsDiscrepancy('10', { counted: '9.8', discrepancies: [] })).toBe(true);
+    expect(differenceNeedsDiscrepancy('10', { counted: '10', discrepancies: [] })).toBe(false);
   });
 
   it('PUR-T02 TC4 asks for a short discrepancy when the count is under the tolerance', () => {
-    expect(differenceNeedsDiscrepancy('100', '90', [discrepancy('damaged', '1')])).toBe(true);
-    expect(differenceNeedsDiscrepancy('100', '90', [discrepancy('short', '10')])).toBe(false);
+    expect(
+      differenceNeedsDiscrepancy('100', {
+        counted: '90',
+        discrepancies: [discrepancy('damaged', '1')],
+      }),
+    ).toBe(true);
+    expect(
+      differenceNeedsDiscrepancy('100', {
+        counted: '90',
+        discrepancies: [discrepancy('short', '10')],
+      }),
+    ).toBe(false);
   });
 
   it('PUR-T02 TC4 accepts any discrepancy for a small difference', () => {
-    expect(differenceNeedsDiscrepancy('100', '98', [discrepancy('damaged', '2')])).toBe(false);
-    expect(differenceNeedsDiscrepancy('100', '102', [discrepancy('damaged', '2')])).toBe(false);
+    expect(
+      differenceNeedsDiscrepancy('100', {
+        counted: '98',
+        discrepancies: [discrepancy('damaged', '2')],
+      }),
+    ).toBe(false);
+    expect(
+      differenceNeedsDiscrepancy('100', {
+        counted: '102',
+        discrepancies: [discrepancy('damaged', '2')],
+      }),
+    ).toBe(false);
   });
 
-  it('#2308 TC7 asks for an excess discrepancy when the count is over the tolerance', () => {
-    expect(differenceNeedsDiscrepancy('100', '110', [discrepancy('excess', '10')])).toBe(false);
-    expect(differenceNeedsDiscrepancy('100', '110', [discrepancy('short', '6')])).toBe(true);
-    expect(differenceNeedsDiscrepancy('0', '80', [discrepancy('short', '6')])).toBe(true);
+  /** Whether one discrepancy leaves the difference between counted and expected unexplained. */
+  const isUnexplained = (expected: string, counted: string, entry: DiscrepancyLine) =>
+    differenceNeedsDiscrepancy(expected, { counted, discrepancies: [entry] });
+
+  it('#2308 TC7 asks for an excess discrepancy when too much would be accepted', () => {
+    expect(isUnexplained('100', '110', discrepancy('excess', '10'))).toBe(false);
+    expect(isUnexplained('100', '110', discrepancy('short', '6'))).toBe(true);
+    expect(isUnexplained('0', '80', discrepancy('short', '6'))).toBe(true);
+    expect(isUnexplained('0', '86', discrepancy('damaged', '1'))).toBe(true);
+  });
+
+  it('#2308 TC9 asks for no excess when wrong or damaged goods are all that is too much', () => {
+    expect(isUnexplained('100', '110', discrepancy('wrong_item', '10'))).toBe(false);
+    expect(isUnexplained('100', '110', discrepancy('damaged', '10'))).toBe(false);
+    expect(isUnexplained('40', '60', discrepancy('wrong_item', '20'))).toBe(false);
   });
 });

@@ -1,9 +1,12 @@
 import { permissionKey } from '@loomtiq/auth';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { takesOffMoreThanCounted } from '../domain/accepted-quantity';
-import { differenceNeedsDiscrepancy } from '../domain/line-difference';
+import {
+  acceptsTooMuchUnexplained,
+  differenceNeedsDiscrepancy,
+  type ExplainedCount,
+} from '../domain/line-difference';
 import { goodsReceiptApprove } from '../domain/permissions';
-import type { GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
 import type { OrderLineRecord } from '../infra/purchase-order-repository';
 import {
   discrepancyLinesOf,
@@ -20,7 +23,7 @@ import type { StillExpectedByOrderLine } from './still-expected';
 const APPROVE = permissionKey(goodsReceiptApprove);
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
 const needsExcess =
-  'More was counted than is open on the order line. Record an excess discrepancy for it.';
+  'More would be accepted than is open on the order line. Record an excess discrepancy for it.';
 const takesOffTooMuch =
   'The discrepancies take off more than this lot counted. Record them on the lot that holds the goods.';
 
@@ -63,35 +66,26 @@ export function assertConfirmable(
     if (losesPartOfReturn(entry, lines)) {
       throw invalid(`${field}.discrepancies`, takesOffTooMuch);
     }
-    if (lacksDiscrepancy(line, lines)) {
+    const count = explainedCountOf(line.purchaseOrderLineId, lines);
+    if (differenceNeedsDiscrepancy(line.expectedValue, count)) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
-    const tolerance = checkLineTolerance(line, { entries: lines, closedShortages });
-    if (tolerance.result === 'over' && !hasExcess(line, lines)) {
+    if (acceptsTooMuchUnexplained(line.openValue, count)) {
       throw invalid(`${field}.discrepancies`, needsExcess);
     }
-    if (tolerance.needsApproval) {
+    if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
       assertApproved(field, approval);
     }
   });
 }
 
-/**
- * True when the order line of this line differs from what was expected and no discrepancy says why.
- * Its lots are looked at together: each alone would look short of the whole order line.
- */
-function lacksDiscrepancy(line: GoodsReceiptLineRecord, entries: readonly AcceptedLine[]): boolean {
-  const orderLineId = line.purchaseOrderLineId;
-  const { counted } = sumLotsOfOrderLine(entries, orderLineId);
+/** The count of an order line over all its lots: each alone would look short of the whole line. */
+function explainedCountOf(orderLineId: string, entries: readonly AcceptedLine[]): ExplainedCount {
   const discrepancies = lotsOfOrderLine(entries, orderLineId).flatMap((lot) => lot.discrepancies);
-  return differenceNeedsDiscrepancy(line.expectedValue, counted, discrepancyLinesOf(discrepancies));
-}
-
-/** True when a lot of the line's order line has an excess on record. */
-function hasExcess(line: GoodsReceiptLineRecord, entries: readonly AcceptedLine[]): boolean {
-  return lotsOfOrderLine(entries, line.purchaseOrderLineId).some(({ discrepancies }) =>
-    discrepancies.some(({ kind }) => kind === 'excess'),
-  );
+  return {
+    counted: sumLotsOfOrderLine(entries, orderLineId).counted,
+    discrepancies: discrepancyLinesOf(discrepancies),
+  };
 }
 
 /**
