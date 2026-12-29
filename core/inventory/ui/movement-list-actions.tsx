@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MovementListQuery, StockLine } from '@loomtiq/contracts';
 import { InlineAlert, PlainDateField, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -68,17 +68,17 @@ function MovementFilters({
     })),
   ];
   return (
-    <Stack gap="small">
-      <label className="lq-field-label" htmlFor="movement-list-type">
-        {t('inventory.movementList.filter.type')}
-      </label>
-      <Select
-        id="movement-list-type"
-        aria-label={t('inventory.movementList.filter.type')}
-        value={movementType}
-        options={options}
-        onChange={onTypeChange}
-      />
+    <div className="lq-filter-row">
+      <div>
+        <label htmlFor="movement-list-type">{t('inventory.movementList.filter.type')}</label>
+        <Select
+          id="movement-list-type"
+          aria-label={t('inventory.movementList.filter.type')}
+          value={movementType}
+          options={options}
+          onChange={onTypeChange}
+        />
+      </div>
       <PlainDateField
         labelKey="inventory.movementList.filter.date"
         name="movement-date"
@@ -86,7 +86,7 @@ function MovementFilters({
         value={businessDate}
         onChange={(next) => onDateChange(next ?? '')}
       />
-    </Stack>
+    </div>
   );
 }
 
@@ -139,6 +139,24 @@ function MovementActionDialogs({
   );
 }
 
+/** Begins a choice and returns whether it is still the last one, so an earlier slow read is ignored. */
+function useLatestChoice(): () => () => boolean {
+  const latest = useRef(0);
+  return () => {
+    latest.current += 1;
+    const choice = latest.current;
+    return () => choice === latest.current;
+  };
+}
+
+function useMovementChanger(actions: MovementListActions, onPosted: () => void) {
+  return useStockChange({
+    apis: { commands: actions.commands, unitCommands: actions.unitCommands },
+    onChanged: () => onPosted(),
+    onRefused: () => onPosted(),
+  });
+}
+
 function useMovementStart(
   api: InventoryReadApi,
   actions: MovementListActions,
@@ -147,16 +165,14 @@ function useMovementStart(
   const t = useMessages();
   const [finding, setFinding] = useState<'transfer' | 'return' | null>(null);
   const [blockedReason, setBlockedReason] = useState<string | null>(null);
-  const changer = useStockChange({
-    apis: { commands: actions.commands, unitCommands: actions.unitCommands },
-    onChanged: () => onPosted(),
-    onRefused: () => onPosted(),
-  });
+  const beginChoice = useLatestChoice();
+  const changer = useMovementChanger(actions, onPosted);
   const returner = useReturnFromProduction(actions, onPosted);
   // A move and a return can be of the same stock: one without an answer is settled before the next.
   const isUnanswered = changer.unanswered !== null || returner.unanswered !== null;
 
   function startFinding(next: 'transfer' | 'return') {
+    beginChoice();
     setBlockedReason(null);
     setFinding(next);
   }
@@ -180,8 +196,10 @@ function useMovementStart(
   }
 
   async function chooseLine(line: StockLine) {
+    const isLatest = beginChoice();
     setBlockedReason(null);
     const stock = await chosenStockOf(api, line).catch(() => null);
+    if (!isLatest()) return;
     if (stock === null) {
       setBlockedReason(t('inventory.movementList.findFailed'));
       return;

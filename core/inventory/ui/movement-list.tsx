@@ -26,6 +26,8 @@ export interface MovementListProps {
   movementHref: (movementId: string) => string;
   /** Starts a transfer or a return and filters the list. Without it the list is read only. */
   actions?: MovementListActions;
+  /** Seeds the type and date once, from the address. */
+  initialFilter?: MovementListFilter;
 }
 
 export type { MovementListActions, MovementListFilter };
@@ -104,9 +106,9 @@ function MovementResults({
 }
 
 /** Posted movements, newest first as the API returns them; each Posted time opens its movement. */
-export function MovementList({ api, movementHref, actions }: MovementListProps) {
+export function MovementList({ api, movementHref, actions, initialFilter }: MovementListProps) {
   const t = useMessages();
-  const [filter, setFilter] = useState<MovementListFilter>({});
+  const [filter, setFilter] = useState<MovementListFilter>(initialFilter ?? {});
   const [reload, setReload] = useState(0);
   const fetchPage = useCallback(
     (pageToken: string | undefined) => {
