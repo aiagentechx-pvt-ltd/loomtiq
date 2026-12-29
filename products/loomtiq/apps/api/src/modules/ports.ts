@@ -348,6 +348,7 @@ function qualityPorts(
     lookupVariants,
     lookupSuppliers: namedParties,
     lookupPeople: lookupPeopleWhoCanAssign,
+    turnaroundWindowDays: async () => 30,
     lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>
       call.executeNested(
