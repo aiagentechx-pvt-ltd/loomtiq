@@ -23,6 +23,7 @@ function link(row: Partial<VisitLinkRow> & Pick<VisitLinkRow, 'wantedReceiptId'>
     gateInAt: earlier,
     gateOutAt: null,
     visitReceiptId: row.wantedReceiptId,
+    letInFromStop: null,
     ...row,
   };
 }
@@ -48,6 +49,7 @@ describe('gate arrivals', () => {
       gateInAt: earlier,
       gateOutAt: null,
       expectedReceiptIds: [receiptA, receiptB],
+      letInFromStop: null,
     });
   });
 
