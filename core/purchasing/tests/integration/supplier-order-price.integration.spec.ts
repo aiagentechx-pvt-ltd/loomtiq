@@ -130,6 +130,12 @@ describe('the price of a line on the supplier portal', () => {
       expect(hidden.message).not.toMatch(/99\.000000|USD|12\.500000|EUR/);
     }
 
+    const namedAsTheOther = await readAsSupplier(ownUser, otherOrderId, otherSupplier).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(namedAsTheOther).toMatchObject({ code: WriteErrorCode.notFound });
+
     const otherOrder = supplierPortalOrderDetailSchema.parse(
       await readAsSupplier(otherUser, otherOrderId, otherSupplier),
     );
@@ -171,12 +177,13 @@ describe('the price of a line on the supplier portal', () => {
 
   it('#2122 TC7 leaves the price off the home read', async () => {
     const user = await userOfSupplier(ownSupplier);
-    await placeOrder({ price: storedPrice });
+    const orderId = await placeOrder({ price: storedPrice });
 
     const homeRead = supplierPortalHomeSchema.parse(
       await readSupplierPortalHome({ ...readerFor(user, directory), partyId: ownSupplier }),
     );
 
+    expect(homeRead.orders.map((order) => order.purchaseOrder.id)).toContain(orderId);
     expect(JSON.stringify(homeRead)).not.toMatch(/unitPrice|12\.500000|EUR/);
   });
 });

@@ -100,11 +100,14 @@ export function encodeLocationCursor(cursor: LocationCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 }
 
+/** The longest place path the location table stores. */
+const locationPathLength = 400;
+
 const locationCursorSchema = z.object({
   path: z
     .string()
     .min(1)
-    .max(400)
+    .max(locationPathLength)
     .refine((path) => !path.includes('\u0000')),
   locationId: z.uuid(),
 });
@@ -144,8 +147,13 @@ export function decodeLineNumberCursor(token: string | undefined): number | unde
   return Number(text);
 }
 
-/** Longest stock-group page token. A longer token is refused before it is decoded. */
-export const stockGroupCursorLength = 512;
+const uuidLength = 36;
+
+/**
+ * The longest key a page can end on: a place path, a separator and the place's id. An item and lot
+ * key holds two short codes and two ids, which is less.
+ */
+const stockGroupKeyLength = locationPathLength + 1 + uuidLength;
 
 export interface StockGroupCursor {
   readonly groupBy: (typeof stockGroupings)[number];
@@ -154,7 +162,7 @@ export interface StockGroupCursor {
 
 const stockGroupCursorSchema = z.object({
   groupBy: z.enum(stockGroupings),
-  key: z.string().min(1).max(stockGroupCursorLength),
+  key: z.string().min(1).max(stockGroupKeyLength),
 });
 
 /** Keyset cursor for stock groups: base64url JSON of the grouping and the last group key. */
@@ -165,9 +173,6 @@ export function encodeStockGroupCursor(cursor: StockGroupCursor): string {
 export function decodeStockGroupCursor(token: string | undefined): StockGroupCursor | undefined {
   if (token === undefined) {
     return undefined;
-  }
-  if (token.length > stockGroupCursorLength) {
-    return refusePageToken();
   }
   return parseCursorJson(stockGroupCursorSchema, token);
 }

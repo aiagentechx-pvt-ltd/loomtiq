@@ -40,6 +40,7 @@ catalogue.register([
 ]);
 export const GRANTED = new Set([
   'quality.request.save',
+  'quality.request.edit',
   'quality.disposition.save',
   'quality.request.view',
   'quality.inspection-move.save',

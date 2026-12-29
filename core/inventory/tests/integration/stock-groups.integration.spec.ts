@@ -2,15 +2,10 @@ import { uuidv7 } from '@loomtiq/db';
 import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { stampInsert } from '@loomtiq/write';
-import {
-  readStock,
-  readStockGroups,
-  receiveStockCommand,
-} from '../../index';
+import { readStock, readStockGroups, receiveStockCommand } from '../../index';
 import { readInScope } from '../../application/read-deps';
 import { groupStock } from '../../infra/stock-group-queries';
 import { internStockKey } from '../../infra/stock-key-repository';
-import { findOrCreateLots } from '../../infra/lot-repository';
 import { balance } from '../../infra/schema';
 import {
   branchId,
@@ -23,33 +18,11 @@ import {
   useFixtureDatabase,
 } from './inventory-fixtures';
 import { countingReaderOf, stockReadPorts, stockReaderOf } from './stock-read-fixture';
-import { availableOwnKey, writeStamp } from './stock-seed';
+import { availableOwnKey, storeLot, writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
 const ports = stockReadPorts();
-
-async function seedLot(itemId: string, code: string): Promise<string> {
-  const stored = await asUser(database, clerk(), (tx) =>
-    findOrCreateLots(tx, writeStamp(clerk()), [
-      {
-        itemId,
-        code,
-        originPartyId: null,
-        originLotCode: null,
-        manufactureDate: null,
-        expiryDate: null,
-        expirySource: null,
-        retestDate: null,
-      },
-    ]),
-  );
-  const lotId = stored.get(itemId)?.get(code)?.id;
-  if (lotId === undefined) {
-    throw new Error(`lot ${code} was not stored`);
-  }
-  return lotId;
-}
 
 async function seedStock(input: {
   itemId: string;
@@ -108,7 +81,7 @@ describe('stock groups', () => {
 
   it('#1833 TC1 adds up exactly', async () => {
     const itemId = await seedItem({ unit: 'MTR' });
-    const lotId = await seedLot(itemId, 'L-1');
+    const lotId = await storeLot(database, clerk(), { itemId, code: 'L-1' });
     const binA = await seedLocation('storage');
     const binB = await seedLocation('storage');
     await seedStock({ itemId, locationId: binA, lotId, onHand: '1.5' });
@@ -217,7 +190,7 @@ describe('stock groups', () => {
 
   it('#1833 TC3 pages a lot group and a no-lot group of one item', async () => {
     const itemId = await seedItem({ unit: 'MTR' });
-    const lotId = await seedLot(itemId, 'L-1');
+    const lotId = await storeLot(database, clerk(), { itemId, code: 'L-1' });
     const lotBin = await seedLocation('storage');
     const plainBin = await seedLocation('storage');
     await seedStock({ itemId, locationId: lotBin, lotId, onHand: '2' });
@@ -254,7 +227,9 @@ describe('stock groups', () => {
         groupStock(tx, { groupBy: 'place' }),
       );
       const beforeUnits = counting.statements();
-      await readInScope(counting.reader, (tx) => ports.unitCodes(tx, [grouped[0]?.baseUnitId ?? '']));
+      await readInScope(counting.reader, (tx) =>
+        ports.unitCodes(tx, [grouped[0]?.baseUnitId ?? '']),
+      );
       const unitStatements = counting.statements() - beforeUnits - scopeStatements;
       const before = counting.statements();
       await readStockGroups(counting.reader, ports, { groupBy: 'place', pageSize: 50 });

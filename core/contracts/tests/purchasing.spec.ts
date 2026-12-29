@@ -435,6 +435,10 @@ describe('purchasing reads', () => {
     const progress = { declared: meters, stillExpected: { value: '4', unit: 'MTR' } };
 
     expect(expectedReceiptLineSchema.parse({ ...line, progress }).progress).toEqual(progress);
+    const withClosed = { ...progress, closed: { value: '3', unit: 'MTR' } };
+    expect(expectedReceiptLineSchema.parse({ ...line, progress: withClosed }).progress).toEqual(
+      withClosed,
+    );
     expect(expectedReceiptLineSchema.parse(line).progress).toBeNull();
   });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   inventoryReadLimits,
   type StockGroup,
@@ -18,18 +18,9 @@ import {
 import { useMessages } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { StateLabels } from './state-chip';
-import { keyOfGroup, StockGroupTable } from './stock-group-table';
+import { keyOfGroup, StockGroupTable, type OpenGroupLines } from './stock-group-table';
+import { stockFilterQuery, stockQuery } from './stock-query';
 import type { StockFilterValues, StockGrouping } from './stock-filters';
-
-function pageFilters(filters: StockFilterValues): Omit<StockQuery, 'pageSize' | 'pageToken'> {
-  const search = filters.search.trim();
-  return {
-    ...(search === '' ? {} : { search }),
-    ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
-    ...(filters.status === '' ? {} : { status: filters.status }),
-    ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
-  };
-}
 
 function groupQuery(
   filters: StockFilterValues,
@@ -39,7 +30,7 @@ function groupQuery(
   return {
     groupBy,
     pageSize: inventoryReadLimits.pageSizeDefault,
-    ...pageFilters(filters),
+    ...stockFilterQuery(filters),
     ...(pageToken === undefined ? {} : { pageToken }),
   };
 }
@@ -47,31 +38,22 @@ function groupQuery(
 function useGroupPages(
   api: InventoryReadApi,
   filters: StockFilterValues,
-  groupBy: Exclude<StockGrouping, 'none'>,
+  { groupBy, stockReads }: { groupBy: Exclude<StockGrouping, 'none'>; stockReads: number },
 ) {
   const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.stockGroups(groupQuery(filters, groupBy, pageToken)),
-    [api, filters, groupBy],
+    (pageToken: string | undefined) => {
+      void stockReads;
+      return api.stockGroups(groupQuery(filters, groupBy, pageToken));
+    },
+    [api, filters, groupBy, stockReads],
   );
   return usePagedLoad(fetchPage);
 }
 
-function lineQuery(
-  group: StockGroup,
-  filters: StockFilterValues,
-  pageToken: string | undefined,
-): StockQuery {
-  const place = group.groupBy === 'place' ? { locationId: group.location.id } : {};
-  const item = group.groupBy === 'item_lot' ? { itemId: group.item.id } : {};
-  const lot = group.groupBy === 'item_lot' && group.lot !== null ? { lotId: group.lot.id } : {};
-  return {
-    pageSize: inventoryReadLimits.pageSizeDefault,
-    ...pageFilters(filters),
-    ...place,
-    ...item,
-    ...lot,
-    ...(pageToken === undefined ? {} : { pageToken }),
-  };
+/** What a group adds to the filters. The server has no filter for stock without a lot. */
+function groupLineFilter(group: StockGroup): Pick<StockQuery, 'locationId' | 'itemId' | 'lotId'> {
+  if (group.groupBy === 'place') return { locationId: group.location.id };
+  return { itemId: group.item.id, ...(group.lot === null ? {} : { lotId: group.lot.id }) };
 }
 
 function linesOfGroup(group: StockGroup, rows: readonly StockLine[]): StockLine[] {
@@ -81,70 +63,28 @@ function linesOfGroup(group: StockGroup, rows: readonly StockLine[]): StockLine[
   return [...rows];
 }
 
+/** The lines of the open group, and none while no group is open. */
 function useGroupLines(
   api: InventoryReadApi,
   group: StockGroup | undefined,
   filters: StockFilterValues,
-) {
-  const [lines, setLines] = useState<readonly StockLine[]>([]);
-  const [nextPageToken, setNextPageToken] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-
-  const readPage = useCallback(
-    (pageToken: string | undefined, replace: boolean) => {
-      if (group === undefined) {
-        return;
-      }
-      void api
-        .stock(lineQuery(group, filters, pageToken))
-        .then((page) => {
-          const kept = linesOfGroup(group, page.rows);
-          setLines((current) => (replace ? kept : [...current, ...kept]));
-          setNextPageToken(page.nextPageToken);
-          setFailed(false);
-        })
-        .catch(() => {
-          setFailed(true);
-        })
-        .finally(() => {
-          setLoadingMore(false);
-        });
+): OpenGroupLines {
+  const fetchPage = useCallback(
+    async (pageToken: string | undefined) => {
+      if (group === undefined) return { rows: [], nextPageToken: null };
+      const page = await api.stock({
+        ...stockQuery(filters, { pageSize: inventoryReadLimits.pageSizeDefault, pageToken }),
+        ...groupLineFilter(group),
+      });
+      return { rows: linesOfGroup(group, page.rows), nextPageToken: page.nextPageToken };
     },
     [api, filters, group],
   );
-
-  useEffect(() => {
-    setLines([]);
-    setNextPageToken(null);
-    setFailed(false);
-    readPage(undefined, true);
-  }, [readPage]);
-
-  return {
-    lines,
-    nextPageToken,
-    failed,
-    loadingMore,
-    loadMore: () => {
-      if (nextPageToken === null) {
-        return;
-      }
-      setLoadingMore(true);
-      readPage(nextPageToken, false);
-    },
-    retry: () => {
-      setFailed(false);
-      readPage(undefined, true);
-    },
-  };
+  const { state, loadMore, retry } = usePagedLoad<StockLine>(fetchPage);
+  return { state, onLoadMore: loadMore, onRetry: retry };
 }
 
-function emptyGroups(
-  rowCount: number,
-  isFiltered: boolean,
-  onClearFilters: () => void,
-) {
+function emptyGroups(rowCount: number, isFiltered: boolean, onClearFilters: () => void) {
   if (rowCount === 0 && isFiltered) {
     return (
       <EmptyState
@@ -164,22 +104,22 @@ function emptyGroups(
 function GroupResults({
   state,
   openKey,
-  lineRead,
+  openLines,
   labels,
   selectedStockKeyId,
   isFiltered,
-  onOpenGroup,
+  onToggleGroup,
   onOpenLine,
   onClearFilters,
   onRetry,
 }: {
   state: PagedState<StockGroup>;
   openKey: string | null;
-  lineRead: ReturnType<typeof useGroupLines>;
+  openLines: OpenGroupLines;
   labels: StateLabels;
   selectedStockKeyId: string | null;
   isFiltered: boolean;
-  onOpenGroup: (key: string) => void;
+  onToggleGroup: (key: string) => void;
   onOpenLine: (stockKeyId: string) => void;
   onClearFilters: () => void;
   onRetry: () => void;
@@ -187,13 +127,8 @@ function GroupResults({
   if (state.kind === 'loading') {
     return <LoadingState />;
   }
-  if (state.kind === 'failed' || lineRead.failed) {
-    return (
-      <ErrorState
-        titleKey="inventory.error.load"
-        onRetry={lineRead.failed ? lineRead.retry : onRetry}
-      />
-    );
+  if (state.kind === 'failed') {
+    return <ErrorState titleKey="inventory.error.load" onRetry={onRetry} />;
   }
   const empty = emptyGroups(state.rows.length, isFiltered, onClearFilters);
   if (empty !== null) {
@@ -203,15 +138,11 @@ function GroupResults({
     <StockGroupTable
       groups={state.rows}
       openKey={openKey}
-      lines={lineRead.lines}
+      openLines={openLines}
       labels={labels}
       selectedStockKeyId={selectedStockKeyId}
-      linePageToken={lineRead.nextPageToken}
-      isLoadingMoreLines={lineRead.loadingMore}
-      lineLoadFailed={lineRead.failed}
-      onOpenGroup={onOpenGroup}
+      onToggleGroup={onToggleGroup}
       onOpenLine={onOpenLine}
-      onLoadMoreLines={lineRead.loadMore}
     />
   );
 }
@@ -220,6 +151,7 @@ export function StockGroupCard({
   api,
   filters,
   groupBy,
+  stockReads,
   labels,
   selectedStockKeyId,
   isFiltered,
@@ -229,6 +161,8 @@ export function StockGroupCard({
   api: InventoryReadApi;
   filters: StockFilterValues;
   groupBy: Exclude<StockGrouping, 'none'>;
+  /** Grows after each change of stock: the groups are then read again. */
+  stockReads: number;
   labels: StateLabels;
   selectedStockKeyId: string | null;
   isFiltered: boolean;
@@ -236,13 +170,13 @@ export function StockGroupCard({
   onClearFilters: () => void;
 }) {
   const t = useMessages();
-  const pages = useGroupPages(api, filters, groupBy);
+  const pages = useGroupPages(api, filters, { groupBy, stockReads });
   const [openKey, setOpenKey] = useState<string | null>(null);
   const openGroup =
     pages.state.kind === 'ready'
       ? pages.state.rows.find((group) => keyOfGroup(group) === openKey)
       : undefined;
-  const lineRead = useGroupLines(api, openGroup, filters);
+  const openLines = useGroupLines(api, openGroup, filters);
   const footer =
     pages.state.kind === 'ready' && pages.state.nextPageToken !== null ? (
       <LoadMore
@@ -257,11 +191,13 @@ export function StockGroupCard({
       <GroupResults
         state={pages.state}
         openKey={openKey}
-        lineRead={lineRead}
+        openLines={openLines}
         labels={labels}
         selectedStockKeyId={selectedStockKeyId}
         isFiltered={isFiltered}
-        onOpenGroup={setOpenKey}
+        onToggleGroup={(key) => {
+          setOpenKey(key === openKey ? null : key);
+        }}
         onOpenLine={onOpenLine}
         onClearFilters={onClearFilters}
         onRetry={pages.retry}

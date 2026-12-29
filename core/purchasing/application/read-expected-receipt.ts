@@ -54,13 +54,24 @@ function packagesGrouped(found: DeclaredPackages) {
   return { packagesByLine, attributesByUnit };
 }
 
-/** What is declared and what is still expected on each line, by the id of the line. */
-async function progressByLine(tx: AppDatabase, expectedReceiptId: string) {
+/**
+ * What is declared, still expected and closed on each line, by the id of the line. A supplier user is
+ * not told what was closed: the supplier portal does not show the parts of a delivery.
+ */
+async function progressByLine(
+  tx: AppDatabase,
+  expectedReceiptId: string,
+  partyId: PurchasingReadCaller['partyId'],
+) {
   const { lines } = await readStillExpected(tx, expectedReceiptId);
   return new Map(
-    lines.map(({ expectedReceiptLineId, declared, stillExpected, unit }) => [
+    lines.map(({ expectedReceiptLineId, declared, stillExpected, closed, unit }) => [
       expectedReceiptLineId,
-      { declared: quantityOf(declared, unit), stillExpected: quantityOf(stillExpected, unit) },
+      {
+        declared: quantityOf(declared, unit),
+        stillExpected: quantityOf(stillExpected, unit),
+        ...(!partyId && { closed: quantityOf(closed, unit) }),
+      },
     ]),
   );
 }
@@ -76,7 +87,7 @@ export async function readExpectedReceipt(
     const items = await caller.ports.lookupItems(tx, itemIds);
     const trackedByLot = await caller.ports.itemsTrackedByLot(tx, itemIds);
     const suppliers = await caller.ports.lookupSuppliers(tx, [receipt.supplierId]);
-    const progress = await progressByLine(tx, id);
+    const progress = await progressByLine(tx, id, caller.partyId);
     const newestVisit = (await caller.ports.findGateArrivals(tx, [id])).get(id);
     return expectedReceiptDetailSchema.parse({
       id: receipt.id,

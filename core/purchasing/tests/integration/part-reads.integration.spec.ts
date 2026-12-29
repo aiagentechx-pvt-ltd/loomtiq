@@ -43,8 +43,17 @@ describe('reading a delivery received in parts', () => {
     const { expectedReceiptId } = await partlyReceived('82', '4');
 
     expect(await progressOn(expectedReceiptId)).toEqual([
-      { declared: pieces('86'), stillExpected: pieces('4') },
+      { declared: pieces('86'), stillExpected: pieces('4'), closed: pieces('0') },
     ]);
+  });
+
+  it('#2182 says to staff what was closed on each line, and not to a supplier', async () => {
+    const { expectedReceiptId } = await partlyReceived('80', '4');
+    const asSupplier = { ...readerAtDesk(), partyId: parties.supplierId };
+
+    expect(await progressOn(expectedReceiptId)).toMatchObject([{ closed: pieces('2') }]);
+    const [line] = (await readExpectedReceipt(asSupplier, expectedReceiptId)).lines;
+    expect(line?.progress).toEqual({ declared: pieces('86'), stillExpected: pieces('4') });
   });
 
   it('#2107 TC2 expects all of a delivery without a part, and nothing of one confirmed before parts were kept', async () => {
@@ -52,10 +61,10 @@ describe('reading a delivery received in parts', () => {
     const beforeParts = await confirmedBeforeParts();
 
     expect(await progressOn(untouched)).toEqual([
-      { declared: pieces('86'), stillExpected: pieces('86') },
+      { declared: pieces('86'), stillExpected: pieces('86'), closed: pieces('0') },
     ]);
     expect(await progressOn(beforeParts)).toEqual([
-      { declared: pieces('86'), stillExpected: pieces('0') },
+      { declared: pieces('86'), stillExpected: pieces('0'), closed: pieces('0') },
     ]);
   });
 

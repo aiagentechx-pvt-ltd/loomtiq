@@ -67,7 +67,6 @@ function compareKeys(left: string, right: string): number {
 
 function addQuantity(left: string, right: string): string {
   return plainString(parseDecimal(addDecimal(left, right)));
-
 }
 
 function groupsOf(
@@ -123,10 +122,7 @@ function groupOf(
       code: required(row.itemCode, 'item code'),
       name: required(row.itemName, 'item name'),
     },
-    lot:
-      lotId === null
-        ? null
-        : { id: lotId, code: required(row.lotCode, 'lot code') },
+    lot: lotId === null ? null : { id: lotId, code: required(row.lotCode, 'lot code') },
     quantities: [quantity],
     stockLineCount: row.stockLineCount,
   };
@@ -151,8 +147,7 @@ export async function readStockGroups(
       locationType: parsed.locationType,
       status: parsed.status,
       lotId: parsed.lotId,
-      state:
-        parsed.stateKey === undefined ? undefined : { rules, stateKey: parsed.stateKey },
+      state: parsed.stateKey === undefined ? undefined : { rules, stateKey: parsed.stateKey },
     });
     const unitCodes = await unitCodesOf(tx, ports, rows);
     const groups = groupsOf(rows, parsed.groupBy, unitCodes)

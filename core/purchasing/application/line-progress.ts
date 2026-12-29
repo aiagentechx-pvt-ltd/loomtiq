@@ -87,7 +87,8 @@ function partEventOf(part: ConfirmedPart, orderLineId: string): LineProgressEven
   return { kind: 'part', counted: quantity.countedValue, keptOpen: quantity.keptOpenValue };
 }
 
-function timedEventsOf(
+/** What happened to a line of an expected receipt, oldest first. The id is that of the part or closure. */
+export function timedEventsOf(
   line: DeclaredLine,
   parts: readonly ConfirmedPart[],
   closures: readonly ClosureRecord[],

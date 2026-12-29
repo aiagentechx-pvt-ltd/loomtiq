@@ -1,5 +1,6 @@
 import type { Unloading } from '@loomtiq/contracts';
 import type { ReceivingLineState } from './receiving-line';
+import { lotsOfOrderLine } from './receiving-lots';
 
 export type ReceivingStepState = 'done' | 'current' | 'waiting';
 
@@ -27,7 +28,11 @@ function currentStep(args: {
 }): WorkedStepKey | null {
   if (args.confirmedNumber !== null) return null;
   const waitsForDiscrepancy = args.lines.some(
-    (line) => line.toleranceResult !== 'within' && line.discrepancies.length === 0,
+    (line) =>
+      line.toleranceResult !== 'within' &&
+      lotsOfOrderLine(args.lines, line.purchaseOrderLineId).every(
+        (lot) => lot.discrepancies.length === 0,
+      ),
   );
   if (waitsForDiscrepancy) return 'resolve';
   if (args.unloadingState === 'completed') return 'confirm';
