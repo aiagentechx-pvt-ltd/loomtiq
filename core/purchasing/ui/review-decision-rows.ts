@@ -4,11 +4,12 @@ import {
   type PackageIssue,
   type Quantity,
 } from '@loomtiq/contracts';
-import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
+import { compareDecimal } from '@loomtiq/decimal';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
 import type { ReceivingLineState } from './receiving-line';
 import { lotsOfOrderLine, orderLineIdsOf, rowKeyOf, sumOfCounts } from './receiving-lots';
+import { unrecordedExcess, unrecordedShortage } from './recorded-discrepancies';
 import { keptOpenQuantities, quantityDifference } from './receiving-tolerance';
 
 export type DiscrepancyKind = DiscrepancyDraft['kind'];
@@ -75,7 +76,7 @@ export interface DiscrepancyDecisionRow {
   choices: DiscrepancyDisposition[];
 }
 
-/** An order line whose count, over all its lots, differs from the expected quantity with no discrepancy yet. */
+/** An order line whose discrepancies do not yet record all that is missing or all that is too much. */
 export interface UnresolvedCountRow {
   type: 'count';
   key: string;
@@ -84,6 +85,7 @@ export interface UnresolvedCountRow {
   direction: 'short' | 'excess';
   supplier: Quantity;
   actual: Quantity;
+  /** What is left to record. Signed: negative for short, positive for excess. */
   variance: Quantity;
 }
 
@@ -131,44 +133,50 @@ function discrepancyRows(
   }));
 }
 
-function unresolvedCountRow(
+/** What is left to record of an order line's count, over all its lots: too little, too much or both. */
+function unresolvedCountRows(
   lots: readonly ReceivingLineState[],
-  counted: string,
-): UnresolvedCountRow | null {
+  countedValue: string,
+): UnresolvedCountRow[] {
   const [line] = lots;
-  if (!line) return null;
-  if (quantityDifference(line.expectedQuantity, counted) === null) return null;
-  const order = compareDecimal(counted, line.expectedQuantity.value);
-  if (order === 0) return null;
-  const direction = order < 0 ? 'short' : 'excess';
+  if (!line || quantityDifference(line.expectedQuantity, countedValue) === null) return [];
+  const { expectedQuantity, openQuantity } = line;
+  const { unit } = expectedQuantity;
   const discrepancies = lots.flatMap((lot) => lot.discrepancies);
-  if (discrepancies.some((discrepancy) => discrepancy.kind === direction)) return null;
-  const { unit } = line.expectedQuantity;
-  return {
+  const count = { expectedQuantity, openQuantity, countedValue, discrepancies };
+  const shortage = unrecordedShortage(count);
+  const excess = unrecordedExcess(count);
+  const rowOf = (
+    direction: UnresolvedCountRow['direction'],
+    variance: string,
+  ): UnresolvedCountRow => ({
     type: 'count',
-    key: `${line.purchaseOrderLineId}:count`,
+    key: `${line.purchaseOrderLineId}:count:${direction}`,
     line,
     direction,
-    supplier: line.expectedQuantity,
-    actual: { value: counted, unit },
-    variance: { value: subtractDecimal(counted, line.expectedQuantity.value), unit },
-  };
+    supplier: expectedQuantity,
+    actual: { value: countedValue, unit },
+    variance: { value: variance, unit },
+  });
+  const rows: UnresolvedCountRow[] = [];
+  if (compareDecimal(shortage, '0') > 0) rows.push(rowOf('short', `-${shortage}`));
+  if (compareDecimal(excess, '0') > 0) rows.push(rowOf('excess', excess));
+  return rows;
 }
 
-/** The rows of one order line: the discrepancies of each of its lots, then the difference left over. */
+/** The rows of one order line: the discrepancies of each of its lots, then what is left to record. */
 function orderLineRows(
   lots: readonly ReceivingLineState[],
   hasExpectedReceipt: boolean,
 ): DecisionRow[] {
   const counted = sumOfCounts(lots.map(({ countedValue }) => countedValue));
   const decided = lots.flatMap((lot) => discrepancyRows(lot, { counted, hasExpectedReceipt }));
-  const unresolved = unresolvedCountRow(lots, counted);
-  return unresolved ? [...decided, unresolved] : decided;
+  return [...decided, ...unresolvedCountRows(lots, counted)];
 }
 
 /**
  * What the review shows, from the lines as edited, the packages read and the issues flagged on
- * them: each discrepancy, each count that differs with none recorded, and the findings, which ask no
+ * them: each discrepancy, each difference left to record, and the findings, which ask no
  * decision: each package weighed beyond tolerance and each issue flagged.
  */
 export function decisionRows(reviewed: {

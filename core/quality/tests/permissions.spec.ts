@@ -19,6 +19,7 @@ describe('quality permissions', () => {
     expect(permissions.map(permissionKey)).toEqual([
       'quality.request.view',
       'quality.request.save',
+      'quality.request.edit',
       'quality.disposition.save',
       'quality.inspection-move.save',
       'quality.inspection.view',

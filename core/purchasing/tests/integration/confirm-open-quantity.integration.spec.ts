@@ -130,16 +130,24 @@ describe('two drafts of one order line', () => {
     });
   });
 
-  it('#2301 needs no second person for the half that completes the order line', async () => {
-    // The first draft leaves half of the order line open, which is itself for a second person.
-    const [first, second] = await twoDrafts({
+  it('#2348 TC1 #2355 TC5 refuses to claim the half that came on the other goods receipt', async () => {
+    const [first, claiming] = await twoDrafts({
       counted: '43',
       shorts: [{ quantity: '43', disposition: 'claim' }],
     });
     await confirmCount(first, { user: approver(), inventory });
 
-    expect((await confirmAsClerk(inventory, second)).data.status).toBe('confirmed');
-    expect(postedQuantities(inventory)).toEqual(['43', '43']);
+    await expect(confirmCount(claiming, { user: approver(), inventory })).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'lines.0.discrepancies',
+          message: expect.stringMatching(
+            /claimed as short than is missing now.*then claim only what is still missing/,
+          ),
+        },
+      ],
+    });
+    expect(postedQuantities(inventory)).toEqual(['43']);
   });
 
   it('#2301 TC6 answers a confirm that is sent again with the stored result', async () => {
