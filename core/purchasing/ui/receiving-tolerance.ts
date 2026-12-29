@@ -58,6 +58,20 @@ export function stillExpectedOf(
   return line.progress?.stillExpected ?? line.quantity;
 }
 
+/** What the delivery declared of a line, and what was closed of it before the next part. */
+export interface ClosedBefore {
+  readonly declared: Quantity;
+  readonly closed: Quantity;
+}
+
+/** What was closed of a line before the next part, or null when the server does not say. */
+export function closedBeforeOf(
+  line: Pick<ExpectedReceiptDetail['lines'][number], 'progress'>,
+): ClosedBefore | null {
+  const { declared, closed } = line.progress ?? {};
+  return declared && closed ? { declared, closed } : null;
+}
+
 type KeptOpenRow = Pick<GoodsReceiptLine['discrepancies'][number], 'disposition' | 'quantity'>;
 
 export function keptOpenQuantities(discrepancies: readonly KeptOpenRow[]): Quantity[] {
@@ -76,15 +90,17 @@ export function keptOpenValue(discrepancies: readonly KeptOpenRow[]): string {
 /**
  * Judges one part of a delivery as domain/receipt-tolerance.ts does. Too much is judged against the
  * order line. Too little is judged against what is still expected, and a quantity kept open counts as
- * arrived. `stillExpected` is null when no expected receipt names the order line.
+ * arrived. What the part leaves short is then added to what was closed before and judged against the
+ * declared quantity. `stillExpected` is null when no expected receipt names the order line.
  */
 export function partToleranceResult(part: {
   orderLineOpen: Quantity;
   stillExpected: Quantity | null;
+  closedBefore: ClosedBefore | null;
   countedValue: string;
   discrepancies: readonly KeptOpenRow[];
 }): 'within' | 'over' | 'under' {
-  const { orderLineOpen, stillExpected, countedValue, discrepancies } = part;
+  const { orderLineOpen, stillExpected, closedBefore, countedValue, discrepancies } = part;
   const againstOrderLine = toleranceResult(orderLineOpen, countedValue);
   if (againstOrderLine === 'over' || stillExpected === null) {
     return againstOrderLine;
@@ -92,7 +108,18 @@ export function partToleranceResult(part: {
   const keptOpen = keptOpenValue(discrepancies);
   try {
     const arrivedOrKeptOpen = addDecimal(countedValue, keptOpen);
-    return toleranceResult(stillExpected, arrivedOrKeptOpen) === 'under' ? 'under' : 'within';
+    const closing = subtractDecimal(stillExpected.value, arrivedOrKeptOpen);
+    if (toleranceResult(stillExpected, arrivedOrKeptOpen) === 'under') {
+      return 'under';
+    }
+    if (closedBefore === null || compareDecimal(closing, '0') <= 0) {
+      return 'within';
+    }
+    const { declared, closed } = closedBefore;
+    return toleranceResult(
+      declared,
+      subtractDecimal(declared.value, addDecimal(closed.value, closing)),
+    );
   } catch {
     // A count that is not a number yet is judged once it is one, as in toleranceResult.
     return 'within';

@@ -4,6 +4,7 @@ import { differenceNeedsDiscrepancy } from '../domain/line-difference';
 import { goodsReceiptApprove } from '../domain/permissions';
 import type { OrderLineRecord } from '../infra/purchase-order-repository';
 import { discrepancyLinesOf, type AcceptedLine } from './accepted-lines';
+import type { ClosedShortages } from './closed-shortages';
 import { invalid } from './errors';
 import { assertKeptOpenFits } from './kept-open-check';
 import { checkLineTolerance } from './line-tolerance';
@@ -20,18 +21,21 @@ interface Approval {
 
 /**
  * Everything that can stop a confirm, checked before a number is taken or stock is posted.
- * `stillExpected` holds the order lines that the expected receipt names.
+ * `stillExpected` and `closedShortages` hold the order lines that the expected receipt names.
  */
 export function assertConfirmable(
   lines: readonly AcceptedLine[],
-  basis: { orderLines: readonly OrderLineRecord[]; stillExpected: StillExpectedByOrderLine },
+  basis: {
+    orderLines: readonly OrderLineRecord[];
+    stillExpected: StillExpectedByOrderLine;
+    closedShortages: ClosedShortages;
+  },
   approval: Approval,
 ): void {
   assertKeptOpenFits(
     lines.map(({ line, discrepancies }) => ({ ...line, discrepancies })),
     basis.stillExpected,
   );
-  const declaredOrderLines = new Set(basis.stillExpected.keys());
   lines.forEach((entry, index) => {
     const { line } = entry;
     const field = `lines.${index}`;
@@ -53,7 +57,7 @@ export function assertConfirmable(
     ) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
-    if (checkLineTolerance(entry, declaredOrderLines).needsApproval) {
+    if (checkLineTolerance(entry, basis.closedShortages).needsApproval) {
       assertApproved(field, approval);
     }
   });

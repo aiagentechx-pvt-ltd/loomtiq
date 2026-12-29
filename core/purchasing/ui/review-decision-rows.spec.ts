@@ -36,6 +36,7 @@ function lineOf(args: { counted: string; discrepancies?: DiscrepancyDraft[] }): 
     item: { code: 'FAB-1', name: 'Poplin' },
     expectedQuantity: quantity,
     openQuantity: quantity,
+    closedBefore: null,
     countedValue: args.counted,
     lotCode: '',
     trackedByLot: false,

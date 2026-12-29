@@ -40,6 +40,8 @@ interface PartCase {
   stillExpected: string | null;
   counted: string;
   keptOpen: string;
+  /** What earlier parts closed of the 100 declared. */
+  closed?: string;
 }
 
 /** What the in-memory server answers for the same part. */
@@ -50,7 +52,11 @@ function memoryResult(part: PartCase) {
   if (!orderLine || !expectedLine) throw new Error('The sample has no line.');
   orderLine.openQuantity = pieces(part.orderLineOpen);
   if (part.stillExpected !== null) {
-    expectedLine.progress = { declared: pieces('100'), stillExpected: pieces(part.stillExpected) };
+    expectedLine.progress = {
+      declared: pieces('100'),
+      stillExpected: pieces(part.stillExpected),
+      closed: pieces(part.closed ?? '0'),
+    };
   }
   const line = draftLineFromInput({
     lineInput: {
@@ -75,6 +81,7 @@ function mirrorResult(part: PartCase) {
   return partToleranceResult({
     orderLineOpen: pieces(part.orderLineOpen),
     stillExpected: part.stillExpected === null ? null : pieces(part.stillExpected),
+    closedBefore: { declared: pieces('100'), closed: pieces(part.closed ?? '0') },
     countedValue: part.counted,
     discrepancies: [shortOf(part.keptOpen, 'keep_open')],
   });
@@ -143,6 +150,14 @@ describe('how the receiving screen judges a part', () => {
     });
   });
 
+  it('#2182 asks for a second person when the shortages of earlier parts add up beyond the tolerance', () => {
+    const second = { expectedQuantity: pieces('80'), countedValue: '77' };
+    const closedBefore = { declared: pieces('100'), closed: pieces('3') };
+
+    expect(screenLine({ ...second, closedBefore })).toMatchObject({ needsApproval: true });
+    expect(screenLine({ ...second, closedBefore: null })).toMatchObject({ needsApproval: false });
+  });
+
   it('#2113 TC8 judges too much against the order line', () => {
     const expectedQuantity = pieces('40');
 
@@ -184,10 +199,14 @@ describe('how the receiving screen judges a part', () => {
     { orderLineOpen: '10', stillExpected: '0', counted: '11', result: 'over' },
     { stillExpected: '86', counted: '70', keptOpen: '10', result: 'under' },
     { orderLineOpen: '86', stillExpected: '86', counted: '82', keptOpen: '20', result: 'within' },
+    { stillExpected: '80', counted: '77', closed: '3', result: 'under' },
+    { stillExpected: '80', counted: '78', closed: '3', result: 'within' },
+    { stillExpected: '80', counted: '80', closed: '10', result: 'within' },
+    { stillExpected: '80', counted: '77', keptOpen: '3', closed: '3', result: 'within' },
   ])(
-    '#2113 TC10 judges $counted counted, $keptOpen kept open of $stillExpected as the server does: $result',
-    ({ result, orderLineOpen = '100', keptOpen = '0', stillExpected, counted }) => {
-      const part = { orderLineOpen, stillExpected, counted, keptOpen };
+    '#2113 TC10 judges $counted counted, $keptOpen kept open of $stillExpected, $closed closed before, as the server does: $result',
+    ({ result, orderLineOpen = '100', keptOpen = '0', closed = '0', stillExpected, counted }) => {
+      const part = { orderLineOpen, stillExpected, counted, keptOpen, closed };
 
       expect(mirrorResult(part)).toBe(result);
       expect(memoryResult(part)).toBe(result);

@@ -1,5 +1,6 @@
 import type { ExpectedReceiptDetail, Quantity } from '@loomtiq/contracts';
 import type { DiscrepancyDraft } from './discrepancy-form';
+import type { ClosedBefore } from './receiving-tolerance';
 
 /** One expected-receipt line as the receiving screen edits it. */
 export interface ReceivingLineState {
@@ -12,6 +13,8 @@ export interface ReceivingLineState {
   item: { code: string; name: string };
   expectedQuantity: Quantity;
   openQuantity: Quantity;
+  /** What the delivery declared and what was closed of it before; null when the server does not say. */
+  closedBefore: ClosedBefore | null;
   countedValue: string;
   lotCode: string;
   /** The lot's dates are asked for, and sent, only for an item tracked by lot. */
