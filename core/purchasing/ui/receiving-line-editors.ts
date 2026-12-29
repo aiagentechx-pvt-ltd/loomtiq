@@ -1,6 +1,7 @@
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { withTolerance } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
+import { rowKeyOf } from './receiving-lots';
 import type { useReceivingUiState } from './receiving-ui-state';
 import {
   confirmModeOf,
@@ -14,44 +15,46 @@ import {
 export function lineEditors(
   lines: ReceivingLineState[],
   storeLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void,
-  ui: Pick<ReturnType<typeof useReceivingUiState>, 'setShortLifeRefusal' | 'setDiscrepancyLineId'>,
+  ui: Pick<ReturnType<typeof useReceivingUiState>, 'setShortLifeRefusal' | 'setDiscrepancyRowKey'>,
 ) {
   const setLines: typeof storeLines = (update) => {
     // What a person accepted was judged on the lines as they were.
     ui.setShortLifeRefusal(null);
     storeLines(update);
   };
-  function updateLine(next: ReceivingLineState) {
-    const updated = withTolerance(next);
-    setLines((current) =>
-      current.map((line) =>
-        line.purchaseOrderLineId === updated.purchaseOrderLineId ? updated : line,
-      ),
-    );
+  /** Changes one row, and judges every lot of its order line again. */
+  function editRow(rowKey: string, edit: (line: ReceivingLineState) => ReceivingLineState) {
+    setLines((current) => {
+      const orderLineId = current.find((line) => rowKeyOf(line) === rowKey)?.purchaseOrderLineId;
+      const edited = current.map((line) => (rowKeyOf(line) === rowKey ? edit(line) : line));
+      return edited.map((line) =>
+        line.purchaseOrderLineId === orderLineId ? withTolerance(line, edited) : line,
+      );
+    });
   }
-  function addDiscrepancy(lineId: string, discrepancy: DiscrepancyDraft) {
-    const current = lines.find((line) => line.purchaseOrderLineId === lineId);
+  function updateLine(next: ReceivingLineState) {
+    editRow(rowKeyOf(next), () => next);
+  }
+  function addDiscrepancy(rowKey: string, discrepancy: DiscrepancyDraft) {
+    const current = lines.find((line) => rowKeyOf(line) === rowKey);
     if (!current) return;
     updateLine({ ...current, discrepancies: [...current.discrepancies, discrepancy] });
-    ui.setDiscrepancyLineId(null);
+    ui.setDiscrepancyRowKey(null);
   }
   function setDisposition(
-    lineId: string,
+    rowKey: string,
     discrepancyIndex: number,
     disposition: DiscrepancyDisposition,
   ) {
-    setLines((current) =>
-      current.map((line) =>
-        line.purchaseOrderLineId === lineId
-          ? withTolerance(withDisposition(line, discrepancyIndex, disposition))
-          : line,
-      ),
-    );
+    editRow(rowKey, (line) => withDisposition(line, discrepancyIndex, disposition));
   }
   function setConfirmMode(mode: ConfirmMode) {
     // Pressing the selected tile changes no decision, so what was accepted for short life stays.
     if (confirmModeOf(lines) === mode) return;
-    setLines((current) => current.map((line) => withTolerance(withConfirmMode(line, mode))));
+    setLines((current) => {
+      const decided = current.map((line) => withConfirmMode(line, mode));
+      return decided.map((line) => withTolerance(line, decided));
+    });
   }
   return { updateLine, addDiscrepancy, setDisposition, setConfirmMode };
 }

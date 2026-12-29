@@ -15,6 +15,7 @@ import {
   ProgressCell,
 } from './receiving-line-cells';
 import type { ReceivingLineState } from './receiving-line';
+import { countedOfOrderLine, rowKeyOf } from './receiving-lots';
 
 const columns = [
   { word: 'purchasing.receiving.column.poLine' },
@@ -32,10 +33,10 @@ const columns = [
 export interface ReceivingLinesTableProps {
   lines: readonly ReceivingLineState[];
   locations: readonly { id: string; code: string }[];
-  expandedLineId: string | null;
-  onExpand: (purchaseOrderLineId: string) => void;
+  expandedRowKey: string | null;
+  onExpand: (rowKey: string) => void;
   onChange: (next: ReceivingLineState) => void;
-  onAddDiscrepancy: (purchaseOrderLineId: string) => void;
+  onAddDiscrepancy: (rowKey: string) => void;
 }
 
 /** What belongs to a line and needs the width of the table, under the line's own row. */
@@ -48,8 +49,10 @@ function WholeRow({ children }: { children: ReactNode }) {
 }
 
 function ReceivingLineRow(
-  props: Omit<ReceivingLinesTableProps, 'lines' | 'expandedLineId'> & {
+  props: Omit<ReceivingLinesTableProps, 'lines' | 'expandedRowKey'> & {
     line: ReceivingLineState;
+    /** What is counted of the order line, over all its lots. */
+    orderLineCounted: string;
     expanded: boolean;
   },
 ) {
@@ -78,7 +81,7 @@ function ReceivingLineRow(
           <LocationCell line={line} locations={props.locations} onChange={onChange} />
         </td>
         <td className="lq-qty">
-          <DifferenceCell line={line} />
+          <DifferenceCell line={line} orderLineCounted={props.orderLineCounted} />
         </td>
         <td>
           <ProgressCell line={line} />
@@ -86,8 +89,8 @@ function ReceivingLineRow(
         <td>
           <ActionsCell
             expanded={props.expanded}
-            onExpand={() => props.onExpand(line.purchaseOrderLineId)}
-            onAddDiscrepancy={() => props.onAddDiscrepancy(line.purchaseOrderLineId)}
+            onExpand={() => props.onExpand(rowKeyOf(line))}
+            onAddDiscrepancy={() => props.onAddDiscrepancy(rowKeyOf(line))}
           />
         </td>
       </tr>
@@ -105,8 +108,8 @@ function ReceivingLineRow(
   );
 }
 
-/** The receipt's lines by purchase order line: counts, lot, location, difference and progress. */
-export function ReceivingLinesTable({ lines, expandedLineId, ...rest }: ReceivingLinesTableProps) {
+/** The receipt's lines by purchase order line, a row for each lot: counts, lot, location, difference and progress. */
+export function ReceivingLinesTable({ lines, expandedRowKey, ...rest }: ReceivingLinesTableProps) {
   const t = useMessages();
   return (
     <PlanTableCard label={t('purchasing.receiving.byPurchaseOrderLine')}>
@@ -127,9 +130,10 @@ export function ReceivingLinesTable({ lines, expandedLineId, ...rest }: Receivin
         <tbody>
           {lines.map((line) => (
             <ReceivingLineRow
-              key={line.purchaseOrderLineId}
+              key={rowKeyOf(line)}
               line={line}
-              expanded={expandedLineId === line.purchaseOrderLineId}
+              orderLineCounted={countedOfOrderLine(lines, line.purchaseOrderLineId)}
+              expanded={expandedRowKey === rowKeyOf(line)}
               {...rest}
             />
           ))}

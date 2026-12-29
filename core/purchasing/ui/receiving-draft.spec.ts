@@ -154,6 +154,14 @@ describe('a draft for the next part', () => {
     ]);
   });
 
+  it('#2304 TC5 gives an order line with one lot one row, without a lot position', async () => {
+    const { saved } = await savedScreen();
+
+    expect(linesOf(createPurchasingReceivingSample(), saved)).toMatchObject([
+      { lotPosition: null, lineId: saved.lines[0]?.lineId },
+    ]);
+  });
+
   it('#2113 TC5 keeps a saved line that expects nothing more', async () => {
     const { saved } = await savedScreen();
     const sample = createPartReceivedSample();

@@ -32,7 +32,8 @@ function screenLine(change: Partial<ReceivingLineState>): ReceivingLineState {
   const orders = new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]);
   const [line] = linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location);
   if (!line) throw new Error('The sample has no line.');
-  return withTolerance({ ...line, ...change });
+  const row = { ...line, ...change };
+  return withTolerance(row, [row]);
 }
 
 interface PartCase {
@@ -58,16 +59,18 @@ function memoryResult(part: PartCase) {
       closed: pieces(part.closed ?? '0'),
     };
   }
+  const lineInput = {
+    lineId: null,
+    purchaseOrderLineId: orderLine.lineId,
+    toLocationId: receivingSampleIds.location,
+    countedQuantity: pieces(part.counted),
+    lot: null,
+    units: [],
+    discrepancies: [shortOf(part.keptOpen, 'keep_open')],
+  };
   const line = draftLineFromInput({
-    lineInput: {
-      lineId: null,
-      purchaseOrderLineId: orderLine.lineId,
-      toLocationId: receivingSampleIds.location,
-      countedQuantity: pieces(part.counted),
-      lot: null,
-      units: [],
-      discrepancies: [shortOf(part.keptOpen, 'keep_open')],
-    },
+    lineInput,
+    draftLines: [lineInput],
     index: 0,
     found: { order: sample.purchaseOrder, line: orderLine },
     expected: part.stillExpected === null ? undefined : sample.expectedReceipt,
@@ -144,7 +147,8 @@ describe('how the receiving screen judges a part', () => {
     });
 
     expect(line).toMatchObject({ toleranceResult: 'within', needsApproval: false });
-    expect(withTolerance(withDisposition(line, 0, 'claim'))).toMatchObject({
+    const claimed = withDisposition(line, 0, 'claim');
+    expect(withTolerance(claimed, [claimed])).toMatchObject({
       toleranceResult: 'under',
       needsApproval: true,
     });
