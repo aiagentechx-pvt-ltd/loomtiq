@@ -8,7 +8,7 @@ import { receiptRefOf } from './receipt-refs';
 import { DOCK_SLOT_FIELD, GateRefusal } from './refusal';
 
 /** The slot as a screen shows it, with its door and the numbers of its expected receipts. */
-function dockSlotOf(
+export function dockSlotOf(
   slot: SlotRow,
   shown: {
     dockDoor: DockSlot['dockDoor'] | undefined;

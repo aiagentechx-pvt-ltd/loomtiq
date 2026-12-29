@@ -27,7 +27,7 @@ import {
   type VisitRow,
 } from '../infra/gate-visit-repository';
 import { findDoorsOfVisits, type DoorOfVisitRow } from '../infra/visit-door-repository';
-import type { GatePorts } from './ports';
+import type { BranchClockOf, GatePorts } from './ports';
 import { parseReadQuery } from './read-query';
 import { receiptRefOf } from './receipt-refs';
 import { GateRefusal } from './refusal';
@@ -40,6 +40,8 @@ export interface GateReadCaller {
   readonly ports: GatePorts;
   /** The clock a running time is counted to. The system clock when it is left out. */
   readonly now?: () => Date;
+  /** The date and local time at a branch now. Without it no booked slot is late. */
+  readonly branchClockOf?: BranchClockOf | undefined;
 }
 
 /** A weight is stored as a value and a unit, both or neither. */

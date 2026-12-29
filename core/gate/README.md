@@ -23,6 +23,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Dock door       | A place of the branch where a vehicle is unloaded: a code that no other door of the branch has, a name and a status. The branch keeps its own list.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Door of a visit | The door a vehicle was given, and since when. A vehicle on site has at most one, and a door has at most one vehicle. A door that is taken back or left stays in the history (`gate_visit_door`).                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Dock slot       | A booked window at a door for one or more expected receipts: a business date of the branch and two `HH:MM` times. It is `booked`, then `arrived` when its vehicle is let in, or `cancelled`. A receipt is open in a slot while the slot is booked for it. Two booked slots of a door never overlap. No constraint holds that: each command that writes a slot takes the door's lock and reads the slots that overlap.                                                                                                                                                                               |
+| Dock schedule   | The active doors of the branch for one date, each with the vehicle on it now and its booked slots. A slot is late once its window has started and its vehicle was not let in. That is worked out at each read.                                                                                                                                                                                                                                                                                                                                                                                      |
 
 Permission keys: `gate.visit.view`, `gate.visit.save`, `gate.visit.edit`, `gate.stop.view`, `gate.stop.save` (hold a vehicle), `gate.stop.edit` (turn away or let in a held vehicle), `gate.dock-door.view`, `gate.dock-door.save` (add, change or switch off a dock door), `gate.dock-slot.view`, `gate.dock-slot.save` (book a dock slot), `gate.dock-slot.edit` (change one), `gate.dock-slot.cancel`.
 
@@ -66,6 +67,8 @@ A visit that was let in from a stop carries it as `stop`: its reason code, its i
 
 `readDockSlot(caller, branchId, id)` gives one slot of the active branch, whatever its status. A slot that is no longer booked shows the receipts it had when it was closed, not those a change took out before.
 
+`readDockSchedule(caller, branchId, query)` gives the active doors of the active branch in code order, each with the vehicle on it now and its booked slots of `slotDate`, earliest first; a free door is listed too. A slot whose expected receipts are all voided is left out. `late` is worked out at each read and never stored: the slot's window has started and its vehicle was not let in. `lateMinutes` counts from the start of the window, and is null for a slot of an earlier date. The host gives the branch's date and local time (`GateModuleOptions.branchClockOf`), because gate has no time zone; without it no slot is late and `asOf` is null. Gate does not know unloading, so the schedule says that a vehicle is on the door, not that it is being unloaded.
+
 ## Routes
 
 | Route                                 | Key                     |
@@ -84,11 +87,12 @@ A visit that was let in from a stop carries it as `stop`: its reason code, its i
 | `GET /v1/gate/visits/:id`             | `gate.visit.view`       |
 | `GET /v1/gate/dock-doors`             | `gate.dock-door.view`   |
 | `GET /v1/gate/dock-slots/:id`         | `gate.dock-slot.view`   |
+| `GET /v1/gate/dock-schedule`          | `gate.dock-slot.view`   |
 | `GET /v1/gate/stops`                  | `gate.stop.view`        |
 | `GET /v1/gate/stops/:id`              | `gate.stop.view`        |
 | `GET /v1/gate/stop-reasons`           | `gate.stop.view`        |
 
-The commands refuse with AUTH-006 when no branch is active, and so do the reads of the dock doors and of a slot. The other reads need none.
+The commands refuse with AUTH-006 when no branch is active, and so do the reads of the dock doors, of a slot and of the schedule. The other reads need none.
 
 ## Screen
 
@@ -150,6 +154,8 @@ The Gate in / Gate out switch at the top right of the page chooses what the left
 | Changing or cancelling a slot refused with `dock_slot_not_open`             | Its vehicle was let in, or somebody cancelled it. The slot is history: book another one for what is still to come                                                                                                                                                                                                       |
 | A slot shows `arrived` although only some of its receipts came in           | One gate-in ends the slot of any receipt it brings. Book another slot for the rest of the delivery                                                                                                                                                                                                                      |
 | A slot stays booked although its receipt came in                            | The booking and the gate-in were saved at the same moment. Cancel the slot                                                                                                                                                                                                                                              |
+| A booked slot is missing from the schedule                                  | Its vehicle was let in, it was cancelled, or all its expected receipts are voided. The time and the door of such a slot are free                                                                                                                                                                                        |
+| No slot is ever late                                                        | The host registers the module without `branchClockOf`                                                                                                                                                                                                                                                                   |
 | Pack check says module gate has no topic                                    | The file under the pack's `gate/` folder is not named after a topic of `gatePackTopics`. The only one is `stop-reasons.json`                                                                                                                                                                                            |
 
 A kept gate-in holds the driver's name and phone in the browser, and a kept hold or rejection the driver's name and the note. They are deleted 7 days after the send, the next time the app or a screen that keeps commands is opened.
