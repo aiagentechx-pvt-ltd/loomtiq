@@ -101,4 +101,16 @@ describe('editing an order line counted in two lots', () => {
     expect(linesNow()[0]?.discrepancies).toEqual([damaged]);
     expect(keepPhotos).toHaveBeenCalledExactlyOnceWith(['photo-of-short']);
   });
+
+  it('#2386 TC3 asks for a second person while 6 of 100 are damaged over both lots', () => {
+    const { first, second, editorsNow, linesNow } = twoLots();
+    editorsNow().updateLine({ ...first, discrepancies: [discrepancyOf('damaged', '3')] });
+    expect(linesNow().map((line) => line.needsApproval)).toEqual([false, false]);
+
+    editorsNow().addDiscrepancy(rowKeyOf(second), discrepancyOf('damaged', '3'));
+    expect(linesNow().map((line) => line.needsApproval)).toEqual([true, true]);
+
+    editorsNow().removeDiscrepancy(rowKeyOf(second), 0);
+    expect(linesNow().map((line) => line.needsApproval)).toEqual([false, false]);
+  });
 });

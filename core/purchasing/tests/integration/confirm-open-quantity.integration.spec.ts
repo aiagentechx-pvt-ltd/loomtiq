@@ -278,13 +278,22 @@ describe('two drafts of one order line', () => {
     expect(postedQuantities(inventory)).toEqual(['100']);
   });
 
-  it('#2308 TC11 lets a clerk confirm the 86 expected of an order of 100 when 10 of 96 are wrong', async () => {
+  it('#2308 TC11 #2386 TC2 asks a second person, and no excess, for 86 good of 86 expected when 10 more are wrong', async () => {
     const { expectedReceiptId, orderLineIds } = await declareDelivery(['86'], ['100']);
     const counted = [{ orderLineId: orderLineIds[0] ?? '', counted: '96', wrong: '10' }];
 
-    await confirmAsClerk(inventory, await saveCount(expectedReceiptId, counted));
+    const id = await saveCount(expectedReceiptId, counted);
+    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(approvalRequired);
+    await confirmCount(id, { user: approver(), inventory });
 
     expect(postedQuantities(inventory)).toEqual(['86']);
+  });
+
+  it('#2386 TC2 needs a second person for 5 of 86 damaged without an expected receipt', async () => {
+    const [draft] = await twoDrafts({ counted: '86', damaged: '5' });
+
+    await expect(confirmAsClerk(inventory, draft)).rejects.toMatchObject(approvalRequired);
+    expect(postedQuantities(inventory)).toEqual([]);
   });
 
   it('#2308 TC10 takes no single wrong piece as the reason for 86 too many', async () => {

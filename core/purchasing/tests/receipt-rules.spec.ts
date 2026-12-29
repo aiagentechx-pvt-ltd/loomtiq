@@ -3,6 +3,7 @@ import {
   claimableShortage,
   checkReceiptTolerance,
   checkClosedShortageTolerance,
+  checkDamagedOrWrongTolerance,
   checkTolerance,
   differenceNeedsDiscrepancy,
   dueQuantity,
@@ -321,8 +322,36 @@ describe('line difference', () => {
     { counted: '86', recordable: '0' },
     { counted: '80', recordable: '0' },
   ])('#2371 TC1 TC2 lets $recordable be on record as excess of $counted for 86', (line) => {
-    expect(recordableExcess('86', line.counted)).toBe(line.recordable);
+    expect(recordableExcess('86', { counted: line.counted, discrepancies: [] })).toBe(
+      line.recordable,
+    );
   });
+
+  it.each(['return', 'claim'])(
+    '#2386 TC1 takes damaged goods with the decision %s out of what can be excess',
+    (disposition) => {
+      const recordableWithDamaged = (counted: string, quantity: string) =>
+        recordableExcess('86', {
+          counted,
+          discrepancies: [discrepancy('damaged', quantity, disposition)],
+        });
+      expect(recordableWithDamaged('90', '4')).toBe('0');
+      expect(recordableWithDamaged('100', '10')).toBe('4');
+    },
+  );
+
+  it.each([
+    { due: '100', damaged: '5', needsApproval: false },
+    { due: '100', damaged: '5.001', needsApproval: true },
+    { due: '86', damaged: '86', needsApproval: true },
+    { due: '0', damaged: '0', needsApproval: false },
+    { due: '0', damaged: '1', needsApproval: true },
+  ])(
+    '#2386 TC2 with $damaged damaged of $due due needs a second person: $needsApproval',
+    ({ due, damaged, needsApproval }) => {
+      expect(checkDamagedOrWrongTolerance(due, damaged).needsApproval).toBe(needsApproval);
+    },
+  );
 
   it('#2371 TC2 adds up the excess entries, whatever is decided about them', () => {
     const decisions = ['accept', 'inspect', 'return', 'claim'];

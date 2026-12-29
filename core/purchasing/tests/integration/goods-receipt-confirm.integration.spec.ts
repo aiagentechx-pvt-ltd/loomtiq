@@ -217,7 +217,7 @@ describe('purchasing goods receipt confirm', () => {
     const damagedId = await saveDraft(await placeOrder(directory, parties), [
       { discrepancies: [discrepancy('damaged', '2', 'return')] },
     ]);
-    await confirm(damagedId, inventory);
+    await confirm(damagedId, inventory, { user: approver() });
     expect(inventory.receiveCalls[1]?.lines[0]?.quantity).toEqual({ value: '8', unit: 'EA' });
   });
 

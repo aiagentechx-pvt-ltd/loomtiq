@@ -1,6 +1,8 @@
+import { dueQuantity } from '../domain/line-difference';
 import {
   checkClosedShortageTolerance,
   checkReceiptTolerance,
+  checkDamagedOrWrongTolerance,
   type ToleranceCheck,
 } from '../domain/receipt-tolerance';
 import type { GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
@@ -13,6 +15,8 @@ import type { ClosedShortages } from './closed-shortages';
  * each lot, is judged by their sum, so each of its lines gets the same answer: judged one by one, two
  * lots could each pass and together be far too much. An order line that is within the tolerance alone
  * is judged once more with the shortages closed on it before (ADR-0025, amendment of 25 Dec 2026, R6).
+ * `result` judges the count only, so it can be `within` while `needsApproval` is true: many damaged or
+ * wrong goods need a second person too.
  */
 export function checkLineTolerance(
   line: GoodsReceiptLineRecord,
@@ -20,12 +24,22 @@ export function checkLineTolerance(
 ): ToleranceCheck {
   const shortage = basis.closedShortages.get(line.purchaseOrderLineId);
   const isOnExpectedReceipt = shortage !== undefined;
+  const { counted, keptOpen, damagedOrWrong } = sumLotsOfOrderLine(
+    basis.entries,
+    line.purchaseOrderLineId,
+  );
   const alone = checkReceiptTolerance({
     orderLineOpen: line.openValue,
     stillExpected: isOnExpectedReceipt ? line.expectedValue : null,
-    ...sumLotsOfOrderLine(basis.entries, line.purchaseOrderLineId),
+    counted,
+    keptOpen,
   });
-  return alone.needsApproval || !isOnExpectedReceipt
-    ? alone
-    : checkClosedShortageTolerance(shortage);
+  const quantityCheck =
+    alone.needsApproval || !isOnExpectedReceipt ? alone : checkClosedShortageTolerance(shortage);
+  const due = dueQuantity(line.expectedValue, line.openValue);
+  const damagedOrWrongCheck = checkDamagedOrWrongTolerance(due, damagedOrWrong);
+  return {
+    ...quantityCheck,
+    needsApproval: quantityCheck.needsApproval || damagedOrWrongCheck.needsApproval,
+  };
 }

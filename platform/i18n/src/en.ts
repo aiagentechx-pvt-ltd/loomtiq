@@ -3260,7 +3260,7 @@ export const en = {
   'purchasing.review.noteTooLong': 'A note is at most {max} characters.',
   'purchasing.review.approval.title': 'Approval',
   'purchasing.review.approval.needed':
-    'Needed because a line is beyond tolerance. Someone with the approve permission, other than the person who saved the draft, must confirm.',
+    'Needed because a line is beyond tolerance, or too much of it is damaged or wrong. Someone with the approve permission, other than the person who saved the draft, must confirm.',
   'purchasing.review.approval.notNeeded': 'No approval needed: every line is within tolerance.',
   'purchasing.review.reject': 'Reject GRN',
   'purchasing.review.rejectReason': 'Not available yet. To drop this draft, use Discard.',
