@@ -157,7 +157,7 @@ What is dispensed, from either place:
 
 ## Finishing a line
 
-`POST /v1/production/orders/finish-line` stores who finished the line and when. Nothing more is dispensed against it, and it takes no new limit. The order keeps its status.
+`POST /v1/production/orders/finish-line` stores who finished the line and when. Nothing more is dispensed against it, and it takes no new limit, until a reversal opens it again. The order keeps its status.
 
 - A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
 - **A line for the bulk of a packed item** is not judged by its limits, because packing draws the bulk and nothing is dispensed against the line. A line that is linked by a lot attribute has no limits. Both are only marked as finished.
@@ -223,7 +223,7 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 
 - The main output must have been reported, less what was reversed. Otherwise the answer is `order_main_output_not_reported`.
 - No output may still wait for quality: not for an inspection, and not for a new report after quality asked to adjust the lot. Otherwise the answer is `order_output_not_settled`, with the lot. The check covers the whole lot, so two orders that pack from one bulk lot into the same item wait for each other. Output without a lot never waits, because an inspection is of a lot.
-- Every line must be finished, an extra line too. Otherwise the completion is refused at `orderId`, naming the lines that are not, such as a line that a reversal opened. Its limits were judged when it was finished ([Finishing a line](#finishing-a-line)).
+- Every line must be finished, an extra line too. Otherwise the completion is refused at `orderId`, naming the lines that are not, such as a line that a reversal opened. Its limits were judged when it was last finished, on its total after any reversal ([Finishing a line](#finishing-a-line)).
 - The material request is closed as done, which frees the stock it still holds. A request that was issued in full is closed already. When a store lets one hold go at the same moment, the answer is `write_conflict_retry`, nothing changes and the completion can be sent again.
 - A low yield refuses nothing. After the completion the order takes only returns of what was not used, and corrections.
 - The caller needs `production.order.edit`, and `inventory.material-request.cancel` while the request is open.
