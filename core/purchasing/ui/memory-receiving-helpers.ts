@@ -292,7 +292,7 @@ const needsExcess = (unrecorded: string) =>
 const claimsTooMuch = (claimed: string, claimable: string) =>
   `More is claimed as short than is missing now: ${claimed} claimed, at most ${claimable} possible. Accept that shortage instead of claiming it, then claim only what is still missing.`;
 const excessTooLarge = (recorded: string, recordable: string) =>
-  `More is on record as excess than was counted above what is due: ${recorded} recorded, at most ${recordable} possible. Correct the count, or discard the draft and count again: goods sent back for another reason are damaged or wrong.`;
+  `More is on record as excess than was counted above what is due: ${recorded} recorded, at most ${recordable} possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`;
 const claimsUncounted = (claimed: string, counted: string) =>
   `More goods are claimed as damaged, wrong or excess than this lot counted: ${claimed} claimed, ${counted} counted. Correct the count, or change an entry to Return.`;
 

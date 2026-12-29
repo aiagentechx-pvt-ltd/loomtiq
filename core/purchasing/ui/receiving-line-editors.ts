@@ -15,11 +15,17 @@ import {
 export function lineEditors(
   lines: ReceivingLineState[],
   storeLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void,
-  ui: Pick<ReturnType<typeof useReceivingUiState>, 'setShortLifeRefusal' | 'setDiscrepancyRowKey'>,
+  page: Pick<
+    ReturnType<typeof useReceivingUiState>,
+    'setShortLifeRefusal' | 'setDiscrepancyRowKey'
+  > & {
+    /** Adds stored photos to the goods receipt's own. */
+    keepPhotos: (fileIds: readonly string[]) => void;
+  },
 ) {
   const setLines: typeof storeLines = (update) => {
     // What a person accepted was judged on the lines as they were.
-    ui.setShortLifeRefusal(null);
+    page.setShortLifeRefusal(null);
     storeLines(update);
   };
   /** Changes one row, and judges every lot of its order line again. */
@@ -39,7 +45,19 @@ export function lineEditors(
     const current = lines.find((line) => rowKeyOf(line) === rowKey);
     if (!current) return;
     updateLine({ ...current, discrepancies: [...current.discrepancies, discrepancy] });
-    ui.setDiscrepancyRowKey(null);
+    page.setDiscrepancyRowKey(null);
+  }
+  /** The goods receipt never lets go of a photo, so those of the discrepancy become its own. */
+  function removeDiscrepancy(rowKey: string, discrepancyIndex: number) {
+    const removed = lines.find((line) => rowKeyOf(line) === rowKey)?.discrepancies[
+      discrepancyIndex
+    ];
+    if (!removed) return;
+    page.keepPhotos(removed.photoFileIds);
+    editRow(rowKey, (line) => ({
+      ...line,
+      discrepancies: line.discrepancies.filter((_, index) => index !== discrepancyIndex),
+    }));
   }
   function setDisposition(
     rowKey: string,
@@ -56,5 +74,5 @@ export function lineEditors(
       return decided.map((line) => withTolerance(line, decided));
     });
   }
-  return { updateLine, addDiscrepancy, setDisposition, setConfirmMode };
+  return { updateLine, addDiscrepancy, removeDiscrepancy, setDisposition, setConfirmMode };
 }

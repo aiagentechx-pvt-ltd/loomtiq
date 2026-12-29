@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import {
   Button,
   Input,
@@ -8,7 +9,6 @@ import {
   textOrDash,
   type ChipTone,
 } from '@loomtiq/ui/form';
-import { keepOpenDisposition } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { progressPercent, withLotCode } from './receiving-draft';
@@ -31,27 +31,6 @@ const toleranceWords = {
   over: 'purchasing.receiving.tolerance.over',
   under: 'purchasing.receiving.tolerance.under',
 } as const satisfies Record<ReceivingLineState['toleranceResult'], MessageKey>;
-
-const kindWords = {
-  short: 'purchasing.receiving.kind.short',
-  excess: 'purchasing.receiving.kind.excess',
-  damaged: 'purchasing.receiving.kind.damaged',
-  wrong_item: 'purchasing.receiving.kind.wrong_item',
-} as const satisfies Record<ReceivingLineState['discrepancies'][number]['kind'], MessageKey>;
-
-const dispositionWords = new Map<string, MessageKey>([
-  ['accept', 'purchasing.receiving.disposition.accept'],
-  ['return', 'purchasing.receiving.disposition.return'],
-  ['claim', 'purchasing.receiving.disposition.claim'],
-  ['inspect', 'purchasing.receiving.disposition.inspect'],
-  [keepOpenDisposition, 'purchasing.receiving.disposition.keep_open'],
-]);
-
-/** The word of a decision, or its key when a newer server sends one this screen has no word for. */
-function dispositionText(disposition: string, t: Translate): string {
-  const word = dispositionWords.get(disposition);
-  return word === undefined ? disposition : t(word);
-}
 
 export function PoLineCell({ line }: { line: ReceivingLineState }) {
   const t = useMessages();
@@ -202,10 +181,18 @@ export function LineActions(props: {
   expanded: boolean;
   onExpand: () => void;
   onAddDiscrepancy: () => void;
+  /** Takes the focus when the control that had it is gone. */
+  groupRef: Ref<HTMLDivElement>;
 }) {
   const t = useMessages();
   return (
-    <div className="lq-row-actions" role="group" aria-label={rowName(props.line, t)}>
+    <div
+      ref={props.groupRef}
+      tabIndex={-1}
+      className="lq-row-actions"
+      role="group"
+      aria-label={rowName(props.line, t)}
+    >
       <Button kind="link" size="small" onClick={props.onExpand}>
         {props.expanded ? t('purchasing.receiving.hideUnits') : t('purchasing.receiving.showUnits')}
       </Button>
@@ -216,32 +203,13 @@ export function LineActions(props: {
   );
 }
 
-/** The declared units, when opened, and the discrepancies the line already holds. */
-export function LineDetail({ line, expanded }: { line: ReceivingLineState; expanded: boolean }) {
-  const t = useMessages();
+/** The units the supplier declared for the line. */
+export function DeclaredUnits({ line }: { line: ReceivingLineState }) {
   return (
-    <>
-      {expanded ? (
-        <ul>
-          {line.declaredUnits.map((unit) => (
-            <li key={unit.unitId}>{`${unit.label}: ${quantityText(unit.quantity)}`}</li>
-          ))}
-        </ul>
-      ) : null}
-      {line.discrepancies.length === 0 ? null : (
-        <section aria-label={t('purchasing.receiving.discrepancies')}>
-          <ul>
-            {line.discrepancies.map((discrepancy, index) => (
-              <li key={`${discrepancy.kind}-${index}`}>
-                {`${t(kindWords[discrepancy.kind])} · ${quantityText(discrepancy.quantity)} · ${dispositionText(discrepancy.disposition, t)}`}
-                {discrepancy.photoFileIds.length === 0
-                  ? null
-                  : ` · ${t('purchasing.receiving.photos.count', { count: discrepancy.photoFileIds.length })}`}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+    <ul>
+      {line.declaredUnits.map((unit) => (
+        <li key={unit.unitId}>{`${unit.label}: ${quantityText(unit.quantity)}`}</li>
+      ))}
+    </ul>
   );
 }

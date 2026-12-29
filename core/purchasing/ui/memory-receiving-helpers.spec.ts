@@ -214,7 +214,7 @@ describe('the in-memory accepted quantity', () => {
       expect(refused).toMatchObject({
         ok: false,
         failure: {
-          message: `More is on record as excess than was counted above what is due: 3 PCS recorded, at most ${possible} PCS possible. Correct the count, or discard the draft and count again: goods sent back for another reason are damaged or wrong.`,
+          message: `More is on record as excess than was counted above what is due: 3 PCS recorded, at most ${possible} PCS possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`,
         },
       });
     },

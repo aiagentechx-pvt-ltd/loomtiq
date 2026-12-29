@@ -4,17 +4,18 @@ import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { LotDates } from './lot-dates';
 import {
   CountedCell,
+  DeclaredUnits,
   DifferenceCell,
   ExpectedCell,
   ItemCell,
   LineActions,
-  LineDetail,
   LocationCell,
   LotCell,
   PoLineCell,
   ProgressCell,
 } from './receiving-line-cells';
 import type { ReceivingLineState } from './receiving-line';
+import { RecordedDiscrepancies, useDiscrepancyRemoval } from './recorded-discrepancy-list';
 import { countedOfOrderLine, rowKeyOf } from './receiving-lots';
 
 const columns = [
@@ -36,6 +37,9 @@ export interface ReceivingLinesTableProps {
   onExpand: (rowKey: string) => void;
   onChange: (next: ReceivingLineState) => void;
   onAddDiscrepancy: (rowKey: string) => void;
+  onRemoveDiscrepancy: (rowKey: string, discrepancyIndex: number) => void;
+  /** True while the draft is being saved, and once the goods receipt is confirmed. */
+  removalDisabled: boolean;
 }
 
 /** What belongs to a line and needs the width of the table, under the line's own row. */
@@ -47,47 +51,63 @@ function WholeRow({ children }: { children: ReactNode }) {
   );
 }
 
-function ReceivingLineRow(
-  props: Omit<ReceivingLinesTableProps, 'lines' | 'expandedRowKey'> & {
-    line: ReceivingLineState;
-    /** What is counted of the order line, over all its lots. */
-    orderLineCounted: string;
-    expanded: boolean;
-  },
-) {
+type ReceivingLineRowProps = Omit<ReceivingLinesTableProps, 'lines' | 'expandedRowKey'> & {
+  line: ReceivingLineState;
+  /** What is counted of the order line, over all its lots. */
+  orderLineCounted: string;
+  expanded: boolean;
+};
+
+/** The line's own row, a cell for each column. */
+function LineCells({
+  line,
+  locations,
+  orderLineCounted,
+  onChange,
+}: Pick<ReceivingLineRowProps, 'line' | 'locations' | 'orderLineCounted' | 'onChange'>) {
+  return (
+    <tr>
+      <td>
+        <PoLineCell line={line} />
+      </td>
+      <td>
+        <ItemCell line={line} />
+      </td>
+      <td>{textOrDash(line.variantLabel)}</td>
+      <td>
+        <LotCell line={line} onChange={onChange} />
+      </td>
+      <td className="lq-qty">
+        <ExpectedCell line={line} />
+      </td>
+      <td className="lq-qty">
+        <CountedCell line={line} onChange={onChange} />
+      </td>
+      <td>
+        <LocationCell line={line} locations={locations} onChange={onChange} />
+      </td>
+      <td className="lq-qty">
+        <DifferenceCell line={line} orderLineCounted={orderLineCounted} />
+      </td>
+      <td>
+        <ProgressCell line={line} />
+      </td>
+    </tr>
+  );
+}
+
+function ReceivingLineRow(props: ReceivingLineRowProps) {
   const { line, onChange } = props;
+  const removal = useDiscrepancyRemoval(line, (discrepancyIndex) =>
+    props.onRemoveDiscrepancy(rowKeyOf(line), discrepancyIndex),
+  );
   const hasDetail = props.expanded || line.discrepancies.length > 0;
   return (
     <Fragment>
-      <tr>
-        <td>
-          <PoLineCell line={line} />
-        </td>
-        <td>
-          <ItemCell line={line} />
-        </td>
-        <td>{textOrDash(line.variantLabel)}</td>
-        <td>
-          <LotCell line={line} onChange={onChange} />
-        </td>
-        <td className="lq-qty">
-          <ExpectedCell line={line} />
-        </td>
-        <td className="lq-qty">
-          <CountedCell line={line} onChange={onChange} />
-        </td>
-        <td>
-          <LocationCell line={line} locations={props.locations} onChange={onChange} />
-        </td>
-        <td className="lq-qty">
-          <DifferenceCell line={line} orderLineCounted={props.orderLineCounted} />
-        </td>
-        <td>
-          <ProgressCell line={line} />
-        </td>
-      </tr>
+      <LineCells {...props} />
       <WholeRow>
         <LineActions
+          groupRef={removal.actionsRef}
           line={line}
           expanded={props.expanded}
           onExpand={() => props.onExpand(rowKeyOf(line))}
@@ -101,9 +121,15 @@ function ReceivingLineRow(
       ) : null}
       {hasDetail ? (
         <WholeRow>
-          <LineDetail line={line} expanded={props.expanded} />
+          {props.expanded ? <DeclaredUnits line={line} /> : null}
+          <RecordedDiscrepancies
+            line={line}
+            removalDisabled={props.removalDisabled}
+            onRemove={removal.ask}
+          />
         </WholeRow>
       ) : null}
+      {removal.dialog}
     </Fragment>
   );
 }
