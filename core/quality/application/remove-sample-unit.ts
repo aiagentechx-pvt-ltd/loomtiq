@@ -26,11 +26,13 @@ import {
   type JoinedRow,
   type SampleRow,
 } from '../infra/sample-repository';
+import { findEarlierRounds, findJudgedStockKeys } from '../infra/round-queries';
 import { CaptureRefusal, notFound } from './capture-support';
 import type { QualityPorts } from './ports';
 import { auditedJoin } from './sampled-unit';
 
 const OPEN_STATE = 'open';
+const FIRST_ROUND = 1;
 const PLAN_ORIGIN = 'plan';
 const UNIT_FIELD = 'inspectionUnitId';
 
@@ -101,7 +103,8 @@ function refuseUnknownReason(
 }
 
 /**
- * Joins the next unit of the same lot by the rule of the plan; null when the plan picks none, when
+ * Joins the next unit of the same lot by the rule of the plan, or in a further round the next one of
+ * any lot without a result; null when the plan picks none, when
  * the inspector added the unit taken out, or when none is left.
  */
 async function joinReplacement(
@@ -109,17 +112,26 @@ async function joinReplacement(
   branchId: string,
   { unit, run, rows, joined }: UnitInSample,
 ): Promise<JoinedRow | null> {
-  const plan = run.samplingSnapshot && readSamplingSnapshot(run.samplingSnapshot).plan;
+  const snapshot =
+    run.samplingSnapshot === null ? null : readSamplingSnapshot(run.samplingSnapshot);
+  const plan = snapshot?.plan;
   if (!plan || plan.selection === 'manual' || joined.origin !== PLAN_ORIGIN) {
     return null;
   }
   const { lotCode } = joined;
+  const isFurtherRound = snapshot.round > FIRST_ROUND;
   const units = await findUnitsWithLot(tx, run.id);
+  const judgedKeys = isFurtherRound
+    ? await findJudgedStockKeys(tx, await findEarlierRounds(tx, run.requestId))
+    : new Set<string>();
   const position = units.find((candidate) => candidate.id === unit.id)?.position ?? 0;
   const pick = {
-    units: units.filter((candidate) => candidate.lotCode === lotCode),
+    units: units.filter(
+      (candidate) =>
+        (isFurtherRound || candidate.lotCode === lotCode) && !judgedKeys.has(candidate.stockKeyId),
+    ),
     selection: plan.selection,
-    seed: lotSeed(run.requestId, lotCode),
+    seed: lotSeed(run.requestId, isFurtherRound ? null : lotCode),
   };
   const removalCount = rows.filter((row) => row.entry === 'taken_out').length + 1;
   const excludedIds = new Set(rows.map((row) => row.inspectionUnitId));

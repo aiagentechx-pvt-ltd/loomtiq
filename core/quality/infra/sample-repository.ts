@@ -166,6 +166,7 @@ export async function findUnitsWithLot(tx: AppDatabase, inspectionId: string) {
   return tx
     .select({
       id: inspectionUnit.id,
+      stockKeyId: inspectionUnit.stockKeyId,
       position: inspectionUnit.position,
       label: inspectionUnit.label,
       lotCode: inspectionRequestStockKey.lotCode,

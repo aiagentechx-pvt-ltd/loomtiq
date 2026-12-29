@@ -172,7 +172,7 @@ describe('finishing an inspection with a sample', () => {
       round: 2,
       furtherUnits: 3,
       skipped: false,
-      lots: [],
+      lots: [{ lotCode: null, lotSize: 40, targetSize: 3 }],
       tableRow: null,
     });
     await asUser(database, clerk(), (tx) =>

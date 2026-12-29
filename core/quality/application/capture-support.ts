@@ -1,4 +1,9 @@
-import { captureErrors, type captureResultSchema, type sampleErrors } from '@loomtiq/contracts';
+import {
+  captureErrors,
+  type captureResultSchema,
+  type inspectionErrors,
+  type sampleErrors,
+} from '@loomtiq/contracts';
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import {
   WriteError,
@@ -8,15 +13,24 @@ import {
   type CommandSession,
   type WriteFailureBody,
 } from '@loomtiq/write';
+import type { AppDatabase } from '@loomtiq/db';
 import type { z } from 'zod';
-import { findInspectionToCapture, lockUnitToCapture } from '../infra/result-line-repository';
+import { readSamplingSnapshot } from '../domain/sampling';
+import {
+  findInspectionToCapture,
+  lockUnitToCapture,
+  type UnitToCapture,
+} from '../infra/result-line-repository';
+import { findEarlierRounds, findJudgedStockKeys } from '../infra/round-queries';
 
 const OPEN_STATE = 'open';
+const FIRST_ROUND = 1;
 
 export type CaptureResult = z.infer<typeof captureResultSchema>;
 export type CaptureError =
   | (typeof captureErrors)[keyof typeof captureErrors]
-  | (typeof sampleErrors)[keyof typeof sampleErrors];
+  | (typeof sampleErrors)[keyof typeof sampleErrors]
+  | typeof inspectionErrors.standardFixedByRound;
 
 /** The unit a capture goes to, and the standard its inspection is judged by. */
 export interface OpenUnit {
@@ -27,7 +41,7 @@ export interface OpenUnit {
   readonly standardCode: string;
   readonly quantityValue: string;
   readonly quantityUnit: string;
-  /** The sampling plan its inspection started with, as stored; null without one. */
+  /** The sampling plan its inspection started with, as stored; null in a first round with no plan. */
   readonly samplingSnapshot: string | null;
 }
 
@@ -55,6 +69,21 @@ export class CaptureRefusal extends WriteError {
 
 export function notFound(): WriteError {
   return new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
+}
+
+/** In a further round, a unit that an earlier one judged is not inspected again. */
+async function refuseJudgedEarlier(
+  tx: AppDatabase,
+  { requestId, stockKeyId }: UnitToCapture,
+  samplingSnapshot: string | null,
+): Promise<void> {
+  if (samplingSnapshot === null || readSamplingSnapshot(samplingSnapshot).round === FIRST_ROUND) {
+    return;
+  }
+  const judgedKeys = await findJudgedStockKeys(tx, await findEarlierRounds(tx, requestId));
+  if (judgedKeys.has(stockKeyId)) {
+    throw new CaptureRefusal(captureErrors.unitJudgedEarlier, 'inspectionUnitId');
+  }
 }
 
 /**
@@ -87,6 +116,7 @@ export async function loadOpenUnit(
   if (parent.state !== OPEN_STATE) {
     throw new CaptureRefusal(captureErrors.inspectionNotOpen, 'inspectionUnitId');
   }
+  await refuseJudgedEarlier(tx, unit, parent.samplingSnapshot);
   return {
     id: unit.id,
     version: unit.version,
