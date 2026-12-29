@@ -28,6 +28,7 @@ export default defineConfig({
       'ui/use-movement.spec.ts',
       'ui/use-movement-type-words.spec.ts',
       'ui/stock-change-dialogs.spec.tsx',
+      'ui/stock-export.spec.ts',
     ],
     exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],
   },
