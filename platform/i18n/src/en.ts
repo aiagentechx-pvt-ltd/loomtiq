@@ -5493,6 +5493,13 @@ export const en = {
     'Enter the limit in digits, with a point before decimals. An upper limit is above zero. Keep the reason short.',
   'production.order.deviation.lower': 'New lower limit',
   'production.order.deviation.upper': 'New upper limit',
+  'production.order.finishLine.title': 'Finish line {line}',
+  'production.order.finishLine.body':
+    '{dispensed} was dispensed. The limits are {lower} and {upper}. Nothing more can be dispensed against this line afterwards, and it takes no new limit.',
+  'production.order.finishLine.body.noLimits':
+    '{dispensed} was dispensed. This line has no limits. Nothing more can be dispensed against it afterwards.',
+  'production.order.finishLine.body.packing':
+    'Packing uses this material, so nothing is dispensed against this line. It has to be finished before the order can be completed. This cannot be undone.',
   'production.order.reverse': 'Reverse',
   'production.order.reverse.title': 'Reverse this stock movement',
   'production.order.reverse.body': 'The movement stays in the history, and a second one undoes it.',

@@ -18,6 +18,7 @@ export interface CommandDialogProps<Command, Result> {
   titleKey: MessageKey;
   titleVars?: Record<string, string | number>;
   bodyKey: MessageKey;
+  bodyVars?: Record<string, string | number>;
   confirmKey: MessageKey;
   cancelKey: MessageKey;
   isDanger?: boolean;
@@ -36,7 +37,7 @@ export interface CommandDialogProps<Command, Result> {
 export function CommandDialog<Command extends object, Result>(
   props: CommandDialogProps<Command, Result>,
 ) {
-  const { titleKey, titleVars, bodyKey, confirmKey, cancelKey, isDanger = false } = props;
+  const { titleKey, titleVars, bodyKey, bodyVars, confirmKey, cancelKey, isDanger = false } = props;
   const { schema, send, body, fields, onChanged, onClose } = props;
   const t = useMessages();
   const [failure, setFailure] = useState<string | null>(null);
@@ -61,7 +62,7 @@ export function CommandDialog<Command extends object, Result>(
       open
       titleKey={titleKey}
       titleVars={titleVars}
-      body={t(bodyKey)}
+      body={t(bodyKey, bodyVars)}
       confirmKey={confirmKey}
       cancelKey={cancelKey}
       danger={isDanger}
