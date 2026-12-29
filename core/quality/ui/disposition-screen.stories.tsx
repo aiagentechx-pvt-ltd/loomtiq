@@ -4,6 +4,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { WorklistRow } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
 import { DispositionScreen, type DispositionScreenProps } from './disposition-screen';
+import { inspectionSetupSample } from './inspection-sample';
+import type { InspectionReads } from './inspection-view';
 import { MemoryInspectionApi } from './memory-inspection-api';
 import { MemoryQualityApi } from './memory-quality-api';
 import type { InspectionOutcome } from './quality-inspection-api';
@@ -11,6 +13,7 @@ import {
   failedReceiptRequestSample,
   passedReceiptRequestSample,
   readyRequestSample,
+  sampledRunSample,
   siblingRequestSample,
 } from './quality-decision-sample';
 import { inspectionPlacesSample } from './quality-sample';
@@ -261,4 +264,21 @@ export const RejectWholeReceiptDialogOpen: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Reject whole receipt' }));
   },
+};
+
+const sampledReads: InspectionReads = {
+  run: () => Promise.resolve(sampledRunSample),
+  setup: () => Promise.resolve(inspectionSetupSample),
+};
+
+/** Twelve of forty units inspected under a sampling plan that a failed unit raised. */
+export const Sampled: Story = {
+  render: (args) => (
+    <ReceiptDispositionScreen
+      {...args}
+      inspectionApi={sampledReads}
+      sampleRows={[{ ...readyRequestSample, unitCount: sampledRunSample.units.length }]}
+      requestId={readyRequestSample.requestId}
+    />
+  ),
 };

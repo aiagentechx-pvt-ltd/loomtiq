@@ -1,14 +1,9 @@
 import { useState } from 'react';
 import type { DecideDispositionInput, InspectionRun } from '@loomtiq/contracts';
+import { isFailedUnit } from './decision-header-facts';
 
 /** Why Partial release cannot be chosen: there is no run, or a failed unit has no stock key to reject alone. */
 export type PartialBlock = 'no_results' | 'unit_without_key';
-
-type RunUnit = InspectionRun['units'][number];
-
-export function isFailedUnit(unit: RunUnit): boolean {
-  return unit.score?.verdict === 'fail';
-}
 
 /** The reason Partial release is turned off, or null. The server stays the final word. */
 export function partialBlock(run: InspectionRun | null): PartialBlock | null {

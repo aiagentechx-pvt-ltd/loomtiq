@@ -11,9 +11,15 @@ import {
   type StatusChipProps,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { measureText, uninspectedCounts, type UninspectedCounts } from './decision-header-facts';
+import {
+  isFailedUnit,
+  listedUnits,
+  measureText,
+  uninspectedCounts,
+  unitVerdict,
+  type UninspectedCounts,
+} from './decision-header-facts';
 import type { InspectionView, InspectionViewState } from './inspection-view';
-import { isFailedUnit } from './partial-release';
 
 type Verdict = NonNullable<InspectionUnitView['score']>['verdict'];
 
@@ -60,14 +66,15 @@ export function UnitTableHead({ columns }: { columns: readonly MessageKey[] }) {
 
 export function UnitVerdict({ unit }: { unit: InspectionUnitView }) {
   const t = useMessages();
-  if (unit.score === null) {
+  const verdict = unitVerdict(unit);
+  if (verdict === null) {
     return (
       <StatusChip tone="neutral" shape="dashed">
         {t('quality.disposition.results.open')}
       </StatusChip>
     );
   }
-  const look = verdictLook[unit.score.verdict];
+  const look = verdictLook[verdict];
   return (
     <StatusChip tone={look.tone} shape={look.shape}>
       {t(look.key)}
@@ -97,16 +104,18 @@ function UnitRow({ unit, view }: { unit: InspectionUnitView; view: InspectionVie
   );
 }
 
-/** The units the table does not list: "+ 7 more inspected · 28 not inspected". */
+/** The units the table does not list: "+ 7 more inspected · 28 units not inspected". */
 function UnitsFooter({ counts }: { counts: UninspectedCounts }) {
   const t = useMessages();
+  const notInspectedWords =
+    counts.notInspected === 1
+      ? 'quality.disposition.sample.notInspected.one'
+      : 'quality.disposition.sample.notInspected';
   const parts = [
     counts.moreInspected > 0
       ? t('quality.disposition.results.moreInspected', { count: counts.moreInspected })
       : '',
-    counts.notInspected > 0
-      ? t('quality.disposition.results.notInspected', { count: counts.notInspected })
-      : '',
+    counts.notInspected > 0 ? t(notInspectedWords, { count: counts.notInspected }) : '',
   ].filter((part) => part !== '');
   return parts.length === 0 ? null : <p className="lq-field-hint">{parts.join(' · ')}</p>;
 }
@@ -144,7 +153,7 @@ export function TestResultsCard({ inspection, unitCount }: TestResultsCardProps)
         <table className="lq-plan-table" aria-label={t('quality.disposition.results.title')}>
           <UnitTableHead columns={columnWords} />
           <tbody>
-            {view.run.units.map((unit) => (
+            {listedUnits(view.run).map((unit) => (
               <UnitRow key={unit.inspectionUnitId} unit={unit} view={view} />
             ))}
           </tbody>

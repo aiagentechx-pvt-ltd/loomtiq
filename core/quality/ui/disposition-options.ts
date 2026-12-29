@@ -1,5 +1,6 @@
 import type { DecideDispositionInput, InspectionRun } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/ui/shell';
+import { isFailedUnit } from './decision-header-facts';
 
 /** The five ways the mockup offers to close an inspection, in the order they are shown. */
 export const dispositionChoices = ['release', 'partial', 'hold', 'reject', 'concession'] as const;
@@ -60,7 +61,7 @@ export type ReleaseBlock = 'lot_failed' | 'unit_failed';
 export function releaseBlock(run: InspectionRun | null): ReleaseBlock | null {
   if (run === null) return null;
   if (run.lotResult?.verdict === 'fail') return 'lot_failed';
-  return run.units.some((unit) => unit.score?.verdict === 'fail') ? 'unit_failed' : null;
+  return run.units.some(isFailedUnit) ? 'unit_failed' : null;
 }
 
 export interface OutcomeFacts {
