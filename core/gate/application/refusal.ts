@@ -16,7 +16,8 @@ type GateRefusalCode =
   | typeof gateStopErrors.gateStopNotFound
   | typeof gateStopErrors.gateStopNotHeld
   | typeof gateStopErrors.stopReasonUnknown
-  | typeof gateStopErrors.stopNoteRequired;
+  | typeof gateStopErrors.stopNoteRequired
+  | typeof gateStopErrors.gateStopEditRequired;
 
 /** The status each refusal travels with. The body carries the gate code, not this one. */
 const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
@@ -30,6 +31,7 @@ const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
   gate_stop_not_held: WriteErrorCode.conflict,
   stop_reason_unknown: WriteErrorCode.invalid,
   stop_note_required: WriteErrorCode.invalid,
+  gate_stop_edit_required: WriteErrorCode.invalid,
 };
 
 /**

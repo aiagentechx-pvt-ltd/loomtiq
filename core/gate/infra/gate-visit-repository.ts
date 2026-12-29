@@ -13,6 +13,8 @@ export interface NewGateVisit {
   /** Written here only: the visit changes once, at gate-out, and never its details. */
   details: GateVisitDetails;
   expectedReceiptIds: readonly string[];
+  /** The stop this vehicle was let in from. Null for one that was not held. */
+  gateStopId: string | null;
   recordedBy: { id: string; name: string };
   /** Its instant is the gate-in. */
   stamp: WriteStamp;
@@ -38,6 +40,7 @@ export async function insertGateVisit(tx: AppDatabase, visit: NewGateVisit): Pro
     vehicleRef: visit.vehicleRef,
     driverName: visit.driverName,
     gateInAt: visit.stamp.at,
+    gateStopId: visit.gateStopId,
     recordedById: visit.recordedBy.id,
     recordedByName: visit.recordedBy.name,
     driverPhone: visit.details.driverPhone,

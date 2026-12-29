@@ -1,5 +1,5 @@
 import { gateCommandErrors, gateVisitDetailsSchema, recordGateInSchema } from '@loomtiq/contracts';
-import { WriteError, type CommandSession } from '@loomtiq/write';
+import { payloadHash, WriteError, type CommandSession } from '@loomtiq/write';
 import { recordGateInCommand } from '../application/gate-in';
 import { detailAuditFields } from '../application/gate-in-details';
 import type { ExpectedReceiptRecord, GatePorts } from '../application/ports';
@@ -187,5 +187,17 @@ describe('record gate-in command', () => {
     await expect(
       recordGateInCommand({ branchId, ports: portsKnowing(submitted) }).handle(sessionOf(body)),
     ).rejects.toBe(failure);
+  });
+
+  it('#2002 TC11 keeps the fingerprint of a body sent before a gate-in could name a stop', async () => {
+    vi.mocked(insertGateVisit).mockResolvedValue(visitId);
+    const command = recordGateInCommand({ branchId, ports: portsKnowing(submitted) });
+
+    const { auditedRows } = await command.handle(sessionOf(body));
+
+    expect(auditedRows.map((row) => row.entity)).toEqual(['gate_visit']);
+    expect(vi.mocked(insertGateVisit).mock.calls[0]?.[1].gateStopId).toBeNull();
+    const oldContent = { ...body, details: gateVisitDetailsSchema.parse({}) };
+    expect(payloadHash(recordGateInSchema.parse(body))).toBe(payloadHash(oldContent));
   });
 });
