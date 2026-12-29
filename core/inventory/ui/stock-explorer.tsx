@@ -33,7 +33,8 @@ import { useHoldReasons } from './use-hold-reasons';
 import type { PlaceFinder } from './use-place-search';
 import { useStockChange, type StockChanger } from './use-stock-change';
 import type { StockChangeApis } from './stock-change-commands';
-import { StockChanges } from './stock-changes';
+import { StockChangeDialogs } from './stock-change-dialogs';
+import type { MoveWarning } from './move-stock-dialog';
 import type { StockLineActionSetup } from './stock-line-offers';
 import { useSentFilters, useStockPages } from './stock-pages';
 
@@ -46,6 +47,11 @@ export interface StockChangeSetup
     Pick<StockLineActionSetup, 'canMove' | 'canChangeStatus' | 'onOpenInspection'> {
   /** Finds the places stock may be moved to, one page at a time. */
   findPlaces: PlaceFinder;
+  /**
+   * The warning to show before this line is moved. Absent, or a result of undefined, leaves the
+   * move dialog as it is. The host builds the text; this page does not interpret it.
+   */
+  moveWarning?: (stockKeyId: string) => Promise<MoveWarning | undefined>;
 }
 
 /** What the filters start on; the person can change them afterwards. */
@@ -340,7 +346,7 @@ function StockExplorerBody({
     <>
       <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
       {changes ? (
-        <StockChanges changer={changer} findPlaces={changes.findPlaces} holdReasons={holdReasons} />
+        <StockChangeDialogs changes={changes} changer={changer} holdReasons={holdReasons} />
       ) : null}
       <MainAside
         main={

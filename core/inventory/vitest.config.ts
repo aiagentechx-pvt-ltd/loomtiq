@@ -27,6 +27,7 @@ export default defineConfig({
       'ui/use-raise-material-request.spec.ts',
       'ui/use-movement.spec.ts',
       'ui/use-movement-type-words.spec.ts',
+      'ui/stock-change-dialogs.spec.tsx',
     ],
     exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],
   },
