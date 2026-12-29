@@ -36,6 +36,7 @@ import { rejectReceiptCommand } from '../application/reject-receipt';
 import { recordResultCommand } from '../application/record-result';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
+import { readAssignees } from '../application/read-assignees';
 import { readWorklist, type QualityReader } from '../application/read-worklist';
 import { readWorklistSummary } from '../application/read-worklist-summary';
 import { removeSampleUnitCommand } from '../application/remove-sample-unit';
@@ -66,6 +67,12 @@ export class QualityController {
   @RequirePermission(permissionKey(requestView))
   async worklist(@Req() request: QualityRequest, @Query() query: unknown) {
     return { ['data']: await readWorklist(this.reader(request), query) };
+  }
+
+  @Get('assignees')
+  @RequirePermission(permissionKey(requestAssign))
+  async assignees(@Req() request: QualityRequest) {
+    return { ['data']: await readAssignees(this.reader(request)) };
   }
 
   @Get('worklist-summary')

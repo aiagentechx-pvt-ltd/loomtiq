@@ -4,8 +4,10 @@ import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
 import { executeCommand, WriteError } from '@loomtiq/write';
 import { assignInspectionRequestCommand } from '../../application/assign-request';
+import { readAssignees } from '../../application/read-assignees';
 import { readWorklist, type QualityReader } from '../../application/read-worklist';
 import { startInspectionCommand } from '../../application/start-inspection';
+import type { QualityPorts } from '../../application/ports';
 import { inspectionRequest } from '../../infra/schema';
 import {
   branchOf,
@@ -47,7 +49,7 @@ describe('give an inspection request to a person', () => {
 
   const assignPorts = {
     lookupPeople: async (
-      _tx: Parameters<NonNullable<QualityReader['ports']['lookupPeople']>>[0],
+      _tx: Parameters<NonNullable<QualityPorts['lookupPeople']>>[0],
       _branchId: string,
       personIds: readonly string[],
     ) => {
@@ -70,9 +72,17 @@ describe('give an inspection request to a person', () => {
     lineNumber = 0;
   });
 
+  /** Names anyone of the tenant, as the host does, whatever they may do. */
+  const namePeople: QualityPorts['namePeople'] = async (_tx, personIds) => {
+    const known = [clerk(), colleague(), withoutRight()];
+    return new Map(
+      known.filter(({ id }) => personIds.includes(id)).map(({ id, name }) => [id, name]),
+    );
+  };
+
   function reader(user = clerk()): QualityReader {
     return {
-      ports: { ...ports, lookupPeople: assignPorts.lookupPeople },
+      ports: { ...ports, namePeople },
       branchId: branchOf(home(), 0).id,
       db: database.app,
       resolver: database.resolver,
@@ -128,6 +138,32 @@ describe('give an inspection request to a person', () => {
     const { rows } = await readWorklist(reader(), {});
     const row = rows.find((found) => found.requestId === created.requestId);
     expect(row?.assignee).toEqual({ id: colleague().id, name: colleague().name });
+  });
+
+  it('#1821 TC1 names a person who may no longer take a request', async () => {
+    const created = await openRequest();
+    await asUser(database, clerk(), (tx) =>
+      tx
+        .update(inspectionRequest)
+        .set({ assigneeId: withoutRight().id })
+        .where(eq(inspectionRequest.id, created.requestId)),
+    );
+    const { rows } = await readWorklist(reader(), {});
+    expect(rows[0]?.assignee).toEqual({ id: withoutRight().id, name: withoutRight().name });
+  });
+
+  it('#1821 TC1 lists the people the host names for the active branch, and nobody without a host list', async () => {
+    const listAssignees = vi.fn<NonNullable<QualityPorts['listAssignees']>>();
+    const { id, name } = colleague();
+    listAssignees.mockResolvedValue([{ id, name }]);
+    const branchReader = reader();
+    const withList = { ...branchReader, ports: { ...branchReader.ports, listAssignees } };
+
+    expect(await readAssignees(withList)).toEqual({ people: [{ id, name }] });
+    expect(listAssignees.mock.calls.map(([, branchId]) => branchId)).toEqual([
+      branchReader.branchId,
+    ]);
+    expect(await readAssignees(branchReader)).toEqual({ people: [] });
   });
 
   it('#1819 TC2 refuses an old version', async () => {
