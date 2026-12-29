@@ -1,7 +1,8 @@
-import { and, eq, exists, gt, ne, not, notExists, sql } from 'drizzle-orm';
+import { and, eq, exists, gt, inArray, ne, not, notExists, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { AppDatabase } from '@loomtiq/db';
+import { expectedReceiptLineProgress } from './line-progress-schema';
 import { expectedReceipt, goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from './schema';
 import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
@@ -51,13 +52,47 @@ function newestDraftOf(tx: AppDatabase): SQL | undefined {
   );
 }
 
-/** The joined goods receipt is the newest draft, not yet unloaded, of a receipt that is not confirmed: the unloading stage. */
+/** For a query on `expected_receipt_line_progress`. */
+const LINE_STILL_EXPECTED = gt(expectedReceiptLineProgress.stillExpectedValue, '0');
+
+/**
+ * The expected receipt has a confirmed goods receipt and nothing is still expected on it. A delivery
+ * confirmed before progress was kept has no rows, so nothing of it is still expected. For the `where`
+ * of a query on `expected_receipt`: it refers to that query's row.
+ */
+export function isFinished(tx: AppDatabase): SQL {
+  const rest = tx
+    .select({ id: expectedReceiptLineProgress.id })
+    .from(expectedReceiptLineProgress)
+    .where(
+      and(
+        eq(expectedReceiptLineProgress.expectedReceiptId, expectedReceipt.id),
+        LINE_STILL_EXPECTED,
+      ),
+    );
+  return exists(receiptsOf(tx, and(eq(goodsReceipt.status, 'confirmed'), notExists(rest))));
+}
+
+/** Which of these expected receipts still expect something after a confirmed part, in one query. */
+export async function findReceiptsWithRest(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const rows = await tx
+    .selectDistinct({ id: expectedReceiptLineProgress.expectedReceiptId })
+    .from(expectedReceiptLineProgress)
+    .where(
+      and(
+        inArray(expectedReceiptLineProgress.expectedReceiptId, [...expectedReceiptIds]),
+        LINE_STILL_EXPECTED,
+      ),
+    );
+  return new Set(rows.map((row) => row.id));
+}
+
+/** The joined goods receipt is the newest draft, not yet unloaded, of a delivery that is not finished: the unloading stage. */
 export function stillUnloading(tx: AppDatabase): SQL | undefined {
-  return and(
-    newestDraftOf(tx),
-    not(unloadingCompleted(tx)),
-    notExists(receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'))),
-  );
+  return and(newestDraftOf(tx), not(unloadingCompleted(tx)), not(isFinished(tx)));
 }
 
 /** The expected receipt's newest draft has at least one discrepancy on one of its lines (inside a subquery). */
@@ -74,13 +109,15 @@ export function newestDraftHasDiscrepancy(tx: AppDatabase): SQL {
 }
 
 /**
- * Confirmed wins over draft; the newest draft decides: with a completed unloading it is in review,
- * otherwise unloading. A receipt with only discarded goods receipts is still expected. The
- * stage is a string, because the contract may list one before this module handles it. Such a stage
- * matches nothing: an undefined condition would be dropped and match every row.
+ * A confirmed goods receipt with nothing still expected wins over a draft. Otherwise the newest draft
+ * decides: with a completed unloading it is in review, or else unloading. Without a draft, a confirmed
+ * one is part received, and a receipt with only discarded goods receipts is still expected. The
+ * conditions say the same as `domain/inbound-stage.ts`. The stage is a string, because the contract
+ * may list one before this module handles it. Such a stage matches nothing: an undefined condition
+ * would be dropped and match every row.
  */
 export function stageCondition(tx: AppDatabase, stage: string): SQL | undefined {
-  const confirmed = receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'));
+  const finished = isFinished(tx);
   const newestDraft = newestDraftOf(tx);
   switch (stage) {
     case 'expected':
@@ -88,15 +125,18 @@ export function stageCondition(tx: AppDatabase, stage: string): SQL | undefined 
     case 'unloading':
       return and(
         exists(receiptsOf(tx, and(newestDraft, not(unloadingCompleted(tx))))),
-        notExists(confirmed),
+        not(finished),
       );
     case 'in_review':
+      return and(exists(receiptsOf(tx, and(newestDraft, unloadingCompleted(tx)))), not(finished));
+    case 'part_received':
       return and(
-        exists(receiptsOf(tx, and(newestDraft, unloadingCompleted(tx)))),
-        notExists(confirmed),
+        exists(receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'))),
+        notExists(receiptsOf(tx, eq(goodsReceipt.status, 'draft'))),
+        not(finished),
       );
     case 'confirmed':
-      return exists(confirmed);
+      return finished;
     default:
       return sql`false`;
   }
