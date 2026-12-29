@@ -72,6 +72,10 @@ describe('kit stylesheets', () => {
     );
   });
 
+  it('#2331 TC1 holds hidden text of a plan table inside its scroll region', () => {
+    expect(focusCss).toMatch(/\.lq-list-card > \.lq-plan-table-scroll \{\s*position: relative;/);
+  });
+
   it('#819 TC1 gives a cell-sized stacked meter a 240px floor, a 14px height and a 4px radius', () => {
     expect(focusCss).toMatch(
       /\.lq-stacked-meter\[data-size='cell'\] \{\s*min-width: 240px;\s*height: 14px;\s*border-radius: 4px;\s*\}/,
