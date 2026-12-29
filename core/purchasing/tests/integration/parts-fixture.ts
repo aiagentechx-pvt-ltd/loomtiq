@@ -66,7 +66,7 @@ export interface ExpectedReceiptWithLines {
 }
 
 /** A submitted expected receipt with one line per declared quantity, each against its own order line. */
-async function insertExpectedReceiptWithLines(
+export async function insertExpectedReceiptWithLines(
   tx: AppDatabase,
   writer: Writer,
   expected: { supplierId: string; declared: readonly string[] },
