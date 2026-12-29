@@ -53,7 +53,7 @@ Decision: [ADR-0039](../../design/decisions/0039-production-orders.md). The modu
 | `production_order_dispensing`   | Append-only: what was consumed against a line, by which movement, and every reversal of it                                                |
 | `production_order_deviation`    | Append-only: each new limit accepted for a line, with its reason. The one with the highest number of each side is in force                |
 
-Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft; afterwards it adds extra lines, and writes who finished a line and when. The database itself refuses neither.
+Recipes belong to the tenant, orders to a branch. A draft's lines and outputs may be rewritten, so the recipe tables are not append-only: the recipe repository refuses a change to a published or retired version, and the order repository writes the lines and outputs of an order only while it is a draft; afterwards it adds extra lines, and writes who finished a line and when, or empties it when a reversal opens the line. The database itself refuses neither.
 
 ## Recipe versions
 
@@ -157,12 +157,13 @@ What is dispensed, from either place:
 
 ## Finishing a line
 
-`POST /v1/production/orders/finish-line` stores who finished the line and when. Nothing more is dispensed against it, and it takes no new limit. The order keeps its status.
+`POST /v1/production/orders/finish-line` stores who finished the line and when. Nothing more is dispensed against it, and it takes no new limit, until a reversal opens it again. The order keeps its status.
 
 - A line below its lower limit is refused with `order_line_below_limit`. Accept a lower limit first, or dispense the rest.
 - **A line for the bulk of a packed item** is not judged by its limits, because packing draws the bulk and nothing is dispensed against the line. A line that is linked by a lot attribute has no limits. Both are only marked as finished.
 - Only the lower limit is judged. The upper one was judged with every dispensing, so an upper limit lowered afterwards does not stop the finish.
 - The caller needs `production.dispensing.save`. A line below the lower limit of its recipe is finished by somebody other than the person who accepted its newest lower limit; that person is refused with `order_deviation_accepted_by_self`. From the recipe's lower limit on, no accepted limit is used and anyone with the permission may finish the line.
+- **A reversal opens the line again.** When a dispensing of the line is [reversed](#reversing-one-posting) while the order is in progress, nobody counts as having finished it any more. The line takes dispensing and a new limit, and is judged on its new total when it is finished again. The limits that were accepted for it stay in force.
 
 Both need an order that is released or in progress, and a line that is not finished.
 
@@ -171,7 +172,7 @@ Both need an order that is released or in progress, and a line that is not finis
 `POST /v1/production/orders/extra-lines` adds a line for an item that the recipe does not have, such as an adjustment after a failed test. It moves no stock and raises no material request. The line is marked as extra, with its reason, and is dispensed and finished like any other line.
 
 - The reason is one of the codes that the packs give in the topic `production-extra-reasons` (`pack/extra-line-reasons-topic.ts`). When no pack has the topic, every extra line is refused with `order_extra_reason_unknown`.
-- An item and variant that a line of the recipe has already, of a packed item too, is refused at `itemId`, naming that line. Dispense against it; more than its upper limit needs an accepted deviation. The line for the bulk of a packed item does not count, because nothing is dispensed against it. So finish a line only when nothing more of its item can be needed, such as after the batch passed its inspection. Another variant of the item may be added.
+- An item and variant that a line of the recipe has already, of a packed item too, is refused at `itemId`, naming that line. Dispense against it; more than its upper limit needs an accepted deviation. The line for the bulk of a packed item does not count, because nothing is dispensed against it. A finished line opens only through the reversal of a dispensing, not to take more. So finish a line only when nothing more of its item can be needed, such as after the batch passed its inspection. Another variant of the item may be added.
 - The quantity is rounded once to the decimals of the item. It is the most that may be dispensed; more needs an accepted limit. Any less is fine, because no recipe asked for it.
 - The order must be released or in progress, and the item and variant active.
 - The caller needs `production.dispensing.save`.
@@ -222,7 +223,7 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 
 - The main output must have been reported, less what was reversed. Otherwise the answer is `order_main_output_not_reported`.
 - No output may still wait for quality: not for an inspection, and not for a new report after quality asked to adjust the lot. Otherwise the answer is `order_output_not_settled`, with the lot. The check covers the whole lot, so two orders that pack from one bulk lot into the same item wait for each other. Output without a lot never waits, because an inspection is of a lot.
-- Every line must be finished, an extra line too. Otherwise the completion is refused at `orderId`, naming the lines that are not. Its limits were judged when it was finished ([Finishing a line](#finishing-a-line)).
+- Every line must be finished, an extra line too. Otherwise the completion is refused at `orderId`, naming the lines that are not, such as a line that a reversal opened. Its limits were judged when it was last finished, on its total after any reversal ([Finishing a line](#finishing-a-line)).
 - The material request is closed as done, which frees the stock it still holds. A request that was issued in full is closed already. When a store lets one hold go at the same moment, the answer is `write_conflict_retry`, nothing changes and the completion can be sent again.
 - A low yield refuses nothing. After the completion the order takes only returns of what was not used, and corrections.
 - The caller needs `production.order.edit`, and `inventory.material-request.cancel` while the request is open.
@@ -244,7 +245,9 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 - **Held output goes back only while no held stock of its lot at that place was taken away.** All reports share one stock key, so once quality released or rejected part of it, or part was moved, nobody can tell whose stock is left. The same goes for the pieces that two orders packed from one lot of bulk. The reversal is refused at `movementId`, and quality decides about the rest.
 - Output that quality released has another stock key than the one it was reported into, so its report can no longer be reversed: inventory finds not enough stock. A wrong quantity that is found after the inspection is put right by a count.
 - Inventory refuses a movement that was reversed already, a reversal, and stock that is no longer there. What it says about a line is shown at `movementId`.
-- Each dispensing of the movement gets a reversal row (`production_order_dispensing.reverses_id`), which takes it off the total of its line. A finished line stays finished, so nothing can be dispensed against it again, and no extra line replaces a line of the recipe.
+- Each dispensing of the movement gets a reversal row (`production_order_dispensing.reverses_id`), which takes it off the total of its line.
+- **While the order is in progress, a finished line that the movement was dispensed against opens again**, also when the rest is still within its limits ([ADR-0039](../../design/decisions/0039-production-orders.md), its amendment). The order completes only after it is finished once more. The audit keeps who had finished it.
+- **On a completed order the line stays finished**, because nothing can be dispensed against it any more. What is short then shows in the variances, for the person who closes the order.
 - One call undoes one movement. A packing whose bulk was moved first is two, and its report comes first.
 - A completed order takes no new output, so a wrong report is reversed and reported again before the completion.
 - A lot stays the lot of the order that made it, with its manufacture date, also when that report is reversed. When the code was a mistake, the right output is reported under another code.

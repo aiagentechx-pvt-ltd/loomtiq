@@ -29,7 +29,7 @@ function bodyKeyOf(line: ProductionOrderLine, order: ProductionOrder): MessageKe
     : 'production.order.finishLine.body';
 }
 
-/** Asks before a line is finished, because nobody can open it again. */
+/** Asks before a line is finished, because only the reversal of a dispensing opens it again. */
 export function FinishLineDialog({ api, order, line, onChanged, onClose }: FinishLineDialogProps) {
   return (
     <CommandDialog
