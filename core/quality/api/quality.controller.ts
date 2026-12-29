@@ -70,7 +70,7 @@ export class QualityController {
   }
 
   @Get('assignees')
-  @RequirePermission(permissionKey(requestView))
+  @RequirePermission(permissionKey(requestAssign))
   async assignees(@Req() request: QualityRequest) {
     return { ['data']: await readAssignees(this.reader(request)) };
   }

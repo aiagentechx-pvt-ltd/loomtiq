@@ -4,6 +4,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
 import { executeCommand, WriteError } from '@loomtiq/write';
 import { assignInspectionRequestCommand } from '../../application/assign-request';
+import { readAssignees } from '../../application/read-assignees';
 import { readWorklist, type QualityReader } from '../../application/read-worklist';
 import { startInspectionCommand } from '../../application/start-inspection';
 import type { QualityPorts } from '../../application/ports';
@@ -149,6 +150,20 @@ describe('give an inspection request to a person', () => {
     );
     const { rows } = await readWorklist(reader(), {});
     expect(rows[0]?.assignee).toEqual({ id: withoutRight().id, name: withoutRight().name });
+  });
+
+  it('#1821 TC1 lists the people the host names for the active branch, and nobody without a host list', async () => {
+    const listAssignees = vi.fn<NonNullable<QualityPorts['listAssignees']>>();
+    const { id, name } = colleague();
+    listAssignees.mockResolvedValue([{ id, name }]);
+    const branchReader = reader();
+    const withList = { ...branchReader, ports: { ...branchReader.ports, listAssignees } };
+
+    expect(await readAssignees(withList)).toEqual({ people: [{ id, name }] });
+    expect(listAssignees.mock.calls.map(([, branchId]) => branchId)).toEqual([
+      branchReader.branchId,
+    ]);
+    expect(await readAssignees(branchReader)).toEqual({ people: [] });
   });
 
   it('#1819 TC2 refuses an old version', async () => {
