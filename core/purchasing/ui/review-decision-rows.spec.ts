@@ -5,9 +5,11 @@ import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row
 import { createPurchasingReceivingSample } from './purchasing-receiving-sample';
 import type { ReceivingLineState } from './receiving-line';
 import {
+  confirmModeOf,
   decisionRows,
   decisionsFor,
   planBulkDecision,
+  withConfirmMode,
   withDisposition,
   type DiscrepancyDecisionRow,
 } from './review-decision-rows';
@@ -184,6 +186,37 @@ describe('review decision rows', () => {
 
     expect(plan.apply.map(({ issue }) => issue)).toEqual(['short']);
     expect(plan.skipped.map(({ issue }) => issue)).toEqual(['excess']);
+  });
+
+  it('#2116 TC3 TC4 changes the decision of the shortages alone', () => {
+    const line = lineOf({
+      counted: '98',
+      discrepancies: [
+        discrepancyOf('short'),
+        { ...discrepancyOf('short'), disposition: 'accept' },
+        discrepancyOf('excess'),
+        discrepancyOf('damaged'),
+        discrepancyOf('wrong_item'),
+      ],
+    });
+    const decisionsOf = (changed: ReceivingLineState) =>
+      changed.discrepancies.map(({ disposition }) => disposition);
+    const partial = withConfirmMode(line, 'partial');
+
+    expect(decisionsOf(partial)).toEqual(['keep_open', 'keep_open', 'claim', 'claim', 'claim']);
+    expect(decisionsOf(withConfirmMode(partial, 'full'))).toEqual(Array(5).fill('claim'));
+    expect(decisionsOf(withConfirmMode(line, 'full'))).toEqual(decisionsOf(line));
+  });
+
+  it('#2116 TC5 reads the way to confirm from the decisions', () => {
+    const line = lineOf({
+      counted: '96',
+      discrepancies: [discrepancyOf('short'), discrepancyOf('short')],
+    });
+
+    expect(confirmModeOf([line])).toBe('full');
+    expect(confirmModeOf([withDisposition(line, 0, 'keep_open')])).toBeNull();
+    expect(confirmModeOf([withConfirmMode(line, 'partial')])).toBe('partial');
   });
 
   it('RCV-U9 TC9 has no rows for a delivery with no discrepancy, no unresolved count and weights in tolerance', () => {

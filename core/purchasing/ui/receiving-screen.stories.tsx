@@ -279,6 +279,16 @@ export const ReviewKeepOpen: Story = {
   },
 };
 
+/** Partial GRN keeps every shortage open, and the effects say what stays expected. */
+export const ReviewPartial: Story = {
+  play: async (context) => {
+    await ReviewDecisions.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(canvas.getByRole('radio', { name: 'Partial GRN' }));
+    await canvas.findByText(/stays expected on the expected receipt/);
+  },
+};
+
 /** A flagged package is a finding on the review: its reason, its photos and "No decision needed". */
 export const ReviewFlaggedPackage: Story = {
   play: async (context) => {

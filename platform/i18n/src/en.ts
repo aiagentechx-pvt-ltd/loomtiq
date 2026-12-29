@@ -3210,10 +3210,14 @@ export const en = {
   'purchasing.review.confirm.title': 'How to confirm',
   'purchasing.review.confirm.choice': 'Confirmation type',
   'purchasing.review.confirm.full': 'Full GRN',
-  'purchasing.review.confirm.fullDetail': 'Confirm what was counted and close this delivery.',
+  'purchasing.review.confirm.fullDetail':
+    'The expected receipt is closed and missing goods become a claim.',
   'purchasing.review.confirm.partial': 'Partial GRN',
+  'purchasing.review.confirm.partialDetail':
+    'Confirm what arrived now and keep the rest still expected.',
   'purchasing.review.confirm.partialReason':
-    'Not available yet: partial receipts and backorders are not set up.',
+    'A partial receipt needs an expected receipt and a shortage.',
+  'purchasing.review.confirm.lineByLine': 'Decided line by line',
   'purchasing.review.note': 'Note',
   'purchasing.review.noteTooLong': 'A note is at most {max} characters.',
   'purchasing.review.approval.title': 'Approval',
@@ -3231,6 +3235,8 @@ export const en = {
   'purchasing.review.effect.inspection':
     'An inspection request opens for each line that lands on hold',
   'purchasing.review.effect.waiting': 'The waiting charge is recorded, if unloading was started',
+  'purchasing.review.effect.stillExpected':
+    '{quantities} stays expected on the expected receipt, and the inbound board shows it as part received',
   'purchasing.review.effect.claim': 'Claim to the supplier',
   'purchasing.review.effect.connectedSystem': 'Posting to the connected system',
   'purchasing.review.effect.supplierPortal': 'Supplier portal update',

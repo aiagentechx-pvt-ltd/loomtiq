@@ -8,7 +8,7 @@ import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
 import type { ReceivingLineState } from './receiving-line';
-import { quantityDifference } from './receiving-tolerance';
+import { keptOpenQuantities, quantityDifference } from './receiving-tolerance';
 
 export type DiscrepancyKind = DiscrepancyDraft['kind'];
 export type DiscrepancyDisposition = DiscrepancyDraft['disposition'];
@@ -189,6 +189,39 @@ export function withDisposition(
         ? { ...discrepancy, disposition }
         : discrepancy,
     ),
+  };
+}
+
+/** Whether what is missing stays expected (`partial`) or the expected receipt is closed (`full`). */
+export type ConfirmMode = 'full' | 'partial';
+
+function shortagesOf(lines: readonly ReceivingLineState[]): DiscrepancyDraft[] {
+  return lines.flatMap((line) => line.discrepancies).filter(({ kind }) => kind === 'short');
+}
+
+export function hasShortage(lines: readonly ReceivingLineState[]): boolean {
+  return shortagesOf(lines).length > 0;
+}
+
+/** The mode the decisions add up to; null when only some of what is missing is kept open. */
+export function confirmModeOf(lines: readonly ReceivingLineState[]): ConfirmMode | null {
+  const shortages = shortagesOf(lines);
+  const keptOpenCount = keptOpenQuantities(shortages).length;
+  if (keptOpenCount === 0) return 'full';
+  return keptOpenCount === shortages.length ? 'partial' : null;
+}
+
+/** The line with its shortages decided as the mode asks; every other decision is left as it was. */
+export function withConfirmMode(line: ReceivingLineState, mode: ConfirmMode): ReceivingLineState {
+  return {
+    ...line,
+    discrepancies: line.discrepancies.map((discrepancy) => {
+      if (discrepancy.kind !== 'short') return discrepancy;
+      if (mode === 'partial') return { ...discrepancy, disposition: keepOpenDisposition };
+      return discrepancy.disposition === keepOpenDisposition
+        ? { ...discrepancy, disposition: 'claim' }
+        : discrepancy;
+    }),
   };
 }
 

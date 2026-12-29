@@ -18,7 +18,9 @@ import { NOT_CONNECTED, type PostingState } from './inbound-tile-ports';
 import { ReceiptNoteField } from './receipt-note';
 import { ReviewActionButtons } from './review-actions';
 import { confirmEffects, type Effect, type EffectState } from './review-effects';
+import { confirmModeOf, hasShortage, type ConfirmMode } from './review-decision-rows';
 import type { ReceivingSession } from './receiving-session';
+import { keptOpenQuantities } from './receiving-tolerance';
 import type { WaitingFigures } from './waiting-panel';
 
 type Translate = ReturnType<typeof useMessages>;
@@ -48,6 +50,8 @@ function effectLabel(effect: Effect, t: Translate): string {
       return t('purchasing.review.effect.inspection');
     case 'waiting':
       return t('purchasing.review.effect.waiting');
+    case 'stillExpected':
+      return t('purchasing.review.effect.stillExpected', { quantities });
     case 'claim':
       return t('purchasing.review.effect.claim');
     case 'connectedSystem':
@@ -140,12 +144,19 @@ function approvalSteps(draft: GoodsReceiptDetail): ApprovalTrailStep[] {
   ];
 }
 
-function ApprovalInset(props: { draft: GoodsReceiptDetail }) {
+function ApprovalInset({
+  session,
+  draft,
+}: {
+  session: ReceivingSession;
+  draft: GoodsReceiptDetail;
+}) {
   const t = useMessages();
-  const { draft } = props;
+  // A decision changed since the last save can bring a line within tolerance, or beyond it.
+  const needsApproval = session.lines.some((line) => line.needsApproval);
   return (
     <SectionCard title={t('purchasing.review.approval.title')} variant="inset">
-      {draft.needsApproval ? (
+      {needsApproval ? (
         <>
           <ApprovalTrail steps={approvalSteps(draft)} />
           <p className="lq-section-note">{t('purchasing.review.approval.needed')}</p>
@@ -157,50 +168,77 @@ function ApprovalInset(props: { draft: GoodsReceiptDetail }) {
   );
 }
 
-type ConfirmMode = 'full' | 'partial';
-
-function HowToConfirmCard(props: { session: ReceivingSession; draft: GoodsReceiptDetail }) {
+/** The two ways to confirm. The chosen one follows from the decisions, so it is never stored. */
+function ConfirmModeTiles({
+  session,
+  draft,
+}: {
+  session: ReceivingSession;
+  draft: GoodsReceiptDetail;
+}) {
   const t = useMessages();
-  const { session } = props;
+  const mode = confirmModeOf(session.lines);
+  const locked = session.busy || session.confirmedNumber !== null;
+  const canBePartial = draft.expectedReceiptId !== null && hasShortage(session.lines);
   const modes: ChoiceTileItem<ConfirmMode>[] = [
     {
       key: 'full',
       title: t('purchasing.review.confirm.full'),
       description: t('purchasing.review.confirm.fullDetail'),
+      disabled: locked,
     },
     {
       key: 'partial',
       title: t('purchasing.review.confirm.partial'),
-      description: t('purchasing.review.confirm.partialReason'),
-      disabled: true,
+      description: t('purchasing.review.confirm.partialDetail'),
+      note: canBePartial ? undefined : t('purchasing.review.confirm.partialReason'),
+      disabled: locked || !canBePartial,
     },
   ];
   return (
-    <SectionCard title={t('purchasing.review.confirm.title')}>
+    <>
       <ChoiceTiles
+        size="rows"
         aria-label={t('purchasing.review.confirm.choice')}
         items={modes}
-        value="full"
-        onChange={() => undefined}
+        value={mode}
+        onChange={session.setConfirmMode}
       />
+      {mode === null ? (
+        <p className="lq-section-note" role="status">
+          {t('purchasing.review.confirm.lineByLine')}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function HowToConfirmCard(props: { session: ReceivingSession; draft: GoodsReceiptDetail }) {
+  const t = useMessages();
+  const { session } = props;
+  return (
+    <SectionCard title={t('purchasing.review.confirm.title')}>
+      <ConfirmModeTiles session={session} draft={props.draft} />
       <ReceiptNoteField
         note={session.note}
         // The answer of a save fills the field, so what is typed meanwhile would be lost.
         readOnly={session.busy || session.confirmedNumber !== null}
       />
-      <ApprovalInset draft={props.draft} />
+      <ApprovalInset session={session} draft={props.draft} />
       <ReviewActionButtons session={session} />
     </SectionCard>
   );
 }
 
 function WhatHappensCard(props: {
+  session: ReceivingSession;
   draft: GoodsReceiptDetail;
   waiting: WaitingFigures;
   postings: PostingState;
 }) {
   const t = useMessages();
-  const effects = confirmEffects(props.draft, props.waiting);
+  const discrepancies = props.session.lines.flatMap((line) => line.discrepancies);
+  const effects = confirmEffects(props.draft, props.waiting, keptOpenQuantities(discrepancies));
   return (
     <SectionCard title={t('purchasing.review.effects.title')}>
       <StatusRows rows={effectRows(effects, props.postings, t)} />
@@ -221,6 +259,7 @@ export function ReviewConfirmCards(props: {
       first={<HowToConfirmCard session={props.session} draft={props.draft} />}
       second={
         <WhatHappensCard
+          session={props.session}
           draft={props.draft}
           waiting={props.waiting}
           postings={props.postings ?? NOT_CONNECTED}
