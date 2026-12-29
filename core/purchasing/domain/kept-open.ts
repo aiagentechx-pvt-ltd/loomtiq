@@ -1,5 +1,6 @@
 import { keepOpenDisposition } from '@loomtiq/contracts';
-import { ExactDecimal, parseDecimal } from '@loomtiq/decimal';
+import { ExactDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
+import type { DiscrepancyLine } from './accepted-quantity';
 
 type Quantity = ReturnType<typeof parseDecimal>;
 
@@ -13,6 +14,14 @@ export interface CountedLine {
     readonly disposition: string;
     readonly quantityValue: string;
   }[];
+}
+
+/** What the discrepancies of a line keep open: goods that are missing now and still expected. */
+export function keptOpenQuantity(discrepancies: readonly DiscrepancyLine[]): string {
+  const keptOpen = discrepancies
+    .filter((discrepancy) => discrepancy.disposition === keepOpenDisposition)
+    .reduce((total, { quantity }) => total.plus(parseDecimal(quantity)), new ExactDecimal(0));
+  return plainString(keptOpen);
 }
 
 /** What is missing of each order line: expected less everything counted for it, never below zero. */

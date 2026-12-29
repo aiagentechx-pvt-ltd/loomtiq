@@ -1,4 +1,8 @@
-import { findKeptOpenBeyondShortage, type CountedLine } from '../domain/kept-open';
+import {
+  findKeptOpenBeyondShortage,
+  keptOpenQuantity,
+  type CountedLine,
+} from '../domain/kept-open';
 
 function countedLine(
   quantities: { expected: string; counted: string },
@@ -63,5 +67,22 @@ describe('the quantity a goods receipt keeps open', () => {
     expect(
       findKeptOpenBeyondShortage([line, { ...line, purchaseOrderLineId: 'other-order-line' }]),
     ).toBeNull();
+  });
+
+  it('#2096 TC6 adds up only what is kept open', () => {
+    const short = (quantity: string, disposition: string) => ({
+      kind: 'short',
+      quantity,
+      disposition,
+    });
+
+    expect(
+      keptOpenQuantity([
+        short('1.5', 'keep_open'),
+        short('9', 'claim'),
+        short('2.25', 'keep_open'),
+      ]),
+    ).toBe('3.75');
+    expect(keptOpenQuantity([])).toBe('0');
   });
 });
