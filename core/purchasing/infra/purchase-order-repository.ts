@@ -155,7 +155,8 @@ export async function findOrderLines(
 
 /**
  * Holds these order lines until the transaction ends and returns what each one ordered. Rows are
- * taken in id order so two saves over the same lines wait for each other instead of deadlocking.
+ * taken in id order so two saves over the same lines wait for each other instead of deadlocking. The
+ * lock leaves the key free: a draft that only names one of these lines need not wait.
  */
 export async function lockOrderLines(
   tx: AppDatabase,
@@ -166,7 +167,7 @@ export async function lockOrderLines(
     .from(purchaseOrderLine)
     .where(inArray(purchaseOrderLine.id, [...ids]))
     .orderBy(asc(purchaseOrderLine.id))
-    .for('update');
+    .for('no key update');
   return new Map(rows.map((row) => [row.id, row.orderedValue]));
 }
 

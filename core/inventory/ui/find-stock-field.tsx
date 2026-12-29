@@ -1,9 +1,5 @@
 import { useState } from 'react';
-import {
-  inventoryReadLimits,
-  type ScanReference,
-  type StockLine,
-} from '@loomtiq/contracts';
+import { inventoryReadLimits, type ScanReference, type StockLine } from '@loomtiq/contracts';
 import { Button, Stack, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';

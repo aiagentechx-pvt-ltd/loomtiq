@@ -29,6 +29,11 @@ function lineAwaitingQuality({ line, unit }: ChosenStock): StockLine | undefined
   return [line, ...lines].find(isAwaitingQuality);
 }
 
+/** Whether the chosen line, or a line in its handling unit, still waits for its inspection. */
+export function waitsForQuality(stock: ChosenStock): boolean {
+  return lineAwaitingQuality(stock) !== undefined;
+}
+
 /** An action that opens a dialog, or why the person cannot start it now. */
 function dialogOffer(
   action: StockAction,
@@ -55,7 +60,7 @@ export function moveOffer(
   setup: StockLineActionSetup | undefined,
 ): ActionOffer {
   const offer = dialogOffer('move', { stock, setup, isAllowed: setup?.canMove ?? false });
-  return 'onPress' in offer && lineAwaitingQuality(stock) !== undefined
+  return 'onPress' in offer && waitsForQuality(stock)
     ? { labelKey: offer.labelKey, offReasonKey: 'inventory.detail.move.reason.quality' }
     : offer;
 }

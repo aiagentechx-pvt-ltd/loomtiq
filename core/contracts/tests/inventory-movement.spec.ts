@@ -76,6 +76,9 @@ describe('movement read shapes', () => {
         movementListQuerySchema.safeParse({ from: '2026-12-18', to: '2026-12-01' }),
       ),
     ).toContain('from');
+    expect(issuePaths(movementListQuerySchema.safeParse({ movementType: '' }))).toContain(
+      'movementType',
+    );
   });
 
   it('#1827 TC3 reads an older query', () => {

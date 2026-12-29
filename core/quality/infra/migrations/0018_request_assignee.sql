@@ -1,0 +1,1 @@
+ALTER TABLE "quality"."inspection_request" ADD COLUMN "assignee_id" uuid;

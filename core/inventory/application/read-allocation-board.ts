@@ -5,6 +5,7 @@ import {
 } from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { decodeIdCursor, encodeIdCursor } from '../domain/page-cursor';
+import type { AllocationPolicyPack } from '../domain/allocation-policy';
 import { loadBoardLines } from '../infra/allocation-board-queries';
 import { coverageOfLine, loadStockOfLines, windowDays } from './allocation-board-lines';
 import {
@@ -13,6 +14,19 @@ import {
   type InventoryReadPorts,
   type InventoryReader,
 } from './read-deps';
+
+/** The pack names a policy by its message key. A line with no hold uses the default policy. */
+function policyNameOf(
+  policyId: string | null,
+  allocationPolicy: (() => AllocationPolicyPack) | undefined,
+): string | null {
+  if (allocationPolicy === undefined) {
+    return null;
+  }
+  const pack = allocationPolicy();
+  const id = policyId ?? pack.defaultPolicyId;
+  return pack.policies.find((policy) => policy.id === id)?.messageKey ?? id;
+}
 
 function quantityIn(codes: ReadonlyMap<string, string>, baseUnitId: string, value: string) {
   const unit = codes.get(baseUnitId);
@@ -29,7 +43,11 @@ function quantityIn(codes: ReadonlyMap<string, string>, baseUnitId: string, valu
 export async function readAllocationBoard(
   reader: InventoryReader,
   ports: Pick<InventoryReadPorts, 'unitCodes'>,
-  request: { businessDate: string; query: unknown },
+  request: {
+    businessDate: string;
+    query: unknown;
+    allocationPolicy?: (() => AllocationPolicyPack) | undefined;
+  },
 ): Promise<AllocationBoardPage> {
   const { businessDate } = request;
   const parsed = parseQuery(allocationBoardQuerySchema, request.query);
@@ -67,6 +85,7 @@ export async function readAllocationBoard(
           waitingOnInspection: quantityIn(codes, line.baseUnitId, waiting),
           gap: quantityIn(codes, line.baseUnitId, coverage.gap),
           coverage: coverage.kind,
+          policyName: policyNameOf(line.policyId, request.allocationPolicy),
         };
       }),
       nextPageToken:

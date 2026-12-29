@@ -7,7 +7,7 @@ import type { PlaceFinder } from './use-place-search';
 import type { StockChanger } from './use-stock-change';
 
 /** What the last change left to say once its dialog is closed: done, refused, or without an answer. */
-function ChangeNotices({ changer }: { changer: StockChanger }) {
+export function ChangeNotices({ changer }: { changer: StockChanger }) {
   const t = useMessages();
   const { unanswered, offer, outcome, isBusy } = changer;
   // A change found after a reload is offered by its own notice, which draws Send again. One that lost
