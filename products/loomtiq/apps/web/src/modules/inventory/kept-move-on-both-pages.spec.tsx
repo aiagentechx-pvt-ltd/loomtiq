@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StockLine } from '@loomtiq/contracts';
 import {
   inventorySample,
+  InventoryCommandFailure,
   MemoryInventoryReadApi,
   type InventoryReadApi,
 } from '@loomtiq/inventory/ui';
@@ -71,22 +72,27 @@ const productionLine: StockLine = {
 
 const settleFirst = 'The result of the last change is not known. Send it again first.';
 
+const lostAnswer = () => Promise.reject(new Error('The network is gone.'));
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
+  host.returnFromProduction = lostAnswer;
 });
 
 /** Opens one page as if the person came from the other. */
 function goTo(page: 'stock' | 'movements') {
   cleanup();
-  host.stock = new MemoryInventoryReadApi({ ...inventorySample, lines: [productionLine] });
+  const store = new MemoryInventoryReadApi({ ...inventorySample, lines: [productionLine] });
+  host.stock = store;
   render(
     <SignedIn>
       <MemoryRouter>{page === 'stock' ? <StockPage /> : <MovementsPage />}</MemoryRouter>
     </SignedIn>,
   );
+  return store;
 }
 
 async function startOnMovements(action: 'Bin transfer' | 'Return') {
@@ -145,6 +151,25 @@ describe('a move without an answer, seen from the other page', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     },
   );
+
+  it('#2384 TC1 reads the stock again when the return sent again is refused', async () => {
+    goTo('movements');
+    await startOnMovements('Return');
+    await sendWithoutAnswer('Return to', 'Return');
+    const store = goTo('stock');
+    await openCard();
+    const listRead = vi.spyOn(store, 'stock');
+    const lineRead = vi.spyOn(store, 'stockLine');
+    const refusal = 'Production holds less than this now.';
+    host.returnFromProduction = () =>
+      Promise.reject(new InventoryCommandFailure({ code: 'insufficient_stock', message: refusal }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
+
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    await vi.waitFor(() => expect(listRead).toHaveBeenCalled());
+    await vi.waitFor(() => expect(lineRead).toHaveBeenCalledWith(productionLine.stockKeyId));
+  });
 
   it('#2374 TC3 offers no receiving place for a return', async () => {
     goTo('movements');
