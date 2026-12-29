@@ -79,6 +79,9 @@ type Story = StoryObj<typeof meta>;
 /** Every vehicle on site fits on the first page: the count is the plain number. */
 export const OnSiteComplete: Story = {};
 
+/** The dock doors could not be read: one error with its retry, and Assign dock is off. */
+export const DoorsNotRead: Story = { args: { hasDoorsReadFailed: true } };
+
 /** More vehicles are on site: the count reads "or more" and the list ends with Load more. */
 export const OnSiteMore: Story = {
   args: {

@@ -3586,6 +3586,8 @@ export const en = {
     'Dock {code} was given to another vehicle meanwhile, so nothing was saved. Choose another dock.',
   'gate.dock.none': 'No docks set up',
   'gate.dock.reason': 'Docks are not set up yet, so none can be assigned.',
+  'gate.dock.notRead': 'Could not be read',
+  'gate.dock.readFailed': 'The dock doors could not be read, so no dock can be assigned.',
   'gate.schedule.title': 'Dock schedule — {date}',
   'gate.schedule.titleToday': 'Dock schedule — today',
   'gate.schedule.doors': 'Doors by hour',

@@ -55,6 +55,8 @@ export interface GateInFormProps {
   heldStops?: readonly GateStop[];
   /** The doors of the branch; without them the footer says that there are none. */
   doors?: GateDoors;
+  /** The doors could not be read, which the page says; the footer then does not say that there are none. */
+  hasDoorsReadFailed?: boolean;
   onRecorded: () => void;
   onRefused?: () => void;
   /** Says when a gate-in is being sent or its result is not known, so that nothing replaces the form. */
@@ -265,6 +267,7 @@ function SubmitSection(props: {
   /** The chosen door that was taken while the guard typed. */
   takenDoorCode: string | undefined;
   dockSelect: ReactNode;
+  hasDoorsReadFailed: boolean | undefined;
 }) {
   const t = useMessages();
   const { submitState } = props;
@@ -275,6 +278,7 @@ function SubmitSection(props: {
         busy={submitState.busy}
         waitReason={props.pendingUploads > 0 ? t('gate.photos.uploading') : undefined}
         dockSelect={props.dockSelect}
+        hasDoorsReadFailed={props.hasDoorsReadFailed}
         onGateIn={() => void submitState.submit()}
       />
     </>
@@ -411,6 +415,7 @@ export function GateInForm(props: GateInFormProps) {
             <GateInDoor doors={doors} choice={doorChoice} submitState={submitState} />
           ) : undefined
         }
+        hasDoorsReadFailed={props.hasDoorsReadFailed}
       />
     </SectionCard>
   );
