@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -171,9 +172,7 @@ async function answerReceivingFetch(args: {
   if (path.includes('/goods-receipts/') && method === 'GET') {
     const id = path.split('/goods-receipts/')[1]?.split('/')[0] ?? '';
     const receipt =
-      args.draftBox.current?.id === id
-        ? args.draftBox.current
-        : await args.memory.goodsReceipt(id);
+      args.draftBox.current?.id === id ? args.draftBox.current : await args.memory.goodsReceipt(id);
     return receipt ? envelope(receipt) : json({}, 404);
   }
   return json({ code: 'missing' }, 404);
@@ -229,18 +228,20 @@ const locationRows = [
 
 function renderPage(path: string, element: ReactElement) {
   return render(
-    <UiKitProvider timeZone="UTC">
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/inventory/stock" element={element} />
-          <Route path="/inventory/home" element={element} />
-          <Route path="/purchasing/inbound" element={element} />
-          <Route path="/purchasing/receiving/*" element={element} />
-          <Route path="/quality/worklist" element={element} />
-          <Route path="/quality/requests/*" element={element} />
-        </Routes>
-      </MemoryRouter>
-    </UiKitProvider>,
+    <QueryClientProvider client={queryClient}>
+      <UiKitProvider timeZone="UTC">
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/inventory/stock" element={element} />
+            <Route path="/inventory/home" element={element} />
+            <Route path="/purchasing/inbound" element={element} />
+            <Route path="/purchasing/receiving/*" element={element} />
+            <Route path="/quality/worklist" element={element} />
+            <Route path="/quality/requests/*" element={element} />
+          </Routes>
+        </MemoryRouter>
+      </UiKitProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -612,13 +613,8 @@ describe('HOST-3 slice pages', () => {
     );
     vi.stubGlobal('fetch', fetchImpl);
 
-    renderPage(
-      `/purchasing/receiving/${receivingSampleIds.expectedReceipt}`,
-      <ReceivingPage />,
-    );
-    expect(
-      await screen.findByRole('heading', { name: /^ER-\S+ · / }),
-    ).toBeInTheDocument();
+    renderPage(`/purchasing/receiving/${receivingSampleIds.expectedReceipt}`, <ReceivingPage />);
+    expect(await screen.findByRole('heading', { name: /^ER-\S+ · / })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => {
@@ -720,9 +716,7 @@ describe('HOST-3 slice pages', () => {
       sessionState.menu = null;
       vi.stubGlobal(
         'fetch',
-        installShellFetch(
-          menuWith([{ module: 'master-data', menu: 'branch', actions: ['view'] }]),
-        ),
+        installShellFetch(menuWith([{ module: 'master-data', menu: 'branch', actions: ['view'] }])),
       );
       renderAt(item.path, webRoutes);
       expect(await screen.findByText("You don't have access to this screen.")).toBeTruthy();
@@ -762,9 +756,7 @@ describe('HOST-3 slice pages', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: RequestInfo | URL) =>
-        String(url).startsWith(inventoryReadPaths.putAwayQueue)
-          ? envelope(queue)
-          : shellFetch(url),
+        String(url).startsWith(inventoryReadPaths.putAwayQueue) ? envelope(queue) : shellFetch(url),
       ),
     );
     renderAt('/inventory/put-away', webRoutes);

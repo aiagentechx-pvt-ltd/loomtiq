@@ -12,9 +12,10 @@ import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import StockPage from './stock-page';
 
-const session = vi.hoisted(
-  (): { grants: { module: string; menu: string; actions: string[] }[] } => ({ grants: [] }),
-);
+const session = vi.hoisted((): { user: MenuResponse['user']; grants: MenuResponse['menus'] } => ({
+  user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+  grants: [],
+}));
 
 const preferences = vi.hoisted(() => ({
   savedViews: null as SavedStockView[] | null,
@@ -31,12 +32,7 @@ vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
 }));
 
 vi.mock('../../session/session', () => ({
-  useSession: () => ({
-    menu: {
-      user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
-      menus: session.grants,
-    } satisfies Pick<MenuResponse, 'menus' | 'user'>,
-  }),
+  useSession: () => ({ menu: { user: session.user, menus: session.grants } }),
 }));
 
 vi.mock('../../session/preferences', async (importOriginal) => ({
