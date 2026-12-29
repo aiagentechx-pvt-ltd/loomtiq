@@ -53,7 +53,7 @@ export const movementViewSchema = movementSummarySchema.extend({
 /** Optional filters of the movement list. A first date after the last is refused. */
 export const movementListQuerySchema = z
   .object({
-    movementType: queryText('movementType').optional(),
+    movementType: queryText('movementType').min(1).optional(),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
     pageSize,
