@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
-import type { StockLine } from '@loomtiq/contracts';
+import type { StockLine, StockPage, StockQuery } from '@loomtiq/contracts';
 import {
   MemoryInventoryReadApi,
   StockExplorer,
@@ -277,18 +277,61 @@ describe('stock explorer', () => {
       ).toBeVisible();
     });
 
-    it.each([
-      ['Save view', 'Saved views are not built yet'],
-      ['Export', 'Export is not built yet'],
-    ])('INV-S1 TC2 the %s button is turned off and names its reason', async (name, reason) => {
+    it('INV-S1 TC2 the Save view button is turned off and names its reason', async () => {
       renderExplorer(new MemoryInventoryReadApi());
       await stockTable();
 
-      const button = screen.getByRole('button', { name });
+      const button = screen.getByRole('button', { name: 'Save view' });
 
       expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(reason);
-      expect(screen.getByText(reason)).toBeVisible();
+      expect(button).toHaveAccessibleDescription('Saved views are not built yet');
+      expect(screen.getByText('Saved views are not built yet')).toBeVisible();
+    });
+
+    it('#1835 the Export button is on and Save view stays off', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+
+      expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Save view' })).toBeDisabled();
+    });
+
+    it('#1835 TC2 stops above 10,000 lines', async () => {
+      const sample = new MemoryInventoryReadApi();
+      const [line] = (await sample.stock({ pageSize: 1 })).rows;
+      if (line === undefined) {
+        throw new Error('The sample holds no stock.');
+      }
+      const downloads: string[] = [];
+      const createObjectUrl = URL.createObjectURL;
+      URL.createObjectURL = () => {
+        downloads.push('stock.csv');
+        return 'blob:stock';
+      };
+      const overLimitLines = 10_001;
+      const exportPageSize = 500;
+      class OverLimitStockApi extends MemoryInventoryReadApi {
+        override stock(query: StockQuery): Promise<StockPage> {
+          const start = query.pageToken === undefined ? 0 : Number(query.pageToken);
+          const size = Math.min(exportPageSize, overLimitLines - start);
+          const rows = Array.from({ length: size }, () => line);
+          const next = start + rows.length;
+          return Promise.resolve({
+            rows,
+            nextPageToken: next < overLimitLines ? String(next) : null,
+          });
+        }
+      }
+      try {
+        renderExplorer(new OverLimitStockApi());
+        await stockTable();
+        fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+        expect(await screen.findByText('Export stops at 10,000 lines.')).toBeVisible();
+        expect(downloads).toEqual([]);
+      } finally {
+        URL.createObjectURL = createObjectUrl;
+      }
     });
 
     it.each([['Store', 'All stores', 'Stores are not set up yet']])(

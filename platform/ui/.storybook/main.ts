@@ -31,6 +31,7 @@ const config: StorybookConfig = {
           { find: '@loomtiq/ui/grid', replacement: source('../src/grid/index.ts') },
           { find: '@loomtiq/i18n', replacement: source('../../i18n/src/index.ts') },
           { find: '@loomtiq/tokens', replacement: source('../../tokens/src/index.ts') },
+          { find: '@loomtiq/csv', replacement: source('../../csv/src/index.ts') },
           { find: '@loomtiq/decimal', replacement: source('../../decimal/src/index.ts') },
           { find: '@loomtiq/money', replacement: source('../../money/src/index.ts') },
           { find: '@loomtiq/quantity', replacement: source('../../quantity/src/index.ts') },
