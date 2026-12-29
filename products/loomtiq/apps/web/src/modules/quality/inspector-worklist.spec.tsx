@@ -7,6 +7,7 @@ import {
   qualityDecisionErrors,
   type InspectionPlace,
   type WorklistRow,
+  type WorklistSummary,
 } from '@loomtiq/contracts';
 import {
   InspectorWorklist,
@@ -139,6 +140,31 @@ async function boardLoaded() {
   });
 }
 
+function tileOf(label: string): HTMLElement {
+  const [tile] = screen.getAllByText(label, { selector: 'span' });
+  if (!tile?.parentElement) {
+    throw new Error(`The board has no ${label} tile.`);
+  }
+  return tile.parentElement;
+}
+
+/** A memory board whose summary is fixed, or fails. */
+class SummaryApi extends MemoryQualityReadApi {
+  constructor(
+    private readonly figures: WorklistSummary | 'fail',
+    rows?: readonly WorklistRow[],
+  ) {
+    super(rows);
+  }
+
+  override worklistSummary(): Promise<WorklistSummary> {
+    if (this.figures === 'fail') {
+      return Promise.reject(new Error('The figures failed.'));
+    }
+    return Promise.resolve(this.figures);
+  }
+}
+
 /** `count` ready requests, numbered so each is told apart. */
 async function manyReady(count: number): Promise<WorklistRow[]> {
   const template = await sampleRowIn('ready');
@@ -202,26 +228,27 @@ describe('inspector worklist', () => {
     expect(request).toHaveAttribute('aria-describedby', reason.id);
   });
 
-  it('INS-U5 TC4 shows the Awaiting decision count as its column count, a dash before the counts, and follows search', async () => {
+  it('INS-U5 TC4 shows the Awaiting decision count from the summary, a dash before it arrives, and keeps it when search narrows the column', async () => {
     const rows = await sampleRows();
     const awaiting = rows.filter((row) => row.state === 'awaiting_decision');
     const searched = awaiting.filter((row) => row.item.code === awaiting[0]?.item.code);
     renderWorklist(new MemoryQualityReadApi());
-    const tile = () => screen.getByText('Awaiting decision', { selector: 'span' }).parentElement;
-    expect(tile()).toHaveTextContent('—');
+    expect(tileOf('Awaiting decision')).toHaveTextContent('—');
     await boardLoaded();
 
-    expect(tile()).toHaveTextContent(String(awaiting.length));
+    await waitFor(() => {
+      expect(tileOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
+    });
     expect(headingOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
 
     fireEvent.change(screen.getByLabelText('Search item, lot code'), {
       target: { value: awaiting[0]?.item.code ?? '' },
     });
     await waitFor(() => {
-      expect(tile()).toHaveTextContent(String(searched.length));
+      expect(headingOf('Awaiting decision')).toHaveTextContent(String(searched.length));
     });
     expect(searched.length).toBeLessThan(awaiting.length);
-    expect(headingOf('Awaiting decision')).toHaveTextContent(String(searched.length));
+    expect(tileOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
   });
 
   it('INS-U5 TC5 reads the worklist exactly four times per load, one per column', async () => {
@@ -236,16 +263,69 @@ describe('inspector worklist', () => {
     );
   });
 
-  it('INS-U5 TC6 shows Due today, Overdue and Median turnaround as dashes with their reasons', async () => {
-    renderWorklist(new MemoryQualityReadApi());
+  it('INS-U5 TC6 shows Due today, Overdue and Median turnaround from the summary', async () => {
+    const api = new MemoryQualityReadApi();
+    const summary = await api.worklistSummary();
+    renderWorklist(api);
     await boardLoaded();
 
-    for (const label of ['Due today', 'Overdue', 'Median turnaround']) {
-      const [tile] = screen.getAllByText(label, { selector: 'span' });
-      expect(tile?.parentElement).toHaveTextContent('—');
-    }
-    expect(screen.getAllByText('Counts by due date are not built yet')).toHaveLength(2);
-    expect(screen.getByText('Turnaround time is not recorded yet')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(tileOf('Due today')).toHaveTextContent(String(summary.dueToday));
+    });
+    expect(tileOf('Overdue')).toHaveTextContent(String(summary.overdue));
+    expect(tileOf('Median turnaround')).toHaveTextContent('21 h');
+  });
+
+  it('#1826 TC1 shows the figures and names the oldest late request', async () => {
+    const late = await sampleRowIn('ready');
+    const summary: WorklistSummary = {
+      dueToday: 11,
+      overdue: 3,
+      oldestOverdue: { requestId: late.requestId, number: late.number, dueDate: '2026-12-23' },
+      awaitingDecision: 4,
+      turnaround: { medianMinutes: 1260, windowDays: 30 },
+    };
+    renderWorklist(new SummaryApi(summary));
+    await boardLoaded();
+
+    await waitFor(() => {
+      expect(tileOf('Due today')).toHaveTextContent('11');
+    });
+    expect(tileOf('Overdue')).toHaveTextContent('3');
+    expect(tileOf('Overdue')).toHaveTextContent(`Oldest ${late.number}`);
+    expect(tileOf('Awaiting decision')).toHaveTextContent('4');
+    expect(tileOf('Median turnaround')).toHaveTextContent('21 h');
+  });
+
+  it('#1826 TC2 says why a figure is missing', async () => {
+    const summary: WorklistSummary = {
+      dueToday: 0,
+      overdue: 0,
+      oldestOverdue: null,
+      awaitingDecision: 0,
+      turnaround: { medianMinutes: null, windowDays: 30 },
+    };
+    renderWorklist(new SummaryApi(summary));
+    await boardLoaded();
+
+    await waitFor(() => {
+      expect(tileOf('Median turnaround')).toHaveTextContent('—');
+    });
+    expect(tileOf('Median turnaround')).toHaveTextContent(
+      'Nothing was decided in the last 30 days',
+    );
+  });
+
+  it('#1826 TC3 keeps the board when the tiles fail', async () => {
+    const ready = await sampleRowIn('ready');
+    renderWorklist(new SummaryApi('fail', [ready]));
+    await boardLoaded();
+
+    expect(screen.getByRole('button', { name: ready.number })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByText('The figures could not be loaded.')).toHaveLength(4);
+    });
+    expect(tileOf('Due today')).toHaveTextContent('—');
   });
 
   it('INS-U5 TC8 says there is nothing yet under the frame and tiles when no request exists', async () => {

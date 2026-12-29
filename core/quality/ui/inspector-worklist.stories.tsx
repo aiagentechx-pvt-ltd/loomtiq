@@ -15,6 +15,13 @@ class FailedWorklistApi extends MemoryQualityReadApi {
   }
 }
 
+/** The board loads; the figures above it do not. */
+class FailedSummaryApi extends MemoryQualityReadApi {
+  override worklistSummary() {
+    return Promise.reject(new Error('The figures failed.'));
+  }
+}
+
 const SAMPLE_UNITS_TOTAL = 12;
 
 /** The standards of `MemoryInspectionApi`, which the started requests alternate between. */
@@ -119,4 +126,9 @@ export const Empty: Story = {
 /** The reads failed; each column offers Try again. */
 export const Failed: Story = {
   args: { api: new FailedWorklistApi() },
+};
+
+/** The cards load; the tiles say the figures could not be loaded. */
+export const FiguresFailed: Story = {
+  args: { api: new FailedSummaryApi() },
 };

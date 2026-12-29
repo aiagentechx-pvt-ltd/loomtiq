@@ -12,6 +12,8 @@ import {
   receivingFindingsSchema,
   worklistPageSchema,
   worklistRowSchema,
+  worklistSummaryPaths,
+  worklistSummarySchema,
   type RecordReceiptResultInput,
   type RejectReceiptInput,
   type ReportPeriodQuery,
@@ -69,6 +71,14 @@ async function readWorklist(send: QualitySend, query: WorklistQuery) {
   return worklistPageSchema.parse(await readData(response));
 }
 
+async function readWorklistSummary(send: QualitySend) {
+  const response = await send(worklistSummaryPaths.summary);
+  if (!response.ok) {
+    throw new Error('The worklist figures could not be loaded.');
+  }
+  return worklistSummarySchema.parse(await readData(response));
+}
+
 async function readMeasures(send: QualitySend, query: ReportPeriodQuery) {
   const response = await send(`${qualityMeasurePaths.measures}?${queryString(query)}`);
   if (!response.ok) {
@@ -107,6 +117,7 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
 
   return {
     worklist: (query) => readWorklist(send, query),
+    worklistSummary: () => readWorklistSummary(send),
     measures: (query) => readMeasures(send, query),
     request: (requestId) => readRequest(send, requestId),
     findings: (requestId) => readFindings(send, requestId),
