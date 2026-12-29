@@ -61,6 +61,10 @@ describe('quality routes check their own action', () => {
     );
   });
 
+  it('#2052 TC10 removeSampleUnit requires quality.inspection.save', () => {
+    expect(permissionOf('removeSampleUnit')).toBe('quality.inspection.save');
+  });
+
   it('#2045 TC7 the sampling plan permissions are registered for the routes of the host', () => {
     expect(permissions.map(permissionKey)).toEqual(
       expect.arrayContaining(['quality.sampling-plan.view', 'quality.sampling-plan.edit']),
@@ -83,6 +87,7 @@ describe('quality routes check their own action', () => {
       'recordReceiptResult',
       'recordResult',
       'rejectReceipt',
+      'removeSampleUnit',
       'request',
       'startInspection',
       'voidResultLine',
