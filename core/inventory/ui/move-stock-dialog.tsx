@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ErrorState, FormDialog, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
+import { ConfirmDialog, ErrorState, FormDialog, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { AmountToChange, startingQuantityOf } from './amount-to-change';
 import { lineTitle } from './line-title';
@@ -51,7 +51,7 @@ function PlaceToMoveTo({
 /** A warning the host puts on the move dialog. The dialog shows the text and does not interpret it. */
 export interface MoveWarning {
   text: string;
-  /** When true, the first press of Move only asks again; the second press sends the move. */
+  /** When true, Move opens a confirmation, and only that confirmation sends the move. */
   confirmAgain: boolean;
 }
 
@@ -61,62 +61,145 @@ export interface MoveStockDialogProps {
   findPlaces: PlaceFinder;
   /** Without it the dialog is the same as before this warning existed. */
   warning?: MoveWarning;
+  /** False while the host is still reading the warning. Move stays off until then. */
+  warningReady?: boolean;
+}
+
+function MoveFields({
+  changer,
+  stock,
+  findPlaces,
+  warning,
+  quantity,
+  toLocationId,
+  isLocked,
+  onQuantity,
+  onPlace,
+}: {
+  changer: StockChanger;
+  stock: ChosenStock;
+  findPlaces: PlaceFinder;
+  warning: MoveWarning | undefined;
+  quantity: string;
+  toLocationId: string;
+  isLocked: boolean;
+  onQuantity: (quantity: string) => void;
+  onPlace: (placeId: string) => void;
+}) {
+  return (
+    <Stack gap="small">
+      {warning ? <InlineAlert tone="warning" title={warning.text} /> : null}
+      {changer.outcome?.kind === 'failed' ? (
+        <InlineAlert tone="error" title={changer.outcome.words} />
+      ) : null}
+      <AmountToChange
+        action="move"
+        stock={stock}
+        quantity={quantity}
+        isLocked={isLocked}
+        onChange={onQuantity}
+      />
+      <PlaceToMoveTo
+        findPlaces={findPlaces}
+        placeId={toLocationId}
+        isLocked={isLocked}
+        onChange={onPlace}
+      />
+    </Stack>
+  );
+}
+
+/** The second confirmation. Focus starts on Cancel, and only Confirm move sends. */
+function MoveAgainDialog({
+  open,
+  name,
+  text,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  name: string;
+  text: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      open={open}
+      danger
+      titleKey="inventory.detail.move.title"
+      titleVars={{ name }}
+      body={text}
+      confirmKey="inventory.detail.move.confirm"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
+  );
 }
 
 /**
  * Moves the stock of one line to another place. While a sent move has no answer the fields are
  * locked, and Move sends the same one again.
  */
-export function MoveStockDialog({ changer, stock, findPlaces, warning }: MoveStockDialogProps) {
+export function MoveStockDialog({
+  changer,
+  stock,
+  findPlaces,
+  warning,
+  warningReady = true,
+}: MoveStockDialogProps) {
   const t = useMessages();
   const { line } = stock;
   const [quantity, setQuantity] = useState(() => startingQuantityOf(line));
   const [toLocationId, setToLocationId] = useState('');
-  const [confirmedAgain, setConfirmedAgain] = useState(false);
+  const [askingAgain, setAskingAgain] = useState(false);
   const isLocked = changer.isBusy || changer.unanswered !== null;
-  const asksAgain = warning?.confirmAgain === true && !confirmedAgain;
-  const confirmLabel =
-    warning?.confirmAgain === true && confirmedAgain
-      ? t('inventory.detail.move.confirm')
-      : t('inventory.detail.move');
+  const asksAgain = warning?.confirmAgain === true;
 
-  function confirmMove() {
-    if (asksAgain) {
-      setConfirmedAgain(true);
-      return;
-    }
+  function sendMove() {
     void changer.confirm(stock, { action: 'move', quantity: quantity.trim(), toLocationId });
   }
 
+  function confirmMove() {
+    if (asksAgain) {
+      setAskingAgain(true);
+      return;
+    }
+    sendMove();
+  }
+
   return (
+    <>
     <FormDialog
       open
       title={t('inventory.detail.move.title', { name: lineTitle(line) })}
-      confirmLabel={confirmLabel}
-      confirmDisabled={toLocationId === ''}
+      confirmLabel={t('inventory.detail.move')}
+      confirmDisabled={toLocationId === '' || !warningReady}
       busy={changer.isBusy}
       onConfirm={confirmMove}
       onCancel={changer.close}
     >
-      <Stack gap="small">
-        {warning ? <InlineAlert tone="warning" title={warning.text} /> : null}
-        {changer.outcome?.kind === 'failed' ? (
-          <InlineAlert tone="error" title={changer.outcome.words} />
-        ) : null}
-        <AmountToChange
-          action="move"
-          stock={stock}
-          quantity={quantity}
-          isLocked={isLocked}
-          onChange={setQuantity}
-        />
-        <PlaceToMoveTo
-          findPlaces={findPlaces}
-          placeId={toLocationId}
-          isLocked={isLocked}
-          onChange={setToLocationId}
-        />
-      </Stack>
+      <MoveFields
+        changer={changer}
+        stock={stock}
+        findPlaces={findPlaces}
+        warning={warning}
+        quantity={quantity}
+        toLocationId={toLocationId}
+        isLocked={isLocked}
+        onQuantity={setQuantity}
+        onPlace={setToLocationId}
+      />
     </FormDialog>
+    {asksAgain && warning ? (
+      <MoveAgainDialog
+        open={askingAgain}
+        name={lineTitle(line)}
+        text={warning.text}
+        onConfirm={sendMove}
+        onCancel={() => setAskingAgain(false)}
+      />
+    ) : null}
+    </>
   );
 }

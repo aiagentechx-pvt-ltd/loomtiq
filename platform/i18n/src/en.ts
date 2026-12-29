@@ -2214,6 +2214,8 @@ export const en = {
   'inventory.stock.linesShown.one': '1 line shown',
   'inventory.stock.linesShownMore': '{count} lines shown, more to load',
   'inventory.stock.move.onDispatch': 'On dispatch {number}: moving it stops its gate-out',
+  'inventory.stock.move.onDispatches':
+    'On dispatches {numbers}: moving the stock stops their gate-out',
   'inventory.stock.move.couldNotCheck': 'The ready dispatches could not be checked.',
   'inventory.stock.atp': 'Available to promise for {code}: {quantity}',
   'inventory.stock.atp.hint': 'Choose a stock line to see what is available to promise.',

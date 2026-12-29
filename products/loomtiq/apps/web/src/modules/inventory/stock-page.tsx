@@ -21,6 +21,9 @@ import { useOpenInspection } from './use-open-inspection';
 /** A transfer takes production too, but stock goes there by an issue. */
 const findPlacesToMoveTo = placePathFinder('storage,staging,receiving,quality');
 
+/** A dispatch read still open after this long is treated as a failed check. */
+const DISPATCH_READ_WAIT_MS = 5000;
+
 /** The place in the address. Without its path the filter shows the id until stock there names it. */
 function locationIn(params: URLSearchParams) {
   const id = params.get('locationId');
@@ -36,13 +39,25 @@ async function warningBeforeMove(
   t: ReturnType<typeof useMessages>,
   stockKeyId: string,
 ) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const dispatches = await shipping.readyDispatchesOfStock(stockKeyId);
+    const dispatches = await Promise.race([
+      shipping.readyDispatchesOfStock(stockKeyId),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('The dispatch read did not settle.')), DISPATCH_READ_WAIT_MS);
+      }),
+    ]);
     if (dispatches.length === 0) return undefined;
-    const number = dispatches.map((dispatch) => dispatch.number).join(', ');
-    return { text: t('inventory.stock.move.onDispatch', { number }), confirmAgain: true };
+    if (dispatches.length === 1) {
+      const number = dispatches[0]?.number ?? '';
+      return { text: t('inventory.stock.move.onDispatch', { number }), confirmAgain: true };
+    }
+    const numbers = dispatches.map((dispatch) => dispatch.number).join(', ');
+    return { text: t('inventory.stock.move.onDispatches', { numbers }), confirmAgain: true };
   } catch {
     return { text: t('inventory.stock.move.couldNotCheck'), confirmAgain: false };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
@@ -76,7 +91,9 @@ export default function StockPage() {
         commands,
         unitCommands,
         findPlaces: findPlacesToMoveTo,
-        moveWarning: (stockKeyId) => warningBeforeMove(shipping, t, stockKeyId),
+        moveWarning: allowsScreen(menu, 'shipping.dispatch.view')
+          ? (stockKeyId) => warningBeforeMove(shipping, t, stockKeyId)
+          : undefined,
         canMove: allows(menu, 'inventory.transfer.save'),
         canChangeStatus: allows(menu, 'inventory.status-change.save'),
         onOpenInspection: allowsScreen(menu, 'quality.request.view') ? openInspection : undefined,

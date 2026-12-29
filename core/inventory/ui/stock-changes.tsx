@@ -72,9 +72,14 @@ export function StockChanges({
 }: StockChangesProps) {
   if (changer.opened === null) return <ChangeNotices changer={changer} />;
   const { action, stock } = changer.opened;
-  if (action === 'move' && !warningReady) return null;
   return action === 'move' ? (
-    <MoveStockDialog changer={changer} stock={stock} findPlaces={findPlaces} warning={warning} />
+    <MoveStockDialog
+      changer={changer}
+      stock={stock}
+      findPlaces={findPlaces}
+      warning={warning}
+      warningReady={warningReady}
+    />
   ) : (
     <HoldStockDialog changer={changer} action={action} stock={stock} holdReasons={holdReasons} />
   );

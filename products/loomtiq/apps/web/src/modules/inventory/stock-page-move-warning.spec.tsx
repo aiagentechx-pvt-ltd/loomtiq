@@ -71,6 +71,7 @@ vi.mock('../../session/session', () => ({
 
 const stockRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
 const transferRight = { module: 'inventory', menu: 'transfer', actions: ['save'] };
+const dispatchRight = { module: 'shipping', menu: 'dispatch', actions: ['view'] };
 const sampleLine = inventorySample.lines[1];
 if (!sampleLine?.lot) throw new Error('The sample has no loose line with a lot.');
 
@@ -107,8 +108,8 @@ function moved(): PlaceResult {
   };
 }
 
-async function openMove() {
-  session.grants = [stockRight, transferRight];
+async function openMove(grants = [stockRight, transferRight, dispatchRight]) {
+  session.grants = grants;
   stock.api = new MemoryInventoryReadApi({ ...inventorySample, lines: [looseLine] });
   render(
     <UiKitProvider timeZone="UTC">
@@ -145,11 +146,66 @@ describe('moving stock that may be on a ready dispatch', () => {
     fireEvent.click(form.getByRole('button', { name: 'Move' }));
 
     expect(transfer).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm move' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm move' }));
 
     expect(await screen.findByText(`${looseLine.lot?.code} was moved`)).toBeInTheDocument();
     expect(transfer).toHaveBeenCalledTimes(1);
+    expect(transfer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lines: [
+          expect.objectContaining({
+            quantity: { value: looseLine.onHand.value, unit: looseLine.onHand.unit },
+            toLocationId: '0199b2a0-7c31-7abc-8def-770000000004',
+          }),
+        ],
+      }),
+    );
+  });
+
+  it('#2141 TC4 a second click on Move does not send the move', async () => {
+    shipping.readyDispatchesOfStock = () =>
+      Promise.resolve([{ dispatchId, number: 'DSP-00012' }]);
+    const transfer = vi.fn(() => Promise.resolve(moved()));
+    commands.transfer = transfer;
+
+    const form = await openMove();
+    await choosePlace();
+    const move = form.getByRole('button', { name: 'Move' });
+    fireEvent.click(move);
+    fireEvent.click(move);
+
+    expect(await screen.findByRole('button', { name: 'Confirm move' })).toBeInTheDocument();
+    expect(transfer).not.toHaveBeenCalled();
+  });
+
+  it('#2141 TC5 does not read dispatches without the dispatch view', async () => {
+    const read = vi.fn(() => Promise.resolve([{ dispatchId, number: 'DSP-00012' }]));
+    shipping.readyDispatchesOfStock = read;
+    const transfer = vi.fn(() => Promise.resolve(moved()));
+    commands.transfer = transfer;
+
+    const form = await openMove([stockRight, transferRight]);
+    expect(read).not.toHaveBeenCalled();
+    expect(form.queryByText(onDispatch)).toBeNull();
+    expect(form.queryByText(couldNotCheck)).toBeNull();
+    await choosePlace();
+    fireEvent.click(form.getByRole('button', { name: 'Move' }));
+
+    expect(await screen.findByText(`${looseLine.lot?.code} was moved`)).toBeInTheDocument();
+    expect(transfer).toHaveBeenCalledTimes(1);
+  });
+
+  it('#2141 TC6 names several dispatches in the plural', async () => {
+    shipping.readyDispatchesOfStock = () =>
+      Promise.resolve([
+        { dispatchId, number: 'DSP-00012' },
+        { dispatchId: '0199b2a0-7c31-7abc-8def-770000000011', number: 'DSP-00013' },
+      ]);
+
+    const form = await openMove();
+    expect(
+      form.getByText('On dispatches DSP-00012, DSP-00013: moving the stock stops their gate-out'),
+    ).toBeInTheDocument();
   });
 
   it('#2141 TC2 leaves the dialog as today when the line is on no dispatch', async () => {

@@ -11,46 +11,55 @@ interface ChangeDialogSetup {
   moveWarning?: (stockKeyId: string) => Promise<MoveWarning | undefined>;
 }
 
+/** A warning read that has not settled by then is treated as finished, so Move is not held forever. */
+const WARNING_WAIT_MS = 5000;
+
 /**
- * Reads the host's warning for the line whose Move dialog is opening. The dialog waits until that
- * read settles, so the person sees the warning before Move can be pressed.
+ * Reads the host's warning for the line whose Move dialog is open. The dialog opens at once.
+ * Move stays off until the read for that stock key settles, or until the wait runs out.
  */
 function useMoveWarning(changes: ChangeDialogSetup, changer: StockChanger) {
   const stockKeyId =
     changer.opened?.action === 'move' ? changer.opened.stock.line.stockKeyId : null;
   const readWarning = useRef(changes.moveWarning);
   readWarning.current = changes.moveWarning;
-  const [warning, setWarning] = useState<MoveWarning | undefined>();
-  const [ready, setReady] = useState(true);
+  const [settled, setSettled] = useState<{
+    stockKeyId: string;
+    warning: MoveWarning | undefined;
+  } | null>(null);
 
   useEffect(() => {
     const read = readWarning.current;
     if (stockKeyId === null || read === undefined) {
-      setWarning(undefined);
-      setReady(true);
+      setSettled(null);
       return;
     }
     let cancelled = false;
-    setWarning(undefined);
-    setReady(false);
+    const finish = (warning: MoveWarning | undefined) => {
+      if (cancelled) return;
+      setSettled({ stockKeyId, warning });
+    };
+    // The host turns a read that stays open into its own text. This only stops holding Move.
+    const timer = setTimeout(() => finish(undefined), WARNING_WAIT_MS);
     void read(stockKeyId).then(
       (next) => {
-        if (cancelled) return;
-        setWarning(next);
-        setReady(true);
+        clearTimeout(timer);
+        finish(next);
       },
       () => {
-        // The host turns a failed read into its own text. A rejection still lets the person move.
-        if (cancelled) return;
-        setWarning(undefined);
-        setReady(true);
+        clearTimeout(timer);
+        finish(undefined);
       },
     );
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [stockKeyId]);
 
+  const waiting = stockKeyId !== null && readWarning.current !== undefined;
+  const ready = !waiting || settled?.stockKeyId === stockKeyId;
+  const warning = settled?.stockKeyId === stockKeyId ? settled.warning : undefined;
   return { warning, ready };
 }
 
