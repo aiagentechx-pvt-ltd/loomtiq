@@ -225,6 +225,10 @@ describe('route catalogue', () => {
     );
   });
 
+  it('#2081 TC4 finds the right to approve an inspection, which the decision page asks for, in the catalogue', () => {
+    expect(catalogueKeys(permissionsSource)).toContain('quality.inspection.approve');
+  });
+
   it('#1281 TC5 lists the executive page for a holder of any of its five screens and nobody else', () => {
     const linksWith = (menus: MenuResponse['menus']) =>
       navigationFor(

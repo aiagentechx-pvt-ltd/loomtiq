@@ -7,6 +7,7 @@ import { listLocations } from '@loomtiq/inventory/ui';
 import { httpInspectionApi, httpQualityApi, InspectorWorklist } from '@loomtiq/quality/ui';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
+import { requestPath } from './request-path';
 
 /** Quality places for the move dialog. Nothing is loaded for a user who cannot move material. */
 function useInspectionPlaces(canMove: boolean): readonly SelectOption<string>[] {
@@ -62,7 +63,7 @@ export default function WorklistPage() {
       inspectionApi={canReadInspectionSetup ? inspectionApi : undefined}
       inspectionPlaces={inspectionPlaces}
       onOpenRequest={(row) => {
-        void navigate(`/quality/requests/${encodeURIComponent(row.requestId)}`);
+        void navigate(requestPath(row.requestId));
       }}
       onOpenInspection={(row) => {
         void navigate(`/quality/inspections/${encodeURIComponent(row.requestId)}`);
