@@ -83,6 +83,16 @@ function neverNegative(quantity: string): string {
 
 type CountOfLots = Pick<RecordedCount, 'countedValue' | 'discrepancies'>;
 
+/** Mirrors `recordedExcess` in domain/accepted-quantity.ts. */
+export function recordedExcessValue(discrepancies: readonly RecordedDiscrepancy[]): string {
+  return sumOf(discrepancies.filter(({ kind }) => kind === 'excess'));
+}
+
+/** Mirrors `recordableExcess` in domain/line-difference.ts. */
+export function recordableExcessValue(due: string, countedValue: string): string {
+  return neverNegative(subtractDecimal(countedValue, due));
+}
+
 /** Mirrors `usableQuantity` in domain/line-difference.ts. */
 function usableQuantity({ countedValue, discrepancies }: CountOfLots): string {
   return neverNegative(

@@ -27,6 +27,8 @@ import {
   claimedArrivalsValue,
   claimedShortageValue,
   dueValue,
+  recordableExcessValue,
+  recordedExcessValue,
   unrecordedExcess,
 } from './recorded-discrepancies';
 import {
@@ -289,6 +291,8 @@ const needsExcess = (unrecorded: string) =>
   `More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much: ${unrecorded} more.`;
 const claimsTooMuch = (claimed: string, claimable: string) =>
   `More is claimed as short than is missing now: ${claimed} claimed, at most ${claimable} possible. Accept that shortage instead of claiming it, then claim only what is still missing.`;
+const excessTooLarge = (recorded: string, recordable: string) =>
+  `More is on record as excess than was counted above what is due: ${recorded} recorded, at most ${recordable} possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`;
 const claimsUncounted = (claimed: string, counted: string) =>
   `More goods are claimed as damaged, wrong or excess than this lot counted: ${claimed} claimed, ${counted} counted. Correct the count, or change an entry to Return.`;
 
@@ -323,8 +327,13 @@ function excessOrClaimRefusal(
   }
   const claimed = plainString(parseDecimal(claimedShortageValue(discrepancies)));
   const claimable = claimableShortageValue(due, { countedValue, discrepancies });
-  return compareDecimal(claimed, claimable) > 0
-    ? claimsTooMuch(`${claimed} ${unit}`, `${claimable} ${unit}`)
+  if (compareDecimal(claimed, claimable) > 0) {
+    return claimsTooMuch(`${claimed} ${unit}`, `${claimable} ${unit}`);
+  }
+  const recorded = plainString(parseDecimal(recordedExcessValue(discrepancies)));
+  const recordable = recordableExcessValue(due, countedValue);
+  return compareDecimal(recorded, recordable) > 0
+    ? excessTooLarge(`${recorded} ${unit}`, `${recordable} ${unit}`)
     : null;
 }
 

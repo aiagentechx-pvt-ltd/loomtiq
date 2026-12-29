@@ -201,6 +201,25 @@ describe('the in-memory accepted quantity', () => {
     });
   });
 
+  it.each([
+    { counted: '102.000', possible: '2' },
+    { counted: '100.000', possible: '0' },
+  ])(
+    '#2371 TC4 refuses an excess of 3 when $counted came for 100',
+    async ({ counted, possible }) => {
+      const { api, receipt } = await saveCountOf(counted, [excessOf('return')]);
+
+      const refused = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
+
+      expect(refused).toMatchObject({
+        ok: false,
+        failure: {
+          message: `More is on record as excess than was counted above what is due: 3 PCS recorded, at most ${possible} PCS possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`,
+        },
+      });
+    },
+  );
+
   it('#2360 TC1 refuses a lot that claims more goods over its entries than it counted', async () => {
     const damaged: DiscrepancyDraft = { ...excessOf('claim'), kind: 'damaged' };
     const wrong: DiscrepancyDraft = { ...excessOf('claim'), kind: 'wrong_item' };
