@@ -35,6 +35,8 @@ export interface UnitToCapture {
   readonly version: number;
   readonly inspectionId: string;
   readonly requestId: string;
+  readonly quantityValue: string;
+  readonly quantityUnit: string;
 }
 
 /**
@@ -55,6 +57,8 @@ export async function lockUnitToCapture(
       version: inspectionUnit.version,
       inspectionId: inspectionUnit.inspectionId,
       requestId: inspectionUnit.requestId,
+      quantityValue: inspectionUnit.quantityValue,
+      quantityUnit: inspectionUnit.quantityUnit,
     })
     .from(inspectionUnit)
     .where(eq(inspectionUnit.id, unitId))

@@ -81,6 +81,7 @@ function unitViewOf(
     label: unit.label,
     quantity: { value: unit.quantityValue, unit: unit.quantityUnit },
     state: unit.state,
+    piecesChecked: unit.piecesChecked,
     measurements: measurements.map((line) => ({
       lineId: line.lineId,
       characteristicCode: line.characteristicCode,

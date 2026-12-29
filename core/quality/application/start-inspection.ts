@@ -162,7 +162,7 @@ function parametersByRow(
   }
 }
 
-/** A unit of the new inspection, with the lot its stock key row names. */
+/** A unit of the new inspection, with the lot its stock key row names; null without such a row. */
 type StartedUnit = NewInspectionUnit & UnitToSample;
 
 /** One unit per stock key row; a request with a single stock key has one unit named by the lot code. Ordered by label. */
@@ -192,7 +192,7 @@ function singleKeyUnit(request: RequestToStart) {
       label: request.lotCode,
       quantityValue: request.lotValue,
       quantityUnit: request.lotUnit,
-      lotCode: request.lotCode,
+      lotCode: null,
     },
   ];
 }

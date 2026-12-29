@@ -1,7 +1,6 @@
 import {
   captureErrors,
   finishInspectionSchema,
-  sampleErrors,
   startInspectionResultSchema,
   type FinishInspectionInput,
   type StartInspectionResult,
@@ -112,9 +111,9 @@ async function refuseTooLittleInspected(
   }
   const sample = currentSample(units, await findSampleRows(tx, run.id));
   const hasFailedUnit = (await countFailedUnits(tx, run.id)) > 0;
-  const missing = missingFromSample(snapshot, sample, hasFailedUnit);
-  if (missing.length > 0) {
-    throw new CaptureRefusal(sampleErrors.sampleNotFinished, 'requestId', missing);
+  const { error, named } = missingFromSample(snapshot, sample, hasFailedUnit);
+  if (named.length > 0) {
+    throw new CaptureRefusal(error, 'requestId', named);
   }
 }
 

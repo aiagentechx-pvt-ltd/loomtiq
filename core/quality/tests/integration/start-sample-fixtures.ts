@@ -4,9 +4,11 @@ import { uuidv7 } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { removeSampleUnitCommand } from '../../application/remove-sample-unit';
+import { readInspectionRun } from '../../application/read-inspection-run';
 import { startInspectionCommand } from '../../application/start-inspection';
 import { readSamplingSnapshot, type SamplingSnapshot } from '../../domain';
 import { inspection, inspectionSampleUnit, inspectionUnit } from '../../infra/schema';
+import { finishPorts } from './finish-fixtures';
 import {
   branchOf,
   callerOf,
@@ -14,6 +16,7 @@ import {
   createSeries,
   database,
   home,
+  ports,
   requestBody,
 } from './request-fixtures';
 import {
@@ -173,4 +176,17 @@ export async function takeOutOfSample(inspectionUnitId: string) {
     command,
     removalBody(inspectionUnitId),
   );
+}
+
+/** The run of the request as the inspection screen reads it. */
+export async function readRun(requestId: string) {
+  const { id: userId, tenantId, assignment } = clerk();
+  const reader = {
+    db: database.app,
+    auth: { tenantId, userId, assignment },
+    resolver: database.resolver,
+    branchId: branchOf(home(), 0).id,
+    ports: { ...ports, ...finishPorts() },
+  };
+  return readInspectionRun(reader, requestId);
 }

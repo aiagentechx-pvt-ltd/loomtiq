@@ -29,7 +29,7 @@ describe('a sample the inspector picks from a lot with flagged units', () => {
   function missing(plan: SamplingPlan, chosenCount: number, hasFailedUnit = false) {
     const base = { round: 1, furtherUnits: null, skipped: false, tableRow: null };
     const sample = [...finishedUnits('flag', 2), ...finishedUnits('inspector', chosenCount)];
-    return missingFromSample({ ...base, plan, lots: [lotOfFive] }, sample, hasFailedUnit);
+    return missingFromSample({ ...base, plan, lots: [lotOfFive] }, sample, hasFailedUnit).named;
   }
 
   it('#2055 TC3 is finished once every unit of the lot is', () => {

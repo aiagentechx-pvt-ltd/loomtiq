@@ -159,19 +159,6 @@ describe('the sample an inspection starts with', () => {
     expect(rows.every((row) => row.origin === 'plan')).toBe(true);
   });
 
-  it('#2049 TC9 cannot follow a plan on the basis pieces yet', async () => {
-    const requestId = await createLotsRequest([{ lotCode: 'LOT-A', unitCount: 5 }]);
-    const ports = portsWithPlan({
-      method: 'all',
-      basis: 'pieces',
-      selection: 'manual',
-      flaggedUnitsJoin: false,
-      onUnitFail: { action: 'none' },
-    });
-    await expect(startWith(ports, startBody(requestId))).rejects.toThrow('pieces');
-    expect(await storedInspection(requestId)).toBeUndefined();
-  });
-
   it('#2049 TC10 is not stored for a stale request or one that is not ready', async () => {
     const requestId = await createLotsRequest([{ lotCode: 'LOT-A', unitCount: 40 }]);
     const ports = portsWithPlan(tenPercentPlan);
