@@ -33,6 +33,7 @@ function lineOf(args: {
   const quantity = { value: '100', unit: 'ROLL' };
   return {
     purchaseOrderLineId: 'line-1',
+    onExpectedReceipt: true,
     purchaseOrderNumber: 'PO-1',
     lineNumber: 1,
     variantLabel: null,
@@ -260,6 +261,22 @@ describe('review decision rows', () => {
     expect(confirmModeOf([line])).toBe('full');
     expect(confirmModeOf([withDisposition(line, 0, 'keep_open')])).toBeNull();
     expect(confirmModeOf([withConfirmMode(line, 'partial')])).toBe('partial');
+  });
+
+  it('#2306 TC3 shows a line that only the draft names, and never keeps it open', () => {
+    const expected = lineOf({ counted: '98', discrepancies: [discrepancyOf('short')] });
+    const draftOnly = {
+      ...expected,
+      purchaseOrderLineId: 'line-2',
+      onExpectedReceipt: false,
+    };
+    const lines = [expected, draftOnly].map((line) => withConfirmMode(line, 'partial'));
+
+    const rows = rowsOf(lines, [], []).filter((row) => row.type === 'discrepancy');
+
+    expect(rows.map(({ disposition }) => disposition)).toEqual(['keep_open', 'claim']);
+    expect(rows.map(({ choices }) => choices.includes('keep_open'))).toEqual([true, false]);
+    expect(confirmModeOf(lines)).toBe('partial');
   });
 
   it('RCV-U9 TC9 has no rows for a delivery with no discrepancy, no unresolved count and weights in tolerance', () => {

@@ -29,8 +29,8 @@ function canAllow(kind: DiscrepancyKind): boolean {
 }
 
 /**
- * Whether a discrepancy of this kind may take this decision. A line does not know whether its goods
- * receipt has an expected receipt, so `decisionsFor` leaves "Keep open" out when there is none.
+ * Whether a discrepancy of this kind may take this decision. `decisionsFor` also leaves "Keep open"
+ * out when no expected receipt names the line.
  */
 function kindTakes(kind: DiscrepancyKind, disposition: DiscrepancyDisposition): boolean {
   if (disposition === 'accept') return canAllow(kind);
@@ -38,8 +38,8 @@ function kindTakes(kind: DiscrepancyKind, disposition: DiscrepancyDisposition): 
 }
 
 /**
- * The decisions a discrepancy is offered. What is missing can only be kept open on an expected
- * receipt, because that is what goes on expecting it.
+ * The decisions a discrepancy is offered. What is missing can only be kept open on a line that an
+ * expected receipt names, because that is what goes on expecting it.
  */
 export function decisionsFor(discrepancy: {
   kind: DiscrepancyKind;
@@ -126,7 +126,7 @@ function discrepancyRows(
     disposition: discrepancy.disposition,
     choices: decisionsFor({
       kind: discrepancy.kind,
-      hasExpectedReceipt: order.hasExpectedReceipt,
+      hasExpectedReceipt: order.hasExpectedReceipt && line.onExpectedReceipt,
     }),
   }));
 }
@@ -213,8 +213,12 @@ export function withDisposition(
 /** Whether what is missing stays expected (`partial`) or the expected receipt is closed (`full`). */
 export type ConfirmMode = 'full' | 'partial';
 
+/** The shortages that the mode decides: those of the lines that the expected receipt names. */
 function shortagesOf(lines: readonly ReceivingLineState[]): DiscrepancyDraft[] {
-  return lines.flatMap((line) => line.discrepancies).filter(({ kind }) => kind === 'short');
+  return lines
+    .filter((line) => line.onExpectedReceipt)
+    .flatMap((line) => line.discrepancies)
+    .filter(({ kind }) => kind === 'short');
 }
 
 export function hasShortage(lines: readonly ReceivingLineState[]): boolean {
@@ -229,8 +233,12 @@ export function confirmModeOf(lines: readonly ReceivingLineState[]): ConfirmMode
   return keptOpenCount === shortages.length ? 'partial' : null;
 }
 
-/** The line with its shortages decided as the mode asks; every other decision is left as it was. */
+/**
+ * The line with its shortages decided as the mode asks; every other decision is left as it was, and
+ * so is a line that the expected receipt does not name.
+ */
 export function withConfirmMode(line: ReceivingLineState, mode: ConfirmMode): ReceivingLineState {
+  if (!line.onExpectedReceipt) return line;
   return {
     ...line,
     discrepancies: line.discrepancies.map((discrepancy) => {
