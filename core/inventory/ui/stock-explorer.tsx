@@ -412,6 +412,7 @@ export function StockExplorer(props: StockExplorerProps) {
       subtitle={t('inventory.subtitle')}
       actions={
         <StockHeaderActions
+          api={props.api}
           savedViews={props.savedViews}
           filters={filters}
           onApply={(next) => {
