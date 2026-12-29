@@ -148,7 +148,7 @@ function LimitsInForce({
   const t = useMessages();
   const inForce = limitsInForce(limits);
   return (
-    <SectionCard title={t('quality.standards.limits')}>
+    <SectionCard title={t('quality.standards.limits')} variant="inset">
       <ul>
         {Object.entries(inForce).map(([code, limitValue]) => (
           <li key={code}>
@@ -174,10 +174,20 @@ function StandardDetail(props: StandardDetailProps) {
   const t = useMessages();
   const { standard, selected, onSelect } = props;
   return (
-    <SectionCard title={standard.label}>
-      <Button aria-current={selected ? true : undefined} onClick={onSelect}>
-        {standard.label}
-      </Button>
+    <SectionCard
+      title={standard.label}
+      headerEnd={
+        <Button
+          size="small"
+          primary={selected}
+          aria-current={selected ? true : undefined}
+          aria-label={t('quality.standards.selectNamed', { label: standard.label })}
+          onClick={onSelect}
+        >
+          {t('quality.standards.select')}
+        </Button>
+      }
+    >
       <p>{t('quality.standards.version', { version: standard.version })}</p>
       <p>{t('quality.standards.method')}</p>
       <p>{methodText(standard.scoringMethodKey, t)}</p>

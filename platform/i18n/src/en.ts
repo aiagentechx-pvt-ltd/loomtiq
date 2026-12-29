@@ -3720,6 +3720,8 @@ export const en = {
   'quality.standards.empty': 'No standard is set up.',
   'quality.standards.error': 'The standards could not be loaded.',
   'quality.standards.list': 'Standards',
+  'quality.standards.select': 'Select',
+  'quality.standards.selectNamed': 'Select {label}',
   'quality.standards.version': 'Version {version}',
   'quality.standards.tests': 'Tests',
   'quality.standards.test': '{label} ({unit})',
