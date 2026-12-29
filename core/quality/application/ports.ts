@@ -99,6 +99,15 @@ export interface QualityPorts {
    * replay. Without it nobody is told.
    */
   readonly inspectionRequested?: (request: InspectionRequested) => Promise<void>;
+  /**
+   * The display names of these people. An unknown id is left out. Without it, a request cannot be
+   * given to anyone, and the worklist shows an assignee by id.
+   */
+  readonly lookupPeople?: (
+    tx: AppDatabase,
+    branchId: string,
+    personIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>>;
   readonly lookupItems: (
     tx: AppDatabase,
     itemIds: readonly string[],

@@ -1,0 +1,176 @@
+import { eq } from 'drizzle-orm';
+import { inspectionAssignmentErrors } from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
+import { asUser, auditEntryProbe } from '@loomtiq/testing';
+import { executeCommand, WriteError } from '@loomtiq/write';
+import { assignInspectionRequestCommand } from '../../application/assign-request';
+import { readWorklist, type QualityReader } from '../../application/read-worklist';
+import { startInspectionCommand } from '../../application/start-inspection';
+import { inspectionRequest } from '../../infra/schema';
+import {
+  branchOf,
+  callerOf,
+  create,
+  createSeries,
+  database,
+  GRANTED,
+  home,
+  ports,
+  requestBody,
+} from './request-fixtures';
+import { STARTER_GRANTED, startPorts } from './start-inspection-fixtures';
+
+describe('give an inspection request to a person', () => {
+  const clerk = () => home().users.corporate;
+  const colleague = () => {
+    const [user] = home().users.branch;
+    if (!user) {
+      throw new Error('the fixture needs a branch user');
+    }
+    return user;
+  };
+  let lineNumber = 0;
+
+  const assignPorts = {
+    lookupPeople: async (
+      _tx: Parameters<NonNullable<QualityReader['ports']['lookupPeople']>>[0],
+      _branchId: string,
+      personIds: readonly string[],
+    ) => {
+      const people = new Map([
+        [clerk().id, clerk().name],
+        [colleague().id, colleague().name],
+      ]);
+      return new Map(
+        personIds.flatMap((personId) => {
+          const name = people.get(personId);
+          return name === undefined ? [] : [[personId, name] as const];
+        }),
+      );
+    },
+  };
+
+  beforeEach(async () => {
+    await database.reset();
+    await createSeries(clerk(), branchOf(home(), 0).companyId);
+    lineNumber = 0;
+  });
+
+  function reader(user = clerk()): QualityReader {
+    return {
+      ports: { ...ports, lookupPeople: assignPorts.lookupPeople },
+      branchId: branchOf(home(), 0).id,
+      db: database.app,
+      resolver: database.resolver,
+      auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+    };
+  }
+
+  async function openRequest(user = clerk()) {
+    lineNumber += 1;
+    const { data: created } = await create(
+      user,
+      requestBody({
+        sourceDocument: {
+          module: 'purchasing',
+          type: 'goods_receipt',
+          id: 'GR-ASSIGN',
+          lineId: `LINE-${lineNumber}`,
+        },
+      }),
+    );
+    return created;
+  }
+
+  function assignBody(requestId: string, assigneeId: string | null, expectedVersion = 1) {
+    return { commandId: uuidv7(), requestId, expectedVersion, assigneeId };
+  }
+
+  async function assign(body: unknown, user = clerk(), granted: ReadonlySet<string> = GRANTED) {
+    const command = assignInspectionRequestCommand({
+      branchId: branchOf(home(), 0).id,
+      ports: assignPorts,
+    });
+    return executeCommand(await callerOf(user, granted), command, body);
+  }
+
+  async function setState(requestId: string, state: string) {
+    await asUser(database, clerk(), (tx) =>
+      tx.update(inspectionRequest).set({ state }).where(eq(inspectionRequest.id, requestId)),
+    );
+  }
+
+  async function assigneeAudits(requestId: string) {
+    const rows = await asUser(database, clerk(), (tx) =>
+      tx.select().from(auditEntryProbe).where(eq(auditEntryProbe.entityId, requestId)),
+    );
+    return rows.filter((row) => row.fieldName === 'assignee_id');
+  }
+
+  it('#1819 TC1 assigns a request', async () => {
+    const created = await openRequest();
+    const { data: assigned } = await assign(assignBody(created.requestId, colleague().id));
+    expect(assigned).toMatchObject({ requestId: created.requestId, version: 2, state: 'ready' });
+    const { rows } = await readWorklist(reader(), {});
+    const row = rows.find((found) => found.requestId === created.requestId);
+    expect(row?.assignee).toEqual({ id: colleague().id, name: colleague().name });
+  });
+
+  it('#1819 TC2 refuses an old version', async () => {
+    const created = await openRequest();
+    await assign(assignBody(created.requestId, colleague().id));
+    await expect(assign(assignBody(created.requestId, clerk().id, 1))).rejects.toMatchObject({
+      code: 'WRITE-003',
+    });
+  });
+
+  it('#1819 TC3 refuses a closed request', async () => {
+    const decided = await openRequest();
+    const cancelled = await openRequest();
+    await setState(decided.requestId, 'decided');
+    await setState(cancelled.requestId, 'cancelled');
+    for (const requestId of [decided.requestId, cancelled.requestId]) {
+      const refusal: unknown = await assign(assignBody(requestId, colleague().id)).catch(
+        (error: unknown) => error,
+      );
+      if (!(refusal instanceof WriteError)) {
+        throw new Error(`expected a refusal, got ${String(refusal)}`);
+      }
+      expect(refusal.toBody()).toMatchObject({
+        code: inspectionAssignmentErrors.requestClosed.code,
+      });
+    }
+  });
+
+  it('#1819 TC4 lists my work', async () => {
+    const assigned = await openRequest();
+    const started = await openRequest();
+    const other = await openRequest(colleague());
+    await assign(assignBody(assigned.requestId, clerk().id));
+    await assign(assignBody(other.requestId, colleague().id));
+    await executeCommand(
+      await callerOf(clerk(), STARTER_GRANTED),
+      startInspectionCommand({ branchId: branchOf(home(), 0).id, ports: startPorts }),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-22',
+        requestId: started.requestId,
+        expectedRequestVersion: 1,
+        standardCode: 'standard_a',
+      },
+    );
+    const { rows } = await readWorklist(reader(), { mine: true });
+    expect(rows.map((row) => row.requestId).sort()).toEqual(
+      [assigned.requestId, started.requestId].sort(),
+    );
+  });
+
+  it('#1819 TC5 assigns once', async () => {
+    const created = await openRequest();
+    const body = assignBody(created.requestId, colleague().id);
+    const first = await assign(body);
+    const second = await assign(body);
+    expect(second.data).toEqual(first.data);
+    expect(await assigneeAudits(created.requestId)).toHaveLength(1);
+  });
+});
