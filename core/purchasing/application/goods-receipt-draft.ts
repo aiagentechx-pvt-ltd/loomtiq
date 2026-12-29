@@ -47,6 +47,19 @@ function assertSupportedLine(line: DraftInput['lines'][number], index: number): 
   }
 }
 
+/** Only the value of a discrepancy is stored, so another unit would be read as the unit of the count. */
+function assertDiscrepancyUnits(line: DraftInput['lines'][number], index: number): void {
+  const { unit } = line.countedQuantity;
+  line.discrepancies.forEach(({ quantity }, discrepancyIndex) => {
+    if (quantity.unit !== unit) {
+      throw invalid(
+        `lines.${index}.discrepancies.${discrepancyIndex}.quantity`,
+        `A discrepancy needs the unit of its count, ${unit}. This one is in ${quantity.unit}.`,
+      );
+    }
+  });
+}
+
 /** Every photo the draft names, on the receipt or on a discrepancy. */
 function namedPhotoIds(input: DraftInput): string[] {
   return [
@@ -154,6 +167,7 @@ async function checkedLines(
   const open = await openQuantities(tx, orderLines);
   return input.lines.map((line, index) => {
     assertSupportedLine(line, index);
+    assertDiscrepancyUnits(line, index);
     const orderLine = orderLines.find((candidate) => candidate.id === line.purchaseOrderLineId);
     const refusal = orderLineRefusal(orderLine, input.supplierId, line.countedQuantity.unit);
     if (!orderLine || refusal !== null) {
