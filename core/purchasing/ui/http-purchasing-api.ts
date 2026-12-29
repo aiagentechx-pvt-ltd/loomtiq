@@ -42,6 +42,7 @@ import {
 import type { z } from 'zod';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { httpEntryMethods } from './http-entry-methods';
+import { httpRestMethods } from './http-rest-methods';
 import { postHeldCommand } from './post-held-command';
 import { readImportRefusal } from './read-import-refusal';
 import { uploadPhoto } from './upload-photo';
@@ -377,6 +378,7 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
     ...packageWeightMethods(send),
     ...packageIssueMethods(send),
     ...httpEntryMethods(send),
+    ...httpRestMethods(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
       postGoodsReceipt(send, purchasingCommandPaths.goodsReceiptDraft, command),
     confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>

@@ -17,6 +17,17 @@ describe('purchasing error catalogue', () => {
     expect(key === null ? '' : en[key]).not.toBe('');
   });
 
+  it.each([
+    'approval_required',
+    'same_person_approval',
+    'rest_does_not_match',
+    'rest_reason_unknown',
+    'nothing_still_expected',
+    'expected_receipt_in_use',
+  ])('#2112 TC8 a refused closing for %s has a catalogue message', (code) => {
+    expect(purchasingErrorKey(code)).toBe(`purchasing.error.${code}`);
+  });
+
   it('#38 TC8 a code outside the catalogue has no message', () => {
     expect(purchasingErrorKey('WRITE-001')).toBeNull();
   });
