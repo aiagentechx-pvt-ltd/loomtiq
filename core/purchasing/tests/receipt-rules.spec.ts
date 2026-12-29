@@ -1,9 +1,12 @@
 import {
   acceptedQuantity,
+  claimableShortage,
   checkReceiptTolerance,
-  checkRestClosureTolerance,
+  checkClosedShortageTolerance,
   checkTolerance,
   differenceNeedsDiscrepancy,
+  dueQuantity,
+  unexplainedExcess,
   type DiscrepancyLine,
   type ReceiptToleranceInput,
 } from '../domain';
@@ -131,19 +134,32 @@ describe('tolerance of a part', () => {
   });
 });
 
-describe('tolerance of a closed rest', () => {
+describe('tolerance of the shortages closed on a line', () => {
   it('#2089 TC11 needs a second person for more than 5 percent of the declared quantity', () => {
     const firstClosing = { declared: '86', alreadyClosed: '0' };
 
-    expect(checkRestClosureTolerance({ ...firstClosing, closing: '4.3' })).toMatchObject(within);
-    expect(checkRestClosureTolerance({ ...firstClosing, closing: '4.31' })).toMatchObject(under);
+    expect(checkClosedShortageTolerance({ ...firstClosing, closing: '4.3' })).toMatchObject(within);
+    expect(checkClosedShortageTolerance({ ...firstClosing, closing: '4.31' })).toMatchObject(under);
   });
 
   it('#2089 TC12 judges the sum of the shortages closed on the line', () => {
     const laterClosing = { declared: '86', alreadyClosed: '3' };
 
-    expect(checkRestClosureTolerance({ ...laterClosing, closing: '2' })).toMatchObject(under);
-    expect(checkRestClosureTolerance({ ...laterClosing, closing: '1' })).toMatchObject(within);
+    expect(checkClosedShortageTolerance({ ...laterClosing, closing: '2' })).toMatchObject(under);
+    expect(checkClosedShortageTolerance({ ...laterClosing, closing: '1' })).toMatchObject(within);
+  });
+
+  it('#2182 needs a second person at the second of two parts that each leave 3 of 100 short', () => {
+    const line = { declared: '100', closing: '3' };
+
+    expect(checkClosedShortageTolerance({ ...line, alreadyClosed: '0' })).toMatchObject(within);
+    expect(checkClosedShortageTolerance({ ...line, alreadyClosed: '3' })).toMatchObject(under);
+  });
+
+  it('#2182 needs none when nothing more is closed, whatever was closed before', () => {
+    expect(
+      checkClosedShortageTolerance({ declared: '100', alreadyClosed: '10', closing: '0' }),
+    ).toMatchObject(within);
   });
 });
 
@@ -184,17 +200,110 @@ describe('accepted quantity', () => {
 
 describe('line difference', () => {
   it('PUR-T02 TC4 flags a difference with no discrepancy', () => {
-    expect(differenceNeedsDiscrepancy('10', '9.8', [])).toBe(true);
-    expect(differenceNeedsDiscrepancy('10', '10', [])).toBe(false);
+    expect(differenceNeedsDiscrepancy('10', { counted: '9.8', discrepancies: [] })).toBe(true);
+    expect(differenceNeedsDiscrepancy('10', { counted: '10', discrepancies: [] })).toBe(false);
   });
 
   it('PUR-T02 TC4 asks for a short discrepancy when the count is under the tolerance', () => {
-    expect(differenceNeedsDiscrepancy('100', '90', [discrepancy('damaged', '1')])).toBe(true);
-    expect(differenceNeedsDiscrepancy('100', '90', [discrepancy('short', '10')])).toBe(false);
+    expect(
+      differenceNeedsDiscrepancy('100', {
+        counted: '90',
+        discrepancies: [discrepancy('damaged', '1')],
+      }),
+    ).toBe(true);
+    expect(
+      differenceNeedsDiscrepancy('100', {
+        counted: '90',
+        discrepancies: [discrepancy('short', '10')],
+      }),
+    ).toBe(false);
   });
 
-  it('PUR-T02 TC4 accepts any discrepancy for a small shortfall or an excess', () => {
-    expect(differenceNeedsDiscrepancy('100', '98', [discrepancy('damaged', '2')])).toBe(false);
-    expect(differenceNeedsDiscrepancy('100', '110', [discrepancy('excess', '10')])).toBe(false);
+  it('PUR-T02 TC4 accepts any discrepancy for a small difference', () => {
+    expect(
+      differenceNeedsDiscrepancy('100', {
+        counted: '98',
+        discrepancies: [discrepancy('damaged', '2')],
+      }),
+    ).toBe(false);
+    expect(
+      differenceNeedsDiscrepancy('100', {
+        counted: '102',
+        discrepancies: [discrepancy('damaged', '2')],
+      }),
+    ).toBe(false);
+  });
+
+  /** Whether one discrepancy leaves it unexplained that too much would be accepted. */
+  const isUnexplained = (expected: string, counted: string, entry: DiscrepancyLine) =>
+    unexplainedExcess(expected, { counted, discrepancies: [entry] }) !== '0';
+
+  it('#2308 TC7 asks for an excess discrepancy when too much would be accepted', () => {
+    expect(isUnexplained('100', '110', discrepancy('excess', '10'))).toBe(false);
+    expect(isUnexplained('100', '110', discrepancy('short', '6'))).toBe(true);
+    expect(isUnexplained('0', '80', discrepancy('short', '6'))).toBe(true);
+    expect(isUnexplained('0', '86', discrepancy('damaged', '1'))).toBe(true);
+    expect(isUnexplained('100', '110', discrepancy('wrong_item', '1'))).toBe(true);
+  });
+
+  it('#2347 TC1 TC2 needs an excess as large as what would be accepted above the limit', () => {
+    expect(isUnexplained('86', '100', discrepancy('excess', '13.999'))).toBe(true);
+    expect(isUnexplained('86', '100', discrepancy('excess', '14'))).toBe(false);
+    expect(isUnexplained('86', '100', discrepancy('excess', '14', 'inspect'))).toBe(false);
+  });
+
+  it('#2359 TC3 says how much excess is still to be recorded', () => {
+    const discrepancies = [discrepancy('excess', '4')];
+    expect(unexplainedExcess('86', { counted: '100', discrepancies })).toBe('10');
+  });
+
+  it.each([
+    { expected: '86', open: '84', due: '84' },
+    { expected: '43', open: '86', due: '43' },
+  ])('#2359 TC1 takes $due as due of $expected expected and $open open', (line) => {
+    expect(dueQuantity(line.expected, line.open)).toBe(line.due);
+  });
+
+  it.each([
+    { counted: '80', claimable: '6' },
+    { counted: '86', claimable: '0' },
+    { counted: '90', claimable: '0' },
+  ])('#2348 TC1 TC2 lets $claimable be claimed of 86 when $counted came', (part) => {
+    expect(claimableShortage('86', { counted: part.counted, discrepancies: [] })).toBe(
+      part.claimable,
+    );
+  });
+
+  it('#2348 leaves what is kept open out of what can be claimed', () => {
+    const discrepancies = [discrepancy('short', '4', 'keep_open')];
+    expect(claimableShortage('86', { counted: '80', discrepancies })).toBe('2');
+  });
+
+  it.each(['damaged', 'wrong_item', 'excess'])(
+    '#2359 TC2 lets the goods of a %s entry be claimed as short only when it is not claimed',
+    (kind) => {
+      const claimableWith = (disposition: string) =>
+        claimableShortage('86', {
+          counted: '86',
+          discrepancies: [discrepancy(kind, '6', disposition)],
+        });
+      expect(claimableWith('claim')).toBe('0');
+      expect(claimableWith('return')).toBe('6');
+    },
+  );
+
+  it('#2347 TC4 takes no returned excess as the reason for what is still accepted', () => {
+    expect(isUnexplained('86', '100', discrepancy('excess', '1', 'return'))).toBe(true);
+    expect(isUnexplained('86', '100', discrepancy('excess', '14', 'return'))).toBe(false);
+  });
+
+  it('#2347 TC5 asks for no excess within the upper limit', () => {
+    expect(isUnexplained('100', '105', discrepancy('damaged', '0.001'))).toBe(false);
+  });
+
+  it('#2308 TC9 asks for no excess when wrong or damaged goods are all that is too much', () => {
+    expect(isUnexplained('100', '110', discrepancy('wrong_item', '10'))).toBe(false);
+    expect(isUnexplained('100', '110', discrepancy('damaged', '10'))).toBe(false);
+    expect(isUnexplained('40', '60', discrepancy('wrong_item', '20'))).toBe(false);
   });
 });

@@ -1,16 +1,43 @@
 import { permissionKey } from '@loomtiq/auth';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
-import { differenceNeedsDiscrepancy } from '../domain/line-difference';
+import { compareDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
+import {
+  claimedArrivals,
+  claimedShortage,
+  takesOffMoreThanCounted,
+} from '../domain/accepted-quantity';
+import {
+  claimableShortage,
+  differenceNeedsDiscrepancy,
+  dueQuantity,
+  unexplainedExcess,
+  type ExplainedCount,
+} from '../domain/line-difference';
 import { goodsReceiptApprove } from '../domain/permissions';
 import type { OrderLineRecord } from '../infra/purchase-order-repository';
-import { discrepancyLinesOf, type AcceptedLine } from './accepted-lines';
+import {
+  discrepancyLinesOf,
+  lotsOfOrderLine,
+  sumLotsOfOrderLine,
+  type AcceptedLine,
+} from './accepted-lines';
+import type { ClosedShortages } from './closed-shortages';
 import { invalid } from './errors';
 import { assertKeptOpenFits } from './kept-open-check';
 import { checkLineTolerance } from './line-tolerance';
 import type { StillExpectedByOrderLine } from './still-expected';
 
 const APPROVE = permissionKey(goodsReceiptApprove);
+const NOTHING = '0';
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
+const needsExcess = (unrecorded: string) =>
+  `More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much: ${unrecorded} more.`;
+const claimsTooMuch = (claimed: string, claimable: string) =>
+  `More is claimed as short than is missing now: ${claimed} claimed, at most ${claimable} possible. Accept that shortage instead of claiming it, then claim only what is still missing.`;
+const takesOffTooMuch =
+  'The discrepancies take off more than this lot counted. Correct the count or the discrepancies of this lot.';
+const claimsUncounted = (claimed: string, counted: string) =>
+  `More goods are claimed as damaged, wrong or excess than this lot counted: ${claimed} claimed, ${counted} counted. Correct the count, or change an entry to Return.`;
 
 interface Approval {
   readonly granted: ReadonlySet<string>;
@@ -20,18 +47,22 @@ interface Approval {
 
 /**
  * Everything that can stop a confirm, checked before a number is taken or stock is posted.
- * `stillExpected` holds the order lines that the expected receipt names.
+ * `stillExpected` and `closedShortages` hold the order lines that the expected receipt names.
  */
 export function assertConfirmable(
   lines: readonly AcceptedLine[],
-  basis: { orderLines: readonly OrderLineRecord[]; stillExpected: StillExpectedByOrderLine },
+  basis: {
+    orderLines: readonly OrderLineRecord[];
+    stillExpected: StillExpectedByOrderLine;
+    closedShortages: ClosedShortages;
+  },
   approval: Approval,
 ): void {
   assertKeptOpenFits(
     lines.map(({ line, discrepancies }) => ({ ...line, discrepancies })),
     basis.stillExpected,
   );
-  const declaredOrderLines = new Set(basis.stillExpected.keys());
+  const { closedShortages } = basis;
   lines.forEach((entry, index) => {
     const { line } = entry;
     const field = `lines.${index}`;
@@ -44,19 +75,75 @@ export function assertConfirmable(
     if (orderLine.status !== 'open') {
       throw invalid(field, purchasingCommandErrors.purchaseOrderLineClosed.message);
     }
-    if (
-      differenceNeedsDiscrepancy(
-        line.expectedValue,
-        line.countedValue,
-        discrepancyLinesOf(entry.discrepancies),
-      )
-    ) {
+    if (losesPartOfReturn(entry, lines)) {
+      throw invalid(`${field}.discrepancies`, takesOffTooMuch);
+    }
+    assertClaimsWereCounted(entry, `${field}.discrepancies`);
+    const count = explainedCountOf(line.purchaseOrderLineId, lines);
+    if (differenceNeedsDiscrepancy(line.expectedValue, count)) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
-    if (checkLineTolerance(entry, declaredOrderLines).needsApproval) {
+    assertExcessAndClaimFit(line, count, `${field}.discrepancies`);
+    if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
       assertApproved(field, approval);
     }
   });
+}
+
+/**
+ * Refuses a lot that claims more damaged, wrong and excess goods than it counted. A lot alone on its order line may send back
+ * more than it counted, because nothing of it is posted, but the supplier is not asked for goods
+ * that never came.
+ */
+function assertClaimsWereCounted({ line, discrepancies }: AcceptedLine, field: string): void {
+  const { countedValue, unit } = line;
+  const claimed = claimedArrivals(discrepancyLinesOf(discrepancies));
+  if (compareDecimal(claimed, countedValue) > 0) {
+    const counted = plainString(parseDecimal(countedValue));
+    throw invalid(field, claimsUncounted(`${claimed} ${unit}`, `${counted} ${unit}`));
+  }
+}
+
+/** Refuses to accept more than is due without an excess on record, and to claim more than is missing. */
+function assertExcessAndClaimFit(
+  { expectedValue, openValue, unit }: AcceptedLine['line'],
+  count: ExplainedCount,
+  field: string,
+): void {
+  const due = dueQuantity(expectedValue, openValue);
+  const excess = unexplainedExcess(due, count);
+  if (compareDecimal(excess, NOTHING) > 0) {
+    throw invalid(field, needsExcess(`${excess} ${unit}`));
+  }
+  const claimed = claimedShortage(count.discrepancies);
+  const claimable = claimableShortage(due, count);
+  if (compareDecimal(claimed, claimable) > 0) {
+    throw invalid(field, claimsTooMuch(`${claimed} ${unit}`, `${claimable} ${unit}`));
+  }
+}
+
+/** The count of an order line over all its lots: each alone would look short of the whole line. */
+function explainedCountOf(orderLineId: string, entries: readonly AcceptedLine[]): ExplainedCount {
+  const discrepancies = lotsOfOrderLine(entries, orderLineId).flatMap((lot) => lot.discrepancies);
+  return {
+    counted: sumLotsOfOrderLine(entries, orderLineId).counted,
+    discrepancies: discrepancyLinesOf(discrepancies),
+  };
+}
+
+/**
+ * True when a lot takes off more than it counted while other lots of its order line are posted. A lot
+ * never posts below zero, so the rest would be taken off nowhere and too much would reach stock. An
+ * order line with one lot has no other lot to post too much.
+ */
+function losesPartOfReturn(
+  { line, discrepancies }: AcceptedLine,
+  entries: readonly AcceptedLine[],
+): boolean {
+  return (
+    lotsOfOrderLine(entries, line.purchaseOrderLineId).length > 1 &&
+    takesOffMoreThanCounted(line.countedValue, discrepancyLinesOf(discrepancies))
+  );
 }
 
 function assertApproved(field: string, approval: Approval): void {

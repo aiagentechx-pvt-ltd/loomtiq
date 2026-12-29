@@ -432,12 +432,13 @@ export async function findReceiptHeader(tx: AppDatabase, id: string) {
   return rows[0] ?? null;
 }
 
-/** Item, order number and line number of order lines, by line id. */
+/** Item, ordered quantity, order number and line number of order lines, by line id. */
 export function findOrderLineHeads(tx: AppDatabase, lineIds: readonly string[]) {
   return tx
     .select({
       id: purchaseOrderLine.id,
       itemId: purchaseOrderLine.itemId,
+      orderedValue: purchaseOrderLine.orderedValue,
       orderId: purchaseOrder.id,
       orderNumber: purchaseOrder.number,
       lineNumber: purchaseOrderLine.lineNumber,

@@ -1,21 +1,78 @@
-import { parseDecimal } from '@loomtiq/decimal';
-import type { DiscrepancyLine } from './accepted-quantity';
+import {
+  addDecimal,
+  ExactDecimal,
+  parseDecimal,
+  plainString,
+  subtractDecimal,
+} from '@loomtiq/decimal';
+import {
+  acceptedQuantity,
+  claimedArrivals,
+  postedExcess,
+  type DiscrepancyLine,
+} from './accepted-quantity';
+import { keptOpenQuantity } from './kept-open';
 import { checkTolerance } from './receipt-tolerance';
+
+const NOTHING = '0';
+
+/** What was counted of an order line, and the discrepancies recorded for it. */
+export interface ExplainedCount {
+  readonly counted: string;
+  readonly discrepancies: readonly DiscrepancyLine[];
+}
+
+/** The smaller of what is expected and what is open on the order line: no more is due than that. */
+export function dueQuantity(expected: string, open: string): string {
+  return plainString(ExactDecimal.min(parseDecimal(expected), parseDecimal(open)));
+}
+
+/**
+ * What is accepted above `due` and is not on record as excess; zero within the over-tolerance.
+ * Damaged, wrong and returned goods are taken off first: they are explained and are not posted.
+ */
+export function unexplainedExcess(due: string, { counted, discrepancies }: ExplainedCount): string {
+  const accepted = acceptedQuantity(counted, discrepancies);
+  if (checkTolerance(due, accepted).result !== 'over') {
+    return NOTHING;
+  }
+  return neverNegative(
+    subtractDecimal(subtractDecimal(accepted, due), postedExcess(discrepancies)),
+  );
+}
+
+/**
+ * How much can be claimed as short: what is missing of `due`, less what is kept open and still to
+ * come. Damaged, wrong and returned goods count as missing, unless they are claimed themselves: the
+ * supplier is asked for the same goods once.
+ */
+export function claimableShortage(due: string, { counted, discrepancies }: ExplainedCount): string {
+  const missing = subtractDecimal(due, acceptedQuantity(counted, discrepancies));
+  const keptOpenOrClaimed = addDecimal(
+    keptOpenQuantity(discrepancies),
+    claimedArrivals(discrepancies),
+  );
+  return neverNegative(subtractDecimal(missing, keptOpenOrClaimed));
+}
+
+function neverNegative(quantity: string): string {
+  return plainString(ExactDecimal.max(0, parseDecimal(quantity)));
+}
 
 /**
  * A difference between counted and expected needs a discrepancy, and a count under the
- * under-tolerance needs a short one. True when the discrepancies do not yet explain it.
+ * under-tolerance needs a short one. True when the discrepancies do not yet explain it. Whether too
+ * much needs an excess one is `unexplainedExcess`.
  */
 export function differenceNeedsDiscrepancy(
   expected: string,
-  counted: string,
-  discrepancies: readonly DiscrepancyLine[],
+  { counted, discrepancies }: ExplainedCount,
 ): boolean {
   if (parseDecimal(expected).eq(parseDecimal(counted))) {
     return false;
   }
   if (checkTolerance(expected, counted).result === 'under') {
-    return !discrepancies.some((discrepancy) => discrepancy.kind === 'short');
+    return !discrepancies.some(({ kind }) => kind === 'short');
   }
   return discrepancies.length === 0;
 }

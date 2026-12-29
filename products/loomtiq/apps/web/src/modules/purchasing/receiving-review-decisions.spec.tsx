@@ -275,6 +275,25 @@ describe('review decision table', () => {
     expect(screen.getByRole('combobox', { name: decisionName })).toBeInTheDocument();
   });
 
+  it('#2355 TC1 offers to record the rest of an excess that is too small', async () => {
+    await startOnWorkPage(newApi(), '104.000');
+    await addDiscrepancy('Excess', '1');
+    await openReview();
+
+    expect(within(rowOf('Count over')).getByText('+3 PCS')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Add discrepancy, / }));
+    await screen.findByRole('dialog');
+  });
+
+  it('#2359 TC4 names the issue on the button that adds the discrepancy', async () => {
+    await startOnWorkPage(newApi(), '96.000');
+    await openReview();
+
+    const button = within(rowOf('Count short')).getByRole('button');
+
+    expect(button).toHaveAccessibleName(/^Add discrepancy, .+, Count short$/);
+  });
+
   it('RCV-U9 TC7 turns the decision controls off once the receipt is confirmed', async () => {
     await startOnWorkPage(newApi());
     await addDiscrepancy('Damaged', '1');

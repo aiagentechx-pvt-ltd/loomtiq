@@ -588,6 +588,7 @@ export {
   updatePreferencesSchema,
   userPreferencesSchema,
   type HomePreferences,
+  type SavedStockView,
   type UpdatePreferencesInput,
   type UserPreferences,
 } from './preferences';
@@ -667,6 +668,15 @@ export {
   type StockSummaryQuery,
   type StockSummaryRow,
 } from './inventory-read';
+export {
+  stockGroupings,
+  stockGroupPageSchema,
+  stockGroupQuerySchema,
+  stockGroupSchema,
+  type StockGroup,
+  type StockGroupPage,
+  type StockGroupQuery,
+} from './inventory-stock-groups';
 
 export {
   adjustCommandSchema,

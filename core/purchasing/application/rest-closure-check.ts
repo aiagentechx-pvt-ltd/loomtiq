@@ -8,7 +8,7 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
 import { goodsReceiptApprove } from '../domain/permissions';
-import { checkRestClosureTolerance } from '../domain/receipt-tolerance';
+import { checkClosedShortageTolerance } from '../domain/receipt-tolerance';
 import {
   findConfirmedPartsOf,
   findDeclaredLinesOf,
@@ -105,7 +105,7 @@ function peopleWhoLeftOpen(orderLineId: string, parts: readonly ConfirmedPart[])
 
 function isBeyondTolerance({ rest }: MatchedLine): boolean {
   const { declared, closed: alreadyClosed, stillExpected: closing } = rest;
-  return checkRestClosureTolerance({ declared, alreadyClosed, closing }).needsApproval;
+  return checkClosedShortageTolerance({ declared, alreadyClosed, closing }).needsApproval;
 }
 
 function assertSecondPerson(

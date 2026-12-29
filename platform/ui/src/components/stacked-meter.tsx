@@ -20,7 +20,7 @@ const FULL_PERCENT = 100;
 /** Tenths that add up to 100 can sum to a hair more, such as 2.2 + 85.9 + 11.9. */
 const ROUNDING_TOLERANCE = 1e-9;
 
-type MeterSize = 'default' | 'cell' | 'large';
+type MeterSize = 'default' | 'cell' | 'cell-narrow' | 'large';
 
 function segmentColour(scheme: ColorScheme, tone: SwatchTone, size: MeterSize): string {
   if (tone === 'neutral') {
@@ -30,11 +30,12 @@ function segmentColour(scheme: ColorScheme, tone: SwatchTone, size: MeterSize): 
 }
 
 /**
- * One quantity split into coloured parts. The unused share stays empty track.
- * Percents that sum over 100 are refused. With `legend`, a swatch, word and value for each
- * segment sit below the bar. `size="cell"` is for a content-sized table cell, where the default
- * bar would collapse: it is at least 240px wide and 14px tall. The default fills its container and
- * is 8px tall. `size="large"` is for a dashboard card: 24px tall, in the tones' solid colours.
+ * One quantity split into coloured parts. The unused share stays empty track. Percents that sum
+ * over 100 are refused. With `legend`, a swatch, word and value for each segment sit below the
+ * bar. `size="cell"` is for a content-sized table cell, where the default bar would collapse: it
+ * is at least 240px wide and 14px tall. `size="cell-narrow"` is the same at 120px, for a table
+ * with many columns. The default fills its container and is 8px tall. `size="large"` is for a
+ * dashboard card: 24px tall, in the tones' solid colours.
  */
 export function StackedMeter({
   segments,

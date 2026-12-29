@@ -18,6 +18,7 @@ import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActionError, ReceivingHeaderActions } from './receiving-actions';
 import { receivingSubtitle } from './receiving-header-facts';
 import { ReceivingLinesTable } from './receiving-lines-table';
+import { rowKeyOf } from './receiving-lots';
 import { ReceivingProgress } from './receiving-progress';
 import {
   ReceivingApprovalHint,
@@ -84,12 +85,12 @@ function ReceivingLines(props: {
       <ReceivingLinesTable
         lines={props.session.lines}
         locations={props.locations}
-        expandedLineId={props.session.expandedLine}
+        expandedRowKey={props.session.expandedRowKey}
         onExpand={(lineId) =>
-          props.session.setExpandedLine((current) => (current === lineId ? null : lineId))
+          props.session.setExpandedRowKey((current) => (current === lineId ? null : lineId))
         }
         onChange={props.session.updateLine}
-        onAddDiscrepancy={props.session.setDiscrepancyLineId}
+        onAddDiscrepancy={props.session.setDiscrepancyRowKey}
       />
     </SectionCard>
   );
@@ -156,7 +157,7 @@ function ReceivingDiscrepancyDialog(props: {
 }) {
   const { session } = props;
   const discrepancyLine = session.lines.find(
-    (line) => line.purchaseOrderLineId === session.discrepancyLineId,
+    (line) => rowKeyOf(line) === session.discrepancyRowKey,
   );
   if (!discrepancyLine) return null;
   return (
@@ -166,9 +167,9 @@ function ReceivingDiscrepancyDialog(props: {
       reasonOptions={props.reasonOptions}
       uploadPhoto={(file) => props.api.uploadPhoto(file)}
       photoLimit={session.discrepancyPhotoLimit}
-      onCancel={() => session.setDiscrepancyLineId(null)}
+      onCancel={() => session.setDiscrepancyRowKey(null)}
       onAdd={(discrepancy: DiscrepancyDraft) => {
-        session.addDiscrepancy(discrepancyLine.purchaseOrderLineId, discrepancy);
+        session.addDiscrepancy(rowKeyOf(discrepancyLine), discrepancy);
       }}
     />
   );

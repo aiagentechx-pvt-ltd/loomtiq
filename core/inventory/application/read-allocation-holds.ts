@@ -7,7 +7,12 @@ import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { refusePageToken } from '../domain/page-cursor';
 import { loadOpenHolds } from '../infra/allocation-board-queries';
-import { parseQuery, readInScope, type InventoryReadPorts, type InventoryReader } from './read-deps';
+import {
+  parseQuery,
+  readInScope,
+  type InventoryReadPorts,
+  type InventoryReader,
+} from './read-deps';
 
 const holdCursorSchema = z.object({
   reservedAt: z.iso.datetime(),
@@ -19,11 +24,16 @@ function decodeHoldCursor(token: string | undefined) {
     return undefined;
   }
   try {
-    const parsed = holdCursorSchema.safeParse(JSON.parse(Buffer.from(token, 'base64url').toString()));
+    const parsed = holdCursorSchema.safeParse(
+      JSON.parse(Buffer.from(token, 'base64url').toString()),
+    );
     if (!parsed.success) {
       return refusePageToken();
     }
-    return { reservedAt: new Date(parsed.data.reservedAt), reservationId: parsed.data.reservationId };
+    return {
+      reservedAt: new Date(parsed.data.reservedAt),
+      reservationId: parsed.data.reservationId,
+    };
   } catch {
     return refusePageToken();
   }

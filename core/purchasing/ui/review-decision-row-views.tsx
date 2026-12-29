@@ -3,6 +3,7 @@ import { Button, Checkbox, quantityText, Select, StatusChip, textOrDash } from '
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { differenceText, signed } from './package-weight-row';
 import { rowName } from './receiving-line-cells';
+import { rowKeyOf } from './receiving-lots';
 import type { ReceivingSession } from './receiving-session';
 import type {
   DecisionRow,
@@ -75,11 +76,15 @@ export function discrepancyName(row: DiscrepancyDecisionRow, t: Translate): stri
 }
 
 function ItemCell({ line }: { line: DecisionLine }) {
+  const t = useMessages();
   return (
     <td>
       <strong>{line.item.name}</strong>
       <div className="lq-qty">{line.item.code}</div>
       {line.variantLabel === null ? null : <div>{line.variantLabel}</div>}
+      {line.lotPosition === null ? null : (
+        <div>{t('purchasing.receiving.lotPosition', { position: line.lotPosition })}</div>
+      )}
     </td>
   );
 }
@@ -133,7 +138,7 @@ function DiscrepancyRowView(
           options={decisionOptions(row.choices, t)}
           disabled={props.locked}
           onChange={(disposition) =>
-            session.setDisposition(row.line.purchaseOrderLineId, row.index, disposition)
+            session.setDisposition(rowKeyOf(row.line), row.index, disposition)
           }
         />
       </td>
@@ -141,26 +146,29 @@ function DiscrepancyRowView(
   );
 }
 
-/** A count that differs with nothing recorded: the way to resolve it is the Add discrepancy dialog. */
+/** A difference that is not recorded in full: the way to resolve it is the Add discrepancy dialog. */
 function CountRowView(props: RowProps & { row: UnresolvedCountRow }) {
   const t = useMessages();
   const { row, session } = props;
-  const name = rowName(row.line, t);
-  const issueWord =
+  // The difference is the whole order line's, so no lot is named.
+  const orderLine = { ...row.line, lotPosition: null };
+  // One order line can have both a short and an excess row, so the button names the issue too.
+  const issue = t(
     row.direction === 'short'
       ? 'purchasing.review.issue.countShort'
-      : 'purchasing.review.issue.countExcess';
+      : 'purchasing.review.issue.countExcess',
+  );
   const addDiscrepancy = () => {
-    session.setDiscrepancyLineId(row.line.purchaseOrderLineId);
+    session.setDiscrepancyRowKey(rowKeyOf(row.line));
     session.closeReview();
   };
   return (
     <tr>
       <td />
-      <ItemCell line={row.line} />
+      <ItemCell line={orderLine} />
       <td>
         <StatusChip tone="warning" dot>
-          {t(issueWord)}
+          {issue}
         </StatusChip>
       </td>
       <td className="lq-qty">{quantityText(row.supplier)}</td>
@@ -171,7 +179,10 @@ function CountRowView(props: RowProps & { row: UnresolvedCountRow }) {
         <Button
           size="small"
           disabled={props.locked}
-          aria-label={t('purchasing.review.decisions.addFor', { line: name })}
+          aria-label={t('purchasing.review.decisions.addFor', {
+            line: rowName(orderLine, t),
+            issue,
+          })}
           onClick={addDiscrepancy}
         >
           {t('purchasing.receiving.addDiscrepancy')}

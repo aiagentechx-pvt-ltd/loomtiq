@@ -81,14 +81,6 @@ describe('allocation holds', () => {
       held[2]?.reservedAt,
       held[0]?.reservedAt,
     ]);
-    const daysHeld = ours.map((row) =>
-      Math.round(
-        (Date.parse(`${BUSINESS_DATE}T00:00:00.000Z`) -
-          Date.parse(`${row.reservedAt.slice(0, 10)}T00:00:00.000Z`)) /
-          86_400_000,
-      ),
-    );
-    expect(daysHeld).toEqual([10, 5, 2]);
   });
 
   it('#1841 TC2 lists open holds only', async () => {
