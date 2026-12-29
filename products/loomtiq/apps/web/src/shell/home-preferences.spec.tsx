@@ -8,7 +8,14 @@ import { useHomePreferences, usePreference } from './home-preferences';
 const fake = vi.hoisted(() => ({ read: vi.fn(), update: vi.fn() }));
 vi.mock('../session/preferences', () => ({ preferencesClientFor: () => fake }));
 
-const empty = { startOn: null, home: null, quickAccess: null, pinnedModules: null, shellLayout: null };
+const empty = {
+  startOn: null,
+  home: null,
+  quickAccess: null,
+  pinnedModules: null,
+  shellLayout: null,
+  savedViews: null,
+};
 const layout = (id: string): HomeLayout => ({ widgets: [{ id, span: 6 }], suggestions: 'shown', dismissed: [] });
 const deferred = <T,>() => {
   let resolve!: (v: T) => void;
