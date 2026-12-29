@@ -29,6 +29,7 @@ export const qualityRoutes: readonly WebRoute[] = [
   {
     path: 'quality/standards',
     permission: 'quality.inspection.view',
+    alsoNeeds: ['quality.inspection.view'],
     nav: { group: 'quality', link: 'standards' },
     title: {
       moduleKey: 'nav.quality',
