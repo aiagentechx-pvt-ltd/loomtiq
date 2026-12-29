@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import type { StockPage } from '@loomtiq/contracts';
 import { MemoryInventoryReadApi } from './memory-inventory-read-api';
+import type { SavedStockView } from './saved-stock-views';
 import { StockExplorer } from './stock-explorer';
 
 /** Answers every stock search with the given result, so a story can show a state the sample has not. */
@@ -43,6 +45,25 @@ export const LineOpened: Story = {
       throw new Error('The explorer shows no ITEM-100 line to open.');
     }
     await userEvent.click(firstLine);
+  },
+};
+
+/** The host gives saved views. Save view stores the filters and the grouping under a name. */
+export const SavedViews: Story = {
+  render: function SavedViewsStory(args) {
+    const [views, setViews] = useState<SavedStockView[]>([]);
+    return (
+      <StockExplorer
+        {...args}
+        savedViews={{
+          views,
+          save: (view) => {
+            setViews((current) => [...current.filter((saved) => saved.name !== view.name), view]);
+            return Promise.resolve();
+          },
+        }}
+      />
+    );
   },
 };
 
