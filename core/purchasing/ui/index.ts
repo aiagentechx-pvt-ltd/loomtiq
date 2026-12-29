@@ -86,6 +86,7 @@ export {
 export {
   createPurchasingReceivingSample,
   purchasingReceivingSample,
+  createPartReceivedSample,
   receivingSampleIds,
   receivingSampleLocations,
   receivingSamplePeople,
