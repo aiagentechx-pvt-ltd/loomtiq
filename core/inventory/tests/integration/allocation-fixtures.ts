@@ -77,20 +77,44 @@ export async function raise(
   return { requestId: raised.data.materialRequestId, lineIds: raised.data.lineIds, floor };
 }
 
+/** Raises a request on one of the home tenant's branches. */
+export async function raiseAtBranch(
+  lines: readonly { itemId: string; value: string }[],
+  onBranch: 0 | 1,
+) {
+  const floor = await seedLocation('production', onBranch);
+  const raised = await runCommand(
+    raiseMaterialRequestCommand({ branchId: branchId(onBranch), ports }),
+    {
+      commandId: uuidv7(),
+      businessDate: '2026-12-10',
+      forDocument: null,
+      neededBy: '2026-12-15',
+      toLocationId: floor,
+      lines: lines.map((line) => ({
+        itemId: line.itemId,
+        variantId: null,
+        quantity: { value: line.value, unit: 'KGM' },
+      })),
+    },
+  );
+  return { requestId: raised.data.materialRequestId, lineIds: raised.data.lineIds, floor };
+}
+
 /** Holds stock for the lines and returns the reservation ids. */
-export async function allocate(requestLineIds: readonly string[]) {
+export async function allocate(requestLineIds: readonly string[], onBranch: 0 | 1 = 0) {
   const held = await executeCommand(
     await callerOf(clerk(), withAllocation),
-    allocateCommand({ branchId: branchId(), ports: allocationPorts }),
+    allocateCommand({ branchId: branchId(onBranch), ports: allocationPorts }),
     { commandId: uuidv7(), businessDate: '2026-12-11', requestLineIds },
   );
   return held.data.lines.flatMap((line) => line.taken.map((taken) => taken.reservationId));
 }
 
 /** Receives kilograms into a new storage place and returns the stock key id. */
-export async function receive(itemId: string, value: string) {
-  const storage = await seedLocation('storage');
-  const posted = await receiveStockAt(itemId, storage, { value, unit: 'KGM' });
+export async function receive(itemId: string, value: string, onBranch: 0 | 1 = 0) {
+  const storage = await seedLocation('storage', onBranch);
+  const posted = await receiveStockAt(itemId, storage, { value, unit: 'KGM', onBranch });
   return posted.data.lines.map((line) => line.toStockKeyId).join('');
 }
 

@@ -47,12 +47,13 @@ function quantityIn(codes: ReadonlyMap<string, string>, baseUnitId: string, valu
 export async function readAllocationHolds(
   reader: InventoryReader,
   ports: Pick<InventoryReadPorts, 'unitCodes'>,
-  request: { query: unknown },
+  request: { query: unknown; branchId: string },
 ): Promise<AllocationHoldPage> {
   const parsed = parseQuery(allocationHoldQuerySchema, request.query);
   const after = decodeHoldCursor(parsed.pageToken);
   return readInScope(reader, async (tx) => {
     const found = await loadOpenHolds(tx, {
+      branchId: request.branchId,
       itemId: parsed.itemId,
       after,
       limit: parsed.pageSize + 1,

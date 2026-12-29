@@ -16,9 +16,10 @@ import {
   ports,
   seedItem,
   seedMaterialRequestSeries,
+  seedMaterialRequestSeriesAt,
   useFixtureDatabase,
 } from './inventory-fixtures';
-import { allocate, allocationPorts, raise, receive } from './allocation-fixtures';
+import { allocate, allocationPorts, raise, raiseAtBranch, receive } from './allocation-fixtures';
 import { countingReaderOf, stockReadPorts, stockReaderOf } from './stock-read-fixture';
 
 const database = useTestDatabase();
@@ -30,7 +31,10 @@ const readPorts = stockReadPorts();
 const reader = () => stockReaderOf(database, clerk());
 
 function readHolds(query: { itemId?: string; pageSize?: number; pageToken?: string } = {}) {
-  return readAllocationHolds(reader(), readPorts, { query: { pageSize: 100, ...query } });
+  return readAllocationHolds(reader(), readPorts, {
+    query: { pageSize: 100, ...query },
+    branchId: branchId(),
+  });
 }
 
 async function holdOne(itemId: string, value = '2') {
@@ -146,6 +150,20 @@ describe('allocation holds', () => {
     expect(row?.policyName).toBe(POLICY_NAME);
   });
 
+  it('#1841 TC6 lists only the active branch', async () => {
+    await seedMaterialRequestSeriesAt(1);
+    const hereItem = await seedItem({ unit: 'KGM' });
+    const here = await holdOne(hereItem);
+    const thereItem = await seedItem({ unit: 'KGM' });
+    await receive(thereItem, '10', 1);
+    const there = await raiseAtBranch([{ itemId: thereItem, value: '2' }], 1);
+    const [thereReservationId = ''] = await allocate(there.lineIds, 1);
+
+    const ids = (await readHolds()).rows.map((row) => row.reservationId);
+    expect(ids).toContain(here.reservationId);
+    expect(ids).not.toContain(thereReservationId);
+  });
+
   it('#1841 TC5 reads a fixed number of statements', async () => {
     for (let count = 0; count < 50; count += 1) {
       const itemId = await seedItem({ unit: 'KGM' });
@@ -154,7 +172,10 @@ describe('allocation holds', () => {
     const counting = countingReaderOf(database, clerk());
     try {
       const read = (pageSize: number) =>
-        readAllocationHolds(counting.reader, readPorts, { query: { pageSize } });
+        readAllocationHolds(counting.reader, readPorts, {
+          query: { pageSize },
+          branchId: branchId(),
+        });
       await read(2);
       const forTwo = counting.statements();
       const page = await read(50);
