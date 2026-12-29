@@ -30,6 +30,8 @@ export const dispatchPaths = {
   sheet: '/v1/shipping/dispatches/{dispatchId}',
   /** GET with `?code=`: the pass code from the QR, the pass number or the dispatch number. */
   lookup: '/v1/shipping/dispatches/lookup',
+  /** GET with `?stockKeyId=`: the ready dispatches that take stock of this key. */
+  byStockKey: '/v1/shipping/dispatches/by-stock-key',
   gateOut: '/v1/shipping/dispatches/gate-out',
   cancel: '/v1/shipping/dispatches/cancel',
 } as const;
@@ -196,6 +198,16 @@ export const dispatchLookupQuerySchema = z.object({
 /** Null when no dispatch of the caller's branch has this pass code, pass number or dispatch number. */
 export const dispatchLookupSchema = z.object({ dispatch: dispatchSheetSchema.nullable() });
 
+export const readyDispatchesQuerySchema = z.object({ stockKeyId: id });
+
+/**
+ * The ready dispatches with a line of one stock key, newest first, at most `listMax`: loose stock
+ * can be on several. Empty when the stock is on none.
+ */
+export const readyDispatchesSchema = z.object({
+  dispatches: z.array(z.object({ dispatchId: id, number: z.string() })).max(dispatchLimits.listMax),
+});
+
 export const dispatchErrors = {
   stockLineNotFound: {
     code: 'stock_line_not_found',
@@ -275,3 +287,4 @@ export type DispatchSheet = z.infer<typeof dispatchSheetSchema>;
 export type DispatchList = z.infer<typeof dispatchListSchema>;
 export type DispatchListQuery = z.infer<typeof dispatchListQuerySchema>;
 export type DispatchLookup = z.infer<typeof dispatchLookupSchema>;
+export type ReadyDispatches = z.infer<typeof readyDispatchesSchema>;

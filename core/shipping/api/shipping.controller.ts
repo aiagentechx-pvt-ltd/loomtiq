@@ -23,7 +23,12 @@ import { cancelDispatchCommand } from '../application/cancel-dispatch';
 import { createDispatchCommand, type CreateDispatchOptions } from '../application/create-dispatch';
 import { recordDispatchGateOutCommand } from '../application/dispatch-gate-out';
 import type { ShippingReader } from '../application/read-deps';
-import { lookupDispatch, readDispatch, readDispatches } from '../application/read-dispatches';
+import {
+  lookupDispatch,
+  readDispatch,
+  readDispatches,
+  readReadyDispatchesOfStock,
+} from '../application/read-dispatches';
 import { dispatchSave, dispatchView, gateOutSave } from '../domain/permissions';
 import type { ShippingDeps } from './deps';
 import { signedInWithBranch, type ShippingRequest } from './request';
@@ -52,6 +57,13 @@ export class ShippingController {
   @RequirePermission(permissionKey(gateOutSave))
   async lookup(@Req() request: ShippingRequest, @Query() query: unknown) {
     return { ['data']: await lookupDispatch(this.reader(request), query) };
+  }
+
+  // Declared before `:dispatchId`, as `lookup` is.
+  @Get('dispatches/by-stock-key')
+  @RequirePermission(permissionKey(dispatchView))
+  async readyOfStock(@Req() request: ShippingRequest, @Query() query: unknown) {
+    return { ['data']: await readReadyDispatchesOfStock(this.reader(request), query) };
   }
 
   @Get('dispatches/:dispatchId')

@@ -13,6 +13,7 @@ describe('shipping routes check their own action', () => {
     ['create', 'shipping.dispatch.save'],
     ['list', 'shipping.dispatch.view'],
     ['lookup', 'shipping.gate-out.save'],
+    ['readyOfStock', 'shipping.dispatch.view'],
     ['sheet', 'shipping.dispatch.view'],
     ['gateOut', 'shipping.gate-out.save'],
     ['cancel', 'shipping.dispatch.save'],
@@ -22,10 +23,16 @@ describe('shipping routes check their own action', () => {
   });
 });
 
-describe('shipping routes are declared in an order that keeps lookup apart from a dispatch id', () => {
+describe('shipping routes are declared in an order that keeps the fixed paths apart from a dispatch id', () => {
   it('FGD-T09 TC4 declares lookup before the dispatch id route', () => {
     const declared = Object.getOwnPropertyNames(ShippingController.prototype);
     expect(declared.indexOf('lookup')).toBeGreaterThan(-1);
     expect(declared.indexOf('lookup')).toBeLessThan(declared.indexOf('sheet'));
+  });
+
+  it('#2276 TC5 declares the dispatches of a stock key before the dispatch id route', () => {
+    const declared = Object.getOwnPropertyNames(ShippingController.prototype);
+    expect(declared.indexOf('readyOfStock')).toBeGreaterThan(-1);
+    expect(declared.indexOf('readyOfStock')).toBeLessThan(declared.indexOf('sheet'));
   });
 });

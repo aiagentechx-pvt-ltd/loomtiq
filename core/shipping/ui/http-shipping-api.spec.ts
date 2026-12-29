@@ -142,6 +142,25 @@ describe('http shipping api', () => {
     );
   });
 
+  it('#2276 TC6 reads the ready dispatches of a stock key from the contract path, and rejects when the read fails', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    const dispatches = await memory.readyDispatchesOfStock(shippingSampleIds.stockKey);
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { dispatches } }));
+    fetchImpl.mockResolvedValueOnce(reply({ code: 'AUTH-005', message: 'x' }, 403));
+    const api = httpShippingApi(fetchImpl);
+
+    const found = await api.readyDispatchesOfStock(shippingSampleIds.stockKey);
+
+    expect(found).toEqual([{ dispatchId: shippingSampleIds.readyDispatch, number: 'DSP-00001' }]);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `${dispatchPaths.byStockKey}?stockKeyId=${shippingSampleIds.stockKey}`,
+    );
+    await expect(api.readyDispatchesOfStock(shippingSampleIds.stockKey)).rejects.toThrow(
+      'The dispatches of this stock could not be loaded.',
+    );
+  });
+
   it('#980 TC1 posts a cancel to its path and keeps the code of a refusal', async () => {
     const commandId = '0199b2a0-7c31-7abc-8def-000000000097';
     const fetchImpl = vi.fn<typeof fetch>();

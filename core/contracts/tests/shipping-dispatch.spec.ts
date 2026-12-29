@@ -7,6 +7,7 @@ import {
   dispatchMessages,
   dispatchPassCode,
   dispatchSheetSchema,
+  readyDispatchesQuerySchema,
 } from '../src/shipping-dispatch';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000001';
@@ -182,6 +183,12 @@ describe('FGD-T02 dispatch contract', () => {
 
   it('FGD-T02 TC4 accepts a lookup that finds no dispatch', () => {
     expect(dispatchLookupSchema.safeParse({ dispatch: null }).success).toBe(true);
+  });
+
+  it('#2276 TC5 asks for the ready dispatches of one stock key and refuses a missing or malformed one', () => {
+    expect(readyDispatchesQuerySchema.parse({ stockKeyId })).toEqual({ stockKeyId });
+    expect(readyDispatchesQuerySchema.safeParse({}).success).toBe(false);
+    expect(readyDispatchesQuerySchema.safeParse({ stockKeyId: 'FG-01' }).success).toBe(false);
   });
 
   it('FGD-T06 TC3 names the refusals for too many keys and too precise a quantity', () => {
