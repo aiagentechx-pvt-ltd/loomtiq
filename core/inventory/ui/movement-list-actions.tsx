@@ -66,17 +66,17 @@ function MovementFilters({
     })),
   ];
   return (
-    <Stack gap="small">
-      <label className="lq-field-label" htmlFor="movement-list-type">
-        {t('inventory.movementList.filter.type')}
-      </label>
-      <Select
-        id="movement-list-type"
-        aria-label={t('inventory.movementList.filter.type')}
-        value={movementType}
-        options={options}
-        onChange={onTypeChange}
-      />
+    <div className="lq-filter-row">
+      <div>
+        <label htmlFor="movement-list-type">{t('inventory.movementList.filter.type')}</label>
+        <Select
+          id="movement-list-type"
+          aria-label={t('inventory.movementList.filter.type')}
+          value={movementType}
+          options={options}
+          onChange={onTypeChange}
+        />
+      </div>
       <PlainDateField
         labelKey="inventory.movementList.filter.date"
         name="movement-date"
@@ -84,7 +84,7 @@ function MovementFilters({
         value={businessDate}
         onChange={(next) => onDateChange(next ?? '')}
       />
-    </Stack>
+    </div>
   );
 }
 
