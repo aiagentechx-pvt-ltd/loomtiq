@@ -12,13 +12,19 @@ export const preferenceLimits = {
 } as const;
 
 const savedViewSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().trim().min(1).max(60),
   filters: z.object({
     search: z.string().optional(),
+    itemId: z.uuid().optional(),
+    variantId: z.uuid().optional(),
     locationId: z.uuid().optional(),
+    locationType: z.string().min(1).optional(),
+    status: z.string().min(1).optional(),
     stateKey: z.string().optional(),
+    lotId: z.uuid().optional(),
   }),
-  grouping: z.string().min(1),
+  /** The same groupings as the stock group contract. */
+  grouping: z.enum(['item_lot', 'place']),
 });
 
 export type SavedStockView = z.infer<typeof savedViewSchema>;
@@ -33,13 +39,14 @@ const savedViewsSchema = z.array(savedViewSchema).superRefine((views, context) =
   }
   const seen = new Set<string>();
   for (const view of views) {
-    if (seen.has(view.name)) {
+    const nameKey = view.name.toLowerCase();
+    if (seen.has(nameKey)) {
       context.addIssue({
         code: 'custom',
         message: `Two views are named "${view.name}".`,
       });
     }
-    seen.add(view.name);
+    seen.add(nameKey);
   }
 });
 
@@ -83,6 +90,6 @@ export const userPreferencesSchema = userPreferencesFields.extend({
 export type UserPreferences = z.infer<typeof userPreferencesSchema>;
 
 /** `PATCH /auth/preferences`: a partial write. `null` resets a key; an unknown key is refused (WRITE-001). */
-export const updatePreferencesSchema = userPreferencesFields.partial().strict();
+export const updatePreferencesSchema = userPreferencesFields.omit({ savedViews: true }).partial().strict();
 
 export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
