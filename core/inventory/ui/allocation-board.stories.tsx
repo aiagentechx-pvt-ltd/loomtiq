@@ -18,6 +18,7 @@ const meta = {
     api: new MemoryMaterialRequestApi(),
     issueHref: (materialRequestId: string) => `/inventory/issue/${materialRequestId}`,
     canAllocate: true,
+    canRelease: true,
   },
 } satisfies Meta<typeof AllocationBoard>;
 export default meta;

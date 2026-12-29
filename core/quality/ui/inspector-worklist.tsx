@@ -10,8 +10,9 @@ import { WorklistColumn } from './worklist-column';
 import { noWorklistFilters, WorklistFilters, type WorklistFilterValues } from './worklist-filters';
 import { WorklistHeaderActions, type WorklistScope } from './worklist-header-actions';
 import { boardStates, hasFilter } from './worklist-query';
-import { countOf, tileFigure, type CountsByState } from './worklist-tile-figures';
 import { useStandardChoices, type StandardChoices } from './worklist-standards';
+import { useWorklistSummary } from './worklist-summary';
+import { countOf, type CountsByState } from './worklist-tile-figures';
 import { WorklistTiles } from './worklist-tiles';
 
 export interface InspectorWorklistProps {
@@ -221,6 +222,7 @@ export function InspectorWorklist({
   const cardDialog = useCardDialog(setCounts);
   const board = useBoardFilters(setCounts);
   const standards = useStandardChoices(inspectionApi);
+  const figures = useWorklistSummary(api, cardDialog.loadCount);
 
   function changeScope(next: WorklistScope) {
     setCounts([]);
@@ -236,7 +238,8 @@ export function InspectorWorklist({
     >
       {/* A Team read still running when My work is chosen may report its counts after the switch. */}
       <WorklistTiles
-        awaitingDecision={tileFigure(scope === 'team' ? counts : [], 'awaiting_decision')}
+        awaitingDecision={countOf(scope === 'team' ? counts : [], 'awaiting_decision')}
+        {...figures}
       />
       {scope === 'mine' ? (
         <EmptyState kind="nothing-yet" titleKey="quality.scope.mineEmpty" />

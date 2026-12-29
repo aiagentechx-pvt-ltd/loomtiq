@@ -22,6 +22,7 @@ export {
   moveToInspectionCommand,
   type MoveToInspectionFactoryInput,
 } from './application/move-to-inspection';
+export { readWorklistSummary } from './application/read-worklist-summary';
 export { readInspectionRun } from './application/read-inspection-run';
 export { readInspectionSetup } from './application/read-inspection-setup';
 export { readUnitLastResults } from './application/read-unit-last-results';

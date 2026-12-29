@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { resultMeasure, unitResult } from './result-schema';
 import { inspection, inspectionRequestStockKey, inspectionUnit } from './schema';
@@ -19,8 +19,11 @@ export interface UnitResultMeasureRow {
   readonly decimals: number;
 }
 
-/** Finished unit results of the branch for these handling unit codes. One statement. */
-export async function findFinishedUnitResults(
+/**
+ * The newest finished result of each of these handling unit codes on the branch, one row per code.
+ * The finish time decides; the id only breaks a tie, since two servers' clocks can order ids otherwise.
+ */
+export async function findNewestUnitResults(
   tx: AppDatabase,
   branchId: string,
   handlingUnitCodes: readonly string[],
@@ -29,7 +32,7 @@ export async function findFinishedUnitResults(
     return [];
   }
   return tx
-    .select({
+    .selectDistinctOn([inspectionRequestStockKey.handlingUnitCode], {
       handlingUnitCode: inspectionRequestStockKey.handlingUnitCode,
       resultId: unitResult.id,
       standardCode: inspection.standardCode,
@@ -38,21 +41,25 @@ export async function findFinishedUnitResults(
       finishedAt: unitResult.createdAt,
     })
     .from(inspectionRequestStockKey)
+    .innerJoin(inspection, eq(inspection.requestId, inspectionRequestStockKey.requestId))
     .innerJoin(
       inspectionUnit,
       and(
-        eq(inspectionUnit.requestId, inspectionRequestStockKey.requestId),
+        eq(inspectionUnit.inspectionId, inspection.id),
         eq(inspectionUnit.stockKeyId, inspectionRequestStockKey.stockKeyId),
-        eq(inspectionUnit.branchId, branchId),
       ),
     )
-    .innerJoin(inspection, eq(inspection.id, inspectionUnit.inspectionId))
     .innerJoin(unitResult, eq(unitResult.unitId, inspectionUnit.id))
     .where(
       and(
         eq(inspectionRequestStockKey.branchId, branchId),
         inArray(inspectionRequestStockKey.handlingUnitCode, [...handlingUnitCodes]),
       ),
+    )
+    .orderBy(
+      inspectionRequestStockKey.handlingUnitCode,
+      desc(unitResult.createdAt),
+      desc(unitResult.id),
     );
 }
 

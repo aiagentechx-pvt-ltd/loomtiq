@@ -23,3 +23,13 @@ describe('http quality measures', () => {
     );
   });
 });
+
+describe('http quality worklist summary', () => {
+  it('#1826 reads the figures from the contract path', async () => {
+    const summary = await new MemoryQualityReadApi().worklistSummary();
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: summary }));
+
+    expect(await httpQualityApi(fetchImpl).worklistSummary()).toEqual(summary);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/quality/worklist-summary');
+  });
+});

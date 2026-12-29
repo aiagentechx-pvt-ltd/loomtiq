@@ -1,12 +1,20 @@
-import { compareDecimal, parseDecimal, subtractDecimal } from '@loomtiq/decimal';
+import {
+  addDecimal,
+  ExactDecimal,
+  parseDecimal,
+  plainString,
+  subtractDecimal,
+} from '@loomtiq/decimal';
 import {
   acceptedQuantity,
-  claimedShortage,
+  claimedArrivals,
   postedExcess,
   type DiscrepancyLine,
 } from './accepted-quantity';
 import { keptOpenQuantity } from './kept-open';
 import { checkTolerance } from './receipt-tolerance';
+
+const NOTHING = '0';
 
 /** What was counted of an order line, and the discrepancies recorded for it. */
 export interface ExplainedCount {
@@ -14,42 +22,47 @@ export interface ExplainedCount {
   readonly discrepancies: readonly DiscrepancyLine[];
 }
 
-/**
- * True when more than `limit` and its over-tolerance would be accepted and the excess on record is
- * less than what is accepted above `limit`. Damaged, wrong and returned goods are taken off first:
- * they are explained and are not posted.
- */
-export function acceptsTooMuchUnexplained(
-  limit: string,
-  { counted, discrepancies }: ExplainedCount,
-): boolean {
-  const accepted = acceptedQuantity(counted, discrepancies);
-  if (checkTolerance(limit, accepted).result !== 'over') {
-    return false;
-  }
-  return compareDecimal(postedExcess(discrepancies), subtractDecimal(accepted, limit)) < 0;
+/** The smaller of what is expected and what is open on the order line: no more is due than that. */
+export function dueQuantity(expected: string, open: string): string {
+  return plainString(ExactDecimal.min(parseDecimal(expected), parseDecimal(open)));
 }
 
 /**
- * True when more is claimed as short than is missing of `expected`: the goods came on another goods
- * receipt after the claim was recorded, or are kept open and still to come. Damaged, wrong and
- * returned goods count as missing, so a claim for the goods they stand in for is not refused.
+ * What is accepted above `due` and is not on record as excess; zero within the over-tolerance.
+ * Damaged, wrong and returned goods are taken off first: they are explained and are not posted.
  */
-export function claimsMoreThanMissing(
-  expected: string,
-  { counted, discrepancies }: ExplainedCount,
-): boolean {
-  const claimed = claimedShortage(discrepancies);
-  const notAccepted = subtractDecimal(expected, acceptedQuantity(counted, discrepancies));
-  const missing = subtractDecimal(notAccepted, keptOpenQuantity(discrepancies));
-  // What is missing is negative when more is accepted than expected, also with nothing claimed.
-  return compareDecimal(claimed, '0') > 0 && compareDecimal(claimed, missing) > 0;
+export function unexplainedExcess(due: string, { counted, discrepancies }: ExplainedCount): string {
+  const accepted = acceptedQuantity(counted, discrepancies);
+  if (checkTolerance(due, accepted).result !== 'over') {
+    return NOTHING;
+  }
+  return neverNegative(
+    subtractDecimal(subtractDecimal(accepted, due), postedExcess(discrepancies)),
+  );
+}
+
+/**
+ * How much can be claimed as short: what is missing of `due`, less what is kept open and still to
+ * come. Damaged, wrong and returned goods count as missing, unless they are claimed themselves: the
+ * supplier is asked for the same goods once.
+ */
+export function claimableShortage(due: string, { counted, discrepancies }: ExplainedCount): string {
+  const missing = subtractDecimal(due, acceptedQuantity(counted, discrepancies));
+  const keptOpenOrClaimed = addDecimal(
+    keptOpenQuantity(discrepancies),
+    claimedArrivals(discrepancies),
+  );
+  return neverNegative(subtractDecimal(missing, keptOpenOrClaimed));
+}
+
+function neverNegative(quantity: string): string {
+  return plainString(ExactDecimal.max(0, parseDecimal(quantity)));
 }
 
 /**
  * A difference between counted and expected needs a discrepancy, and a count under the
  * under-tolerance needs a short one. True when the discrepancies do not yet explain it. Whether too
- * much needs an excess one is `acceptsTooMuchUnexplained`.
+ * much needs an excess one is `unexplainedExcess`.
  */
 export function differenceNeedsDiscrepancy(
   expected: string,

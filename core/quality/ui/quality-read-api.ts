@@ -14,12 +14,15 @@ import type {
   WorklistPage,
   WorklistQuery,
   WorklistRow,
+  WorklistSummary,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
 /** The inspector worklist and the dashboard talk to this port. The HTTP client and the sample store both fit. */
 export interface QualityReadApi {
   worklist(query: WorklistQuery): Promise<WorklistPage>;
+  /** The figures above the board. A failed read throws. */
+  worklistSummary(): Promise<WorklistSummary>;
   /** Null when the request is unknown. A failed read throws. */
   request(requestId: string): Promise<WorklistRow | null>;
   /** The branch's first-pass yield, beside the period before. A failed read throws. */
