@@ -57,6 +57,14 @@ export function claimableShortage(due: string, count: ExplainedCount): string {
   return neverNegative(subtractDecimal(missing, keptOpenOrClaimed));
 }
 
+/**
+ * How much can be on record as excess: the good pieces above `due`. Damaged and wrong goods are on
+ * record already, so they are not taken off once more as excess.
+ */
+export function recordableExcess(due: string, count: ExplainedCount): string {
+  return neverNegative(subtractDecimal(usableQuantity(count), due));
+}
+
 /** The counted goods that are neither damaged nor wrong. */
 function usableQuantity({ counted, discrepancies }: ExplainedCount): string {
   return neverNegative(subtractDecimal(counted, damagedOrWrongGoods(discrepancies)));

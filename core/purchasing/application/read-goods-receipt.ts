@@ -15,7 +15,7 @@ import { findWaitingChargeOf, type RecordedWaitingCharge } from '../infra/read-w
 import { acceptedLines, type AcceptedLine, withQuantitiesOfNow } from './accepted-lines';
 import type { NamedRecord, PurchasingPorts } from './ports';
 import { notFound } from './errors';
-import { receiptPhotoIds } from './goods-receipt-photos';
+import { heldPhotoIds } from './goods-receipt-photos';
 import { findClosedShortages } from './closed-shortages';
 import { checkLineTolerance } from './line-tolerance';
 import { packageIssueView } from './package-issue-view';
@@ -135,16 +135,17 @@ async function issuesAndPhotosView(
   },
 ) {
   const { goodsReceiptId, discrepancyPhotos, ports } = receipt;
+  // Read before the issues: a package flagged in between must not leave its photo among the receipt's
+  // own, because the page would then name it in every save and be refused.
+  const held = await heldPhotoIds(tx, goodsReceiptId);
   const issues = await findPackageIssues(tx, goodsReceiptId);
+  const listedElsewhere = new Set([
+    ...[...discrepancyPhotos.values()].flat(),
+    ...issues.flatMap((issue) => issue.photoAttachmentIds),
+  ]);
   const reasonLabels = reasonLabelsOf(ports.packageIssueReasons?.() ?? []);
   return {
-    photoFileIds: await receiptPhotoIds(tx, {
-      goodsReceiptId,
-      photosListedElsewhere: [
-        ...[...discrepancyPhotos.values()].flat(),
-        ...issues.flatMap((issue) => issue.photoAttachmentIds),
-      ],
-    }),
+    photoFileIds: held.filter((photoId) => !listedElsewhere.has(photoId)),
     packageIssues: issues.map((issue) => packageIssueView(issue, reasonLabels)),
   };
 }

@@ -19,7 +19,7 @@ export function ChangeNotices({ changer }: { changer: StockChanger }) {
       {outcome?.kind === 'done' ? (
         <InlineAlert
           tone="success"
-          title={t(`inventory.detail.${outcome.action}.done`, { name: outcome.name })}
+          title={t(`inventory.detail.${outcome.about.action}.done`, { name: outcome.about.name })}
           onDismiss={changer.dismissOutcome}
         />
       ) : null}
@@ -27,7 +27,9 @@ export function ChangeNotices({ changer }: { changer: StockChanger }) {
         <InlineAlert
           tone="error"
           title={outcome.words}
-          description={t(`inventory.detail.${outcome.action}.title`, { name: outcome.name })}
+          description={t(`inventory.detail.${outcome.about.action}.title`, {
+            name: outcome.about.name,
+          })}
           end={
             isUnansweredHere ? (
               <Button size="small" busy={isBusy} onClick={() => void changer.sendAgain()}>

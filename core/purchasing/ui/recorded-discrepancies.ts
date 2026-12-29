@@ -7,7 +7,7 @@ import {
   plainString,
   subtractDecimal,
 } from '@loomtiq/decimal';
-import { keptOpenValue } from './receiving-tolerance';
+import { keptOpenValue, toleranceResult } from './receiving-tolerance';
 
 type RecordedDiscrepancy = Pick<
   GoodsReceiptLine['discrepancies'][number],
@@ -83,11 +83,38 @@ function neverNegative(quantity: string): string {
 
 type CountOfLots = Pick<RecordedCount, 'countedValue' | 'discrepancies'>;
 
+/** Mirrors `recordedExcess` in domain/accepted-quantity.ts. */
+export function recordedExcessValue(discrepancies: readonly RecordedDiscrepancy[]): string {
+  return sumOf(discrepancies.filter(({ kind }) => kind === 'excess'));
+}
+
+/** Mirrors `recordableExcess` in domain/line-difference.ts. */
+export function recordableExcessValue(due: string, count: CountOfLots): string {
+  return neverNegative(subtractDecimal(usableQuantity(count), due));
+}
+
 /** Mirrors `usableQuantity` in domain/line-difference.ts. */
 function usableQuantity({ countedValue, discrepancies }: CountOfLots): string {
   return neverNegative(
     subtractDecimal(countedValue, sumOf(discrepancies.filter(isDamagedOrWrong))),
   );
+}
+
+/**
+ * Mirrors `checkLineTolerance` of the server: a count beyond the tolerance needs a second person, and
+ * so do more damaged and wrong goods than the under-tolerance of what is due.
+ */
+export function needsSecondPerson(line: {
+  countResult: ReturnType<typeof toleranceResult>;
+  expectedQuantity: Quantity;
+  openQuantity: Quantity;
+  discrepancies: readonly RecordedDiscrepancy[];
+}): boolean {
+  if (line.countResult !== 'within') return true;
+  const due = dueValue(line.expectedQuantity, line.openQuantity);
+  const damagedOrWrong = sumOf(line.discrepancies.filter(isDamagedOrWrong));
+  const goodsLeft = subtractDecimal(due, damagedOrWrong);
+  return toleranceResult({ value: due, unit: line.expectedQuantity.unit }, goodsLeft) === 'under';
 }
 
 /** Mirrors `claimableShortage` in domain/line-difference.ts. */

@@ -201,6 +201,65 @@ describe('the in-memory accepted quantity', () => {
     });
   });
 
+  it.each([
+    { counted: '102.000', possible: '2' },
+    { counted: '100.000', possible: '0' },
+  ])(
+    '#2371 TC4 refuses an excess of 3 when $counted came for 100',
+    async ({ counted, possible }) => {
+      const { api, receipt } = await saveCountOf(counted, [excessOf('return')]);
+
+      const refused = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
+
+      expect(refused).toMatchObject({
+        ok: false,
+        failure: {
+          message: `More is on record as excess than there is above what is due, without the damaged and wrong goods: 3 PCS recorded, at most ${possible} PCS possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`,
+        },
+      });
+    },
+  );
+
+  it('#2386 TC4 confirms 102 for 100 with 2 sent back as excess', async () => {
+    const excess = { ...excessOf('return'), quantity: { value: '2', unit: 'PCS' } };
+    const { api, receipt } = await saveCountOf('102.000', [excess]);
+
+    expect((await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID))).ok).toBe(true);
+  });
+
+  it('#2386 TC1 TC3 refuses goods that are damaged and on record as excess too', async () => {
+    const damaged: DiscrepancyDraft = { ...excessOf('return'), kind: 'damaged' };
+    const { api, receipt } = await saveCountOf('103.000', [excessOf('return'), damaged]);
+
+    const refused = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
+
+    expect(refused).toMatchObject({
+      ok: false,
+      failure: { message: expect.stringContaining('3 PCS recorded, at most 0 PCS possible') },
+    });
+  });
+
+  it.each([
+    { quantity: '5', answer: 'confirms', isConfirmed: true },
+    { quantity: '5.001', answer: 'refuses', isConfirmed: false },
+  ])(
+    '#2386 TC3 $answer $quantity damaged of 100 for a clerk alone',
+    async ({ quantity, isConfirmed }) => {
+      const damaged: DiscrepancyDraft = {
+        ...excessOf('return'),
+        kind: 'damaged',
+        quantity: { value: quantity, unit: 'PCS' },
+      };
+      const { api, receipt } = await saveCountOf('100.000', [damaged]);
+
+      const saved = await api.goodsReceipt(receipt.goodsReceiptId);
+      const answer = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
+
+      expect(saved?.needsApproval).toBe(!isConfirmed);
+      expect(answer.ok).toBe(isConfirmed);
+    },
+  );
+
   it('#2360 TC1 refuses a lot that claims more goods over its entries than it counted', async () => {
     const damaged: DiscrepancyDraft = { ...excessOf('claim'), kind: 'damaged' };
     const wrong: DiscrepancyDraft = { ...excessOf('claim'), kind: 'wrong_item' };

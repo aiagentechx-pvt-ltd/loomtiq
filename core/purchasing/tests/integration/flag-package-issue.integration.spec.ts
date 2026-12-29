@@ -128,6 +128,24 @@ describe('flagging a package while receiving', () => {
     expect(await auditedValues(home().user, issueId, 'reason_code')).toEqual(['reason_a']);
   });
 
+  it('#2388 TC2 refuses a draft save that names the photo of a flagged package', async () => {
+    const receipt = await draftWithPackages();
+    const photo = await uploadPhoto(home().user);
+    await flag(flagBody(receipt, { photoFileIds: [photo] }));
+
+    const naming = {
+      ...receipt.body,
+      commandId: uuidv7(),
+      goodsReceiptId: receipt.goodsReceiptId,
+      expectedVersion: 1,
+      photoFileIds: [photo],
+    };
+
+    await expect(
+      run(saveGoodsReceiptDraftCommand(optionsFor(home(), directory)), naming),
+    ).rejects.toMatchObject({ fields: [{ field: 'photoFileIds' }] });
+  });
+
   it('#1750 TC1 keeps both issues of a package that is flagged twice, oldest first', async () => {
     const receipt = await draftWithPackages();
 

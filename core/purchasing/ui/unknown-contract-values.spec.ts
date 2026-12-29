@@ -9,8 +9,8 @@ import {
   receivingSampleIds,
   receivingSamplePeople,
 } from './purchasing-receiving-sample';
+import { RecordedDiscrepancies } from './recorded-discrepancy-list';
 import { applyDraft, buildDraftCommand, linesFromExpected } from './receiving-draft';
-import { LineDetail } from './receiving-line-cells';
 import { StageChip } from './stage-chip';
 
 const LATER_STAGE = 'later_stage';
@@ -76,7 +76,11 @@ describe('values of a contract list that the purchasing screens do not know yet'
   it('#2083 TC4 a line shows the key of a decision it has no word for', async () => {
     const [line] = await linesWithLaterDecision();
     if (!line) throw new Error('The sample has no line.');
-    const drawn = createElement(LineDetail, { line, expanded: false });
+    const drawn = createElement(RecordedDiscrepancies, {
+      line,
+      removalDisabled: false,
+      onRemove: () => undefined,
+    });
 
     expect(renderToStaticMarkup(createElement(UiKitProvider, null, drawn))).toContain(
       LATER_DECISION,

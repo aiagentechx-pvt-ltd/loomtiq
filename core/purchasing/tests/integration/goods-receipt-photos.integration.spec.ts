@@ -6,6 +6,7 @@ import { saveGoodsReceiptDraftCommand } from '../../index';
 import { attachReceiptPhotos } from '../../application/goods-receipt-photos';
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
 import {
+  auditedValues,
   callerWith,
   createSeries,
   database,
@@ -47,8 +48,20 @@ const damaged = (photoFileIds: string[]) => ({
   photoFileIds,
 });
 
+const nextSaveOf = (saved: { goodsReceiptId: string; version: number }) => ({
+  goodsReceiptId: saved.goodsReceiptId,
+  expectedVersion: saved.version,
+});
+
 describe('purchasing goods receipt photos', () => {
   let lineIds: string[];
+
+  /** A draft whose first line holds these discrepancies. */
+  function draftWithDiscrepancies(discrepancies: object[]) {
+    const base = draftBody(parties, lineIds);
+    const [firstLine, ...otherLines] = base.lines;
+    return { ...base, lines: [{ ...firstLine, discrepancies }, ...otherLines] };
+  }
 
   beforeEach(async () => {
     await database.reset();
@@ -116,6 +129,83 @@ describe('purchasing goods receipt photos', () => {
     expect(withoutPhotos?.photoFileIds).toEqual([]);
     expect(receipt.lines[1]?.discrepancies).toEqual([]);
     expect(receipt.photoFileIds).toEqual([]);
+  });
+
+  it('#2373 TC3 keeps the photo of a removed discrepancy as one of the receipt’s own', async () => {
+    const photo = await uploadPhoto(home().user);
+    const base = draftBody(parties, lineIds);
+    const [firstLine, secondLine] = base.lines;
+    const recorded = { ...firstLine, discrepancies: [damaged([photo])] };
+    const saved = await saveDraft({ ...base, lines: [recorded, secondLine] });
+
+    await saveDraft(
+      draftBody(parties, lineIds, {
+        goodsReceiptId: saved.data.goodsReceiptId,
+        expectedVersion: 1,
+        photoFileIds: [photo],
+      }),
+    );
+
+    const receipt = await read(saved.data.goodsReceiptId);
+    expect(receipt.lines[0]?.discrepancies).toEqual([]);
+    expect(receipt.photoFileIds).toEqual([photo]);
+  });
+
+  it('#2388 TC4 keeps the photo of a removed discrepancy that the next save does not name', async () => {
+    const photo = await uploadPhoto(home().user);
+    const saved = await saveDraft(draftWithDiscrepancies([damaged([photo])]));
+
+    await saveDraft(draftBody(parties, lineIds, nextSaveOf(saved.data)));
+
+    expect((await read(saved.data.goodsReceiptId)).photoFileIds).toEqual([photo]);
+  });
+
+  it('#2388 TC1 refuses a photo named on two discrepancies and stores nothing', async () => {
+    const photo = await uploadPhoto(home().user);
+    const twice = draftWithDiscrepancies([
+      damaged([photo]),
+      { ...damaged([photo]), reasonCode: 'count' },
+    ]);
+
+    await expect(saveDraft(twice)).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [
+        {
+          field: 'lines.0.discrepancies.1.photoFileIds',
+          message: expect.stringContaining(photo) as string,
+        },
+      ],
+    });
+    // The photo is still free, so the refused save attached nothing.
+    await expect(
+      saveDraft(draftBody(parties, lineIds, { photoFileIds: [photo] })),
+    ).resolves.toBeTruthy();
+  });
+
+  it('#2388 TC1 refuses a photo named on the goods receipt and on a discrepancy', async () => {
+    const photo = await uploadPhoto(home().user);
+    const twice = { ...draftWithDiscrepancies([damaged([photo])]), photoFileIds: [photo] };
+
+    await expect(saveDraft(twice)).rejects.toMatchObject({
+      fields: [{ field: 'lines.0.discrepancies.0.photoFileIds' }],
+    });
+  });
+
+  it('#2388 TC3 names the removed discrepancy in the history, by its order line, once', async () => {
+    // Only the second line of the order came, so it is the first line of the goods receipt.
+    const draftOfSecondLine = (discrepancies: object[], overrides = {}) => {
+      const base = draftBody(parties, lineIds, overrides);
+      return { ...base, lines: base.lines.slice(1).map((line) => ({ ...line, discrepancies })) };
+    };
+    const broken = { ...damaged([]), quantity: { value: '2', unit: 'KG' } };
+    const kept = { ...broken, reasonCode: 'count' };
+    const { data: saved } = await saveDraft(draftOfSecondLine([broken, kept]));
+    const { data: resaved } = await saveDraft(draftOfSecondLine([kept], nextSaveOf(saved)));
+    await saveDraft(draftOfSecondLine([kept], nextSaveOf(resaved)));
+
+    expect(await auditedValues(home().user, saved.goodsReceiptId, 'removed_discrepancies')).toEqual(
+      [expect.stringMatching(/^\S+ line 2: damaged 2 KG, broken, return$/)],
+    );
   });
 
   it('#66 TC5 refuses another tenant’s file', async () => {

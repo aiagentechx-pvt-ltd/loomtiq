@@ -75,6 +75,14 @@ export function checkReceiptTolerance(receipt: ReceiptToleranceInput): Tolerance
   return againstExpected.result === 'under' ? againstExpected : toleranceCheckOf('within');
 }
 
+/**
+ * Judges the goods on record as damaged or wrong as if as many were missing of what is due: a clerk
+ * alone does not take off more than the under-tolerance (ADR-0025, R6, 30 Dec 2026).
+ */
+export function checkDamagedOrWrongTolerance(due: string, damagedOrWrong: string): ToleranceCheck {
+  return checkTolerance(due, subtractDecimal(due, damagedOrWrong));
+}
+
 /** What will not come of a line of an expected receipt. */
 export interface ClosedShortage {
   readonly declared: string;

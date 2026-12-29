@@ -87,6 +87,8 @@ export interface ReceivingSession {
   setDiscardReason: (value: string) => void;
   updateLine: (next: ReceivingLineState) => void;
   addDiscrepancy: (rowKey: string, discrepancy: DiscrepancyDraft) => void;
+  /** Takes one discrepancy off the line; its photos join the receipt's own. The next save stores it. */
+  removeDiscrepancy: (rowKey: string, discrepancyIndex: number) => void;
   /** Changes one discrepancy's decision, kept with the draft at the next save. The decision a kind may not take is ignored. */
   setDisposition: (
     rowKey: string,
@@ -393,7 +395,7 @@ export function useReceivingSession(args: {
     note,
     setExpandedRowKey: ui.setExpandedRowKey,
     setDiscrepancyRowKey: ui.setDiscrepancyRowKey,
-    ...lineEditors(loaded.lines, loaded.setLines, ui),
+    ...lineEditors(loaded.lines, loaded.setLines, { ...ui, ...photos }),
     ...commands,
   };
 }

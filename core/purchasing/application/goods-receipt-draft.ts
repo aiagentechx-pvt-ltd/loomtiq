@@ -11,11 +11,14 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition, WriteStamp } from '@loomtiq/write';
 import { acceptedQuantity } from '../domain/accepted-quantity';
 import { goodsReceiptSave } from '../domain/permissions';
+import { removedDiscrepancies } from '../domain/removed-discrepancies';
 import {
   findExpectedReceiptForUpdate,
   type ExpectedReceiptStatus,
 } from '../infra/expected-receipt-repository';
 import {
+  findDiscrepancies,
+  findGoodsReceiptLines,
   findOpenDraftId,
   GOODS_RECEIPT_LINE_PRIMARY_KEY,
   insertGoodsReceipt,
@@ -23,11 +26,12 @@ import {
   type NewGoodsReceiptLine,
 } from '../infra/goods-receipt-repository';
 import { findOrderLines } from '../infra/purchase-order-repository';
+import { findOrderLineHeads } from '../infra/read-queries';
 import { openQuantities } from './accepted-lines';
 import { assertBranchInScope, invalid } from './errors';
 import { loadDraft, loadOpenDraft, staleDraft } from './goods-receipt-load';
 import { assertExpectedReceiptKept } from './goods-receipt-draft-units';
-import { attachReceiptPhotos } from './goods-receipt-photos';
+import { attachDraftPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
 import { assertKeptOpenFits } from './kept-open-check';
 import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
@@ -58,16 +62,6 @@ function assertDiscrepancyUnits(line: DraftInput['lines'][number], index: number
       );
     }
   });
-}
-
-/** Every photo the draft names, on the receipt or on a discrepancy. */
-function namedPhotoIds(input: DraftInput): string[] {
-  return [
-    ...input.photoFileIds,
-    ...input.lines.flatMap((line) =>
-      line.discrepancies.flatMap((discrepancy) => discrepancy.photoFileIds),
-    ),
-  ];
 }
 
 /**
@@ -243,14 +237,55 @@ async function persistDraftOrRefuse(
   }
 }
 
-/** The note is audited only by a save that carries one, because any other leaves it as it is. */
-function auditedFields(input: DraftInput, businessDate: string) {
-  const fields = [
+/**
+ * The discrepancies this save takes off the stored draft, each with its order and line number, as the
+ * receiving page names the line. Read before the lines are replaced.
+ */
+async function removedBySave(
+  tx: AppDatabase,
+  goodsReceiptId: string | null,
+  lines: readonly NewGoodsReceiptLine[],
+): Promise<string[]> {
+  if (goodsReceiptId === null) {
+    return [];
+  }
+  const storedLines = await findGoodsReceiptLines(tx, goodsReceiptId);
+  const stored = await findDiscrepancies(
+    tx,
+    storedLines.map((line) => line.id),
+  );
+  const recorded = storedLines.map((line) => ({
+    ...line,
+    discrepancies: stored.filter((entry) => entry.goodsReceiptLineId === line.id),
+  }));
+  const removed = removedDiscrepancies(recorded, lines);
+  const heads = await findOrderLineHeads(
+    tx,
+    removed.map((entry) => entry.purchaseOrderLineId),
+  );
+  const names = new Map(
+    heads.map((head) => [head.id, `${head.orderNumber} line ${head.lineNumber}`]),
+  );
+  return removed.map((entry) => `${names.get(entry.purchaseOrderLineId)}: ${entry.text}`);
+}
+
+/**
+ * The note is audited only by a save that carries one, because any other leaves it as it is. Removed
+ * discrepancies are audited only when there are some.
+ */
+function auditedFields(
+  input: DraftInput,
+  save: { businessDate: string; removed: readonly string[] },
+) {
+  return [
     { field: 'supplier_id', after: input.supplierId },
-    { field: 'business_date', after: businessDate },
+    { field: 'business_date', after: save.businessDate },
     { field: 'line_count', after: input.lines.length },
+    ...(input.note === undefined ? [] : [{ field: 'note', after: input.note }]),
+    ...(save.removed.length === 0
+      ? []
+      : [{ field: 'removed_discrepancies', after: save.removed.join('; ') }]),
   ];
-  return input.note === undefined ? fields : [...fields, { field: 'note', after: input.note }];
 }
 
 export function saveGoodsReceiptDraftCommand(
@@ -279,11 +314,8 @@ export function saveGoodsReceiptDraftCommand(
         saverId: actor.id,
       };
       const id = input.goodsReceiptId ?? uuidv7();
-      await attachReceiptPhotos(tx, {
-        auth,
-        goodsReceiptId: id,
-        photoFileIds: namedPhotoIds(input),
-      });
+      await attachDraftPhotos(tx, { auth, goodsReceiptId: id, draft: input });
+      const removed = await removedBySave(tx, input.goodsReceiptId, lines);
       const version = await persistDraftOrRefuse(
         tx,
         { id, branchId: options.branchId },
@@ -304,7 +336,7 @@ export function saveGoodsReceiptDraftCommand(
             entityId: id,
             action: input.goodsReceiptId === null ? 'insert' : 'update',
             branchId: options.branchId,
-            fields: auditedFields(input, header.businessDate),
+            fields: auditedFields(input, { businessDate: header.businessDate, removed }),
           },
         ],
       };

@@ -17,49 +17,47 @@ function useSentWords(): (attempt: ReturnAttempt) => string {
 export function ReturnNotices({ returner }: { returner: Returner }) {
   const t = useMessages();
   const sentWords = useSentWords();
-  const { unanswered, offer, outcome } = returner;
-  const title =
-    unanswered === null
-      ? undefined
-      : t('inventory.movementList.returnTitle', { name: unanswered.name });
-  if (outcome?.kind === 'done') {
-    return (
-      <InlineAlert
-        tone="success"
-        title={t('inventory.movementList.returnDone', { name: outcome.name })}
-        onDismiss={returner.dismissOutcome}
-      />
-    );
-  }
-  if (unanswered !== null && offer === null) {
-    return (
-      <InlineAlert
-        tone="error"
-        title={outcome?.words ?? t('inventory.detail.unanswered')}
-        description={`${title}. ${sentWords(unanswered)}`}
-        end={
-          <Button size="small" busy={returner.isBusy} onClick={() => void returner.sendAgain()}>
-            {t('form.held.sendAgain')}
-          </Button>
-        }
-      />
-    );
-  }
+  const { unanswered, offer, outcome, isBusy } = returner;
+  const titleOf = (name: string) => t('inventory.movementList.returnTitle', { name });
+  // A return found after a reload is offered by its own notice, which draws Send again. One that lost
+  // its answer on this page is not, so the alert below offers it and cannot be dismissed.
+  const isOffered = offer?.kind === 'sendAgain';
+  const offered = isOffered ? unanswered : null;
+  const unansweredHere = isOffered ? null : unanswered;
   return (
     <>
-      {outcome === null ? null : (
+      {outcome?.kind === 'done' ? (
+        <InlineAlert
+          tone="success"
+          title={t('inventory.movementList.returnDone', { name: outcome.about.name })}
+          onDismiss={returner.dismissOutcome}
+        />
+      ) : null}
+      {outcome?.kind === 'failed' && unansweredHere === null ? (
         <InlineAlert
           tone="error"
           title={outcome.words}
-          description={t('inventory.movementList.returnTitle', { name: outcome.name })}
+          description={titleOf(outcome.about.name)}
           onDismiss={returner.dismissOutcome}
+        />
+      ) : null}
+      {unansweredHere === null ? null : (
+        <InlineAlert
+          tone="error"
+          title={outcome?.kind === 'failed' ? outcome.words : t('inventory.detail.unanswered')}
+          description={`${titleOf(unansweredHere.name)}. ${sentWords(unansweredHere)}`}
+          end={
+            <Button size="small" busy={isBusy} onClick={() => void returner.sendAgain()}>
+              {t('form.held.sendAgain')}
+            </Button>
+          }
         />
       )}
       <HeldCommandNotice
         offer={offer}
-        subject={title}
-        note={unanswered === null ? undefined : sentWords(unanswered)}
-        isBusy={returner.isBusy}
+        subject={offered === null ? undefined : titleOf(offered.name)}
+        note={offered === null ? undefined : sentWords(offered)}
+        isBusy={isBusy}
         onSendAgain={() => void returner.sendAgain()}
         onDrop={returner.drop}
       />

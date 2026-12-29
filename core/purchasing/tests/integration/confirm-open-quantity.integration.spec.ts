@@ -22,19 +22,23 @@ const approvalRequired = {
   fields: [{ field: 'lines.0', message: purchasingCommandErrors.approvalRequired.message }],
 };
 
-/** Two drafts without an expected receipt, each counting this much of one order line open for 86. */
-async function twoDrafts(count: Omit<CountedLine, 'orderLineId'>): Promise<[string, string]> {
+type CountOfLine = Omit<CountedLine, 'orderLineId'>;
+
+/** Two drafts without an expected receipt, each counting one order line that is open for 86. */
+async function twoDrafts(
+  first: CountOfLine,
+  second: CountOfLine = first,
+): Promise<[string, string]> {
   const { orderLineIds } = await declareDelivery(['86']);
-  const line = { orderLineId: orderLineIds[0] ?? '', ...count };
-  return [await saveCount(null, [line]), await saveCount(null, [line])];
+  const orderLineId = orderLineIds[0] ?? '';
+  return [
+    await saveCount(null, [{ orderLineId, ...first }]),
+    await saveCount(null, [{ orderLineId, ...second }]),
+  ];
 }
 
-/**
- * Counts the whole order line and records all of it as excess. The draft confirmed second needs that
- * record, because nothing is expected any more. The first does not, but a confirm does not refuse a
- * discrepancy that is not needed.
- */
-const wholeAsExcess = { counted: '86', excess: '86' };
+/** Two drafts that each count all 86. The one confirmed second needs all of it on record as excess. */
+const wholeTwice = () => twoDrafts({ counted: '86' }, { counted: '86', excess: '86' });
 
 /** Long enough for a confirm that nothing holds up. */
 const WAIT_MS = 2_000;
@@ -64,7 +68,7 @@ describe('two drafts of one order line', () => {
   const read = (goodsReceiptId: string) => readGoodsReceipt(readerAtDesk(), goodsReceiptId);
 
   it('#2301 TC1 #2308 TC2 needs a second person once the first draft took all that was open', async () => {
-    const [first, second] = await twoDrafts(wholeAsExcess);
+    const [first, second] = await wholeTwice();
     await confirmAsClerk(inventory, first);
 
     await expect(confirmAsClerk(inventory, second)).rejects.toMatchObject(approvalRequired);
@@ -74,7 +78,7 @@ describe('two drafts of one order line', () => {
   });
 
   it('#2301 TC3 reads a draft against what is open now', async () => {
-    const [first, second] = await twoDrafts(wholeAsExcess);
+    const [first, second] = await wholeTwice();
     expect((await read(second)).needsApproval).toBe(false);
     await confirmAsClerk(inventory, first);
 
@@ -85,7 +89,7 @@ describe('two drafts of one order line', () => {
   });
 
   it('#2301 says who confirmed on the line whose open quantity the confirm changed', async () => {
-    const [first, second] = await twoDrafts(wholeAsExcess);
+    const [first, second] = await wholeTwice();
     await confirmAsClerk(inventory, first);
     await confirmCount(second, { user: approver(), inventory });
 
@@ -95,7 +99,7 @@ describe('two drafts of one order line', () => {
 
   it('#2301 TC2 #2326 TC5 confirms one and refuses the other when both wait for the order line', async () => {
     const { orderLineIds } = await declareDelivery(['86']);
-    const line = { orderLineId: orderLineIds[0] ?? '', ...wholeAsExcess };
+    const line = { orderLineId: orderLineIds[0] ?? '', counted: '86' };
     const drafts = [await saveCount(null, [line]), await saveCount(null, [line])];
 
     // In an object, so that the transaction ends without waiting for the confirms it holds up.
@@ -110,13 +114,13 @@ describe('two drafts of one order line', () => {
 
     expect(outcomes.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
     expect(outcomes.find(({ status }) => status === 'rejected')).toMatchObject({
-      reason: approvalRequired,
+      reason: { fields: [{ message: expect.stringContaining('needs a discrepancy') }] },
     });
     expect(postedQuantities(inventory)).toEqual(['86']);
   });
 
   it('#2301 TC4 reads a confirmed goods receipt as its own confirm judged it', async () => {
-    const [first, second] = await twoDrafts(wholeAsExcess);
+    const [first, second] = await wholeTwice();
     await confirmAsClerk(inventory, first);
     await confirmCount(second, { user: approver(), inventory });
 
@@ -151,7 +155,7 @@ describe('two drafts of one order line', () => {
   });
 
   it('#2301 TC6 answers a confirm that is sent again with the stored result', async () => {
-    const [first] = await twoDrafts(wholeAsExcess);
+    const [first] = await wholeTwice();
     const sent = { granted: withoutApprove, commandId: uuidv7(), inventory };
 
     const confirmed = await confirmCount(first, sent);
@@ -179,7 +183,7 @@ describe('two drafts of one order line', () => {
   });
 
   it('#2308 TC5 keeps and audits what each confirm compared with', async () => {
-    const [first, second] = await twoDrafts(wholeAsExcess);
+    const [first, second] = await wholeTwice();
     await confirmAsClerk(inventory, first);
     await confirmCount(second, { user: approver(), inventory });
 
@@ -274,13 +278,22 @@ describe('two drafts of one order line', () => {
     expect(postedQuantities(inventory)).toEqual(['100']);
   });
 
-  it('#2308 TC11 lets a clerk confirm the 86 expected of an order of 100 when 10 of 96 are wrong', async () => {
+  it('#2308 TC11 #2386 TC2 asks a second person, and no excess, for 86 good of 86 expected when 10 more are wrong', async () => {
     const { expectedReceiptId, orderLineIds } = await declareDelivery(['86'], ['100']);
     const counted = [{ orderLineId: orderLineIds[0] ?? '', counted: '96', wrong: '10' }];
 
-    await confirmAsClerk(inventory, await saveCount(expectedReceiptId, counted));
+    const id = await saveCount(expectedReceiptId, counted);
+    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(approvalRequired);
+    await confirmCount(id, { user: approver(), inventory });
 
     expect(postedQuantities(inventory)).toEqual(['86']);
+  });
+
+  it('#2386 TC2 needs a second person for 5 of 86 damaged without an expected receipt', async () => {
+    const [draft] = await twoDrafts({ counted: '86', damaged: '5' });
+
+    await expect(confirmAsClerk(inventory, draft)).rejects.toMatchObject(approvalRequired);
+    expect(postedQuantities(inventory)).toEqual([]);
   });
 
   it('#2308 TC10 takes no single wrong piece as the reason for 86 too many', async () => {

@@ -194,10 +194,12 @@ export function changesOf(store: StoreStock): StockChangeSetup {
     commands: {
       transfer: (command) => store.transfer(command),
       changeStatus: (command) => store.changeStatus(command),
+      returnFromProduction: () => Promise.reject(new Error('The test returns no stock.')),
     },
     unitCommands: {
       transferUnits: (command) => store.transferUnits(command),
       changeUnitStatus: (command) => store.changeUnitStatus(command),
+      returnUnitsFromProduction: () => Promise.reject(new Error('The test returns no unit.')),
     },
     ...allRights,
     findPlaces,

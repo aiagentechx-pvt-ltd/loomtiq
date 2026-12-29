@@ -53,8 +53,8 @@ function ReturnPlaceField({
         onSearch={places.search}
         onLoadMore={places.loadMore}
         onChange={(id) => {
-          const name = places.options.find((option) => option.value === id)?.label ?? '';
-          onChange({ id, name });
+          const chosen = places.options.find((option) => option.value === id);
+          if (chosen !== undefined) onChange({ id, name: chosen.label });
         }}
       />
     </>

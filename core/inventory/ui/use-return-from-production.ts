@@ -1,22 +1,21 @@
-import { useState } from 'react';
 import {
   moveHandlingUnitsCommandSchema,
   returnFromProductionCommandSchema,
 } from '@loomtiq/contracts';
 import { compareDecimal } from '@loomtiq/decimal';
-import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
+import { branchPlainDate } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
-import { isAlreadySaved } from '@loomtiq/write/envelope';
 import { z } from 'zod';
-import { InventoryCommandFailure, type InventoryCommandApi } from './http-inventory-command-api';
+import type { InventoryCommandApi } from './http-inventory-command-api';
 import type { HandlingUnitApi } from './http-handling-unit-api';
 import { lineTitle } from './line-title';
 import type { ChosenStock } from './stock-change-commands';
+import { usePageHeldCommand } from './use-page-held-command';
 
 const attemptFields = {
   /** Names the stock and the bin for the person, also after a reload. */
   name: z.string(),
-  placeName: z.string(),
+  placeName: z.string().min(1),
 };
 
 const returnAttemptSchema = z.discriminatedUnion('kind', [
@@ -44,10 +43,6 @@ export interface ReturnApis {
   commands: Pick<InventoryCommandApi, 'returnFromProduction'>;
   unitCommands: Pick<HandlingUnitApi, 'returnUnitsFromProduction'>;
 }
-
-/** What the last return left to say, with the name of the stock. */
-type ReturnOutcome =
-  { kind: 'done'; name: string } | { kind: 'failed'; name: string; words: string } | null;
 
 function quantityFits(quantity: string, onHand: string): boolean {
   try {
@@ -105,10 +100,6 @@ function unitAttempt(draft: ReturnDraft): ReturnAttempt | undefined {
   }).data;
 }
 
-function failureWords(error: unknown, notJudgedWords: (error: unknown) => string): string {
-  return error instanceof InventoryCommandFailure ? error.message : notJudgedWords(error);
-}
-
 async function postReturn(apis: ReturnApis, attempt: ReturnAttempt): Promise<void> {
   if (attempt.kind === 'unit') {
     await apis.unitCommands.returnUnitsFromProduction(attempt.command);
@@ -117,97 +108,47 @@ async function postReturn(apis: ReturnApis, attempt: ReturnAttempt): Promise<voi
   await apis.commands.returnFromProduction(attempt.command);
 }
 
-/** Sends one return at a time and keeps it, with its command id, while its answer is not known. */
-function useReturnSend(apis: ReturnApis, onSettled: () => void) {
-  const {
-    held: unanswered,
-    offer,
-    send,
-    dropOffer,
-    notJudgedWords,
-  } = useHeldCommand({ place: 'inventory.returnFromProduction', schema: returnAttemptSchema });
-  const [outcome, setOutcome] = useState<ReturnOutcome>(null);
-  const [isBusy, setIsBusy] = useState(false);
-
-  async function sendAttempt(attempt: ReturnAttempt) {
-    const { name } = attempt;
-    setOutcome(null);
-    setIsBusy(true);
-    try {
-      await send(attempt, (sent) => postReturn(apis, sent));
-      setOutcome({ kind: 'done', name });
-      onSettled();
-    } catch (error) {
-      setOutcome({ kind: 'failed', name, words: failureWords(error, notJudgedWords) });
-      if (isAlreadySaved(error)) onSettled();
-    } finally {
-      setIsBusy(false);
-    }
-  }
-
-  return { unanswered, offer, dropOffer, outcome, setOutcome, isBusy, sendAttempt };
+export interface UseReturnOptions {
+  /** Undefined while the app gives no way to change stock: nothing is sent then. */
+  apis: ReturnApis | undefined;
+  onReturned: () => void;
+  /** Called after a refusal: the stock may no longer be what the page shows. */
+  onRefused?: () => void;
 }
 
-/**
- * Returns the stock of one line from production. The page owns this, not the dialog: a return whose
- * answer was lost stays after the dialog closes, and nothing else starts before it is settled.
- */
-export function useReturnFromProduction(apis: ReturnApis, onReturned: () => void) {
+/** Returns the stock of one line from production. */
+export function useReturnFromProduction({ apis, onReturned, onRefused }: UseReturnOptions) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
-  const ids = useIntentCommandId();
-  const [opened, setOpened] = useState<ChosenStock | null>(null);
-  const { unanswered, offer, dropOffer, outcome, setOutcome, isBusy, sendAttempt } = useReturnSend(
-    apis,
-    () => {
-      ids.finish();
-      setOpened(null);
-      onReturned();
-    },
-  );
+  const { ids, sendAttempt, failHere, openOn, page } = usePageHeldCommand<
+    ReturnAttempt,
+    Pick<ReturnAttempt, 'name'>,
+    unknown,
+    ChosenStock
+  >({
+    place: 'inventory.returnFromProduction',
+    schema: returnAttemptSchema,
+    post: apis && ((attempt) => postReturn(apis, attempt)),
+    aboutOf: ({ name }) => ({ name }),
+    onSaved: () => onReturned(),
+    onRefused,
+  });
 
   /** Sends what the person entered, or the return that has no answer yet. */
   async function confirm(stock: ChosenStock, quantity: string, place: ReturnPlace) {
     const businessDate = branchPlainDate(new Date(), timeZone);
     const draft = { stock, quantity, place, businessDate, commandIdFor: ids.commandIdFor };
     const built = stock.line.handlingUnit === null ? lineAttempt(draft) : unitAttempt(draft);
-    const attempt = unanswered ?? built;
+    const attempt = page.unanswered ?? built;
     if (attempt === undefined) {
       const words = t('inventory.movementList.return.error.invalid');
-      setOutcome({ kind: 'failed', name: lineTitle(stock.line), words });
+      failHere({ name: lineTitle(stock.line) }, words);
       return;
     }
     await sendAttempt(attempt);
   }
 
-  return {
-    /** The stock of the open dialog, or null. */
-    opened,
-    open: (stock: ChosenStock) => {
-      setOutcome(null);
-      setOpened(stock);
-    },
-    close: () => {
-      if (isBusy) return;
-      setOpened(null);
-      // Without an answer the words stay: the notice on the page offers to send the return again.
-      if (unanswered === null) setOutcome(null);
-    },
-    outcome,
-    dismissOutcome: () => setOutcome(null),
-    isBusy,
-    /** The return whose answer was lost, or null. */
-    unanswered,
-    offer,
-    confirm,
-    sendAgain: async () => {
-      if (unanswered !== null) await sendAttempt(unanswered);
-    },
-    drop: () => {
-      dropOffer();
-      setOutcome(null);
-    },
-  };
+  return { ...page, open: openOn, confirm };
 }
 
 export type Returner = ReturnType<typeof useReturnFromProduction>;
