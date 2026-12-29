@@ -1,10 +1,12 @@
 import { useCallback, useRef } from 'react';
-import type { InboundBoardRow } from '@loomtiq/contracts';
+import type { InboundBoardRow, InboundStage } from '@loomtiq/contracts';
 import { useRefreshWhileVisible, type ExpectedReceiptChoice } from '@loomtiq/gate/ui';
 import type { PurchasingApi } from '@loomtiq/purchasing/ui';
 import { useLatestRead } from '../use-latest-read';
 
 const EXPECTED_PAGE_SIZE = 50;
+/** A vehicle may bring a whole delivery, or the rest of one that came in part. */
+const STAGES_AT_THE_GATE: InboundStage[] = ['expected', 'part_received'];
 const noChoices: readonly ExpectedReceiptChoice[] = [];
 
 function choicesOf(rows: readonly InboundBoardRow[]): ExpectedReceiptChoice[] {
@@ -40,7 +42,7 @@ export function useExpectedReceiptChoices(
     if (!canChoose) return noChoices;
     const board = await purchasing.inboundBoard({
       pageSize: EXPECTED_PAGE_SIZE,
-      stage: 'expected',
+      stages: STAGES_AT_THE_GATE,
     });
     const expected = choicesOf(board.rows);
     const expectedIds = new Set(expected.map((choice) => choice.expectedReceiptId));

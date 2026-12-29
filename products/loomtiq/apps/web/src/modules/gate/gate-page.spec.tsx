@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { InboundStage } from '@loomtiq/contracts';
 import { createGateSample, gateSampleDoors, MemoryGateApi } from '@loomtiq/gate/ui';
 import {
   httpPurchasingApi,
@@ -111,6 +112,20 @@ describe('gate page', () => {
     await vi.waitFor(() => {
       expect(lookup).toHaveBeenCalledWith(sampleGatePassCode);
     });
+  });
+
+  it('#2120 TC1 TC2 TC3 offers what is expected or part received, and nothing at another stage', async () => {
+    session.grants = [{ module: 'gate', menu: 'visit', actions: ['view', 'save'] }];
+    const board = vi.spyOn(MemoryPurchasingApi.prototype, 'inboundBoard');
+    renderPage();
+
+    // ER-0004 is expected and ER-0010 came in part.
+    expect(await screen.findByRole('checkbox', { name: /ER-0004/ })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /ER-0010/ })).toBeInTheDocument();
+    // ER-0001 is unloading, ER-0002 in review and ER-0003 confirmed.
+    expect(screen.queryByRole('checkbox', { name: /ER-000[123]/ })).not.toBeInTheDocument();
+    expect(board).toHaveBeenCalledWith({ pageSize: 50, stages: ['expected', 'part_received'] });
+    board.mockRestore();
   });
 
   it('#2026 TC4 offers the guard the free doors, and asks for the active ones only', async () => {
@@ -266,7 +281,7 @@ describe('gate page', () => {
     }
 
     /** The gate api offers the receipts the purchasing board lists, as the page does. */
-    async function openGateIn(calls: string[]) {
+    async function openGateIn(calls: string[], stage: InboundStage = 'expected') {
       session.grants = [{ module: 'gate', menu: 'visit', actions: ['view', 'save'] }];
       const fetchStub = hostFetch(calls);
       vi.stubGlobal('fetch', fetchStub);
@@ -275,10 +290,10 @@ describe('gate page', () => {
       });
       const real = httpPurchasingApi(fetchStub);
       vi.spyOn(purchasing, 'uploadPhoto').mockImplementation((file) => real.uploadPhoto(file));
-      const board = await purchasing.inboundBoard({ pageSize: 50, stage: 'expected' });
+      const board = await purchasing.inboundBoard({ pageSize: 50, stages: [stage] });
       const [row] = board.rows;
       if (!row?.expectedReceiptId || !row.expectedReceiptNumber) {
-        throw new Error('The sample board has no expected receipt');
+        throw new Error(`The sample board has no expected receipt in the stage ${stage}`);
       }
       const gate = new MemoryGateApi({
         choices: [
@@ -309,6 +324,18 @@ describe('gate page', () => {
       });
       return gate;
     }
+
+    it('#2120 TC4 takes in the vehicle that returns with the rest of a part-received delivery', async () => {
+      const gate = await openGateIn([], 'part_received');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Gate in' }));
+
+      await waitFor(async () => {
+        expect((await gate.onSite()).rows).toHaveLength(1);
+      });
+      const [visit] = (await gate.onSite()).rows;
+      expect(visit?.expectedReceipts.map(({ number }) => number)).toEqual(['ER-0010']);
+    });
 
     it('#730 TC1 sends a chosen photo through the upload steps and records its attachment id', async () => {
       const calls: string[] = [];
