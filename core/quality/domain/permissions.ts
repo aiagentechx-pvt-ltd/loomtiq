@@ -81,6 +81,27 @@ export const standardLimitEdit = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+/** The routes are the host's: the numbers are a tenant setting, which quality only reads at Start. */
+export const samplingPlanView = {
+  module: 'quality',
+  menu: 'sampling-plan',
+  action: 'view',
+  label: 'View the sampling plans of inspection standards',
+  group: 'setup',
+  menuLabel: 'Sampling plans',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
+export const samplingPlanEdit = {
+  module: 'quality',
+  menu: 'sampling-plan',
+  action: 'edit',
+  label: 'Set the numbers of sampling plans',
+  group: 'setup',
+  menuLabel: 'Sampling plans',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   requestView,
@@ -91,4 +112,6 @@ export const permissions = [
   inspectionSave,
   standardLimitView,
   standardLimitEdit,
+  samplingPlanView,
+  samplingPlanEdit,
 ];

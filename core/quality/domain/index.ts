@@ -17,8 +17,10 @@ export {
   raisedSampleSize,
   readSamplingSnapshot,
   samplingSnapshotText,
+  settableSamplingNumbers,
   type PickingRule,
   type PickInput,
+  type SamplingNumberProblem,
   type SamplingSnapshot,
 } from './sampling';
 export { acceptanceCountMethod } from './scoring/acceptance-count-method';
