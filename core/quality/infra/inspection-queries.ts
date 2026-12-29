@@ -285,3 +285,23 @@ export async function findRequestVerdicts(
     failedStockKeyIds: failedUnitRows.map((row) => row.stockKeyId),
   };
 }
+
+/** Whether a defect, voided or not, is a line of this unit in this branch. */
+export async function hasDefectOfBranch(
+  tx: AppDatabase,
+  branchId: string,
+  { inspectionUnitId, lineId }: { inspectionUnitId: string; lineId: string },
+): Promise<boolean> {
+  const found = await tx
+    .select({ id: defectRecord.id })
+    .from(defectRecord)
+    .where(
+      and(
+        eq(defectRecord.id, lineId),
+        eq(defectRecord.unitId, inspectionUnitId),
+        eq(defectRecord.branchId, branchId),
+      ),
+    )
+    .limit(1);
+  return found.length > 0;
+}

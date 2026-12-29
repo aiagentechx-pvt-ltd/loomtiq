@@ -11,8 +11,8 @@ import { callerOf } from './request-fixtures';
 import { STARTER_GRANTED } from './start-inspection-fixtures';
 
 const OBJECT_URL_PREFIX = 'memory://objects/';
-const PHOTO_TYPE = 'image/png';
-const PHOTO_BYTES = new Uint8Array([1, 2, 3, 4]);
+export const PHOTO_TYPE = 'image/png';
+export const PHOTO_BYTES = new Uint8Array([1, 2, 3, 4]);
 
 export const photoStorage = new InMemoryObjectStorage();
 
