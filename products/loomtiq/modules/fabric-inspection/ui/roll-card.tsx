@@ -1,9 +1,16 @@
 import type { CSSProperties } from 'react';
 import type { InspectionRun, InspectionStandard, InspectionUnitView } from '@loomtiq/contracts';
+import { SampleUnits } from '@loomtiq/quality/ui';
 import { SectionCard, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { MeasurementFields } from './measurements-card';
-import { UnitList, UnitScanField, UnknownUnitAlert, useUnitScan } from './unit-picker';
+import {
+  FailedScanAlert,
+  UnitList,
+  UnitScanField,
+  useUnitScan,
+  type UnitListProps,
+} from './unit-picker';
 import type { Reading } from './use-inspection-run';
 
 const SCAN_WIDTH = 260;
@@ -33,6 +40,7 @@ export interface RollCardProps {
   canRecord: boolean;
   onRecord: (reading: Reading) => Promise<boolean>;
   onSelect: (inspectionUnitId: string) => void;
+  takeOut: UnitListProps['takeOut'];
 }
 
 /** The picked unit: its readings, the scan box for the next unit and the run's units as a strip. */
@@ -44,10 +52,12 @@ export function RollCard({
   canRecord,
   onRecord,
   onSelect,
+  takeOut,
 }: RollCardProps) {
   const t = useMessages();
   const { unitLabel } = run.standard;
-  const { unknownCode, pickScanned } = useUnitScan(run.units, onSelect);
+  const { failedScan, pickScanned } = useUnitScan(run.units, onSelect);
+  const list: UnitListProps = { run, selectedId: unit.inspectionUnitId, onSelect, takeOut };
   return (
     <SectionCard
       title={t('inspection.capture.unit.heading', {
@@ -63,7 +73,7 @@ export function RollCard({
       }
     >
       <Stack gap="small">
-        <UnknownUnitAlert unitLabel={unitLabel} code={unknownCode} />
+        <FailedScanAlert unitLabel={unitLabel} scan={failedScan} />
         <div key={unit.inspectionUnitId} style={readingsStyle}>
           <MeasurementFields
             unit={unit}
@@ -72,9 +82,11 @@ export function RollCard({
             onRecord={onRecord}
           />
         </div>
-        <div style={stripStyle}>
-          <UnitList units={run.units} selectedId={unit.inspectionUnitId} onSelect={onSelect} />
-        </div>
+        <SampleUnits {...list}>
+          <div style={stripStyle}>
+            <UnitList {...list} />
+          </div>
+        </SampleUnits>
       </Stack>
     </SectionCard>
   );

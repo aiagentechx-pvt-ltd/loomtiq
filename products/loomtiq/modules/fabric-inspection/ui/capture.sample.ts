@@ -7,10 +7,21 @@ import {
   type InspectionUnitView,
   type RecordCharacteristicResultInput,
   type RecordDefectInput,
+  type RemoveSampleUnitInput,
+  type RemoveSampleUnitResult,
+  type SamplingPlan,
   type Score,
   type VoidResultLineInput,
 } from '@loomtiq/contracts';
-import type { CaptureOutcome, QualityInspectionApi, StartOutcome } from '@loomtiq/quality/ui';
+import {
+  joinedByWork,
+  recounted,
+  withoutUnit,
+  withSample,
+  type CaptureOutcome,
+  type QualityInspectionApi,
+  type StartOutcome,
+} from '@loomtiq/quality/ui';
 
 export const sampleRequestId = '0199b2a0-7c31-7abc-8def-0f0000000001';
 
@@ -86,7 +97,21 @@ export const sampleSetup: InspectionSetup = {
       severityClasses: ['points_1', 'points_2', 'points_3', 'points_4'],
     },
   ],
-  unitRemovalReasons: [],
+  unitRemovalReasons: [
+    { code: 'not_found', label: 'Not found' },
+    { code: 'damaged', label: 'Damaged' },
+  ],
+};
+
+/** A plan that picks three of the six rolls. */
+export const sampleOfThree: SamplingPlan = {
+  method: 'percentage',
+  basis: 'units',
+  selection: 'systematic',
+  percentage: '10',
+  minimum: 3,
+  flaggedUnitsJoin: true,
+  onUnitFail: { action: 'raise', raisedPercentage: '30' },
 };
 
 /** The server's answer for a unit that has both readings: a fixed one, so the screen's own arithmetic would show. */
@@ -175,6 +200,7 @@ export class SampleCaptureApi implements QualityInspectionApi {
   readonly defects: RecordDefectInput[] = [];
   readonly finishes: FinishUnitInput[] = [];
   readonly lotFinishes: FinishInspectionInput[] = [];
+  readonly removals: RemoveSampleUnitInput[] = [];
   /** The next defect command is refused with this. */
   defectRefusal: { code: string; message: string } | null = null;
   /** Defect commands that are recorded and then fail without an answer, as a lost connection does. */
@@ -186,8 +212,13 @@ export class SampleCaptureApi implements QualityInspectionApi {
   private current: InspectionRun;
   private lineCount = 0;
 
-  constructor(unitLabel = 'Roll') {
-    this.current = startingRun(unitLabel);
+  constructor(unitLabel = 'Roll', plan: SamplingPlan | null = null) {
+    this.current = withSample(startingRun(unitLabel), plan);
+  }
+
+  /** Puts the run in a state that no command of this stand-in makes. */
+  replaceRun(edit: (run: InspectionRun) => InspectionRun): void {
+    this.current = edit(this.current);
   }
 
   setup() {
@@ -310,7 +341,21 @@ export class SampleCaptureApi implements QualityInspectionApi {
   }
 
   startInspection = notUsed;
-  removeSampleUnit = notUsed;
+
+  removeSampleUnit(command: RemoveSampleUnitInput) {
+    this.removals.push(command);
+    const { commandId, inspectionUnitId, reasonCode } = command;
+    const reason = sampleSetup.unitRemovalReasons.find(({ code }) => code === reasonCode);
+    const { run, replacementUnitId } = withoutUnit(this.current, inspectionUnitId, {
+      reasonCode,
+      reason: reason?.label ?? '',
+      recordedBy: 'Sample Inspector',
+      recordedAt: sampleInstant,
+    });
+    this.current = run;
+    const result: RemoveSampleUnitResult = { commandId, inspectionUnitId, replacementUnitId };
+    return Promise.resolve({ ok: true as const, result });
+  }
 
   private unitOf(inspectionUnitId: string) {
     return this.current.units.find((unit) => unit.inspectionUnitId === inspectionUnitId);
@@ -320,11 +365,11 @@ export class SampleCaptureApi implements QualityInspectionApi {
     inspectionUnitId: string,
     edit: (unit: InspectionUnitView) => Partial<InspectionUnitView>,
   ) {
-    this.current = {
+    this.current = recounted({
       ...this.current,
       units: this.current.units.map((unit) => {
         if (unit.inspectionUnitId !== inspectionUnitId) return unit;
-        const edited = { ...unit, ...edit(unit) };
+        const edited = { ...joinedByWork(this.current, unit), ...edit(unit) };
         const missingCharacteristics = ['actual_length', 'cuttable_width'].filter(
           (code) => !edited.measurements.some((line) => line.characteristicCode === code),
         );
@@ -334,6 +379,6 @@ export class SampleCaptureApi implements QualityInspectionApi {
           score: scoreOf(edited, missingCharacteristics),
         };
       }),
-    };
+    });
   }
 }

@@ -16,6 +16,9 @@ export {
   CharacteristicCaptureScreen,
   type CharacteristicCaptureScreenProps,
 } from './characteristic-capture-screen';
+export { joinedByWork, recounted, withoutUnit, withSample } from './memory-sample';
+export { SampleUnits, shownUnit, unitsToInspect, type SampleUnitsProps } from './sample-units';
+export { UnitStateChip, type UnitStateChipProps } from './unit-state-chip';
 export { SampleChip, type SampleChipProps } from './sample-chip';
 export { sampleProgressLine, sampleSummaryLine } from './sample-summary';
 export { TakeOutUnitButton, type TakeOutUnitButtonProps } from './take-out-unit-dialog';
