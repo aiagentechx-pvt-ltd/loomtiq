@@ -66,7 +66,7 @@ function isOpen(row: WorklistRow): boolean {
 }
 
 /** The figures the sample rows give on today's UTC date, with a sample turnaround. */
-export function summaryOfRows(rows: readonly WorklistRow[], today = utcToday()): WorklistSummary {
+function summaryOfRows(rows: readonly WorklistRow[], today = utcToday()): WorklistSummary {
   const open = rows.filter(isOpen);
   const overdue = open.filter((row) => row.dueDate !== null && row.dueDate < today);
   const oldest = [...overdue].sort((left, right) => {
