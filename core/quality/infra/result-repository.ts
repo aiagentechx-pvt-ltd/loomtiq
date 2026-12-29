@@ -49,6 +49,7 @@ export interface InspectionToScore {
   readonly methodVersion: number;
   readonly minimumUnits: number;
   readonly paramsSnapshot: string;
+  readonly samplingSnapshot: string | null;
 }
 
 export interface UnitOfInspection {
@@ -74,6 +75,7 @@ const inspectionToScoreColumns = {
   methodVersion: inspection.methodVersion,
   minimumUnits: inspection.minimumUnits,
   paramsSnapshot: inspection.paramsSnapshot,
+  samplingSnapshot: inspection.samplingSnapshot,
 };
 
 export async function findInspectionToScore(
