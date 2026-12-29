@@ -501,6 +501,47 @@ describe('the tolerance of a part', () => {
       });
     });
 
+    it.each([
+      { place: 'one lot', lots: [{ counted: '100', returned: '15' }] },
+      {
+        place: 'two lots',
+        lots: [
+          { counted: '50', returned: '7' },
+          { counted: '50', excess: '8' },
+        ],
+      },
+    ])('#2371 TC2 TC3 refuses 15 on record as excess of 100 for 86 on $place', async ({ lots }) => {
+      const id = await saveLots(...lots);
+
+      await expect(confirmCount(id, { user: approver(), inventory })).rejects.toMatchObject({
+        fields: [{ message: expect.stringContaining('15 EA recorded, at most 14 EA possible') }],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2371 TC1 refuses a clerk who sends 20 of a complete delivery back as excess', async () => {
+      const id = await saveLots({ counted: '86', returned: '20' });
+
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
+        fields: [
+          {
+            field: 'lines.0.discrepancies',
+            message:
+              'More is on record as excess than was counted above what is due: 20 EA recorded, at most 0 EA possible. Correct the count, or discard the draft and count again: goods sent back for another reason are damaged or wrong.',
+          },
+        ],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2371 TC2 posts 86 when the 14 above it are sent back as excess', async () => {
+      const id = await saveLots({ counted: '100', returned: '14' });
+
+      await confirmCount(id, { user: approver(), inventory });
+
+      expect(postedQuantities(inventory)).toEqual(['86']);
+    });
+
     it('#2348 TC5 confirms a shortage that is accepted and no longer missing', async () => {
       const id = await saveLots({
         counted: '86',
@@ -565,7 +606,7 @@ describe('the tolerance of a part', () => {
     it('#2303 TC8 still confirms an order line of one lot that sends back more than it counted', async () => {
       const id = await saveLots({
         counted: '3',
-        returned: '5',
+        damaged: '5',
         shorts: [{ quantity: '83', disposition: 'claim' }],
       });
 

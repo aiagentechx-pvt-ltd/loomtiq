@@ -40,6 +40,11 @@ export function postedExcess(discrepancies: readonly DiscrepancyLine[]): string 
   );
 }
 
+/** All goods on record as excess, whatever is decided about them. */
+export function recordedExcess(discrepancies: readonly DiscrepancyLine[]): string {
+  return plainString(sumOf(discrepancies.filter(({ kind }) => kind === 'excess')));
+}
+
 /** The damaged and wrong goods, whatever is decided about them. */
 export function damagedOrWrongGoods(discrepancies: readonly DiscrepancyLine[]): string {
   return plainString(sumOf(discrepancies.filter(isDamagedOrWrong)));
