@@ -2352,6 +2352,8 @@ export const en = {
   'inventory.movementList.returnDone': '{name} was returned',
   'inventory.movementList.returnWholeUnit': 'Returns the whole unit {code}',
   'inventory.movementList.returnFailed': 'The return could not be posted.',
+  'inventory.movementList.return.error.invalid':
+    'Enter a quantity above zero, no more than is on hand, and choose a place.',
   'inventory.movementList.disposal': 'Disposal',
   'inventory.movementList.disposal.reason': 'Disposal is not built yet',
   'inventory.movementList.adjustment': 'Adjustment',
