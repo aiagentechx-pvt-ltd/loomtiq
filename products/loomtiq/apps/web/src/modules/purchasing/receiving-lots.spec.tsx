@@ -30,8 +30,8 @@ function lotOf(code: string, counted: string, place: { toLocationId: string; exp
   };
 }
 
-/** The receiving page on a draft that another client saved with two lots of the order line. */
-async function openTwoLots(counted: [string, string]) {
+/** A draft that another client saved with two lots of the order line. */
+async function savedTwoLots(counted: [string, string]) {
   const sample = createPurchasingReceivingSample();
   for (const line of sample.expectedReceipt.lines) line.trackedByLot = true;
   const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
@@ -57,7 +57,11 @@ async function openTwoLots(counted: [string, string]) {
   });
   if (!saved.ok) throw new Error(saved.failure.message);
   const draft = await api.goodsReceipt(saved.receipt.goodsReceiptId);
-  const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+  if (!draft) throw new Error('The saved draft was not found.');
+  return { api, sample, draft };
+}
+
+function renderReceiving(api: MemoryPurchasingApi) {
   render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
       <ReceivingScreen
@@ -71,8 +75,15 @@ async function openTwoLots(counted: [string, string]) {
       />
     </UiKitProvider>,
   );
+}
+
+/** The receiving page on that draft. */
+async function openTwoLots(counted: [string, string]) {
+  const { api, draft } = await savedTwoLots(counted);
+  const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+  renderReceiving(api);
   await screen.findByLabelText(/^Counted.*Lot 2$/);
-  return { save, savedLineIds: draft?.lines.map((line) => line.lineId) ?? [] };
+  return { save, savedLineIds: draft.lines.map((line) => line.lineId) };
 }
 
 describe('receiving an order line counted in two lots', () => {
@@ -131,6 +142,46 @@ describe('receiving an order line counted in two lots', () => {
     const confirm = await screen.findByRole('button', { name: 'Confirm GRN' });
     expect(screen.getAllByRole('button', { name: /^Add discrepancy/ })).toHaveLength(1);
     fireEvent.click(confirm);
-    expect(await screen.findByText(/Record a discrepancy|short discrepancy/)).toBeInTheDocument();
+    expect(await screen.findByText(/needs a discrepancy/)).toBeInTheDocument();
+  });
+});
+
+describe('receiving a draft with a line that the expected receipt does not name', () => {
+  it('#2306 TC1 TC2 names the line from its own purchase order and saves it with the others', async () => {
+    const { api, sample, draft } = await savedTwoLots(['50', '50']);
+    const [savedLine] = draft.lines;
+    const [orderLine] = sample.purchaseOrder.lines;
+    if (!savedLine || !orderLine) throw new Error('The sample has no line.');
+    const otherOrder = { id: newCommandId(), number: 'PO-0002' };
+    const extraLine = {
+      ...savedLine,
+      lineId: newCommandId(),
+      purchaseOrder: otherOrder,
+      purchaseOrderLineId: newCommandId(),
+    };
+    vi.spyOn(api, 'goodsReceipt').mockResolvedValue({
+      ...draft,
+      lines: [...draft.lines, extraLine],
+    });
+    const extraOrderLine = { ...orderLine, lineId: extraLine.purchaseOrderLineId, lineNumber: 7 };
+    vi.spyOn(api, 'purchaseOrder').mockImplementation((id) =>
+      Promise.resolve({
+        ...sample.purchaseOrder,
+        ...(id === otherOrder.id ? { ...otherOrder, lines: [extraOrderLine] } : {}),
+      }),
+    );
+    const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+    renderReceiving(api);
+
+    expect(await screen.findByLabelText(/^Counted.*line 7,/)).toHaveValue('50');
+    fireEvent.change(screen.getByLabelText(/^Counted.*Lot 2$/), { target: { value: '49' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0]?.[0].lines).toMatchObject([
+      {},
+      { countedQuantity: { value: '49' } },
+      { lineId: extraLine.lineId, purchaseOrderLineId: extraLine.purchaseOrderLineId },
+    ]);
   });
 });

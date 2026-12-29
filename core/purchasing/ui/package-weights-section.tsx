@@ -1,6 +1,12 @@
 import { useId } from 'react';
 import type { PackageIssueReasons, PackageWeightReasons } from '@loomtiq/contracts';
-import { ChipTabs, HeldCommandNotice, InlineAlert, SectionCard } from '@loomtiq/ui/form';
+import {
+  ChipTabs,
+  HeldCommandNotice,
+  InlineAlert,
+  PlanTableCard,
+  SectionCard,
+} from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { PackageWeightRow, type ReceivedPackageRow } from './package-weight-row';
 import type { PackageScan } from './use-package-scan';
@@ -137,15 +143,17 @@ function PackageList(props: PackageListProps) {
       {packages.shown.length === 0 ? (
         <p role="status">{t('purchasing.packages.empty')}</p>
       ) : (
-        <PackageTable
-          rows={packages.shown}
-          editable={!props.confirmed}
-          reasons={props.reasons}
-          scan={packages.scan}
-          weighing={packages.weighing}
-          flagging={packages.flagging}
-          flagTurnedOffNoteId={turnedOffWords ? turnedOffNoteId : undefined}
-        />
+        <PlanTableCard label={t('purchasing.packages.region')}>
+          <PackageTable
+            rows={packages.shown}
+            editable={!props.confirmed}
+            reasons={props.reasons}
+            scan={packages.scan}
+            weighing={packages.weighing}
+            flagging={packages.flagging}
+            flagTurnedOffNoteId={turnedOffWords ? turnedOffNoteId : undefined}
+          />
+        </PlanTableCard>
       )}
     </>
   );

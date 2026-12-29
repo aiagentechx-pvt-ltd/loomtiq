@@ -12,6 +12,14 @@ import type { ReceivingLineState } from './receiving-line';
 import { countedOfOrderLine, lotsOfOrderLine, orderLineIdsOf } from './receiving-lots';
 import { closedBeforeOf, partToleranceResult, stillExpectedOf } from './receiving-tolerance';
 
+type PurchaseOrders = ReadonlyMap<string, PurchaseOrderDetail>;
+
+function orderLineOf(orders: PurchaseOrders, purchaseOrderLineId: string) {
+  return [...orders.values()]
+    .flatMap((order) => order.lines)
+    .find((line) => line.lineId === purchaseOrderLineId);
+}
+
 /**
  * The lines the receiving page opens with: those of the open draft as saved, or of a new one. A line
  * that expects nothing more is left out, unless the open draft already has goods on it.
@@ -19,7 +27,7 @@ import { closedBeforeOf, partToleranceResult, stillExpectedOf } from './receivin
 export function startingLines(
   opened: {
     expected: ExpectedReceiptDetail;
-    orders: Map<string, PurchaseOrderDetail>;
+    orders: PurchaseOrders;
     draft: GoodsReceiptDetail | null;
   },
   defaultLocationId: string,
@@ -32,22 +40,25 @@ export function startingLines(
       savedLineIds.includes(line.purchaseOrderLineId),
   );
   const fromExpected = linesFromExpected({ ...expected, lines }, orders, defaultLocationId);
-  return draft ? applyDraft(fromExpected, draft) : fromExpected;
+  if (draft === null) return fromExpected;
+  return applyDraft(fromExpected, draft).map((line) => ({
+    ...line,
+    lineNumber: orderLineOf(orders, line.purchaseOrderLineId)?.lineNumber ?? null,
+  }));
 }
 
 /** Each line of the expected receipt, counted as all that is still expected at first. */
 export function linesFromExpected(
   expected: ExpectedReceiptDetail,
-  orders: Map<string, PurchaseOrderDetail>,
+  orders: PurchaseOrders,
   defaultLocationId: string,
 ): ReceivingLineState[] {
   return expected.lines.map((line) => {
     const expectedQuantity = stillExpectedOf(line);
-    const orderLine = orders
-      .get(line.purchaseOrder.id)
-      ?.lines.find((row) => row.lineId === line.purchaseOrderLineId);
+    const orderLine = orderLineOf(orders, line.purchaseOrderLineId);
     const row = {
       purchaseOrderLineId: line.purchaseOrderLineId,
+      onExpectedReceipt: true,
       purchaseOrderNumber: line.purchaseOrder.number,
       lineNumber: orderLine?.lineNumber ?? null,
       variantLabel: line.variant?.label ?? null,
@@ -70,26 +81,54 @@ export function linesFromExpected(
   });
 }
 
-/** The lines as the draft holds them: an order line gets a row for each lot the draft counts of it. */
+/**
+ * A row for each saved line whose order line only the draft names, so that the next save sends it
+ * too. `withSavedLots` then makes the rows of its lots from the first of them.
+ */
+function linesFromDraftOnly(
+  lines: readonly ReceivingLineState[],
+  draft: GoodsReceiptDetail,
+): ReceivingLineState[] {
+  const shownIds = orderLineIdsOf(lines);
+  return draft.lines
+    .filter((saved) => !shownIds.includes(saved.purchaseOrderLineId))
+    .map((saved) => ({
+      purchaseOrderLineId: saved.purchaseOrderLineId,
+      onExpectedReceipt: false,
+      purchaseOrderNumber: saved.purchaseOrder.number,
+      // The draft does not carry it; `startingLines` fills it in from the purchase order.
+      lineNumber: null,
+      variantLabel: saved.variant?.label ?? null,
+      item: { code: saved.item.code, name: saved.item.name },
+      closedBefore: null,
+      trackedByLot: hasLotDates(saved),
+      declaredUnits: [],
+      lotPosition: null,
+      ...savedCountOf(saved),
+    }));
+}
+
+/**
+ * The lines as the draft holds them: an order line gets a row for each lot the draft counts of it.
+ * Order lines that only the draft names come after the others.
+ */
 export function applyDraft(
   lines: ReceivingLineState[],
   draft: GoodsReceiptDetail,
 ): ReceivingLineState[] {
-  return orderLineIdsOf(lines).flatMap((orderLineId) =>
-    withSavedLots(lotsOfOrderLine(lines, orderLineId), lotsOfOrderLine(draft.lines, orderLineId)),
+  const shown = [...lines, ...linesFromDraftOnly(lines, draft)];
+  return orderLineIdsOf(shown).flatMap((orderLineId) =>
+    withSavedLots(lotsOfOrderLine(shown, orderLineId), lotsOfOrderLine(draft.lines, orderLineId)),
   );
 }
 
-/** The rows of one order line, filled from what the draft saved of it; unchanged when it saved none. */
-function withSavedLots(
-  rows: ReceivingLineState[],
-  savedLots: GoodsReceiptDetail['lines'],
-): ReceivingLineState[] {
-  const [row] = rows;
-  if (!row || savedLots.length === 0) return rows;
-  return savedLots.map((saved, index) => ({
-    ...row,
-    lotPosition: savedLots.length === 1 ? null : index + 1,
+function hasLotDates({ lot }: GoodsReceiptDetail['lines'][number]): boolean {
+  return Boolean(lot?.manufactureDate) || Boolean(lot?.expiryDate);
+}
+
+/** What the draft holds of a line: its count, lot, place and discrepancies, and what it was judged against. */
+function savedCountOf(saved: GoodsReceiptDetail['lines'][number]) {
+  return {
     lineId: saved.lineId,
     countedValue: saved.countedQuantity.value,
     lotCode: saved.lot?.code ?? '',
@@ -106,7 +145,24 @@ function withSavedLots(
     })),
     toleranceResult: saved.toleranceCheck.result,
     needsApproval: saved.needsApproval,
+    expectedQuantity: saved.expectedQuantity,
     openQuantity: saved.toleranceCheck.openQuantity,
+  };
+}
+
+/** The rows of one order line, filled from what the draft saved of it; unchanged when it saved none. */
+function withSavedLots(
+  rows: ReceivingLineState[],
+  savedLots: GoodsReceiptDetail['lines'],
+): ReceivingLineState[] {
+  const [row] = rows;
+  if (!row || savedLots.length === 0) return rows;
+  return savedLots.map((saved, index) => ({
+    ...row,
+    lotPosition: savedLots.length === 1 ? null : index + 1,
+    // A save drops the dates of an item that is not tracked by lot, so saved dates say that it is.
+    trackedByLot: row.trackedByLot || savedLots.some(hasLotDates),
+    ...savedCountOf(saved),
   }));
 }
 
