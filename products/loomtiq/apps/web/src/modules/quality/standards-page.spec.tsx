@@ -12,6 +12,8 @@ const session = vi.hoisted(() => ({
   menu: {},
 }));
 
+const limits = vi.hoisted(() => ({ standards: vi.fn() }));
+
 vi.mock('../../session/session', () => ({ useSession: () => session }));
 
 vi.mock('@loomtiq/quality/ui', async () => {
@@ -19,11 +21,18 @@ vi.mock('@loomtiq/quality/ui', async () => {
   return {
     ...actual,
     httpInspectionApi: () => ({ setup: () => Promise.resolve(actual.standardsSample) }),
-    httpStandardLimitsReads: () => actual.memoryStandardLimitsReads([actual.standardLimitsSample]),
+    httpStandardLimitsReads: () => {
+      const reads = actual.memoryStandardLimitsReads([actual.standardLimitsSample]);
+      limits.standards.mockImplementation(reads.standards);
+      return { ...reads, standards: limits.standards };
+    },
   };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  limits.standards.mockReset();
+});
 
 const inspectionView = { module: 'quality', menu: 'inspection', actions: ['view'] };
 
@@ -60,16 +69,23 @@ describe('standards page', () => {
     expect(screen.getByText('The limits page')).toBeInTheDocument();
   });
 
-  it.each<{ person: string; actions: string[]; level: AssignmentLevel }>([
-    { person: 'may only view the limits', actions: ['view'], level: 'corporate' },
-    { person: 'works for one branch', actions: ['view', 'edit'], level: 'branch' },
-  ])(
-    '#1823 TC1 shows the limits without a way to change them when the person $person',
-    async ({ actions, level }) => {
-      renderPage([inspectionView, { module: 'quality', menu: 'standard-limit', actions }], level);
+  it('#1823 TC1 shows the limits without a way to change them to a person who may only view them', async () => {
+    renderPage([inspectionView, { module: 'quality', menu: 'standard-limit', actions: ['view'] }]);
 
-      expect(await screen.findByText('Limits in force')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Change the limits' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Limits in force')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change the limits' })).not.toBeInTheDocument();
+  });
+
+  it.each<AssignmentLevel>(['company', 'branch'])(
+    '#1823 TC1 asks for no limits for a %s user, whom the server refuses them',
+    async (level) => {
+      const limitRights = { module: 'quality', menu: 'standard-limit', actions: ['view', 'edit'] };
+      renderPage([inspectionView, limitRights], level);
+
+      expect(await screen.findByRole('heading', { name: 'Standard A' })).toBeInTheDocument();
+      expect(limits.standards).not.toHaveBeenCalled();
+      expect(screen.queryByText('Limits in force')).not.toBeInTheDocument();
+      expect(screen.queryByText('The limits could not be loaded.')).not.toBeInTheDocument();
     },
   );
 

@@ -8,14 +8,14 @@ import { allows, assignmentAllows, routeAllowed, webRoutes } from '../registry';
 
 const LIMITS_PATH = 'quality/point-limits';
 
-/** The person may open the limits page and change what it shows. */
-function canChangeLimits(menu: MenuResponse): boolean {
+/** The limits are read for the whole tenant, so only a person who may open their page can read them. */
+function canReadLimits(menu: MenuResponse): boolean {
   const limitsRoute = webRoutes.find((route) => route.path === LIMITS_PATH);
   return (
     limitsRoute !== undefined &&
     routeAllowed(menu, limitsRoute) &&
     assignmentAllows(limitsRoute, menu.assignment?.level) &&
-    allows(menu, 'quality.standard-limit.edit')
+    allows(menu, 'quality.standard-limit.view')
   );
 }
 
@@ -28,11 +28,13 @@ export default function StandardsPage() {
   if (!menu || !allows(menu, 'quality.inspection.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
+  const readsLimits = canReadLimits(menu);
+  const changesLimits = readsLimits && allows(menu, 'quality.standard-limit.edit');
   return (
     <StandardsScreen
       api={api}
-      limitsReads={allows(menu, 'quality.standard-limit.view') ? limitsReads : undefined}
-      onChangeLimits={canChangeLimits(menu) ? () => void navigate(`/${LIMITS_PATH}`) : undefined}
+      limitsReads={readsLimits ? limitsReads : undefined}
+      onChangeLimits={changesLimits ? () => void navigate(`/${LIMITS_PATH}`) : undefined}
     />
   );
 }
