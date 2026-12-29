@@ -8,6 +8,7 @@ import {
   decodeMovementCursor,
   decodeLedgerCursor,
   decodeStockCursor,
+  decodeStockGroupCursor,
   encodeIdCursor,
   encodeItemCursor,
   encodeLineNumberCursor,
@@ -15,6 +16,8 @@ import {
   encodeMovementCursor,
   encodeLedgerCursor,
   encodeStockCursor,
+  encodeStockGroupCursor,
+  stockGroupCursorLength,
 } from '../domain/page-cursor';
 
 const sampleId = '019a0000-0000-7000-8000-000000000001';
@@ -205,5 +208,17 @@ describe('strict cursors', () => {
 
   it('#701 TC7 encodes and decodes an id cursor', () => {
     expect(decodeIdCursor(encodeIdCursor(sampleId))).toBe(sampleId);
+  });
+
+  it('#1833 TC3 encodes and decodes a stock group cursor', () => {
+    const cursor = { groupBy: 'item_lot' as const, key: 'ITEM\0' };
+    expect(decodeStockGroupCursor(encodeStockGroupCursor(cursor))).toEqual(cursor);
+    expect(decodeStockGroupCursor(undefined)).toBeUndefined();
+  });
+
+  it('#1833 TC3 refuses a stock group cursor past the length bound', () => {
+    expect(() => decodeStockGroupCursor('a'.repeat(stockGroupCursorLength + 1))).toThrowError(
+      refusesPageToken,
+    );
   });
 });

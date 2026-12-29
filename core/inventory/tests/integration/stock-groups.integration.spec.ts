@@ -1,6 +1,12 @@
+import { uuidv7 } from '@loomtiq/db';
+import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { stampInsert } from '@loomtiq/write';
-import { readStockGroups } from '../../index';
+import {
+  readStock,
+  readStockGroups,
+  receiveStockCommand,
+} from '../../index';
 import { readInScope } from '../../application/read-deps';
 import { groupStock } from '../../infra/stock-group-queries';
 import { internStockKey } from '../../infra/stock-key-repository';
@@ -9,6 +15,8 @@ import { balance } from '../../infra/schema';
 import {
   branchId,
   clerk,
+  ports as writePorts,
+  runCommand,
   seedItem,
   seedLocation,
   unitCodeOf,
@@ -76,6 +84,22 @@ function readGroups(query: unknown) {
   return readStockGroups(stockReaderOf(database, clerk()), ports, query);
 }
 
+async function receiveStock(input: { itemId: string; locationId: string; onHand: string }) {
+  await runCommand(receiveStockCommand({ branchId: branchId(), ports: writePorts }), {
+    commandId: uuidv7(),
+    businessDate: '2026-12-01',
+    sourceDocument: null,
+    lines: [
+      {
+        itemId: input.itemId,
+        variantId: null,
+        quantity: { value: input.onHand, unit: 'MTR' },
+        toLocationId: input.locationId,
+      },
+    ],
+  });
+}
+
 describe('stock groups', () => {
   beforeEach(async () => {
     await database.reset();
@@ -111,6 +135,35 @@ describe('stock groups', () => {
     expect(placeB?.quantities).toEqual([{ value: '2.25', unit: 'MTR' }]);
     expect(placeA?.stockLineCount).toBe(2);
     expect(placeB?.stockLineCount).toBe(1);
+
+    const readItem = await seedItem({ unit: 'MTR' });
+    const readBin = await seedLocation('storage');
+    const zeroBin = await seedLocation('storage');
+    const negativeBin = await seedLocation('storage');
+    await receiveStock({ itemId: readItem, locationId: readBin, onHand: '4' });
+    await seedStock({ itemId: readItem, locationId: zeroBin, onHand: '0' });
+    await seedStock({ itemId: readItem, locationId: negativeBin, onHand: '-1' });
+
+    const lines = await readStock(stockReaderOf(database, clerk()), ports, {
+      itemId: readItem,
+      pageSize: 50,
+    });
+    const fromLines = new Map<string, string>();
+    for (const line of lines.rows) {
+      const groupId = line.lot?.id ?? 'none';
+      const previous = fromLines.get(groupId) ?? '0';
+      fromLines.set(groupId, plainString(parseDecimal(addDecimal(previous, line.onHand.value))));
+    }
+    const groupedAgain = await readGroups({ groupBy: 'item_lot', itemId: readItem, pageSize: 50 });
+    for (const row of groupedAgain.rows) {
+      if (row.groupBy !== 'item_lot') {
+        continue;
+      }
+      expect(row.quantities[0]?.value).toBe(fromLines.get(row.lot?.id ?? 'none'));
+    }
+    expect(groupedAgain.rows).toHaveLength(1);
+    expect(lines.rows.some((line) => line.location.id === zeroBin)).toBe(false);
+    expect(lines.rows.some((line) => line.location.id === negativeBin)).toBe(false);
   });
 
   it('#1833 TC2 keeps units of measure apart', async () => {
@@ -162,6 +215,31 @@ describe('stock groups', () => {
     expect(ids).not.toContain(heldItem);
   });
 
+  it('#1833 TC3 pages a lot group and a no-lot group of one item', async () => {
+    const itemId = await seedItem({ unit: 'MTR' });
+    const lotId = await seedLot(itemId, 'L-1');
+    const lotBin = await seedLocation('storage');
+    const plainBin = await seedLocation('storage');
+    await seedStock({ itemId, locationId: lotBin, lotId, onHand: '2' });
+    await seedStock({ itemId, locationId: plainBin, onHand: '3' });
+
+    const first = await readGroups({ groupBy: 'item_lot', itemId, pageSize: 1 });
+    const second = await readGroups({
+      groupBy: 'item_lot',
+      itemId,
+      pageSize: 1,
+      pageToken: first.nextPageToken,
+    });
+    const lots = [...first.rows, ...second.rows].map((row) =>
+      row.groupBy === 'item_lot' ? (row.lot?.id ?? null) : row.location.id,
+    );
+
+    expect(first.rows).toHaveLength(1);
+    expect(second.rows).toHaveLength(1);
+    expect(second.nextPageToken).toBeNull();
+    expect(lots).toEqual([null, lotId]);
+  });
+
   it('#1833 TC4 groups in one statement', async () => {
     const itemId = await seedItem({ unit: 'MTR' });
     const locationId = await seedLocation('storage');
@@ -172,12 +250,18 @@ describe('stock groups', () => {
       const scopeBefore = counting.statements();
       await readInScope(counting.reader, () => Promise.resolve());
       const scopeStatements = counting.statements() - scopeBefore;
+      const grouped = await readInScope(counting.reader, (tx) =>
+        groupStock(tx, { groupBy: 'place' }),
+      );
+      const beforeUnits = counting.statements();
+      await readInScope(counting.reader, (tx) => ports.unitCodes(tx, [grouped[0]?.baseUnitId ?? '']));
+      const unitStatements = counting.statements() - beforeUnits - scopeStatements;
       const before = counting.statements();
-      await readInScope(counting.reader, (tx) => groupStock(tx, { groupBy: 'place' }));
-      expect(counting.statements() - before - scopeStatements).toBe(1);
+      await readStockGroups(counting.reader, ports, { groupBy: 'place', pageSize: 50 });
+      expect(counting.statements() - before - scopeStatements - unitStatements).toBe(1);
       const beforeLot = counting.statements();
-      await readInScope(counting.reader, (tx) => groupStock(tx, { groupBy: 'item_lot' }));
-      expect(counting.statements() - beforeLot - scopeStatements).toBe(1);
+      await readStockGroups(counting.reader, ports, { groupBy: 'item_lot', pageSize: 50 });
+      expect(counting.statements() - beforeLot - scopeStatements - unitStatements).toBe(1);
     } finally {
       await counting.end();
     }
