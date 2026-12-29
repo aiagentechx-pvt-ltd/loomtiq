@@ -3290,7 +3290,7 @@ export const en = {
   'purchasing.review.decisions.select': 'Select {name}',
   'purchasing.review.decisions.decisionFor': 'Decision, {name}',
   'purchasing.review.decisions.rowName': '{line}, {issue} {number}',
-  'purchasing.review.decisions.addFor': 'Add discrepancy, {line}',
+  'purchasing.review.decisions.addFor': 'Add discrepancy, {line}, {issue}',
   'purchasing.review.decision.claim': 'Claim from supplier',
   'purchasing.review.decision.accept': 'Allow (accept as is)',
   'purchasing.review.decision.inspect': 'Send to inspection',

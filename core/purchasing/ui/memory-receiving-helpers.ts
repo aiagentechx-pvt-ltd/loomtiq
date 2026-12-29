@@ -21,7 +21,13 @@ import { writeRefusal } from '@loomtiq/write/envelope';
 import { receivingSampleLocations, receivingSamplePeople } from './purchasing-receiving-sample';
 import type { PurchasingWriteResult } from './purchasing-read-api';
 import { lotsOfOrderLine, sumOfCounts } from './receiving-lots';
-import { acceptedValue, claimedShortageValue, postedExcessValue } from './recorded-discrepancies';
+import {
+  acceptedValue,
+  claimableShortageValue,
+  claimedShortageValue,
+  dueValue,
+  unrecordedExcess,
+} from './recorded-discrepancies';
 import {
   keptOpenValue,
   closedBeforeOf,
@@ -219,34 +225,36 @@ export function approvalFailure(
   return null;
 }
 
-/** Mirrors `acceptsTooMuchUnexplained` in domain/line-difference.ts. */
-function acceptsTooMuchUnexplained(limit: Quantity, lots: readonly GoodsReceiptLine[]): boolean {
-  const accepted = acceptedOfLots(lots);
-  if (toleranceResult(limit, accepted) !== 'over') return false;
-  const postedExcess = postedExcessValue(lots.flatMap((lot) => lot.discrepancies));
-  return compareDecimal(postedExcess, subtractDecimal(accepted, limit.value)) < 0;
-}
-
-/** Mirrors `claimsMoreThanMissing` in domain/line-difference.ts. */
-function claimsMoreThanMissing(expected: Quantity, lots: readonly GoodsReceiptLine[]): boolean {
-  const discrepancies = lots.flatMap((lot) => lot.discrepancies);
-  const claimed = claimedShortageValue(discrepancies);
-  const notAccepted = subtractDecimal(expected.value, acceptedOfLots(lots));
-  const keptOpen = keptOpenValue(discrepancies);
-  const missing = subtractDecimal(notAccepted, keptOpen);
-  return compareDecimal(claimed, '0') > 0 && compareDecimal(claimed, missing) > 0;
-}
-
-function acceptedOfLots(lots: readonly GoodsReceiptLine[]): string {
-  return sumOfCounts(lots.map(({ acceptedQuantity }) => acceptedQuantity.value));
-}
-
 /** The texts of the server's confirm, `application/confirmable-lines.ts`. */
 const NEEDS_DISCREPANCY = 'A difference from the expected quantity needs a discrepancy.';
-const NEEDS_EXCESS =
-  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
-const CLAIMS_TOO_MUCH =
-  'More is claimed as short than is missing now. Accept that shortage instead of claiming it, then claim only what is still missing.';
+const needsExcess = (unrecorded: string) =>
+  `More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much: ${unrecorded} more.`;
+const claimsTooMuch = (claimed: string, claimable: string) =>
+  `More is claimed as short than is missing now: ${claimed} claimed, at most ${claimable} possible. Accept that shortage instead of claiming it, then claim only what is still missing.`;
+
+/** Mirrors `assertExcessAndClaimFit` of the server's confirm: why it refuses, or null. */
+function excessOrClaimRefusal(
+  { expectedQuantity, toleranceCheck }: GoodsReceiptLine,
+  countedValue: string,
+  discrepancies: GoodsReceiptLine['discrepancies'],
+): string | null {
+  const { unit } = expectedQuantity;
+  const { openQuantity } = toleranceCheck;
+  const due = dueValue(expectedQuantity, openQuantity);
+  const accepted = acceptedValue(countedValue, discrepancies);
+  const excess = unrecordedExcess({ expectedQuantity, openQuantity, countedValue, discrepancies });
+  if (
+    toleranceResult({ value: due, unit }, accepted) === 'over' &&
+    compareDecimal(excess, '0') > 0
+  ) {
+    return needsExcess(`${plainString(parseDecimal(excess))} ${unit}`);
+  }
+  const claimed = plainString(parseDecimal(claimedShortageValue(discrepancies)));
+  const claimable = claimableShortageValue(due, { countedValue, discrepancies });
+  return compareDecimal(claimed, claimable) > 0
+    ? claimsTooMuch(`${claimed} ${unit}`, `${claimable} ${unit}`)
+    : null;
+}
 
 export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
   for (const line of receipt.lines) {
@@ -264,16 +272,8 @@ export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
     ) {
       return { code: 'WRITE-001', message: NEEDS_DISCREPANCY };
     }
-    if (
-      [line.expectedQuantity, line.toleranceCheck.openQuantity].some((limit) =>
-        acceptsTooMuchUnexplained(limit, lots),
-      )
-    ) {
-      return { code: 'WRITE-001', message: NEEDS_EXCESS };
-    }
-    if (claimsMoreThanMissing(line.expectedQuantity, lots)) {
-      return { code: 'WRITE-001', message: CLAIMS_TOO_MUCH };
-    }
+    const refusal = excessOrClaimRefusal(line, counted, discrepancies);
+    if (refusal !== null) return { code: 'WRITE-001', message: refusal };
   }
   return null;
 }

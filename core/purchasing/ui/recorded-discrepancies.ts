@@ -7,6 +7,7 @@ import {
   plainString,
   subtractDecimal,
 } from '@loomtiq/decimal';
+import { keptOpenValue } from './receiving-tolerance';
 
 type RecordedDiscrepancy = Pick<
   GoodsReceiptLine['discrepancies'][number],
@@ -38,7 +39,7 @@ export function acceptedValue(
 }
 
 /** The excess on record that is posted with the count. */
-export function postedExcessValue(discrepancies: readonly RecordedDiscrepancy[]): string {
+function postedExcessValue(discrepancies: readonly RecordedDiscrepancy[]): string {
   return sumOf(
     discrepancies.filter((entry) => entry.kind === 'excess' && !isRemovedFromCount(entry)),
   );
@@ -51,11 +52,37 @@ export function claimedShortageValue(discrepancies: readonly RecordedDiscrepancy
   );
 }
 
+/** What is claimed of the goods that came: damaged, wrong or too many. */
+function claimedArrivalsValue(discrepancies: readonly RecordedDiscrepancy[]): string {
+  return sumOf(
+    discrepancies.filter(({ kind, disposition }) => kind !== 'short' && disposition === 'claim'),
+  );
+}
+
+/** Mirrors `dueQuantity` in domain/line-difference.ts. */
+export function dueValue(expected: Quantity, open: Quantity): string {
+  return plainString(ExactDecimal.min(parseDecimal(expected.value), parseDecimal(open.value)));
+}
+
 /** An order line's count over all its lots, with what is recorded about it. */
 interface RecordedCount {
   expectedQuantity: Quantity;
   countedValue: string;
   discrepancies: readonly RecordedDiscrepancy[];
+}
+
+/** Mirrors `claimableShortage` in domain/line-difference.ts. */
+export function claimableShortageValue(
+  due: string,
+  { countedValue, discrepancies }: Pick<RecordedCount, 'countedValue' | 'discrepancies'>,
+): string {
+  const missing = subtractDecimal(due, acceptedValue(countedValue, discrepancies));
+  const keptOpenOrClaimed = addDecimal(
+    keptOpenValue(discrepancies),
+    claimedArrivalsValue(discrepancies),
+  );
+  const claimable = subtractDecimal(missing, keptOpenOrClaimed);
+  return plainString(ExactDecimal.max(0, parseDecimal(claimable)));
 }
 
 /**
@@ -65,11 +92,8 @@ interface RecordedCount {
  */
 export function unrecordedExcess(count: RecordedCount & { openQuantity: Quantity }): string {
   const { expectedQuantity, openQuantity, countedValue, discrepancies } = count;
-  const limit = ExactDecimal.min(
-    parseDecimal(expectedQuantity.value),
-    parseDecimal(openQuantity.value),
-  );
-  const tooMuch = subtractDecimal(acceptedValue(countedValue, discrepancies), plainString(limit));
+  const due = dueValue(expectedQuantity, openQuantity);
+  const tooMuch = subtractDecimal(acceptedValue(countedValue, discrepancies), due);
   return subtractDecimal(tooMuch, postedExcessValue(discrepancies));
 }
 
