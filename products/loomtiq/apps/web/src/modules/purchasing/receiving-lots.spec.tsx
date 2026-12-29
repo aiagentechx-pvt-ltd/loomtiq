@@ -142,7 +142,7 @@ describe('receiving an order line counted in two lots', () => {
     const confirm = await screen.findByRole('button', { name: 'Confirm GRN' });
     expect(screen.getAllByRole('button', { name: /^Add discrepancy/ })).toHaveLength(1);
     fireEvent.click(confirm);
-    expect(await screen.findByText(/Record a discrepancy|short discrepancy/)).toBeInTheDocument();
+    expect(await screen.findByText(/needs a discrepancy/)).toBeInTheDocument();
   });
 });
 
