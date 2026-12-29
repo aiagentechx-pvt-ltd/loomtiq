@@ -13,6 +13,14 @@ export function invalidCommand(error: {
   );
 }
 
+/** Somebody else changed the record after it was read. */
+export function versionConflict(): Refusal {
+  return writeRefusal({
+    code: WriteErrorCode.conflict,
+    message: writeErrorMessage(WriteErrorCode.conflict),
+  });
+}
+
 export function isRefusal(outcome: object): outcome is Refusal {
   return 'ok' in outcome;
 }
