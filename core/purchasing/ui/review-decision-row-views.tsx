@@ -1,4 +1,4 @@
-import { unpostedDiscrepancyKinds, type Quantity } from '@loomtiq/contracts';
+import { keepOpenDisposition, unpostedDiscrepancyKinds, type Quantity } from '@loomtiq/contracts';
 import { Button, Checkbox, quantityText, Select, StatusChip, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { differenceText, signed } from './package-weight-row';
@@ -31,6 +31,7 @@ const decisionWords = new Map<string, MessageKey>([
   ['accept', 'purchasing.review.decision.accept'],
   ['inspect', 'purchasing.review.decision.inspect'],
   ['return', 'purchasing.review.decision.return'],
+  [keepOpenDisposition, 'purchasing.receiving.disposition.keep_open'],
 ]);
 
 const kindWords = {
@@ -50,10 +51,12 @@ function varianceText(variance: Quantity): string {
 }
 
 export function decisionOptions(choices: readonly DiscrepancyDisposition[], t: Translate) {
-  return choices.map((value) => {
-    const word = decisionWords.get(value);
-    return { value, label: word === undefined ? value : t(word) };
-  });
+  return choices.map((value) => ({ value, label: decisionText(value, t) }));
+}
+
+export function decisionText(disposition: DiscrepancyDisposition, t: Translate): string {
+  const word = decisionWords.get(disposition);
+  return word === undefined ? disposition : t(word);
 }
 
 /**

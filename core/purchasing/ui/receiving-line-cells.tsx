@@ -8,6 +8,7 @@ import {
   textOrDash,
   type ChipTone,
 } from '@loomtiq/ui/form';
+import { keepOpenDisposition } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { progressPercent, withLotCode } from './receiving-draft';
@@ -43,6 +44,7 @@ const dispositionWords = new Map<string, MessageKey>([
   ['return', 'purchasing.receiving.disposition.return'],
   ['claim', 'purchasing.receiving.disposition.claim'],
   ['inspect', 'purchasing.receiving.disposition.inspect'],
+  [keepOpenDisposition, 'purchasing.receiving.disposition.keep_open'],
 ]);
 
 /** The word of a decision, or its key when a newer server sends one this screen has no word for. */

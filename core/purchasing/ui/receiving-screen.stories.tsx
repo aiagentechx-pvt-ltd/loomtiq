@@ -260,10 +260,22 @@ export const ReviewDecisions: Story = {
     await userEvent.type(await canvas.findByLabelText(/^Counted/), '{Control>}a{/Control}96');
     await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
     await userEvent.click(await canvas.findByRole('button', { name: /^Add discrepancy, / }));
-    await userEvent.type(await canvas.findByLabelText(/^Quantity/), '4');
-    await userEvent.click(await canvas.findByRole('button', { name: 'Add' }));
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText(/^Quantity/), '4');
+    await userEvent.click(dialog.getByRole('button', { name: 'Add' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
     await canvas.findByRole('combobox', { name: /^Decision, / });
+  },
+};
+
+/** A shortage decided "Keep open": the rest of the delivery stays expected, and no second person is needed. */
+export const ReviewKeepOpen: Story = {
+  play: async (context) => {
+    await ReviewDecisions.play?.(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(canvas.getByRole('combobox', { name: /^Decision, / }));
+    await userEvent.click(await within(document.body).findByTitle('Keep open (still expected)'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save draft' }));
   },
 };
 

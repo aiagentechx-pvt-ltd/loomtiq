@@ -3271,7 +3271,7 @@ export const en = {
   'purchasing.review.apply.bulk': 'Decision to apply',
   'purchasing.review.apply.button': 'Apply',
   'purchasing.review.apply.skipped':
-    'Allow cannot be applied to damaged or wrong-item rows, so these keep their decision: {rows}',
+    '"{decision}" cannot be applied to these rows, so they keep their decision: {rows}',
   'purchasing.review.accepted.title': 'Accepted to stock, as last saved',
   'purchasing.review.accepted.line': '{line}: {quantity}',
   'purchasing.receiving.discard': 'Discard',
@@ -3304,6 +3304,7 @@ export const en = {
   'purchasing.receiving.disposition.return': 'Return',
   'purchasing.receiving.disposition.claim': 'Claim',
   'purchasing.receiving.disposition.inspect': 'Inspect',
+  'purchasing.receiving.disposition.keep_open': 'Keep open (still expected)',
   'purchasing.receiving.discrepancy.title': 'Add discrepancy',
   'purchasing.receiving.discrepancy.add': 'Add',
   'purchasing.receiving.discrepancy.kind': 'Kind',

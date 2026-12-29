@@ -67,6 +67,7 @@ const workHeading = /^ER-\S+ · /;
 const reviewHeading = /^Review & confirm — ER-/;
 const decisionName = /^Decision, /;
 const ALLOW = 'Allow (accept as is)';
+const KEEP_OPEN = 'Keep open (still expected)';
 
 async function choose(selectName: string | RegExp, optionLabel: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: selectName }));
@@ -84,7 +85,11 @@ async function startOnWorkPage(api: MemoryPurchasingApi, counted?: string) {
   }
 }
 
-async function addDiscrepancy(kind: 'Short' | 'Damaged', quantity: string, lineIndex = 0) {
+async function addDiscrepancy(
+  kind: 'Short' | 'Damaged' | 'Excess',
+  quantity: string,
+  lineIndex = 0,
+) {
   const openers = screen.getAllByRole('button', { name: 'Add discrepancy' });
   const opener = openers.at(lineIndex);
   if (!opener) throw new Error(`There is no line ${lineIndex + 1} to add a discrepancy to.`);
@@ -181,7 +186,9 @@ describe('review decision table', () => {
     await choose('Decision to apply', ALLOW);
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
-    const alert = await screen.findByText(/^Allow cannot be applied to damaged or wrong-item rows/);
+    const alert = await screen.findByText(
+      /^"Allow \(accept as is\)" cannot be applied to these rows/,
+    );
     expect(alert).toHaveTextContent(/Damaged 2$/);
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(async () => {
@@ -191,6 +198,52 @@ describe('review decision table', () => {
         ['damaged', 'claim'],
       ]);
     });
+  });
+
+  it('#2114 TC3 TC5 saves "Keep open", and the row and the line say so in words', async () => {
+    const api = newApi();
+    await startOnWorkPage(api, '90.000');
+    await addDiscrepancy('Short', '10');
+    await openReview();
+    const approvalHint = 'Someone with the approve permission must confirm this.';
+    expect(screen.getByText(approvalHint)).toBeInTheDocument();
+
+    await choose(decisionName, KEEP_OPEN);
+
+    expect(screen.queryByText(approvalHint)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(async () => {
+      expect((await savedDiscrepancies(api)).at(0)?.disposition).toBe('keep_open');
+    });
+    cleanup();
+    await startOnWorkPage(api);
+    expect(screen.getByText(/Keep open \(still expected\)/)).toBeInTheDocument();
+    await openReview();
+    expect(within(rowOf('Short')).getByText(KEEP_OPEN)).toBeInTheDocument();
+  });
+
+  it('#2114 TC4 keeps the selected short row open and names the excess row it leaves', async () => {
+    const api = newApi();
+    await startOnWorkPage(api, '96.000');
+    await addDiscrepancy('Short', '4');
+    await addDiscrepancy('Excess', '1');
+    await openReview();
+
+    for (const box of screen.getAllByRole('checkbox', { name: /^Select / })) fireEvent.click(box);
+    await choose('Decision to apply', KEEP_OPEN);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(
+      await screen.findByText(/^"Keep open \(still expected\)" cannot be applied/),
+    ).toHaveTextContent(/Excess 2$/);
+    expect(within(rowOf('Short')).getByText(KEEP_OPEN)).toBeInTheDocument();
+  });
+
+  it('#2114 TC6 still asks for a decision on a short count with none recorded', async () => {
+    await startOnWorkPage(newApi(), '96.000');
+    await openReview();
+
+    expect(within(rowOf('Count short')).getByRole('button')).toHaveTextContent('Add discrepancy');
   });
 
   it('RCV-U9 TC5 shows a weight beyond tolerance with its difference and no decision', async () => {
@@ -340,7 +393,7 @@ describe('review decision table', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: /^Select / }));
       await choose('Decision to apply', ALLOW);
       fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-      await screen.findByText(/^Allow cannot be applied/);
+      await screen.findByText(/^"Allow \(accept as is\)" cannot be applied/);
 
       const result = await axe.run(container, { resultTypes: ['violations'] });
 
