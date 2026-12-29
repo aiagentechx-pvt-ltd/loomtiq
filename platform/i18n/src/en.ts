@@ -4134,6 +4134,8 @@ export const en = {
   'purchasing.supplierPortal.order.lineStatus.closed': 'Closed',
   'purchasing.supplierPortal.order.lineStatus.cancelled': 'Cancelled',
   'purchasing.supplierPortal.order.back': 'Back to the supplier portal',
+  'purchasing.supplierPortal.order.unitPrice': 'Unit price',
+  'purchasing.supplierPortal.order.price': '{amount} {currency} per {unit}',
   'photoCapture.addPhoto': 'Add photo',
   'photoCapture.countOf': '{current} of {max}',
   'photoCapture.fileSize.bytes': '{value} B',
