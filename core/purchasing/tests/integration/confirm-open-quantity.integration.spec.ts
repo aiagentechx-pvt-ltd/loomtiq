@@ -191,7 +191,12 @@ describe('two drafts of one order line', () => {
     await confirmAsClerk(inventory, first);
 
     await expect(confirmCount(second, { user: approver(), inventory })).rejects.toMatchObject({
-      fields: [{ field: 'lines.0.discrepancies' }],
+      fields: [
+        {
+          field: 'lines.0.discrepancies',
+          message: expect.stringContaining('Record an excess discrepancy'),
+        },
+      ],
     });
   });
 
@@ -214,6 +219,15 @@ describe('two drafts of one order line', () => {
     await confirmCount(await saveCount(null, counted), { user: approver(), inventory });
 
     expect(postedQuantities(inventory)).toEqual(['100']);
+  });
+
+  it('#2308 TC9 lets a clerk confirm the 40 expected of an order of 100 when 20 of 60 are wrong', async () => {
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['40'], ['100']);
+    const counted = [{ orderLineId: orderLineIds[0] ?? '', counted: '60', wrong: '20' }];
+
+    await confirmAsClerk(inventory, await saveCount(expectedReceiptId, counted));
+
+    expect(postedQuantities(inventory)).toEqual(['40']);
   });
 
   it('#2308 TC10 takes no single wrong piece as the reason for 86 too many', async () => {

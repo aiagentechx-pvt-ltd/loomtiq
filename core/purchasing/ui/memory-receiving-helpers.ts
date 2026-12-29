@@ -264,7 +264,9 @@ export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
       return { code: 'WRITE-001', message: 'A short count needs a short discrepancy.' };
     }
     if (
-      toleranceResult(line.toleranceCheck.openQuantity, acceptedOfLots(lots)) === 'over' &&
+      [line.expectedQuantity, line.toleranceCheck.openQuantity].some(
+        (limit) => toleranceResult(limit, acceptedOfLots(lots)) === 'over',
+      ) &&
       !discrepancies.some((row) => row.kind === 'excess')
     ) {
       return {

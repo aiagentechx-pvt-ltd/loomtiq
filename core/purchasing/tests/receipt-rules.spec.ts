@@ -1,5 +1,6 @@
 import {
   acceptedQuantity,
+  acceptsTooMuchUnexplained,
   checkReceiptTolerance,
   checkClosedShortageTolerance,
   checkTolerance,
@@ -231,15 +232,16 @@ describe('line difference', () => {
     ).toBe(false);
   });
 
-  /** Whether one discrepancy leaves the difference between counted and expected unexplained. */
+  /** Whether one discrepancy leaves it unexplained that too much would be accepted. */
   const isUnexplained = (expected: string, counted: string, entry: DiscrepancyLine) =>
-    differenceNeedsDiscrepancy(expected, { counted, discrepancies: [entry] });
+    acceptsTooMuchUnexplained(expected, { counted, discrepancies: [entry] });
 
   it('#2308 TC7 asks for an excess discrepancy when too much would be accepted', () => {
     expect(isUnexplained('100', '110', discrepancy('excess', '10'))).toBe(false);
     expect(isUnexplained('100', '110', discrepancy('short', '6'))).toBe(true);
     expect(isUnexplained('0', '80', discrepancy('short', '6'))).toBe(true);
     expect(isUnexplained('0', '86', discrepancy('damaged', '1'))).toBe(true);
+    expect(isUnexplained('100', '110', discrepancy('wrong_item', '1'))).toBe(true);
   });
 
   it('#2308 TC9 asks for no excess when wrong or damaged goods are all that is too much', () => {
