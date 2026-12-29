@@ -30,6 +30,7 @@ import {
   type GateReadCaller,
 } from '../application/read-gate-visit';
 import { holdVehicleCommand } from '../application/hold-vehicle';
+import { readDockDoors } from '../application/read-dock-doors';
 import { readGateStop, readGateStops } from '../application/read-gate-stops';
 import { readStopReasons } from '../application/read-stop-reasons';
 import { saveDockDoorCommand } from '../application/save-dock-door';
@@ -38,6 +39,7 @@ import { turnVehicleAwayCommand } from '../application/turn-vehicle-away';
 import { moduleName, postgresSchema } from '../domain/name';
 import {
   gateDockDoorSave,
+  gateDockDoorView,
   gateStopEdit,
   gateStopSave,
   gateStopView,
@@ -182,6 +184,13 @@ export class GateController {
   @RequirePermission(permissionKey(gateDockDoorSave))
   async saveDockDoor(@Req() request: GateRequest, @Body() body: unknown) {
     return this.runCommand(request, (branchId) => saveDockDoorCommand({ branchId }), body);
+  }
+
+  @Get('dock-doors')
+  @RequirePermission(permissionKey(gateDockDoorView))
+  async dockDoors(@Req() request: GateRequest, @Query() query: unknown) {
+    const branchId = activeBranch(signedIn(request));
+    return { ['data']: await readDockDoors(this.reader(request), branchId, query) };
   }
 
   private reader(request: GateRequest): GateReadCaller {

@@ -5,16 +5,14 @@ import { executeCommand } from '@loomtiq/write';
 import { saveDockDoorCommand } from '../../index';
 import { findDockDoors, lockDockDoor } from '../../infra/dock-door-repository';
 import { findVehiclesOnDoors } from '../../infra/visit-door-repository';
-import { giveDoorIn, refusalOf, TIME_TO_ASK_FOR_THE_LOCK_MS } from './dock-door-fixture';
 import {
-  auditedValues,
-  callerWith,
-  database,
-  home,
-  readAs,
-  storeDoor,
-  storeVisit,
-} from './gate-fixture';
+  giveDoor,
+  giveDoorIn,
+  refusalOf,
+  TIME_TO_ASK_FOR_THE_LOCK_MS,
+  vehicleOnSite,
+} from './dock-door-fixture';
+import { auditedValues, callerWith, database, home, readAs, storeDoor } from './gate-fixture';
 
 async function save(door: object, granted?: readonly string[]) {
   const body = {
@@ -36,12 +34,6 @@ async function save(door: object, granted?: readonly string[]) {
 const statusOf = async (saved: Promise<{ ['data']: DockDoorResult }>) => (await saved).data.status;
 const storedDoors = () =>
   readAs(home().user, (tx) => findDockDoors(tx, { branchId: home().branch.id }));
-const vehicleOnSite = () =>
-  storeVisit(home().user, {
-    branchId: home().branch.id,
-    gateInAt: new Date(),
-    expectedReceiptIds: [uuidv7()],
-  });
 
 describe('save a dock door', () => {
   beforeEach(async () => {
@@ -98,7 +90,7 @@ describe('save a dock door', () => {
   it('#2018 TC4 keeps a door active while a vehicle is on it', async () => {
     const dockDoorId = await storeDoor('DOCK-1');
     const gateVisitId = await vehicleOnSite();
-    await asUser(database, home().user, (tx) => giveDoorIn(tx, { gateVisitId, dockDoorId }));
+    await giveDoor(gateVisitId, dockDoorId);
 
     const refused = await refusalOf(save({ dockDoorId, expectedVersion: 1, status: 'inactive' }));
 
