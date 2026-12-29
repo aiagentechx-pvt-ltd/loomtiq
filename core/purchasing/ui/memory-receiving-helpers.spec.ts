@@ -4,6 +4,7 @@ import type { DiscrepancyDraft } from './discrepancy-form';
 import { buildDraftCommand, linesFromExpected } from './receiving-draft';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { draftLineFromInput } from './memory-receiving-helpers';
+import { claimableShortageValue } from './recorded-discrepancies';
 import {
   createPurchasingReceivingSample,
   receivingSampleIds,
@@ -12,6 +13,8 @@ import {
 
 const SAVE_COMMAND_ID = '0199b2a0-7c31-7abc-8def-0a0000000a01';
 const CONFIRM_COMMAND_ID = '0199b2a0-7c31-7abc-8def-0a0000000a02';
+const OTHER_SAVE_COMMAND_ID = '0199b2a0-7c31-7abc-8def-0a0000000a03';
+const OTHER_CONFIRM_COMMAND_ID = '0199b2a0-7c31-7abc-8def-0a0000000a04';
 const BUSINESS_DATE = '2026-12-10';
 
 function excessOf(disposition: DiscrepancyDraft['disposition']): DiscrepancyDraft {
@@ -47,7 +50,17 @@ async function saveCountOf(countedValue: string, discrepancies: DiscrepancyDraft
   const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
   const saved = await api.saveGoodsReceiptDraft(command);
   if (!saved.ok) throw new Error(saved.failure.message);
-  return { api, sample, receipt: saved.receipt };
+  return { api, sample, command, receipt: saved.receipt };
+}
+
+/** The command that confirms this saved draft. */
+function confirmOf(saved: { goodsReceiptId: string; version: number }, commandId: string) {
+  return {
+    commandId,
+    businessDate: BUSINESS_DATE,
+    goodsReceiptId: saved.goodsReceiptId,
+    expectedVersion: saved.version,
+  };
 }
 
 type DiscrepancyKind = (typeof discrepancyKinds)[number];
@@ -167,12 +180,7 @@ describe('the in-memory accepted quantity', () => {
   it('#863 TC4 posts the accepted quantity, not the counted one, to the purchase order', async () => {
     const { api, sample, receipt } = await saveCountOf('103.000', [excessOf('return')]);
 
-    const confirmed = await api.confirmGoodsReceipt({
-      commandId: CONFIRM_COMMAND_ID,
-      businessDate: BUSINESS_DATE,
-      goodsReceiptId: receipt.goodsReceiptId,
-      expectedVersion: receipt.version,
-    });
+    const confirmed = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
 
     expect(confirmed.ok).toBe(true);
     const order = await api.purchaseOrder(sample.purchaseOrder.id);
@@ -185,12 +193,7 @@ describe('the in-memory accepted quantity', () => {
   ])('#2347 TC1 TC4 refuses 120 for 100 with $record', async ({ disposition }) => {
     const { api, receipt } = await saveCountOf('120.000', [excessOf(disposition)]);
 
-    const refused = await api.confirmGoodsReceipt({
-      commandId: CONFIRM_COMMAND_ID,
-      businessDate: BUSINESS_DATE,
-      goodsReceiptId: receipt.goodsReceiptId,
-      expectedVersion: receipt.version,
-    });
+    const refused = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
 
     expect(refused).toMatchObject({
       ok: false,
@@ -203,12 +206,7 @@ describe('the in-memory accepted quantity', () => {
     const wrong: DiscrepancyDraft = { ...excessOf('claim'), kind: 'wrong_item' };
     const { api, receipt } = await saveCountOf('5.000', [damaged, wrong]);
 
-    const refused = await api.confirmGoodsReceipt({
-      commandId: CONFIRM_COMMAND_ID,
-      businessDate: BUSINESS_DATE,
-      goodsReceiptId: receipt.goodsReceiptId,
-      expectedVersion: receipt.version,
-    });
+    const refused = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
 
     expect(refused).toMatchObject({
       ok: false,
@@ -221,12 +219,7 @@ describe('the in-memory accepted quantity', () => {
     const short: DiscrepancyDraft = { ...excessOf('claim'), kind: 'short' };
     const { api, receipt } = await saveCountOf('100.000', [damaged, short]);
 
-    const refused = await api.confirmGoodsReceipt({
-      commandId: CONFIRM_COMMAND_ID,
-      businessDate: BUSINESS_DATE,
-      goodsReceiptId: receipt.goodsReceiptId,
-      expectedVersion: receipt.version,
-    });
+    const refused = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
 
     expect(refused).toMatchObject({
       ok: false,
@@ -238,12 +231,7 @@ describe('the in-memory accepted quantity', () => {
     const claim: DiscrepancyDraft = { ...excessOf('claim'), kind: 'short' };
     const { api, receipt } = await saveCountOf('100.000', [claim]);
 
-    const refused = await api.confirmGoodsReceipt({
-      commandId: CONFIRM_COMMAND_ID,
-      businessDate: BUSINESS_DATE,
-      goodsReceiptId: receipt.goodsReceiptId,
-      expectedVersion: receipt.version,
-    });
+    const refused = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
 
     expect(refused).toMatchObject({
       ok: false,
@@ -252,6 +240,77 @@ describe('the in-memory accepted quantity', () => {
           /than is missing now: 3 PCS claimed, at most 0 PCS possible.*then claim only what is still missing/,
         ),
       },
+    });
+  });
+
+  // The same figures as the server's rule in tests/receipt-rules.spec.ts.
+  it.each<{ counted: string; rows: Row[]; claimable: string }>([
+    { counted: '86', rows: [['excess', '3', 'return']], claimable: '0' },
+    { counted: '89', rows: [['excess', '6', 'claim']], claimable: '0' },
+    { counted: '86', rows: [['damaged', '6', 'claim']], claimable: '0' },
+    { counted: '86', rows: [['wrong_item', '6', 'return']], claimable: '6' },
+    {
+      counted: '100',
+      rows: [
+        ['excess', '14', 'claim'],
+        ['damaged', '10', 'return'],
+      ],
+      claimable: '0',
+    },
+    {
+      counted: '89',
+      rows: [
+        ['excess', '3', 'return'],
+        ['damaged', '3', 'return'],
+      ],
+      claimable: '0',
+    },
+    { counted: '3', rows: [['damaged', '5', 'return']], claimable: '86' },
+  ])(
+    '#2364 TC1 TC2 lets $claimable of 86 be claimed as short when $counted came with $rows',
+    ({ counted, rows, claimable }) => {
+      const discrepancies = rows.map(([kind, value, disposition]) => ({
+        kind,
+        quantity: { value, unit: 'PCS' },
+        disposition,
+      }));
+
+      expect(claimableShortageValue('86', { countedValue: counted, discrepancies })).toBe(
+        claimable,
+      );
+    },
+  );
+
+  it('#2364 TC5 judges a draft against what is open once another goods receipt was confirmed', async () => {
+    const short: DiscrepancyDraft = { ...excessOf('claim'), kind: 'short' };
+    const { api, command, receipt } = await saveCountOf('97.000', [short]);
+    // The other receipt takes 3 of the 100 open, so the 97 counted here are all that is due.
+    const acceptedShortage = {
+      ...short,
+      quantity: { value: '97.000', unit: 'PCS' },
+      disposition: 'accept' as const,
+    };
+    const other = await api.saveGoodsReceiptDraft({
+      ...command,
+      commandId: OTHER_SAVE_COMMAND_ID,
+      expectedReceiptId: null,
+      lines: command.lines.map((line) => ({
+        ...line,
+        countedQuantity: { value: '3.000', unit: 'PCS' },
+        discrepancies: [acceptedShortage],
+      })),
+    });
+    if (!other.ok) throw new Error(other.failure.message);
+
+    const confirmed = await api
+      .withActor(receivingSamplePeople.approver.id, true)
+      .confirmGoodsReceipt(confirmOf(other.receipt, OTHER_CONFIRM_COMMAND_ID));
+    const refused = await api.confirmGoodsReceipt(confirmOf(receipt, CONFIRM_COMMAND_ID));
+
+    expect(confirmed.ok).toBe(true);
+    expect(refused).toMatchObject({
+      ok: false,
+      failure: { message: expect.stringContaining('3 PCS claimed, at most 0 PCS possible') },
     });
   });
 });

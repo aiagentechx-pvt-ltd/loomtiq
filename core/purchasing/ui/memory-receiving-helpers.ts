@@ -40,7 +40,7 @@ import {
 } from './receiving-tolerance';
 
 export type Person = { id: string; name: string };
-export type OpenLine = { order: PurchaseOrderDetail; line: PurchaseOrderDetail['lines'][number] };
+type OpenLine = { order: PurchaseOrderDetail; line: PurchaseOrderDetail['lines'][number] };
 
 type ExpectedLine = ExpectedReceiptDetail['lines'][number];
 
@@ -112,6 +112,83 @@ function locationCode(locationId: string): string {
   return receivingSampleLocations.find((row) => row.id === locationId)?.code ?? 'DOCK';
 }
 
+interface CountedLot {
+  countedQuantity: Quantity;
+  discrepancies: readonly Pick<
+    GoodsReceiptLine['discrepancies'][number],
+    'disposition' | 'quantity'
+  >[];
+}
+
+/** What a line is judged against now, and the answer; its lots are judged together. */
+function judgedNow(
+  lots: readonly CountedLot[],
+  { line }: OpenLine,
+  expected: ExpectedReceiptDetail | undefined,
+): Pick<GoodsReceiptLine, 'expectedQuantity' | 'toleranceCheck' | 'needsApproval'> {
+  const { openQuantity } = line;
+  const expectedLine = expected?.lines.find((row) => row.purchaseOrderLineId === line.lineId);
+  const stillExpected = expectedLine ? stillExpectedOf(expectedLine) : null;
+  const result = partToleranceResult({
+    orderLineOpen: openQuantity,
+    stillExpected,
+    closedBefore: expectedLine ? closedBeforeOf(expectedLine) : null,
+    countedValue: sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value)),
+    discrepancies: lots.flatMap((lot) => lot.discrepancies),
+  });
+  return {
+    expectedQuantity: stillExpected ?? openQuantity,
+    toleranceCheck: {
+      openQuantity,
+      overPercent: SAMPLE_OVER_PERCENT,
+      underPercent: SAMPLE_UNDER_PERCENT,
+      approvalBeyond: true,
+      result,
+    },
+    needsApproval: result !== 'within',
+  };
+}
+
+/** An open line of a confirmed purchase order, or null. */
+export function findOpenLine(
+  purchaseOrders: ReadonlyMap<string, PurchaseOrderDetail>,
+  purchaseOrderLineId: string,
+): OpenLine | null {
+  for (const order of purchaseOrders.values()) {
+    if (order.status !== 'confirmed') continue;
+    const line = order.lines.find((row) => row.lineId === purchaseOrderLineId);
+    if (line?.status === 'open') return { order, line };
+  }
+  return null;
+}
+
+/**
+ * The stored goods receipt. A draft is judged against what is open and expected now, as the server's
+ * `withQuantitiesOfNow` does for a read and a confirm; a line whose order line is no longer open
+ * keeps what was saved.
+ */
+export function goodsReceiptOfNow(
+  stored: {
+    goodsReceipts: ReadonlyMap<string, GoodsReceiptDetail>;
+    expectedReceipts: ReadonlyMap<string, ExpectedReceiptDetail>;
+    purchaseOrders: ReadonlyMap<string, PurchaseOrderDetail>;
+  },
+  goodsReceiptId: string,
+): GoodsReceiptDetail | undefined {
+  const receipt = stored.goodsReceipts.get(goodsReceiptId);
+  if (receipt?.status !== 'draft') return receipt;
+  const { expectedReceiptId } = receipt;
+  const expected =
+    expectedReceiptId === null ? undefined : stored.expectedReceipts.get(expectedReceiptId);
+  const lines = receipt.lines.map((line) => {
+    const found = findOpenLine(stored.purchaseOrders, line.purchaseOrderLineId);
+    if (!found) return line;
+    const lots = lotsOfOrderLine(receipt.lines, line.purchaseOrderLineId);
+    return { ...line, ...judgedNow(lots, found, expected) };
+  });
+  return { ...receipt, lines, needsApproval: lines.some((line) => line.needsApproval) };
+}
+
 export function draftLineFromInput(args: {
   lineInput: SaveGoodsReceiptDraftInput['lines'][number];
   /** All lines of the draft: the lots of one order line are judged together. */
@@ -123,23 +200,11 @@ export function draftLineFromInput(args: {
   nextLine: () => number;
 }): GoodsReceiptLine {
   const { lineInput, index, found, expected } = args;
-  const openQuantity = found.line.openQuantity;
   const discrepancies = lineInput.discrepancies.map((discrepancy) => ({
     discrepancyId: nextId(40, args.nextDiscrepancy()),
     ...discrepancy,
   }));
-  const expectedLine = expected?.lines.find(
-    (row) => row.purchaseOrderLineId === lineInput.purchaseOrderLineId,
-  );
-  const stillExpected = expectedLine ? stillExpectedOf(expectedLine) : null;
   const lots = lotsOfOrderLine(args.draftLines, lineInput.purchaseOrderLineId);
-  const result = partToleranceResult({
-    orderLineOpen: openQuantity,
-    stillExpected,
-    closedBefore: expectedLine ? closedBeforeOf(expectedLine) : null,
-    countedValue: sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value)),
-    discrepancies: lots.flatMap((lot) => lot.discrepancies),
-  });
   return {
     lineId: lineInput.lineId ?? nextId(30, args.nextLine()),
     lineNumber: index + 1,
@@ -147,7 +212,6 @@ export function draftLineFromInput(args: {
     purchaseOrderLineId: lineInput.purchaseOrderLineId,
     item: found.line.item,
     variant: found.line.variant,
-    expectedQuantity: stillExpected ?? openQuantity,
     countedQuantity: lineInput.countedQuantity,
     acceptedQuantity: {
       value: acceptedValue(lineInput.countedQuantity.value, discrepancies),
@@ -160,14 +224,7 @@ export function draftLineFromInput(args: {
       ...unit,
     })),
     discrepancies,
-    toleranceCheck: {
-      openQuantity,
-      overPercent: SAMPLE_OVER_PERCENT,
-      underPercent: SAMPLE_UNDER_PERCENT,
-      approvalBeyond: true,
-      result,
-    },
-    needsApproval: result !== 'within',
+    ...judgedNow(lots, found, expected),
   };
 }
 
