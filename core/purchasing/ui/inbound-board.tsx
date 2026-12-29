@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import type { InboundBoardRow } from '@loomtiq/contracts';
 import { purchasingLimits } from '@loomtiq/contracts';
 import {
@@ -269,6 +269,8 @@ export interface InboundBoardProps extends InboundTileProps {
   onPrintLabels?: (expectedReceiptId: string) => void;
   /** Opens the gate pass sheet for a row's expected receipt. */
   onOpenGatePass?: (expectedReceiptId: string) => void;
+  /** The gate's dock schedule, from the host, which shows nothing to a user who may not view it. Without it the card says that dock booking is not set up. */
+  dockSchedule?: ReactNode;
 }
 
 function InboundFooter({
@@ -301,6 +303,7 @@ export function InboundBoard({
   onGateIn,
   onPrintLabels,
   onOpenGatePass,
+  dockSchedule = <DockScheduleCard />,
   ...tiles
 }: InboundBoardProps) {
   const t = useMessages();
@@ -317,7 +320,7 @@ export function InboundBoard({
     >
       <Stack>
         <InboundSummaryTiles summary={summary.state} {...tiles} />
-        <DockScheduleCard />
+        {dockSchedule}
         <PlanTableCard
           label={t('purchasing.title')}
           cells="single-line"
