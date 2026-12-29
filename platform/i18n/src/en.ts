@@ -2213,6 +2213,10 @@ export const en = {
   'inventory.stock.linesShown': '{count} lines shown',
   'inventory.stock.linesShown.one': '1 line shown',
   'inventory.stock.linesShownMore': '{count} lines shown, more to load',
+  'inventory.stock.move.onDispatch': 'On dispatch {number}: moving it stops its gate-out',
+  'inventory.stock.move.onDispatches':
+    'On dispatches {numbers}: moving the stock stops their gate-out',
+  'inventory.stock.move.couldNotCheck': 'The ready dispatches could not be checked.',
   'inventory.stock.atp': 'Available to promise for {code}: {quantity}',
   'inventory.stock.atp.hint': 'Choose a stock line to see what is available to promise.',
   'inventory.stock.allocate': 'Allocate',
@@ -2245,6 +2249,7 @@ export const en = {
   'inventory.detail.quantityHint': 'On hand: {onHand}. Reserved: {reserved}.',
   'inventory.detail.unanswered': 'The result of the last change is not known. Send it again first.',
   'inventory.detail.move': 'Move',
+  'inventory.detail.move.confirm': 'Confirm move',
   'inventory.detail.move.reason.access': 'Move is off: it needs access to transfer stock',
   'inventory.detail.move.reason.quality':
     'This stock waits for quality. It can be moved after the inspection is decided.',
