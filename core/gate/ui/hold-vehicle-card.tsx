@@ -10,6 +10,7 @@ import {
   ActionBar,
   Button,
   DisabledReason,
+  ErrorState,
   HeldCommandNotice,
   InlineAlert,
   LockedFields,
@@ -45,11 +46,17 @@ const savedWords = {
   reject: 'gate.stop.rejected',
 } as const satisfies Record<StopAction, MessageKey>;
 
+export interface StopReasonsFailed {
+  onRetry: () => void;
+}
+
 export interface HoldVehicleCardProps {
   api: GateApi;
   choices: readonly ExpectedReceiptChoice[];
   /** What the edition lists. Without any the card is off and says so. */
   stopReasons?: readonly GateStopReason[];
+  /** Set when the reasons could not be read: the card says so and offers a retry. */
+  stopReasonsFailed?: StopReasonsFailed;
   /** The vehicles held now, to name the one that already has a receipt. */
   heldStops: readonly GateStop[];
   canHold: boolean;
@@ -273,6 +280,21 @@ function StopForm(props: HoldVehicleCardProps & { reasons: readonly GateStopReas
   );
 }
 
+/** The fields, or why there are none: the reasons could not be read, or the edition lists none. */
+function StopCardBody(props: HoldVehicleCardProps & { titleKey: MessageKey }) {
+  const t = useMessages();
+  const { stopReasons = [], stopReasonsFailed, titleKey } = props;
+  if (stopReasonsFailed) {
+    return (
+      <ErrorState titleKey="gate.stop.reasonsReadFailed" onRetry={stopReasonsFailed.onRetry} />
+    );
+  }
+  if (stopReasons.length === 0) {
+    return <DisabledReason reason={t('gate.stop.noReasons')}>{t(titleKey)}</DisabledReason>;
+  }
+  return <StopForm {...props} reasons={stopReasons} />;
+}
+
 /**
  * A vehicle that is not let in: hold it at the gate, or turn it away at once. Both need a reason,
  * and a vehicle nobody expects names no receipt.
@@ -285,11 +307,7 @@ export function HoldVehicleCard(props: HoldVehicleCardProps) {
   const titleKey = props.canHold ? 'gate.stop.hold' : 'gate.reject.label';
   return (
     <SectionCard title={t(titleKey)}>
-      {props.stopReasons && props.stopReasons.length > 0 ? (
-        <StopForm {...props} reasons={props.stopReasons} />
-      ) : (
-        <DisabledReason reason={t('gate.stop.noReasons')}>{t(titleKey)}</DisabledReason>
-      )}
+      <StopCardBody {...props} titleKey={titleKey} />
     </SectionCard>
   );
 }

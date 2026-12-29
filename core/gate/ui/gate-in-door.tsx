@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { DockDoor } from '@loomtiq/contracts';
 import { Select } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -7,6 +7,37 @@ import type { useGateInSubmit } from './use-gate-in-submit';
 
 /** The select's value for a vehicle that waits for a door. */
 const NO_DOOR = 'none';
+
+/**
+ * Assign dock, turned off: the branch has no docks, or they could not be read. A failed read has no
+ * reason line here, because the page already shows the error with its retry.
+ */
+export function DockSelectOff({ hasReadFailed }: { hasReadFailed: boolean }) {
+  const t = useMessages();
+  const dockReasonId = useId();
+  return (
+    <div className="lq-disabled-reason">
+      <span className="lq-section-note" aria-hidden="true">
+        {t('gate.dock.label')}
+      </span>
+      <Select
+        aria-label={t('gate.dock.label')}
+        aria-describedby={hasReadFailed ? undefined : dockReasonId}
+        width="compact"
+        disabled
+        value={NO_DOOR}
+        options={[
+          { value: NO_DOOR, label: t(hasReadFailed ? 'gate.dock.notRead' : 'gate.dock.none') },
+        ]}
+      />
+      {hasReadFailed ? null : (
+        <span id={dockReasonId} className="lq-disabled-reason-text">
+          {t('gate.dock.reason')}
+        </span>
+      )}
+    </div>
+  );
+}
 
 /** The door for a new gate-in. The vehicle may also come in and wait for one. */
 function GateInDoorSelect(props: {
@@ -56,13 +87,21 @@ export function useDoorChoice(doors: GateDoors | undefined) {
   };
 }
 
-/** The dock select of the footer. While a gate-in has no known result, it shows the door that one names. */
+/**
+ * Assign dock of the footer, left out for a person who may not view the doors. While a gate-in has
+ * no known result, it shows the door that one names.
+ */
 export function GateInDoor(props: {
-  doors: GateDoors;
+  canViewDoors: boolean;
+  /** The doors; none when the branch has none or they could not be read. */
+  doors: GateDoors | undefined;
+  hasDoorsReadFailed: boolean;
   choice: ReturnType<typeof useDoorChoice>;
   submitState: ReturnType<typeof useGateInSubmit>;
 }) {
   const { doors, choice, submitState } = props;
+  if (!props.canViewDoors) return null;
+  if (!doors) return <DockSelectOff hasReadFailed={props.hasDoorsReadFailed} />;
   const { isHeld, heldDockDoorId } = submitState;
   return (
     <GateInDoorSelect
