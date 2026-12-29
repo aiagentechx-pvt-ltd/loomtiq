@@ -50,7 +50,7 @@ export interface QualityReader {
     | 'lookupVariants'
     | 'receivingFindings'
     | 'lookupStockPlaces'
-    | 'lookupPeople'
+    | 'namePeople'
     | 'listAssignees'
     | 'standards'
     | 'scoringMethods'
@@ -171,7 +171,7 @@ async function peopleOfRequests(
   if (personIds.length === 0) {
     return new Map();
   }
-  return (await reader.ports.lookupPeople?.(tx, reader.branchId, personIds)) ?? new Map();
+  return (await reader.ports.namePeople?.(tx, personIds)) ?? new Map();
 }
 
 /** The variant's id stands in for its code and label when the host does not know it. */

@@ -73,7 +73,7 @@ import {
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
-import { listPeopleWhoCanAssign, lookupPeopleWhoCanAssign } from './quality-people';
+import { qualityPeoplePorts } from './quality-people';
 import { loadQualityPack, type ResolvedQualityPack } from './quality-pack';
 import { loadRestClosureReasons } from './rest-closure-pack-source';
 import { loadPlaceZoneLabels } from './place-zone-labels';
@@ -89,8 +89,10 @@ import type { FloorPushEvent } from '../push/floor-push';
 import { pushQuietly } from '../push/push-quietly';
 import { declaredSettings, type DeclaredSettings } from '../settings/declared-settings';
 import { tenantSamplingPort } from '../settings/sampling-numbers';
+import { turnaroundWindowPort } from '../settings/quality-worklist';
 import { shelfLifeRulesPort } from '../settings/shelf-life';
 import { tenantLimitsPort } from '../settings/standard-limits';
+import { signedInAuth } from '../scope/request-scope';
 
 export interface ModulePortsInput {
   readonly db: AppDatabase;
@@ -150,6 +152,8 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     scoringMethods,
     qualityPack,
     settings,
+    db: input.db,
+    resolver: input.resolver,
   });
   const gate = gatePorts({ floorPush: input.floorPush, packRoot });
   const purchasing = purchasingPorts(input, {
@@ -332,9 +336,12 @@ function qualityPorts(
     readonly scoringMethods: ScoringRegistry;
     readonly qualityPack: ResolvedQualityPack | undefined;
     readonly settings: SettingsDeps;
+    readonly db: AppDatabase;
+    readonly resolver: ScopeResolver;
   },
 ): QualityPorts {
-  const { packageWeightRules, floorPush, scoringMethods, qualityPack, settings } = setup;
+  const { packageWeightRules, floorPush, scoringMethods, qualityPack, settings, db, resolver } =
+    setup;
   return {
     scoringMethods,
     tenantLimits: tenantLimitsPort(settings),
@@ -347,8 +354,8 @@ function qualityPorts(
     lookupItems: itemLookup(),
     lookupVariants,
     lookupSuppliers: namedParties,
-    lookupPeople: lookupPeopleWhoCanAssign,
-    listAssignees: listPeopleWhoCanAssign,
+    ...qualityPeoplePorts,
+    turnaroundWindowDays: turnaroundWindowPort({ db, resolver, settings }, signedInAuth),
     lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>
       call.executeNested(

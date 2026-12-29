@@ -1,16 +1,8 @@
 import { countingDatabase } from '@loomtiq/testing';
-import { readWorklist, type QualityReader } from '../../application/read-worklist';
+import { readWorklist } from '../../application/read-worklist';
 import { clerk } from './capture-fixtures';
 import { decideWith, decisionBodyAt } from './decide-fixtures';
-import {
-  branchOf,
-  create,
-  database,
-  fakeStatusPort,
-  home,
-  ports,
-  outputBody,
-} from './request-fixtures';
+import { clerkReader, create, database, fakeStatusPort, outputBody } from './request-fixtures';
 import { askForRound, fourPass, runRounds } from './round-fixtures';
 import { createLotsRequest, resetForSampling } from './start-sample-fixtures';
 
@@ -19,19 +11,8 @@ describe('the round of a request on the worklist', () => {
 
   beforeEach(resetForSampling);
 
-  function reader(db: QualityReader['db'] = database.app): QualityReader {
-    const { tenantId, id: userId, assignment } = clerk();
-    return {
-      ports,
-      branchId: branchOf(home(), 0).id,
-      db,
-      resolver: database.resolver,
-      auth: { tenantId, userId, assignment },
-    };
-  }
-
   async function roundsShown() {
-    const { rows } = await readWorklist(reader(), {});
+    const { rows } = await readWorklist(clerkReader(), {});
     return new Map(rows.map((row) => [row.requestId, [row.round, row.previousRequestId]]));
   }
 
@@ -60,7 +41,7 @@ describe('the round of a request on the worklist', () => {
     const counting = countingDatabase(database.appUrl, 2);
     const statementsNow = async () => {
       counting.reset();
-      await readWorklist(reader(counting.db), {});
+      await readWorklist(clerkReader(counting.db), {});
       return counting.statements();
     };
     try {

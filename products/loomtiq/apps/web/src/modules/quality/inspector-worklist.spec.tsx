@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -7,6 +7,7 @@ import {
   qualityDecisionErrors,
   type InspectionPlace,
   type WorklistRow,
+  type WorklistSummary,
 } from '@loomtiq/contracts';
 import {
   InspectorWorklist,
@@ -16,6 +17,7 @@ import {
   memoryViewer,
   type QualityReadApi,
 } from '@loomtiq/quality/ui';
+import { newCommandId } from '@loomtiq/ui/form';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 const fullPage = 100;
@@ -141,6 +143,31 @@ async function boardLoaded() {
   });
 }
 
+function tileOf(label: string): HTMLElement {
+  const [tile] = screen.getAllByText(label, { selector: 'span' });
+  if (!tile?.parentElement) {
+    throw new Error(`The board has no ${label} tile.`);
+  }
+  return tile.parentElement;
+}
+
+/** A memory board whose summary is fixed, or fails. */
+class SummaryApi extends MemoryQualityReadApi {
+  constructor(
+    private readonly figures: WorklistSummary | 'fail',
+    rows?: readonly WorklistRow[],
+  ) {
+    super(rows);
+  }
+
+  override worklistSummary(): Promise<WorklistSummary> {
+    if (this.figures === 'fail') {
+      return Promise.reject(new Error('The figures failed.'));
+    }
+    return Promise.resolve(this.figures);
+  }
+}
+
 /** `count` ready requests, numbered so each is told apart. */
 async function manyReady(count: number): Promise<WorklistRow[]> {
   const template = await sampleRowIn('ready');
@@ -205,18 +232,17 @@ describe('inspector worklist', () => {
     const awaiting = rows.filter((row) => row.state === 'awaiting_decision');
     const searched = awaiting.filter((row) => row.item.code === awaiting[0]?.item.code);
     renderWorklist(new MemoryQualityReadApi());
-    const tile = () => screen.getByText('Awaiting decision', { selector: 'span' }).parentElement;
-    expect(tile()).toHaveTextContent('—');
+    expect(tileOf('Awaiting decision')).toHaveTextContent('—');
     await boardLoaded();
 
-    expect(tile()).toHaveTextContent(String(awaiting.length));
+    expect(tileOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
     expect(headingOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
 
     fireEvent.change(screen.getByLabelText('Search item, lot code'), {
       target: { value: awaiting[0]?.item.code ?? '' },
     });
     await waitFor(() => {
-      expect(tile()).toHaveTextContent(String(searched.length));
+      expect(tileOf('Awaiting decision')).toHaveTextContent(String(searched.length));
     });
     expect(searched.length).toBeLessThan(awaiting.length);
     expect(headingOf('Awaiting decision')).toHaveTextContent(String(searched.length));
@@ -234,16 +260,68 @@ describe('inspector worklist', () => {
     );
   });
 
-  it('INS-U5 TC6 shows Due today, Overdue and Median turnaround as dashes with their reasons', async () => {
-    renderWorklist(new MemoryQualityReadApi());
+  it('INS-U5 TC6 shows Due today, Overdue and Median turnaround from the summary', async () => {
+    const api = new MemoryQualityReadApi();
+    const summary = await api.worklistSummary();
+    renderWorklist(api);
     await boardLoaded();
 
-    for (const label of ['Due today', 'Overdue', 'Median turnaround']) {
-      const [tile] = screen.getAllByText(label, { selector: 'span' });
-      expect(tile?.parentElement).toHaveTextContent('—');
-    }
-    expect(screen.getAllByText('Counts by due date are not built yet')).toHaveLength(2);
-    expect(screen.getByText('Turnaround time is not recorded yet')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(tileOf('Due today')).toHaveTextContent(String(summary.dueToday));
+    });
+    expect(tileOf('Overdue')).toHaveTextContent(String(summary.overdue));
+    expect(tileOf('Median turnaround')).toHaveTextContent('21 h 0 min');
+  });
+
+  it('#1826 TC1 shows the figures and names the oldest late request', async () => {
+    const late = await sampleRowIn('ready');
+    const summary: WorklistSummary = {
+      dueToday: 11,
+      overdue: 3,
+      oldestOverdue: { requestId: late.requestId, number: late.number, dueDate: '2026-12-23' },
+      awaitingDecision: 4,
+      turnaround: { medianMinutes: 95, windowDays: 30 },
+    };
+    renderWorklist(new SummaryApi(summary));
+    await boardLoaded();
+
+    await waitFor(() => {
+      expect(tileOf('Due today')).toHaveTextContent('11');
+    });
+    expect(tileOf('Overdue')).toHaveTextContent('3');
+    expect(tileOf('Overdue')).toHaveTextContent(`Oldest ${late.number}`);
+    expect(tileOf('Median turnaround')).toHaveTextContent('1 h 35 min');
+  });
+
+  it('#1826 TC2 says why a figure is missing', async () => {
+    const summary: WorklistSummary = {
+      dueToday: 0,
+      overdue: 0,
+      oldestOverdue: null,
+      awaitingDecision: 0,
+      turnaround: { medianMinutes: null, windowDays: 30 },
+    };
+    renderWorklist(new SummaryApi(summary));
+    await boardLoaded();
+
+    await waitFor(() => {
+      expect(tileOf('Median turnaround')).toHaveTextContent(
+        'Nothing was decided in the last 30 days',
+      );
+    });
+    expect(tileOf('Median turnaround')).toHaveTextContent('—');
+  });
+
+  it('#1826 TC3 keeps the board when the tiles fail', async () => {
+    const ready = await sampleRowIn('ready');
+    renderWorklist(new SummaryApi('fail', [ready]));
+    await boardLoaded();
+
+    expect(screen.getByRole('button', { name: ready.number })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByText('The figures could not be loaded.')).toHaveLength(3);
+    });
+    expect(tileOf('Due today')).toHaveTextContent('—');
   });
 
   it('INS-U5 TC8 says there is nothing yet under the frame and tiles when no request exists', async () => {
@@ -758,21 +836,28 @@ describe('inspector worklist', () => {
     expect(move.mock.calls[1]?.[0].commandId).toBe(move.mock.calls[0]?.[0].commandId);
   });
 
-  it('#1821 TC1 shows who has it after a lead assigns the request', async () => {
-    const requested = { ...(await heldRow('requested', 'QR-ASSIGN')), assignee: null };
-    const api = new MemoryQualityReadApi([requested]);
+  function renderAssignable(api: QualityReadApi) {
     render(
       <UiKitProvider timeZone="UTC">
         <InspectorWorklist api={api} onOpenRequest={vi.fn()} canAssign />
       </UiKitProvider>,
     );
+  }
+
+  async function assignIn(dialog: HTMLElement, name: string) {
+    fireEvent.mouseDown(within(dialog).getByLabelText('Person'));
+    fireEvent.click(await screen.findByTitle(name));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }));
+  }
+
+  it('#1821 TC1 shows who has it after a lead assigns the request', async () => {
+    const requested = { ...(await heldRow('requested', 'QR-ASSIGN')), assignee: null };
+    const api = new MemoryQualityReadApi([requested]);
+    renderAssignable(api);
     await boardLoaded();
 
     fireEvent.click(within(cardOf('QR-ASSIGN')).getByRole('button', { name: 'Assign' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.mouseDown(within(dialog).getByLabelText('Person'));
-    fireEvent.click(await screen.findByTitle(memoryLead.name));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }));
+    await assignIn(await screen.findByRole('dialog'), memoryLead.name);
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -818,30 +903,61 @@ describe('inspector worklist', () => {
     expect(screen.queryByRole('button', { name: 'QR-OTHER' })).not.toBeInTheDocument();
   });
 
-  it('#1821 TC4 recovers from a conflict: the card is read again and the worklist says so', async () => {
-    const requested = { ...(await heldRow('requested', 'QR-CONFLICT')), assignee: null };
-    const api = new MemoryQualityReadApi([requested]);
-    const read = vi.spyOn(api, 'request');
-    vi.spyOn(api, 'assign').mockResolvedValue({
-      ok: false,
-      failure: { code: 'WRITE-003', message: 'Your save was not applied.' },
-    });
-    render(
-      <UiKitProvider timeZone="UTC">
-        <InspectorWorklist api={api} onOpenRequest={vi.fn()} canAssign />
-      </UiKitProvider>,
-    );
+  it('#1821 TC4 recovers from a conflict: the request is read again and the next Assign succeeds', async () => {
+    const stale = { ...(await heldRow('requested', 'QR-CONFLICT')), assignee: null };
+    const api = new MemoryQualityReadApi([stale]);
+    renderAssignable(api);
     await boardLoaded();
-
     fireEvent.click(within(cardOf('QR-CONFLICT')).getByRole('button', { name: 'Assign' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.mouseDown(within(dialog).getByLabelText('Person'));
-    fireEvent.click(await screen.findByTitle(memoryLead.name));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }));
+    await api.assign({
+      commandId: newCommandId(),
+      requestId: stale.requestId,
+      expectedVersion: stale.version,
+      assigneeId: memoryViewer.id,
+    });
 
+    await assignIn(dialog, memoryLead.name);
     expect(
-      await within(dialog).findByText('This request changed. It was read again.'),
+      await within(dialog).findByText(/^This request changed, so it was not assigned/),
     ).toBeInTheDocument();
-    expect(read).toHaveBeenCalledWith(requested.requestId);
+    await waitFor(() => {
+      expect(cardOf('QR-CONFLICT')).toHaveTextContent(`Assigned to ${memoryViewer.name}`);
+    });
+
+    // The button still carries its leaving spinner, so its name is "loading Assign".
+    fireEvent.click(within(dialog).getByRole('button', { name: /Assign$/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await boardLoaded();
+    expect(cardOf('QR-CONFLICT')).toHaveTextContent(`Assigned to ${memoryLead.name}`);
+  });
+
+  it('#1821 TC3 keeps the counts of My work when a read of Team ends after the switch', async () => {
+    const api = new MemoryQualityReadApi([
+      { ...(await heldRow('requested', 'QR-OTHER')), assignee: memoryLead, inspector: null },
+    ]);
+    const answer = api.worklist.bind(api);
+    let endTeamReads = () => {};
+    const teamReads = new Promise<void>((resolve) => {
+      endTeamReads = resolve;
+    });
+    vi.spyOn(api, 'worklist').mockImplementation(async (query) => {
+      if (query.mine !== true) {
+        await teamReads;
+      }
+      return answer(query);
+    });
+    renderWorklist(api);
+    fireEvent.click(screen.getByRole('radio', { name: 'My work' }));
+    const nothingMine = 'Nothing is assigned to you, and you have started no inspection.';
+    expect(await screen.findByText(nothingMine)).toBeInTheDocument();
+
+    await act(async () => {
+      endTeamReads();
+      await teamReads;
+    });
+    expect(screen.getByText(nothingMine)).toBeInTheDocument();
   });
 });

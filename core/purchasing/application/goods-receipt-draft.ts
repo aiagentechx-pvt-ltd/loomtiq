@@ -31,7 +31,7 @@ import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
 import { assertKeptOpenFits } from './kept-open-check';
 import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
-import { expectedByOrderLine, type StillExpectedByOrderLine } from './still-expected';
+import { requireStillExpectedByOrderLine, type StillExpectedByOrderLine } from './still-expected';
 import { refuseStoredLineId } from './stored-line-id';
 
 type DraftInput = SaveGoodsReceiptDraftInput;
@@ -45,6 +45,19 @@ function assertSupportedLine(line: DraftInput['lines'][number], index: number): 
   if (line.units.length > 0) {
     throw invalid(`lines.${index}.units`, inventoryCommandErrors.notSupportedYet.message);
   }
+}
+
+/** Only the value of a discrepancy is stored, so another unit would be read as the unit of the count. */
+function assertDiscrepancyUnits(line: DraftInput['lines'][number], index: number): void {
+  const { unit } = line.countedQuantity;
+  line.discrepancies.forEach(({ quantity }, discrepancyIndex) => {
+    if (quantity.unit !== unit) {
+      throw invalid(
+        `lines.${index}.discrepancies.${discrepancyIndex}.quantity`,
+        `A discrepancy needs the unit of its count, ${unit}. This one is in ${quantity.unit}.`,
+      );
+    }
+  });
 }
 
 /** Every photo the draft names, on the receipt or on a discrepancy. */
@@ -77,7 +90,7 @@ async function assertExpectedReceiptUsable(
   if (expected.status === VOIDED) {
     throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
   }
-  return expectedByOrderLine(tx, expectedReceiptId);
+  return requireStillExpectedByOrderLine(tx, expectedReceiptId);
 }
 
 /**
@@ -154,6 +167,7 @@ async function checkedLines(
   const open = await openQuantities(tx, orderLines);
   return input.lines.map((line, index) => {
     assertSupportedLine(line, index);
+    assertDiscrepancyUnits(line, index);
     const orderLine = orderLines.find((candidate) => candidate.id === line.purchaseOrderLineId);
     const refusal = orderLineRefusal(orderLine, input.supplierId, line.countedQuantity.unit);
     if (!orderLine || refusal !== null) {

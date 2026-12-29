@@ -55,10 +55,21 @@ function useAssigneeChoices(api: QualityReadApi) {
   return { choices, loadFailed };
 }
 
+/** The version the server holds now, or null when the request cannot be read. */
+async function latestVersion(api: QualityReadApi, requestId: string): Promise<number | null> {
+  try {
+    return (await api.request(requestId))?.version ?? null;
+  } catch {
+    // The assignment was refused either way, and the dialog says to start again from the card.
+    return null;
+  }
+}
+
 /** Sends one assignment. The command id is made once per intent and reused on a retry. */
 function useAssign({ api, row, onAssigned, onConflict }: AssignRequestDialogProps) {
   const t = useMessages();
   const [assigneeId, setAssigneeId] = useState(row.assignee?.id ?? '');
+  const [version, setVersion] = useState(row.version);
   const [failure, setFailure] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const ids = useIntentCommandId();
@@ -66,9 +77,9 @@ function useAssign({ api, row, onAssigned, onConflict }: AssignRequestDialogProp
 
   function newCommand(): AssignInspectionRequestInput | undefined {
     return assignInspectionRequestSchema.safeParse({
-      commandId: ids.commandIdFor(`${row.requestId}:${String(row.version)}:${assigneeId}`),
+      commandId: ids.commandIdFor(`${row.requestId}:${String(version)}:${assigneeId}`),
       requestId: row.requestId,
-      expectedVersion: row.version,
+      expectedVersion: version,
       assigneeId: assigneeId === '' ? null : assigneeId,
     }).data;
   }
@@ -85,9 +96,12 @@ function useAssign({ api, row, onAssigned, onConflict }: AssignRequestDialogProp
       const outcome = await send(command, (sent) => api.assign(sent));
       if (!outcome.ok) {
         if (outcome.failure.code === STALE_VERSION) {
-          await api.request(row.requestId);
-          setFailure(t('quality.assign.conflict'));
           onConflict();
+          const latest = await latestVersion(api, row.requestId);
+          setVersion(latest ?? version);
+          setFailure(
+            t(latest === null ? 'quality.assign.conflictNotRead' : 'quality.assign.conflict'),
+          );
           return;
         }
         setFailure(receiptRefusalWords(outcome.failure, t));

@@ -1,18 +1,19 @@
 import { findUserNames, usersHoldingPermissionAtBranch } from '@loomtiq/access';
 import type { AppDatabase } from '@loomtiq/db';
 import { companyIdOfBranch } from '@loomtiq/org';
+import type { QualityPorts } from '@loomtiq/quality';
 import { orgTreeReads, unitIdsAboveBranch } from '../push/floor-push';
 
-const ASSIGN_KEY = 'quality.request.edit';
+const TAKE_KEY = 'quality.inspection.save';
 
 async function holdersAtBranch(tx: AppDatabase, branchId: string): Promise<string[]> {
   const companyId = await companyIdOfBranch(tx, branchId);
   const unitIds = await unitIdsAboveBranch({ branchId, at: new Date() }, orgTreeReads(tx));
-  return usersHoldingPermissionAtBranch(tx, ASSIGN_KEY, { branchId, companyId, unitIds });
+  return usersHoldingPermissionAtBranch(tx, TAKE_KEY, { branchId, companyId, unitIds });
 }
 
-/** The people who hold the assign permission at this branch, by name. */
-export async function listPeopleWhoCanAssign(
+/** The people who may take a request at this branch, with their names. */
+async function listPeopleWhoCanTake(
   tx: AppDatabase,
   branchId: string,
 ): Promise<readonly { id: string; name: string }[]> {
@@ -24,8 +25,8 @@ export async function listPeopleWhoCanAssign(
   });
 }
 
-/** Names of the people who hold the assign permission at this branch. Anyone else is left out. */
-export async function lookupPeopleWhoCanAssign(
+/** Names of the people who may take a request at this branch. Anyone else is left out. */
+async function lookupPeopleWhoCanAssign(
   tx: AppDatabase,
   branchId: string,
   personIds: readonly string[],
@@ -39,3 +40,10 @@ export async function lookupPeopleWhoCanAssign(
     personIds.filter((personId) => holders.has(personId)),
   );
 }
+
+/** Who a request can be given to, and the names of the people requests were given to. */
+export const qualityPeoplePorts = {
+  lookupPeople: lookupPeopleWhoCanAssign,
+  listAssignees: listPeopleWhoCanTake,
+  namePeople: findUserNames,
+} satisfies Pick<QualityPorts, 'lookupPeople' | 'listAssignees' | 'namePeople'>;

@@ -12,6 +12,7 @@ describe('quality routes check their own action', () => {
   it.each([
     ['worklist', 'quality.request.view'],
     ['assignees', 'quality.request.view'],
+    ['worklistSummary', 'quality.request.view'],
     ['request', 'quality.request.view'],
     ['findings', 'quality.request.view'],
     ['decide', 'quality.disposition.save'],
@@ -51,6 +52,10 @@ describe('quality routes check their own action', () => {
 
   it('#950 TC8 inspectionRun requires quality.inspection.view', () => {
     expect(permissionOf('inspectionRun')).toBe('quality.inspection.view');
+  });
+
+  it('#1824 TC4 needs the permission', () => {
+    expect(permissionOf('unitLastResults')).toBe('quality.inspection.view');
   });
 
   it('#2065 TC5 defectPhoto requires quality.inspection.view', () => {
@@ -104,8 +109,10 @@ describe('quality routes check their own action', () => {
       'removeSampleUnit',
       'request',
       'startInspection',
+      'unitLastResults',
       'voidResultLine',
       'worklist',
+      'worklistSummary',
     ]);
   });
 });

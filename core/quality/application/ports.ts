@@ -105,12 +105,26 @@ export interface QualityPorts {
     branchId: string,
   ) => Promise<readonly { id: string; name: string }[]>;
   /**
-   * The display names of these people. An unknown id is left out. Without it, a request cannot be
-   * given to anyone, and the worklist shows an assignee by id.
+   * How many days back the worklist summary takes first decisions for the median turnaround.
+   * Without it, the summary cannot be read.
+   */
+  readonly turnaroundWindowDays?: (branchId: string) => Promise<number>;
+  /**
+   * The display names of these people who may take a request: holders of `quality.inspection.save`
+   * at the branch. An unknown id, or a person without that right, is left out. Without it, a request
+   * cannot be given to anyone.
    */
   readonly lookupPeople?: (
     tx: AppDatabase,
     branchId: string,
+    personIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>>;
+  /**
+   * The names of the people requests are given to, whatever they may do now. Without it, the
+   * worklist shows an assignee by id.
+   */
+  readonly namePeople?: (
+    tx: AppDatabase,
     personIds: readonly string[],
   ) => Promise<ReadonlyMap<string, string>>;
   readonly lookupItems: (

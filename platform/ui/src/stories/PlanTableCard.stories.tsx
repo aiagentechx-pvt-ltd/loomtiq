@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { PlanTableCard } from '../form/entry';
+import { Button, Input, PlanTableCard, StackedMeter } from '../form/entry';
 
 const columns = [
   'Arrived',
@@ -69,6 +69,50 @@ export const SingleLineCells: Story = {
   render: (args) => (
     <PlanTableCard {...args}>
       <SampleTable />
+    </PlanTableCard>
+  ),
+  globals: { viewport: { value: 'tablet', isRotated: false } },
+};
+
+/** Fields, a text above its actions, and a narrow meter. In a narrow window the fields keep their width. */
+export const CellsWithControls: Story = {
+  args: { label: 'Packages' },
+  render: (args) => (
+    <PlanTableCard {...args}>
+      <table className="lq-plan-table">
+        <thead>
+          <tr>
+            {['Package', 'Lot', 'Measured', 'Progress'].map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {['PKG-0001', 'PKG-0002'].map((code) => (
+            <tr key={code}>
+              <td>{code}</td>
+              <td>
+                <Input aria-label={`Lot of ${code}`} value="LOT-SUP-1" />
+              </td>
+              <td>
+                {'30.2 kg'}
+                <div className="lq-row-actions">
+                  <Input aria-label={`Weight of ${code}`} value="30.2" />
+                  <Button size="small">{'Save'}</Button>
+                </div>
+              </td>
+              <td>
+                <StackedMeter
+                  size="cell-narrow"
+                  segments={[{ tone: 'teal', label: `${code} counted`, percent: 60 }]}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </PlanTableCard>
   ),
   globals: { viewport: { value: 'tablet', isRotated: false } },

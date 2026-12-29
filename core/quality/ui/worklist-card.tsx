@@ -95,11 +95,6 @@ function CardFlags({ row }: { row: WorklistRow }) {
           {t('quality.card.due', { date: formatPlainDate(row.dueDate) })}
         </StatusChip>
       )}
-      {row.assignee ? (
-        <StatusChip tone="neutral">
-          {t('quality.card.assignee', { name: row.assignee.name })}
-        </StatusChip>
-      ) : null}
     </>
   );
 }

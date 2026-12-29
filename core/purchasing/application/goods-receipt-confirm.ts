@@ -43,7 +43,7 @@ import { assertConfirmable } from './confirmable-lines';
 import { heldLinesOf, type HeldLine } from './held-lines';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
-import { lockOpenQuantities, recordOpenQuantities } from './open-at-confirm';
+import { lockQuantitiesOfNow, recordJudgedQuantities } from './judged-quantities';
 import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
 import { stockAttributeOf } from './package-attribute-check';
 import { isBeyondTolerance, latestByPackage } from './package-weighing-view';
@@ -166,7 +166,11 @@ async function confirmableDraft(
   );
   // Lock order: goods receipt, expected receipt, order lines. Another order can deadlock.
   const stillExpected = await stillExpectedOf(tx, receipt);
-  const locked = await lockOpenQuantities(tx, at.branchId, storedLines);
+  const locked = await lockQuantitiesOfNow(tx, {
+    branchId: at.branchId,
+    lines: storedLines,
+    stillExpected,
+  });
   const { orderLines } = locked;
   const lines = acceptedLines(locked.lines, discrepancies);
   const closedShortages = await findClosedShortages(tx, receipt, lines);
@@ -176,7 +180,13 @@ async function confirmableDraft(
     { ...at.confirmer, lastSavedBy: receipt.lastSavedBy },
   );
   const units = await receivedUnitsToPost(tx, receipt);
-  return { receipt, lines, orderLines, units, open: { before: storedLines, lines: locked.lines } };
+  return {
+    receipt,
+    lines,
+    orderLines,
+    units,
+    judged: { before: storedLines, lines: locked.lines },
+  };
 }
 
 type PostedStock = Pick<GoodsReceiptResult, 'movementId' | 'shortLifeWarnings'>;
@@ -327,7 +337,7 @@ export function confirmGoodsReceiptCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
       assertBranchInScope(scope, options.branchId);
-      const { receipt, lines, orderLines, units, open } = await confirmableDraft(tx, input, {
+      const { receipt, lines, orderLines, units, judged } = await confirmableDraft(tx, input, {
         branchId: options.branchId,
         confirmer: { granted: options.granted, actorId: actor.id },
       });
@@ -352,12 +362,12 @@ export function confirmGoodsReceiptCommand(
         number,
         toPost,
       });
-      const openAudit = await recordOpenQuantities(tx, receipt, { ...open, stamp });
+      const judgedAudit = await recordJudgedQuantities(tx, receipt, { ...judged, stamp });
       const confirmation = { number, movementId, confirmedOn: options.businessDate };
       await storeConfirmation(tx, { receipt, confirmation, stamp });
       const chargeAudit = await recordWaitingCharge(options, tx, { receipt, stamp });
       const progressAudit = await recordPart(tx, receipt, stamp);
-      const detailAudit = [...openAudit, ...chargeAudit, ...progressAudit];
+      const detailAudit = [...judgedAudit, ...chargeAudit, ...progressAudit];
       return {
         result: {
           commandId: input.commandId,

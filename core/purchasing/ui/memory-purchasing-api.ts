@@ -305,6 +305,7 @@ export class MemoryPurchasingApi extends MemoryDeliveryRests implements Purchasi
       lines.push(
         draftLineFromInput({
           lineInput,
+          draftLines: input.lines,
           index,
           found,
           expected,

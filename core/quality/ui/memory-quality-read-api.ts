@@ -11,6 +11,7 @@ import {
   type WorklistPage,
   type WorklistQuery,
   type WorklistRow,
+  type WorklistSummary,
 } from '@loomtiq/contracts';
 import { memoryPage, newCommandId } from '@loomtiq/ui/form';
 import type { AssignOutcome, MoveOutcome, QualityReadApi } from './quality-read-api';
@@ -19,7 +20,7 @@ import { inspectionPlacesSample, qualitySample } from './quality-sample';
 export const NOT_FOUND = { code: 'WRITE-002', message: 'The record was not found.' } as const;
 export const STALE_VERSION = { code: 'WRITE-003', message: 'Your save was not applied.' } as const;
 
-const CLOSED_STATES = new Set(['decided', 'cancelled']);
+const CLOSED_STATES: ReadonlySet<WorklistRow['state']> = new Set(['decided', 'cancelled']);
 
 /** The signed-in person of the sample store: inspections they started are theirs. */
 export const memoryViewer = {
@@ -76,6 +77,40 @@ const measuresSample: QualityMeasures = {
   firstPass: { current: { passed: 47, decided: 50 }, previous: { passed: 44, decided: 48 } },
 };
 
+const SAMPLE_TURNAROUND_MINUTES = 1260;
+const SAMPLE_WINDOW_DAYS = 30;
+
+function utcToday(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function isOpen(row: WorklistRow): boolean {
+  return !CLOSED_STATES.has(row.state);
+}
+
+/** The figures the sample rows give on today's UTC date, with a sample turnaround. */
+function summaryOfRows(rows: readonly WorklistRow[], today = utcToday()): WorklistSummary {
+  const open = rows.filter(isOpen);
+  const overdue = open.filter((row) => row.dueDate !== null && row.dueDate < today);
+  const oldest = [...overdue].sort((left, right) => {
+    const leftDue = left.dueDate ?? '';
+    const rightDue = right.dueDate ?? '';
+    return leftDue === rightDue
+      ? left.number.localeCompare(right.number)
+      : leftDue.localeCompare(rightDue);
+  })[0];
+  return {
+    dueToday: open.filter((row) => row.dueDate === today).length,
+    overdue: overdue.length,
+    oldestOverdue:
+      oldest === undefined || oldest.dueDate === null
+        ? null
+        : { requestId: oldest.requestId, number: oldest.number, dueDate: oldest.dueDate },
+    awaitingDecision: open.filter((row) => row.state === 'awaiting_decision').length,
+    turnaround: { medianMinutes: SAMPLE_TURNAROUND_MINUTES, windowDays: SAMPLE_WINDOW_DAYS },
+  };
+}
+
 /** In-memory requests for the screen tests and for building screens before the backend exists. */
 export class MemoryQualityReadApi implements QualityReadApi {
   #rows: WorklistRow[];
@@ -104,6 +139,10 @@ export class MemoryQualityReadApi implements QualityReadApi {
 
   request(requestId: string): Promise<WorklistRow | null> {
     return Promise.resolve(this.findRow(requestId) ?? null);
+  }
+
+  worklistSummary(): Promise<WorklistSummary> {
+    return Promise.resolve(summaryOfRows(this.#rows));
   }
 
   worklist(query: WorklistQuery): Promise<WorklistPage> {
@@ -163,19 +202,18 @@ export class MemoryQualityReadApi implements QualityReadApi {
     if (row.version !== command.expectedVersion) {
       return { ok: false, failure: STALE_VERSION };
     }
-    if (CLOSED_STATES.has(row.state)) {
+    if (!isOpen(row)) {
       return { ok: false, failure: inspectionAssignmentErrors.requestClosed };
     }
     const person =
       command.assigneeId === null
         ? null
-        : (sampleAssignees.people.find((candidate) => candidate.id === command.assigneeId) ??
-          undefined);
-    if (command.assigneeId !== null && person === undefined) {
+        : sampleAssignees.people.find((candidate) => candidate.id === command.assigneeId);
+    if (person === undefined) {
       return { ok: false, failure: inspectionAssignmentErrors.notAssignable };
     }
     const version = row.version + 1;
-    this.replaceRow({ ...row, assignee: person ?? null, version });
+    this.replaceRow({ ...row, assignee: person, version });
     return {
       ok: true,
       result: { commandId: command.commandId, requestId: row.requestId, version, state: row.state },

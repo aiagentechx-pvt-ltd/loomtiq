@@ -11,8 +11,9 @@ import { WorklistColumn } from './worklist-column';
 import { noWorklistFilters, WorklistFilters, type WorklistFilterValues } from './worklist-filters';
 import { WorklistHeaderActions, type WorklistScope } from './worklist-header-actions';
 import { boardStates, hasFilter } from './worklist-query';
-import { countOf, tileFigure, type CountsByState } from './worklist-tile-figures';
 import { useStandardChoices, type StandardChoices } from './worklist-standards';
+import { useWorklistSummary } from './worklist-summary';
+import { countOf, type CountsByState } from './worklist-tile-figures';
 import { WorklistTiles } from './worklist-tiles';
 
 export interface InspectorWorklistProps {
@@ -192,7 +193,7 @@ function BoardColumns({
   isBoardEmpty,
 }: BoardColumnsProps) {
   const t = useMessages();
-  if (isBoardEmpty && mine) {
+  if (isBoardEmpty && mine && !hasFilter(filters)) {
     return <EmptyState kind="nothing-yet" titleKey="quality.scope.mineEmpty" />;
   }
   if (isBoardEmpty) {
@@ -204,7 +205,7 @@ function BoardColumns({
       <Board>
         {boardStates.map((state) => (
           <WorklistColumn
-            key={`${state}-${String(cardDialog.loadCount)}`}
+            key={`${state}-${mine ? 'mine' : 'team'}-${String(cardDialog.loadCount)}`}
             api={api}
             state={state}
             filters={filters}
@@ -230,7 +231,7 @@ function BoardColumns({
 /** The filters, the no-standard alert and the four columns, or the empty state that replaces them. */
 function TeamBoard(props: TeamBoardProps) {
   const t = useMessages();
-  const { filters, onFilters, standards, counts, mine } = props;
+  const { filters, onFilters, standards, counts } = props;
   const noStandardCount = countOf(counts, 'needs_standard') ?? 0;
   const isBoardEmpty =
     counts.length > 0 && boardStates.every((state) => countOf(counts, state) === 0);
@@ -243,7 +244,7 @@ function TeamBoard(props: TeamBoardProps) {
       {noStandardCount > 0 ? (
         <InlineAlert tone="info" title={t('quality.noStandardAlert', { count: noStandardCount })} />
       ) : null}
-      <BoardColumns {...props} isBoardEmpty={isBoardEmpty} mine={mine} />
+      <BoardColumns {...props} isBoardEmpty={isBoardEmpty} />
     </>
   );
 }
@@ -266,6 +267,7 @@ export function InspectorWorklist({
   const cardDialog = useCardDialog(setCounts);
   const board = useBoardFilters(setCounts);
   const standards = useStandardChoices(inspectionApi);
+  const figures = useWorklistSummary(api, cardDialog.loadCount);
 
   function changeScope(next: WorklistScope) {
     setCounts([]);
@@ -279,8 +281,7 @@ export function InspectorWorklist({
       subtitle={t('quality.subtitle')}
       actions={<WorklistHeaderActions scope={scope} onScopeChange={changeScope} />}
     >
-      {/* A Team read still running when My work is chosen may report its counts after the switch. */}
-      <WorklistTiles awaitingDecision={tileFigure(counts, 'awaiting_decision')} />
+      <WorklistTiles awaitingDecision={countOf(counts, 'awaiting_decision')} {...figures} />
       <TeamBoard
         api={api}
         onOpenRequest={onOpenRequest}

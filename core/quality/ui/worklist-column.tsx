@@ -1,28 +1,19 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { WorklistPage, WorklistRow } from '@loomtiq/contracts';
 import { BoardColumn, ErrorState, LoadingState, LoadMore, usePagedLoad } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { QualityReadApi } from './quality-read-api';
-import { WorklistCard } from './worklist-card';
+import { WorklistCard, type WorklistCardProps } from './worklist-card';
 import type { WorklistFilterValues } from './worklist-filters';
 import { columnQuery, type BoardState } from './worklist-query';
 
-export interface WorklistColumnProps {
+export interface WorklistColumnProps extends Omit<WorklistCardProps, 'api' | 'row'> {
   api: QualityReadApi;
   state: BoardState;
   filters: WorklistFilterValues;
   /** Null while the board does not know it: no chip, never a zero. */
   count: number | null;
   onCounts: (countsByState: WorklistPage['countsByState']) => void;
-  onOpenRequest: (row: WorklistRow) => void;
-  canMove: boolean;
-  onMove: (row: WorklistRow) => void;
-  canDecide?: boolean;
-  canInspect?: boolean;
-  canAssign?: boolean;
-  onStart: (row: WorklistRow) => void;
-  onOpenInspection: (row: WorklistRow) => void;
-  onAssign: (row: WorklistRow) => void;
   /** My work: only requests assigned to the caller or started by them. */
   mine?: boolean;
 }
@@ -72,10 +63,20 @@ function ColumnCards({
 export function WorklistColumn(props: WorklistColumnProps) {
   const { api, state: requestState, filters, count, onCounts, mine = false } = props;
   const t = useMessages();
+  const isShown = useRef(true);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
   const fetchPage = useCallback(
     async (pageToken: string | undefined) => {
       const page = await api.worklist(columnQuery(requestState, { ...filters, mine }, pageToken));
-      onCounts(page.countsByState);
+      // A read of Team that ends after My work was chosen must not give the board its counts.
+      if (isShown.current) {
+        onCounts(page.countsByState);
+      }
       return page;
     },
     [api, requestState, filters, mine, onCounts],
