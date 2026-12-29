@@ -12,6 +12,7 @@ import {
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { readIndexDefinition } from './stock-count-index.sql-escape';
 import { stockReaderOf, stockReadPorts } from './stock-read-fixture';
 
 const database = useTestDatabase();
@@ -113,5 +114,11 @@ describe('stock of one lot', () => {
     );
 
     expect(page.rows).toEqual([]);
+  });
+
+  it('#2353 TC1 finds the stock of a lot through an index of the tenant and the lot', async () => {
+    const definition = await readIndexDefinition(database.adminUrl, 'stock_key_tenant_lot_idx');
+
+    expect(definition).toContain('(tenant_id, lot_id)');
   });
 });

@@ -1,0 +1,1 @@
+CREATE INDEX "stock_key_tenant_lot_idx" ON "inventory"."stock_key" USING btree ("tenant_id","lot_id");
