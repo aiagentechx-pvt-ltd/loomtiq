@@ -19,6 +19,8 @@ export interface RequestFilter {
   readonly standardCode?: string;
   /** No request has an inspector in the slice, so a filter by one matches nothing. */
   readonly byInspector?: boolean;
+  /** Requests given to this person, or whose inspection this person started. */
+  readonly mineUserId?: string;
   /** Only requests of one receipt: the three are given together (the contract checks that). */
   readonly receiptModule?: string;
   readonly receiptType?: string;
@@ -69,6 +71,19 @@ function filterConditions(tx: AppDatabase, filter: RequestFilter): SQL[] {
   }
   if (filter.byInspector === true) {
     conditions.push(sql`false`);
+  }
+  if (filter.mineUserId !== undefined) {
+    const startedByCaller = tx
+      .select({ requestId: inspection.requestId })
+      .from(inspection)
+      .where(eq(inspection.createdBy, filter.mineUserId));
+    const mine = or(
+      eq(inspectionRequest.assigneeId, filter.mineUserId),
+      inArray(inspectionRequest.id, startedByCaller),
+    );
+    if (mine) {
+      conditions.push(mine);
+    }
   }
   if (filter.receiptModule !== undefined) {
     conditions.push(ne(inspectionRequest.source, PRODUCTION_OUTPUT_SOURCE));

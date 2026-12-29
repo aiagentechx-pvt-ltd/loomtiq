@@ -6,6 +6,7 @@ export const demoQualityLead = {
   name: 'Quality lead',
   permissionKeys: [
     'quality.request.view',
+    'quality.request.edit',
     'quality.inspection.view',
     'quality.inspection.approve',
     'quality.disposition.save',

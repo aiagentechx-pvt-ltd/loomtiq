@@ -12,7 +12,7 @@ import { findPackageIssues } from '../infra/package-issue-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
 import { findWaitingChargeOf, type RecordedWaitingCharge } from '../infra/read-waiting-queries';
-import { acceptedLines, type AcceptedLine, withOpenQuantities } from './accepted-lines';
+import { acceptedLines, type AcceptedLine, withQuantitiesOfNow } from './accepted-lines';
 import type { NamedRecord, PurchasingPorts } from './ports';
 import { notFound } from './errors';
 import { receiptPhotoIds } from './goods-receipt-photos';
@@ -21,6 +21,7 @@ import { checkLineTolerance } from './line-tolerance';
 import { packageIssueView } from './package-issue-view';
 import { reasonLabelsOf } from './package-weighing-view';
 import { receivedUnitsOfLines } from './read-received-units';
+import { readStillExpectedByOrderLine } from './still-expected';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
 function toleranceView(entry: AcceptedLine, check: ToleranceCheck) {
@@ -148,14 +149,21 @@ async function issuesAndPhotosView(
   };
 }
 
-/** A draft is judged against what is open now, as its confirm will; any other receipt as it was stored. */
+/**
+ * A draft is judged against what is open and expected now, as its confirm will. Any other receipt is
+ * judged as it was stored.
+ */
 async function judgedLines(
   tx: AppDatabase,
-  receipt: { status: string },
+  receipt: { status: string; expectedReceiptId: string | null },
   lines: { stored: readonly GoodsReceiptLineRecord[]; heads: Lookups['heads'] },
 ): Promise<readonly GoodsReceiptLineRecord[]> {
   const { stored, heads } = lines;
-  return receipt.status === 'draft' ? withOpenQuantities(tx, stored, heads) : stored;
+  if (receipt.status !== 'draft') {
+    return stored;
+  }
+  const stillExpected = await readStillExpectedByOrderLine(tx, receipt.expectedReceiptId);
+  return withQuantitiesOfNow(tx, stored, { orderLines: heads, stillExpected });
 }
 
 /** The tolerance check of each line, in line order. */

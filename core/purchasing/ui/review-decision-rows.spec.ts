@@ -14,28 +14,39 @@ import {
   type DiscrepancyDecisionRow,
 } from './review-decision-rows';
 
-function discrepancyOf(kind: DiscrepancyDraft['kind'], quantity = '2'): DiscrepancyDraft {
+function discrepancyOf(
+  kind: DiscrepancyDraft['kind'],
+  quantity = '2',
+  disposition: DiscrepancyDraft['disposition'] = 'claim',
+): DiscrepancyDraft {
   return {
     kind,
     quantity: { value: quantity, unit: 'ROLL' },
     reasonCode: 'damage_in_transit',
-    disposition: 'claim',
+    disposition,
     note: null,
     photoFileIds: [],
   };
 }
 
-function lineOf(args: { counted: string; discrepancies?: DiscrepancyDraft[] }): ReceivingLineState {
+function lineOf(args: {
+  counted: string;
+  discrepancies?: DiscrepancyDraft[];
+  lotPosition?: number;
+  open?: string;
+}): ReceivingLineState {
   const quantity = { value: '100', unit: 'ROLL' };
   return {
     purchaseOrderLineId: 'line-1',
+    onExpectedReceipt: true,
     purchaseOrderNumber: 'PO-1',
     lineNumber: 1,
     variantLabel: null,
+    lotPosition: args.lotPosition ?? null,
     lineId: null,
     item: { code: 'FAB-1', name: 'Poplin' },
     expectedQuantity: quantity,
-    openQuantity: quantity,
+    openQuantity: { value: args.open ?? '100', unit: 'ROLL' },
     closedBefore: null,
     countedValue: args.counted,
     lotCode: '',
@@ -109,6 +120,101 @@ describe('review decision rows', () => {
     expect(rowsOf([lineOf({ counted: 'abc' })], [], [])).toEqual([]);
     const recorded = lineOf({ counted: '96', discrepancies: [discrepancyOf('short', '4')] });
     expect(rowsOf([recorded], [], []).map((row) => row.type)).toEqual(['discrepancy']);
+  });
+
+  it('#2304 TC3 asks nothing of two lots that complete the order line', () => {
+    const lots = [
+      lineOf({ counted: '50', lotPosition: 1 }),
+      lineOf({ counted: '50', lotPosition: 2 }),
+    ];
+
+    expect(rowsOf(lots, [], [])).toEqual([]);
+  });
+
+  it('#2304 TC4 shows the shortage of two lots once, on the first lot', () => {
+    const lots = [
+      lineOf({ counted: '47', lotPosition: 1 }),
+      lineOf({ counted: '47', lotPosition: 2 }),
+    ];
+
+    expect(rowsOf(lots, [], [])).toMatchObject([
+      {
+        type: 'count',
+        direction: 'short',
+        line: { lotPosition: 1 },
+        actual: { value: '94' },
+        variance: { value: '-6' },
+      },
+    ]);
+  });
+
+  it('#2304 takes the short discrepancy of the second lot for the whole order line', () => {
+    const lots = [
+      lineOf({ counted: '47', lotPosition: 1 }),
+      lineOf({ counted: '47', lotPosition: 2, discrepancies: [discrepancyOf('short', '6')] }),
+    ];
+
+    expect(rowsOf(lots, [], [])).toMatchObject([
+      { type: 'discrepancy', line: { lotPosition: 2 }, actual: { value: '94' } },
+    ]);
+  });
+
+  describe('what is left to record', () => {
+    /** The direction and quantity of each row that offers to add a discrepancy, for 100 expected. */
+    const leftOf = (...lots: Parameters<typeof lineOf>[0][]) =>
+      rowsOf(lots.map(lineOf), [], [])
+        .filter((row) => row.type === 'count')
+        .map(({ direction, variance }) => [direction, variance.value]);
+
+    it('#2355 TC1 asks for the rest of an excess that is too small, until it covers all', () => {
+      const excessOf = (quantity: string) => [discrepancyOf('excess', quantity, 'accept')];
+
+      expect(leftOf({ counted: '120', discrepancies: excessOf('5') })).toEqual([['excess', '15']]);
+      expect(leftOf({ counted: '120', discrepancies: excessOf('20') })).toEqual([]);
+    });
+
+    it('#2355 TC1 adds up the excess of all lots', () => {
+      const discrepancies = [discrepancyOf('excess', '10', 'inspect')];
+      const first = { counted: '60', lotPosition: 1, discrepancies };
+      const second = { counted: '60', lotPosition: 2 };
+
+      expect(leftOf(first, { ...second, discrepancies })).toEqual([]);
+      expect(leftOf(first, second)).toEqual([['excess', '10']]);
+    });
+
+    it('#2355 TC2 asks for the excess over what is still open on the order line', () => {
+      expect(leftOf({ counted: '100', open: '43' })).toEqual([['excess', '57']]);
+      expect(leftOf({ counted: '90', open: '43' })).toEqual([
+        ['short', '-10'],
+        ['excess', '47'],
+      ]);
+    });
+
+    it('#2355 TC3 asks for what is still missing when more was accepted as short', () => {
+      const accepted = discrepancyOf('short', '43', 'accept');
+      const claimed = discrepancyOf('short', '10');
+      const acceptedAgain = discrepancyOf('short', '10', 'accept');
+
+      expect(leftOf({ counted: '90', discrepancies: [accepted] })).toEqual([['short', '-10']]);
+      expect(leftOf({ counted: '90', discrepancies: [accepted, claimed] })).toEqual([]);
+      expect(leftOf({ counted: '90', discrepancies: [accepted, acceptedAgain] })).toEqual([]);
+    });
+
+    it('#2355 TC3 asks for the rest of a shortage that is recorded in part', () => {
+      const accepted = discrepancyOf('short', '4', 'accept');
+      const claimed = discrepancyOf('short', '6');
+
+      expect(leftOf({ counted: '90', discrepancies: [accepted] })).toEqual([['short', '-6']]);
+      expect(leftOf({ counted: '90', discrepancies: [accepted, claimed] })).toEqual([]);
+    });
+
+    it.each([
+      discrepancyOf('damaged', '20'),
+      discrepancyOf('wrong_item', '20', 'inspect'),
+      discrepancyOf('excess', '20', 'return'),
+    ])('#2355 TC4 asks no excess for $kind goods that are not posted', (entry) => {
+      expect(leftOf({ counted: '120', discrepancies: [entry] })).toEqual([]);
+    });
   });
 
   it('RCV-U9 TC3 offers Allow for short and excess but not for damaged or wrong item', () => {
@@ -218,6 +324,22 @@ describe('review decision rows', () => {
     expect(confirmModeOf([line])).toBe('full');
     expect(confirmModeOf([withDisposition(line, 0, 'keep_open')])).toBeNull();
     expect(confirmModeOf([withConfirmMode(line, 'partial')])).toBe('partial');
+  });
+
+  it('#2306 TC3 shows a line that only the draft names, and never keeps it open', () => {
+    const expected = lineOf({ counted: '98', discrepancies: [discrepancyOf('short')] });
+    const draftOnly = {
+      ...expected,
+      purchaseOrderLineId: 'line-2',
+      onExpectedReceipt: false,
+    };
+    const lines = [expected, draftOnly].map((line) => withConfirmMode(line, 'partial'));
+
+    const rows = rowsOf(lines, [], []).filter((row) => row.type === 'discrepancy');
+
+    expect(rows.map(({ disposition }) => disposition)).toEqual(['keep_open', 'claim']);
+    expect(rows.map(({ choices }) => choices.includes('keep_open'))).toEqual([true, false]);
+    expect(confirmModeOf(lines)).toBe('partial');
   });
 
   it('RCV-U9 TC9 has no rows for a delivery with no discrepancy, no unresolved count and weights in tolerance', () => {

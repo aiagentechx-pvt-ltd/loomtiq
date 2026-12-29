@@ -15,7 +15,11 @@ const SHORT_PERCENT_DECIMALS = 1;
 /** What the review figures read from each saved line. */
 export type ReviewLine = Pick<
   GoodsReceiptLine,
-  'expectedQuantity' | 'countedQuantity' | 'discrepancies' | 'toleranceCheck'
+  | 'purchaseOrderLineId'
+  | 'expectedQuantity'
+  | 'countedQuantity'
+  | 'discrepancies'
+  | 'toleranceCheck'
 >;
 
 export interface ReviewFigures {
@@ -50,8 +54,23 @@ export function sumByUnit(quantities: readonly Quantity[]): Quantity[] {
   return [...totals].map(([unit, value]) => ({ value, unit }));
 }
 
-function shortOf(line: ReviewLine): Quantity | null {
-  const { expectedQuantity, countedQuantity } = line;
+type OrderLineQuantities = Pick<ReviewLine, 'expectedQuantity' | 'countedQuantity'>;
+
+/** What was expected and counted of each order line. Its lots all carry the same expected quantity. */
+function quantitiesByOrderLine(lines: readonly ReviewLine[]): OrderLineQuantities[] {
+  const quantities = new Map<string, OrderLineQuantities>();
+  for (const { purchaseOrderLineId, expectedQuantity, countedQuantity } of lines) {
+    const { unit, value } = countedQuantity;
+    const countedBefore = quantities.get(purchaseOrderLineId)?.countedQuantity.value ?? ZERO;
+    quantities.set(purchaseOrderLineId, {
+      expectedQuantity,
+      countedQuantity: { value: addDecimal(countedBefore, value), unit },
+    });
+  }
+  return [...quantities.values()];
+}
+
+function shortOf({ expectedQuantity, countedQuantity }: OrderLineQuantities): Quantity | null {
   if (compareDecimal(countedQuantity.value, expectedQuantity.value) >= 0) return null;
   return {
     value: subtractDecimal(expectedQuantity.value, countedQuantity.value),
@@ -80,8 +99,9 @@ function sharedUnderPercent(lines: readonly ReviewLine[]): string | null {
 
 /** The quantity tiles of the review, from the lines the server saved. */
 export function reviewFigures(lines: readonly ReviewLine[]): ReviewFigures {
-  const expected = sumByUnit(lines.map((line) => line.expectedQuantity));
-  const short = sumByUnit(lines.flatMap((line) => shortOf(line) ?? []));
+  const orderLineQuantities = quantitiesByOrderLine(lines);
+  const expected = sumByUnit(orderLineQuantities.map((orderLine) => orderLine.expectedQuantity));
+  const short = sumByUnit(orderLineQuantities.flatMap((orderLine) => shortOf(orderLine) ?? []));
   const damagedDiscrepancies = lines.flatMap((line) =>
     line.discrepancies.filter((discrepancy) => discrepancy.kind === 'damaged'),
   );

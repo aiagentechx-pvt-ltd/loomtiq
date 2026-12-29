@@ -11,6 +11,7 @@ const empty = {
   quickAccess: null,
   pinnedModules: null,
   shellLayout: null,
+  savedViews: null,
 };
 
 describe('http preferences client', () => {

@@ -9,7 +9,6 @@ import {
 } from '@loomtiq/decimal';
 import {
   purchasingCommandErrors,
-  unpostedDiscrepancyKinds,
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
   type GoodsReceiptLine,
@@ -21,6 +20,8 @@ import {
 import { writeRefusal } from '@loomtiq/write/envelope';
 import { receivingSampleLocations, receivingSamplePeople } from './purchasing-receiving-sample';
 import type { PurchasingWriteResult } from './purchasing-read-api';
+import { lotsOfOrderLine, sumOfCounts } from './receiving-lots';
+import { acceptedValue, claimedShortageValue, postedExcessValue } from './recorded-discrepancies';
 import {
   keptOpenValue,
   closedBeforeOf,
@@ -28,6 +29,7 @@ import {
   SAMPLE_OVER_PERCENT,
   SAMPLE_UNDER_PERCENT,
   stillExpectedOf,
+  toleranceResult,
 } from './receiving-tolerance';
 
 export type Person = { id: string; name: string };
@@ -40,31 +42,6 @@ export function nextId(prefix: number, sequence: number): string {
 }
 
 export const fail = writeRefusal;
-
-const removedDispositions: readonly string[] = ['return', 'claim'];
-
-/** Mirrors the server rule in domain/accepted-quantity.ts: short goods never reached the count. */
-function isRemovedFromCount(discrepancy: { kind: string; disposition: string }): boolean {
-  if (discrepancy.kind === 'short') return false;
-  return (
-    unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind) ||
-    removedDispositions.includes(discrepancy.disposition)
-  );
-}
-
-function acceptedFrom(
-  counted: Quantity,
-  discrepancies: readonly { kind: string; disposition: string; quantity: Quantity }[],
-): Quantity {
-  let accepted = counted.value;
-  for (const discrepancy of discrepancies.filter(isRemovedFromCount)) {
-    accepted = subtractDecimal(accepted, discrepancy.quantity.value);
-  }
-  return {
-    value: compareDecimal(accepted, '0') < 0 ? '0' : plainString(parseDecimal(accepted)),
-    unit: counted.unit,
-  };
-}
 
 /** Packages beyond tolerance whose latest weighing has no reason yet. */
 export function reasonsMissingOf(rows: ReceivedPackages['rows']): number {
@@ -130,6 +107,8 @@ function locationCode(locationId: string): string {
 
 export function draftLineFromInput(args: {
   lineInput: SaveGoodsReceiptDraftInput['lines'][number];
+  /** All lines of the draft: the lots of one order line are judged together. */
+  draftLines: SaveGoodsReceiptDraftInput['lines'];
   index: number;
   found: OpenLine;
   expected: ExpectedReceiptDetail | undefined;
@@ -146,12 +125,13 @@ export function draftLineFromInput(args: {
     (row) => row.purchaseOrderLineId === lineInput.purchaseOrderLineId,
   );
   const stillExpected = expectedLine ? stillExpectedOf(expectedLine) : null;
+  const lots = lotsOfOrderLine(args.draftLines, lineInput.purchaseOrderLineId);
   const result = partToleranceResult({
     orderLineOpen: openQuantity,
     stillExpected,
     closedBefore: expectedLine ? closedBeforeOf(expectedLine) : null,
-    countedValue: lineInput.countedQuantity.value,
-    discrepancies,
+    countedValue: sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value)),
+    discrepancies: lots.flatMap((lot) => lot.discrepancies),
   });
   return {
     lineId: lineInput.lineId ?? nextId(30, args.nextLine()),
@@ -162,7 +142,10 @@ export function draftLineFromInput(args: {
     variant: found.line.variant,
     expectedQuantity: stillExpected ?? openQuantity,
     countedQuantity: lineInput.countedQuantity,
-    acceptedQuantity: acceptedFrom(lineInput.countedQuantity, discrepancies),
+    acceptedQuantity: {
+      value: acceptedValue(lineInput.countedQuantity.value, discrepancies),
+      unit: lineInput.countedQuantity.unit,
+    },
     toLocation: { id: lineInput.toLocationId, code: locationCode(lineInput.toLocationId) },
     lot: lineInput.lot,
     units: lineInput.units.map((unit, unitIndex) => ({
@@ -236,20 +219,60 @@ export function approvalFailure(
   return null;
 }
 
+/** Mirrors `acceptsTooMuchUnexplained` in domain/line-difference.ts. */
+function acceptsTooMuchUnexplained(limit: Quantity, lots: readonly GoodsReceiptLine[]): boolean {
+  const accepted = acceptedOfLots(lots);
+  if (toleranceResult(limit, accepted) !== 'over') return false;
+  const postedExcess = postedExcessValue(lots.flatMap((lot) => lot.discrepancies));
+  return compareDecimal(postedExcess, subtractDecimal(accepted, limit.value)) < 0;
+}
+
+/** Mirrors `claimsMoreThanMissing` in domain/line-difference.ts. */
+function claimsMoreThanMissing(expected: Quantity, lots: readonly GoodsReceiptLine[]): boolean {
+  const discrepancies = lots.flatMap((lot) => lot.discrepancies);
+  const claimed = claimedShortageValue(discrepancies);
+  const notAccepted = subtractDecimal(expected.value, acceptedOfLots(lots));
+  const keptOpen = keptOpenValue(discrepancies);
+  const missing = subtractDecimal(notAccepted, keptOpen);
+  return compareDecimal(claimed, '0') > 0 && compareDecimal(claimed, missing) > 0;
+}
+
+function acceptedOfLots(lots: readonly GoodsReceiptLine[]): string {
+  return sumOfCounts(lots.map(({ acceptedQuantity }) => acceptedQuantity.value));
+}
+
+/** The texts of the server's confirm, `application/confirmable-lines.ts`. */
+const NEEDS_DISCREPANCY = 'A difference from the expected quantity needs a discrepancy.';
+const NEEDS_EXCESS =
+  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
+const CLAIMS_TOO_MUCH =
+  'More is claimed as short than is missing now. Accept that shortage instead of claiming it, then claim only what is still missing.';
+
 export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
   for (const line of receipt.lines) {
-    if (compareDecimal(line.countedQuantity.value, line.expectedQuantity.value) === 0) continue;
-    if (line.discrepancies.length === 0) {
-      return {
-        code: 'WRITE-001',
-        message: 'Record a discrepancy before confirming a difference.',
-      };
+    const lots = lotsOfOrderLine(receipt.lines, line.purchaseOrderLineId);
+    const counted = sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value));
+    const discrepancies = lots.flatMap((lot) => lot.discrepancies);
+    const isDifferent = compareDecimal(counted, line.expectedQuantity.value) !== 0;
+    if (isDifferent && discrepancies.length === 0) {
+      return { code: 'WRITE-001', message: NEEDS_DISCREPANCY };
     }
     if (
+      isDifferent &&
       line.toleranceCheck.result === 'under' &&
-      !line.discrepancies.some((row) => row.kind === 'short')
+      !discrepancies.some((row) => row.kind === 'short')
     ) {
-      return { code: 'WRITE-001', message: 'A short count needs a short discrepancy.' };
+      return { code: 'WRITE-001', message: NEEDS_DISCREPANCY };
+    }
+    if (
+      [line.expectedQuantity, line.toleranceCheck.openQuantity].some((limit) =>
+        acceptsTooMuchUnexplained(limit, lots),
+      )
+    ) {
+      return { code: 'WRITE-001', message: NEEDS_EXCESS };
+    }
+    if (claimsMoreThanMissing(line.expectedQuantity, lots)) {
+      return { code: 'WRITE-001', message: CLAIMS_TOO_MUCH };
     }
   }
   return null;

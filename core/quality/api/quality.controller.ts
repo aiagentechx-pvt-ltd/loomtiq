@@ -21,12 +21,14 @@ import {
   writeErrorMessage,
   type WriteCaller,
 } from '@loomtiq/write';
+import { assignInspectionRequestCommand } from '../application/assign-request';
 import { decideDispositionCommand } from '../application/decide-disposition';
 import { finishInspectionCommand } from '../application/finish-inspection';
 import { finishUnitCommand } from '../application/finish-unit';
 import { moveToInspectionCommand } from '../application/move-to-inspection';
 import { readInspectionRun } from '../application/read-inspection-run';
 import { readInspectionSetup } from '../application/read-inspection-setup';
+import { readUnitLastResults } from '../application/read-unit-last-results';
 import { readDefectPhoto } from '../application/read-defect-photo';
 import { recordDefectCommand } from '../application/record-defect';
 import { recordReceiptResultCommand } from '../application/record-receipt-result';
@@ -44,6 +46,7 @@ import {
   inspectionMoveSave,
   inspectionSave,
   inspectionView,
+  requestAssign,
   requestView,
 } from '../domain/permissions';
 import type { QualityDeps } from './deps';
@@ -142,6 +145,23 @@ export class QualityController {
     );
   }
 
+  @Post('requests/:requestId/assignment')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(requestAssign))
+  async assign(
+    @Req() request: QualityRequest,
+    @Param('requestId') requestId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameRequestId(body, requestId);
+    return executeCommand(
+      await this.callerOf(principal),
+      assignInspectionRequestCommand({ branchId: principal.branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
   @Post('requests/:requestId/move-to-inspection')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(inspectionMoveSave))
@@ -163,6 +183,12 @@ export class QualityController {
   @RequirePermission(permissionKey(inspectionView))
   inspectionSetup() {
     return { ['data']: readInspectionSetup(this.deps.ports) };
+  }
+
+  @Get('unit-last-results')
+  @RequirePermission(permissionKey(inspectionView))
+  async unitLastResults(@Req() request: QualityRequest, @Query() query: unknown) {
+    return { ['data']: await readUnitLastResults(this.reader(request), query) };
   }
 
   @Get('requests/:requestId/inspection')

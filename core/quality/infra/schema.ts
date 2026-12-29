@@ -68,6 +68,8 @@ export const inspectionRequest = quality.table(
     priority: text('priority').notNull(),
     state: text('state').notNull(),
     previousRequestId: uuid('previous_request_id'),
+    /** The person the request is given to. Null: nobody. */
+    assigneeId: uuid('assignee_id'),
     note: text('note'),
   },
   (table) => [

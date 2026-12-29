@@ -2,13 +2,17 @@ import type { ExpectedReceiptDetail, Quantity } from '@loomtiq/contracts';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import type { ClosedBefore } from './receiving-tolerance';
 
-/** One expected-receipt line as the receiving screen edits it. */
+/** One order line of the delivery, or one lot of it, as the receiving screen edits it. */
 export interface ReceivingLineState {
   purchaseOrderLineId: string;
+  /** False for a line that only the draft names; nothing of it can be kept open. */
+  onExpectedReceipt: boolean;
   purchaseOrderNumber: string | null;
-  /** Null when the purchase order could not be read. */
+  /** Null when the purchase order was not read. */
   lineNumber: number | null;
   variantLabel: string | null;
+  /** The lot's place among the lots counted of this order line; null when it is counted once. */
+  lotPosition: number | null;
   lineId: string | null;
   item: { code: string; name: string };
   expectedQuantity: Quantity;
