@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { act } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { inventorySample } from './inventory-sample';
@@ -48,7 +47,10 @@ function changerFor(line: typeof firstLine): StockChanger {
   };
 }
 
-function show(changer: StockChanger, moveWarning: (stockKeyId: string) => Promise<MoveWarning | undefined>) {
+function show(
+  changer: StockChanger,
+  moveWarning: (stockKeyId: string) => Promise<MoveWarning | undefined>,
+) {
   return render(
     <UiKitProvider timeZone="UTC">
       <StockChangeDialogs
@@ -88,12 +90,12 @@ describe('the warning before a move', () => {
           </button>
           <StockChangeDialogs
             changes={{
-            findPlaces: () =>
-              Promise.resolve({
-                rows: [{ value: 'place-1', label: 'WH1/B/07' }],
-                nextPageToken: null,
-              }),
-            moveWarning,
+              findPlaces: () =>
+                Promise.resolve({
+                  rows: [{ value: 'place-1', label: 'WH1/B/07' }],
+                  nextPageToken: null,
+                }),
+              moveWarning,
             }}
             changer={changerFor(line)}
             holdReasons={holdReasons}

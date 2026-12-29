@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { ConfirmDialog, ErrorState, FormDialog, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
+import {
+  ConfirmDialog,
+  ErrorState,
+  FormDialog,
+  InlineAlert,
+  Select,
+  Stack,
+} from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { AmountToChange, startingQuantityOf } from './amount-to-change';
 import { lineTitle } from './line-title';

@@ -12,15 +12,15 @@ import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import StockPage from './stock-page';
 
-const session = vi.hoisted(
-  (): { grants: { module: string; menu: string; actions: string[] }[] } => ({ grants: [] }),
-);
+const session = vi.hoisted((): { grants: MenuResponse['menus'] } => ({ grants: [] }));
 
 const stock = vi.hoisted((): { api: InventoryReadApi | undefined } => ({ api: undefined }));
 
 const shipping = vi.hoisted(
   (): {
-    readyDispatchesOfStock: (stockKeyId: string) => Promise<{ dispatchId: string; number: string }[]>;
+    readyDispatchesOfStock: (
+      stockKeyId: string,
+    ) => Promise<{ dispatchId: string; number: string }[]>;
   } => ({
     readyDispatchesOfStock: () => Promise.resolve([]),
   }),
@@ -109,7 +109,7 @@ function moved(): PlaceResult {
   };
 }
 
-async function openMove(grants = [stockRight, transferRight, dispatchRight]) {
+async function showStockCard(grants = [stockRight, transferRight, dispatchRight]) {
   session.grants = grants;
   stock.api = new MemoryInventoryReadApi({ ...inventorySample, lines: [looseLine] });
   render(
@@ -121,7 +121,11 @@ async function openMove(grants = [stockRight, transferRight, dispatchRight]) {
   );
   const table = within(await screen.findByRole('table', { name: 'Stock' }));
   fireEvent.click(table.getByRole('button', { name: /^ITEM-/ }));
-  const card = within(await screen.findByRole('region', { name: looseLine.lot?.code ?? '' }));
+  return within(await screen.findByRole('region', { name: looseLine.lot?.code ?? '' }));
+}
+
+async function openMove(grants?: Parameters<typeof showStockCard>[0]) {
+  const card = await showStockCard(grants);
   fireEvent.click(card.getByRole('button', { name: 'Move' }));
   return within(await screen.findByRole('dialog'));
 }
@@ -136,8 +140,7 @@ async function choosePlace() {
 
 describe('moving stock that may be on a ready dispatch', () => {
   it('#2141 TC1 warns and asks for a second confirmation', async () => {
-    shipping.readyDispatchesOfStock = () =>
-      Promise.resolve([{ dispatchId, number: 'DSP-00012' }]);
+    shipping.readyDispatchesOfStock = () => Promise.resolve([{ dispatchId, number: 'DSP-00012' }]);
     const transfer = vi.fn(() => Promise.resolve(moved()));
     commands.transfer = transfer;
 
@@ -164,8 +167,7 @@ describe('moving stock that may be on a ready dispatch', () => {
   });
 
   it('#2141 TC4 a second click on Move does not send the move', async () => {
-    shipping.readyDispatchesOfStock = () =>
-      Promise.resolve([{ dispatchId, number: 'DSP-00012' }]);
+    shipping.readyDispatchesOfStock = () => Promise.resolve([{ dispatchId, number: 'DSP-00012' }]);
     const transfer = vi.fn(() => Promise.resolve(moved()));
     commands.transfer = transfer;
 
@@ -225,18 +227,7 @@ describe('moving stock that may be on a ready dispatch', () => {
 
   it('#2141 TC9 pending after 5 s shows could not check', async () => {
     shipping.readyDispatchesOfStock = () => new Promise(() => undefined);
-    session.grants = [stockRight, transferRight, dispatchRight];
-    stock.api = new MemoryInventoryReadApi({ ...inventorySample, lines: [looseLine] });
-    render(
-      <UiKitProvider timeZone="UTC">
-        <MemoryRouter initialEntries={['/inventory/stock']}>
-          <StockPage />
-        </MemoryRouter>
-      </UiKitProvider>,
-    );
-    const table = within(await screen.findByRole('table', { name: 'Stock' }));
-    fireEvent.click(table.getByRole('button', { name: /^ITEM-/ }));
-    const card = within(await screen.findByRole('region', { name: looseLine.lot?.code ?? '' }));
+    const card = await showStockCard();
     vi.useFakeTimers();
     fireEvent.click(card.getByRole('button', { name: 'Move' }));
     await act(async () => {

@@ -44,7 +44,10 @@ async function warningBeforeMove(
     const dispatches = await Promise.race([
       shipping.readyDispatchesOfStock(stockKeyId),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('The dispatch read did not settle.')), DISPATCH_READ_WAIT_MS);
+        timer = setTimeout(
+          () => reject(new Error('The dispatch read did not settle.')),
+          DISPATCH_READ_WAIT_MS,
+        );
       }),
     ]);
     if (dispatches.length === 0) return undefined;
