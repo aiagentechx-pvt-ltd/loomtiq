@@ -11,6 +11,7 @@ import type { CommandDefinition } from '@loomtiq/write';
 import { inspectionSave } from '../domain/permissions';
 import { insertDefect } from '../infra/result-line-repository';
 import { auditedLine, CaptureRefusal, type CaptureResult } from './capture-support';
+import { attachDefectPhotos } from './defect-photos';
 import type { QualityPorts } from './ports';
 import { loadUnitToInspect } from './sampled-unit';
 
@@ -81,6 +82,11 @@ export function recordDefectCommand(
         alongUnit: input.along?.unit ?? null,
         zone: input.zone,
         recordedByName: actor.label,
+      });
+      await attachDefectPhotos(tx, {
+        userId: stamp.actorId,
+        lineId,
+        photoFileIds: input.photoFileIds ?? [],
       });
       return {
         result: { commandId: input.commandId, lineId },
