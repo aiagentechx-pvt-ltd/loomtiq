@@ -278,7 +278,7 @@ function SubmitSection(props: {
         busy={submitState.busy}
         waitReason={props.pendingUploads > 0 ? t('gate.photos.uploading') : undefined}
         dockSelect={props.dockSelect}
-        hasDocksReadFailed={props.hasDoorsReadFailed}
+        hasDoorsReadFailed={props.hasDoorsReadFailed}
         onGateIn={() => void submitState.submit()}
       />
     </>

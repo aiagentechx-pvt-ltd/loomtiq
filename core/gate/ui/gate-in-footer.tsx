@@ -5,10 +5,10 @@ import { useMessages } from '@loomtiq/ui/shell';
 const NO_DOCK = 'none';
 
 /**
- * Assign dock, turned off with its reason in view: the branch has no docks, or they could not be
- * read. The page says the second once, with its retry, so here the select names it and no more.
+ * Assign dock, turned off: the branch has no docks, or they could not be read. A failed read has no
+ * reason line here, because the page already shows the error with its retry.
  */
-function NoDocks({ hasReadFailed }: { hasReadFailed: boolean }) {
+function DockSelectOff({ hasReadFailed }: { hasReadFailed: boolean }) {
   const t = useMessages();
   const dockReasonId = useId();
   return (
@@ -45,14 +45,14 @@ export function GateInFooter(props: {
   waitReason?: string;
   /** The choice of a dock; without it the footer says that there are none. */
   dockSelect?: ReactNode;
-  /** The docks could not be read, so the footer does not say that there are none. */
-  hasDocksReadFailed?: boolean;
+  /** The doors could not be read, so the footer does not say that there are none. */
+  hasDoorsReadFailed?: boolean;
   onGateIn: () => void;
 }) {
   const t = useMessages();
   return (
     <ActionBar start={null}>
-      {props.dockSelect ?? <NoDocks hasReadFailed={props.hasDocksReadFailed ?? false} />}
+      {props.dockSelect ?? <DockSelectOff hasReadFailed={props.hasDoorsReadFailed ?? false} />}
       {props.waitReason ? (
         <DisabledReason primary reason={props.waitReason}>
           {t('gate.in.submit')}

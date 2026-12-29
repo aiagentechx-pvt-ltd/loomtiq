@@ -168,28 +168,36 @@ describe('gate page', () => {
     expect(screen.getByRole('button', { name: 'Gate in' })).toBeEnabled();
   });
 
-  it('#2273 TC2 TC3 reads the doors again on Try again, and keeps what was typed', async () => {
+  it('#2273 TC2 offers the free doors once a retry answers, and keeps what was typed', async () => {
     session.grants = guardWithDoors;
     const gate = new MemoryGateApi({ withSampleDoors: true });
-    const readDoors = vi
-      .spyOn(gate, 'dockDoors')
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('still down'));
+    vi.spyOn(gate, 'dockDoors').mockRejectedValueOnce(new Error('down'));
     gateApi.current = gate;
     renderPage();
     await screen.findByText(doorsNotRead);
     const vehicle = screen.getByRole('textbox', { name: /^Vehicle/ });
     fireEvent.change(vehicle, { target: { value: 'TRK-9001' } });
 
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
-    expect(readDoors).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(doorsNotRead)).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
     await waitFor(() => expect(screen.queryByText(doorsNotRead)).toBeNull());
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Assign dock' }));
     expect(await screen.findByTitle('DOCK-1 Dock 1 (free)')).toBeInTheDocument();
     expect(vehicle).toHaveValue('TRK-9001');
+  });
+
+  it('#2273 TC3 keeps the error when the retry fails too', async () => {
+    session.grants = guardWithDoors;
+    const gate = new MemoryGateApi({ withSampleDoors: true });
+    const readDoors = vi.spyOn(gate, 'dockDoors').mockRejectedValue(new Error('down'));
+    gateApi.current = gate;
+    renderPage();
+    await screen.findByText(doorsNotRead);
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+
+    expect(readDoors).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(doorsNotRead)).toBeInTheDocument();
   });
 
   it('#2273 TC4 still says that docks are not set up for a branch without doors', async () => {
