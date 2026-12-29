@@ -3,6 +3,7 @@ import type {
   InspectionSetup,
   InspectionStandard,
   ReceivingFinding,
+  SamplingNumbers,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { Quantity } from '@loomtiq/quantity';
@@ -195,6 +196,15 @@ export interface QualityPorts {
     tx: AppDatabase,
     scope: { tenantId: string; branchId: string; standardCode: string; at: Date },
   ) => Promise<ScoringLimits>;
+  /**
+   * The numbers the tenant set for a standard's sampling plan, as they apply at the branch on its
+   * business date. Runs in the command that starts an inspection. Without it, or for a number left
+   * out, the pack's stands.
+   */
+  readonly tenantSampling?: (
+    tx: AppDatabase,
+    scope: { tenantId: string; branchId: string; standardCode: string; at: Date },
+  ) => Promise<SamplingNumbers>;
   /** The severity classes, zones and defects the pack lists, with the words resolved. */
   readonly defectCatalogue?: () => Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
   /** The scoring methods the host registered. Without it, nothing can be scored. */
