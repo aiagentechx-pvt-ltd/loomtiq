@@ -3,27 +3,19 @@ import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
 import { goodsReceiptDiscrepancy } from '../../infra/schema';
-import { ALL_KEYS, createSeries, home, readAs } from './command-fixture';
+import { createSeries, home, readAs } from './command-fixture';
 import { FakeInventory } from './fake-inventory';
 import {
+  approver,
+  confirmAsClerk,
   confirmCount,
   declareDelivery,
+  postedQuantities,
   readerAtDesk,
   saveCount,
   type CountedLine,
 } from './parts-desk';
 import { linkSecondDraft, storedReceipt } from './receiving-fixture';
-
-const withoutApprove = ALL_KEYS.filter((key) => !key.endsWith('goods-receipt.approve'));
-
-/** Someone other than the user who saves the drafts. */
-function approver() {
-  const user = home().tenant.users.company[0];
-  if (!user) {
-    throw new Error('the fixture needs a company user');
-  }
-  return user;
-}
 
 /** A draft of a delivery that declares `declared` of an order line with `ordered` open. */
 async function countOf(
@@ -47,22 +39,16 @@ describe('the tolerance of a part', () => {
     inventory = new FakeInventory();
   });
 
-  const confirmAsClerk = (goodsReceiptId: string) =>
-    confirmCount(goodsReceiptId, { granted: withoutApprove, inventory });
-
-  const postedQuantities = () =>
-    inventory.receiveCalls.flatMap(({ lines }) => lines.map((line) => line.quantity.value));
-
   it('#2096 TC1 needs no second person when the whole shortage is kept open', async () => {
     const id = await countOf(
       { declared: '86' },
       { counted: '82', shorts: [{ quantity: '4', disposition: 'keep_open' }] },
     );
 
-    await confirmAsClerk(id);
+    await confirmAsClerk(inventory, id);
 
     expect((await storedReceipt(id)).receipt?.status).toBe('confirmed');
-    expect(postedQuantities()).toEqual(['82']);
+    expect(postedQuantities(inventory)).toEqual(['82']);
   });
 
   it('#2096 TC1 needs no second person when most of the delivery is kept open', async () => {
@@ -71,7 +57,7 @@ describe('the tolerance of a part', () => {
       { counted: '40', shorts: [{ quantity: '46', disposition: 'keep_open' }] },
     );
 
-    expect((await confirmAsClerk(id)).data.status).toBe('confirmed');
+    expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
   });
 
   it('#2096 TC2 TC8 needs a second person when a large shortage is claimed, and posts the count', async () => {
@@ -80,20 +66,20 @@ describe('the tolerance of a part', () => {
       { counted: '70', shorts: [{ quantity: '16', disposition: 'claim' }] },
     );
 
-    await expect(confirmAsClerk(id)).rejects.toMatchObject(
+    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(
       refusal(purchasingCommandErrors.approvalRequired),
     );
     await expect(confirmCount(id)).rejects.toMatchObject(
       refusal(purchasingCommandErrors.samePersonApproval),
     );
     await confirmCount(id, { user: approver(), inventory });
-    expect(postedQuantities()).toEqual(['70']);
+    expect(postedQuantities(inventory)).toEqual(['70']);
   });
 
   it('#2096 TC3 needs no second person for a packing list of part of the order', async () => {
     const id = await countOf({ declared: '40', ordered: '100' }, { counted: '40' });
 
-    expect((await confirmAsClerk(id)).data.status).toBe('confirmed');
+    expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
   });
 
   it('#2096 TC4 judges an excess against the open quantity of the order line', async () => {
@@ -101,8 +87,8 @@ describe('the tolerance of a part', () => {
     const fits = await countOf(delivery, { counted: '104', excess: '64' });
     const tooMuch = await countOf(delivery, { counted: '106', excess: '66' });
 
-    expect((await confirmAsClerk(fits)).data.status).toBe('confirmed');
-    await expect(confirmAsClerk(tooMuch)).rejects.toMatchObject(
+    expect((await confirmAsClerk(inventory, fits)).data.status).toBe('confirmed');
+    await expect(confirmAsClerk(inventory, tooMuch)).rejects.toMatchObject(
       refusal(purchasingCommandErrors.approvalRequired),
     );
   });
@@ -118,10 +104,10 @@ describe('the tolerance of a part', () => {
         },
       ]);
 
-    await expect(confirmAsClerk(await countWithoutList('94', '6'))).rejects.toMatchObject(
-      refusal(purchasingCommandErrors.approvalRequired),
-    );
-    const within = await confirmAsClerk(await countWithoutList('95', '5'));
+    await expect(
+      confirmAsClerk(inventory, await countWithoutList('94', '6')),
+    ).rejects.toMatchObject(refusal(purchasingCommandErrors.approvalRequired));
+    const within = await confirmAsClerk(inventory, await countWithoutList('95', '5'));
     expect(within.data.status).toBe('confirmed');
   });
 
@@ -137,7 +123,7 @@ describe('the tolerance of a part', () => {
       },
     );
 
-    await expect(confirmAsClerk(id)).rejects.toMatchObject(
+    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(
       refusal(purchasingCommandErrors.approvalRequired),
     );
   });
@@ -154,7 +140,7 @@ describe('the tolerance of a part', () => {
         .where(eq(goodsReceiptDiscrepancy.disposition, 'keep_open')),
     );
 
-    await expect(confirmAsClerk(id)).rejects.toMatchObject({
+    await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
       fields: [
         {
           field: 'lines.0.discrepancies.0.quantity',
@@ -183,7 +169,7 @@ describe('the tolerance of a part', () => {
           { quantity: '3', disposition: 'claim' },
         ],
       });
-      await confirmAsClerk(first);
+      await confirmAsClerk(inventory, first);
       const second = await savePart({
         counted: '77',
         shorts: [{ quantity: '3', disposition: 'claim' }],
@@ -206,7 +192,7 @@ describe('the tolerance of a part', () => {
         lines: [{ toleranceCheck: { result: 'under' } }],
       });
 
-      await expect(confirmAsClerk(second)).rejects.toMatchObject(
+      await expect(confirmAsClerk(inventory, second)).rejects.toMatchObject(
         refusal(purchasingCommandErrors.approvalRequired),
       );
       await expect(confirmCount(second)).rejects.toMatchObject(
@@ -219,6 +205,7 @@ describe('the tolerance of a part', () => {
 
     it('#2182 TC1 stops parts without goods from closing the line bit by bit', async () => {
       await confirmAsClerk(
+        inventory,
         await savePart({
           counted: '0',
           shorts: [
@@ -235,7 +222,7 @@ describe('the tolerance of a part', () => {
         ],
       });
 
-      await expect(confirmAsClerk(second)).rejects.toMatchObject(
+      await expect(confirmAsClerk(inventory, second)).rejects.toMatchObject(
         refusal(purchasingCommandErrors.approvalRequired),
       );
     });
@@ -246,7 +233,7 @@ describe('the tolerance of a part', () => {
         shorts: [{ quantity: '4', disposition: 'claim' }],
       });
 
-      expect((await confirmAsClerk(only)).data.status).toBe('confirmed');
+      expect((await confirmAsClerk(inventory, only)).data.status).toBe('confirmed');
     });
 
     it('#2182 needs no second person for a part that leaves nothing more short', async () => {
@@ -259,7 +246,7 @@ describe('the tolerance of a part', () => {
       });
       await confirmCount(first, { user: approver(), inventory });
 
-      const second = await confirmAsClerk(await savePart({ counted: '50' }));
+      const second = await confirmAsClerk(inventory, await savePart({ counted: '50' }));
 
       expect(second.data.status).toBe('confirmed');
     });
@@ -292,10 +279,10 @@ describe('the tolerance of a part', () => {
         needsApproval: true,
         lines: [{ toleranceCheck: { result: 'over' } }, { toleranceCheck: { result: 'over' } }],
       });
-      await expect(confirmAsClerk(id)).rejects.toMatchObject(
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(
         refusal(purchasingCommandErrors.approvalRequired),
       );
-      expect(postedQuantities()).toEqual([]);
+      expect(postedQuantities(inventory)).toEqual([]);
     });
 
     it('#2295 TC2 TC4 needs no second person for two lots of 43 for 86, as the read says', async () => {
@@ -305,14 +292,14 @@ describe('the tolerance of a part', () => {
         needsApproval: false,
         lines: [{ toleranceCheck: { result: 'within' } }, { toleranceCheck: { result: 'within' } }],
       });
-      expect((await confirmAsClerk(id)).data.status).toBe('confirmed');
-      expect(postedQuantities()).toEqual(['43', '43']);
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual(['43', '43']);
     });
 
     it('#2295 needs no second person when the lots together keep all that is missing open', async () => {
       const id = await saveTwoLots('40', '3', 'keep_open');
 
-      expect((await confirmAsClerk(id)).data.status).toBe('confirmed');
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
     });
 
     it('#2295 TC3 posts the approved lots once when the confirm is sent again', async () => {
@@ -323,7 +310,7 @@ describe('the tolerance of a part', () => {
       const again = await confirmCount(id, sent);
 
       expect(again.data).toEqual(first.data);
-      expect(postedQuantities()).toEqual(['82', '82']);
+      expect(postedQuantities(inventory)).toEqual(['82', '82']);
     });
   });
 
@@ -331,10 +318,10 @@ describe('the tolerance of a part', () => {
     const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
     const whole = [{ orderLineId: orderLineIds[0] ?? '', counted: '86' }];
     const secondDraft = await saveCount(null, whole);
-    await confirmAsClerk(await saveCount(expectedReceiptId, whole));
+    await confirmAsClerk(inventory, await saveCount(expectedReceiptId, whole));
     await linkSecondDraft(secondDraft, expectedReceiptId);
 
-    await expect(confirmAsClerk(secondDraft)).rejects.toMatchObject({
+    await expect(confirmAsClerk(inventory, secondDraft)).rejects.toMatchObject({
       fields: [
         {
           field: 'expectedReceiptId',
@@ -342,6 +329,6 @@ describe('the tolerance of a part', () => {
         },
       ],
     });
-    expect(postedQuantities()).toEqual(['86']);
+    expect(postedQuantities(inventory)).toEqual(['86']);
   });
 });

@@ -9,10 +9,12 @@ import type { OrderLineRecord } from '../infra/purchase-order-repository';
 
 const ZERO = '0';
 
+type OrderedLine = Pick<OrderLineRecord, 'id' | 'orderedValue'>;
+
 /** Ordered minus what confirmed receipts accepted, never below zero, by order line. */
 export async function openQuantities(
   tx: AppDatabase,
-  orderLines: readonly OrderLineRecord[],
+  orderLines: readonly OrderedLine[],
 ): Promise<Map<string, string>> {
   const received = await sumReceivedByOrderLine(
     tx,
@@ -24,6 +26,20 @@ export async function openQuantities(
       return [line.id, open.startsWith('-') ? ZERO : open];
     }),
   );
+}
+
+/** The lines of a draft with the open quantity of now, which the last save may no longer know. */
+export async function withOpenQuantities(
+  tx: AppDatabase,
+  lines: readonly GoodsReceiptLineRecord[],
+  orderLines: readonly OrderedLine[],
+): Promise<GoodsReceiptLineRecord[]> {
+  const open = await openQuantities(tx, orderLines);
+  return lines.map((line) => ({
+    ...line,
+    // Without a visible order line the saved value stays: the confirm and the read both refuse that line.
+    openValue: open.get(line.purchaseOrderLineId) ?? line.openValue,
+  }));
 }
 
 export interface AcceptedLine {

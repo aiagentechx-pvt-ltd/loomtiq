@@ -12,7 +12,7 @@ import { findPackageIssues } from '../infra/package-issue-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
 import { findWaitingChargeOf, type RecordedWaitingCharge } from '../infra/read-waiting-queries';
-import { acceptedLines, type AcceptedLine } from './accepted-lines';
+import { acceptedLines, type AcceptedLine, withOpenQuantities } from './accepted-lines';
 import type { NamedRecord, PurchasingPorts } from './ports';
 import { notFound } from './errors';
 import { receiptPhotoIds } from './goods-receipt-photos';
@@ -148,6 +148,16 @@ async function issuesAndPhotosView(
   };
 }
 
+/** A draft is judged against what is open now, as its confirm will; any other receipt as it was stored. */
+async function judgedLines(
+  tx: AppDatabase,
+  receipt: { status: string },
+  lines: { stored: readonly GoodsReceiptLineRecord[]; heads: Lookups['heads'] },
+): Promise<readonly GoodsReceiptLineRecord[]> {
+  const { stored, heads } = lines;
+  return receipt.status === 'draft' ? withOpenQuantities(tx, stored, heads) : stored;
+}
+
 /** The tolerance check of each line, in line order. */
 async function toleranceChecksOf(
   tx: AppDatabase,
@@ -172,18 +182,18 @@ export async function readGoodsReceipt(
       throw notFound('Goods receipt', id);
     }
     const stored = await findGoodsReceiptLines(tx, id);
+    const heads = await findOrderLineHeads(
+      tx,
+      stored.map((line) => line.purchaseOrderLineId),
+    );
     const discrepancies = await findDiscrepancies(
       tx,
       stored.map((line) => line.id),
     );
-    const entries = acceptedLines(stored, discrepancies);
+    const entries = acceptedLines(await judgedLines(tx, receipt, { stored, heads }), discrepancies);
     const discrepancyPhotos = await findDiscrepancyPhotos(
       tx,
       discrepancies.map((discrepancy) => discrepancy.id),
-    );
-    const heads = await findOrderLineHeads(
-      tx,
-      stored.map((line) => line.purchaseOrderLineId),
     );
     const { ports } = caller;
     const items = await ports.lookupItems(

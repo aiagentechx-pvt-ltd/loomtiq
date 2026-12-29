@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sum } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, sum } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -260,6 +260,42 @@ export async function findDiscrepancyPhotos(
     ]);
   }
   return byDiscrepancy;
+}
+
+/**
+ * Replaces the open quantity of these lines. They are always stored already, so the insert never adds
+ * one: it is how one statement gives each line its own value. The stamp comes after the line, which
+ * still carries the stamp of the last save.
+ */
+export async function storeOpenQuantities(
+  tx: AppDatabase,
+  input: {
+    receipt: { id: string; branchId: string };
+    lines: readonly GoodsReceiptLineRecord[];
+    stamp: WriteStamp;
+  },
+): Promise<void> {
+  const { receipt, lines } = input;
+  const stamp = stampInsert({ ...input.stamp, version: 1 });
+  await tx
+    .insert(goodsReceiptLine)
+    .values(
+      lines.map((line) => ({
+        ...line,
+        ...stamp,
+        branchId: receipt.branchId,
+        goodsReceiptId: receipt.id,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: goodsReceiptLine.id,
+      set: {
+        openValue: sql`excluded.open_value`,
+        updatedAt: sql`excluded.updated_at`,
+        updatedBy: sql`excluded.updated_by`,
+        version: sql`${goodsReceiptLine.version} + 1`,
+      },
+    });
 }
 
 /** Accepted quantity already received on each order line, from confirmed receipts only. */

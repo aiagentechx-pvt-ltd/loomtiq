@@ -16,6 +16,7 @@ import {
   readAs,
   readerFor,
 } from './command-fixture';
+import type { FakeInventory } from './fake-inventory';
 import { countedLines, placeOrderOf, submitExpected, type Parties } from './receiving-fixture';
 
 type HostExtras = NonNullable<Parameters<typeof optionsFor>[2]>;
@@ -24,6 +25,18 @@ type HostExtras = NonNullable<Parameters<typeof optionsFor>[2]>;
 interface Short {
   quantity: string;
   disposition: 'keep_open' | 'claim' | 'accept';
+}
+
+/** The keys of a clerk, who may not approve what is beyond the tolerance. */
+export const withoutApprove = ALL_KEYS.filter((key) => !key.endsWith('goods-receipt.approve'));
+
+/** Someone other than the user who saves the drafts. */
+export function approver() {
+  const user = home().tenant.users.company[0];
+  if (!user) {
+    throw new Error('the fixture needs a company user');
+  }
+  return user;
 }
 
 export interface CountedLine {
@@ -150,4 +163,14 @@ export function progressOf(expectedReceiptId: string) {
       })),
     };
   });
+}
+
+/** Confirms as a clerk who may not approve, into this inventory. */
+export function confirmAsClerk(inventory: FakeInventory, goodsReceiptId: string) {
+  return confirmCount(goodsReceiptId, { granted: withoutApprove, inventory });
+}
+
+/** What the confirms posted to this inventory, line by line. */
+export function postedQuantities(inventory: FakeInventory): string[] {
+  return inventory.receiveCalls.flatMap(({ lines }) => lines.map((line) => line.quantity.value));
 }
