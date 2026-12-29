@@ -29,6 +29,7 @@ const empty: UserPreferences = {
   quickAccess: null,
   pinnedModules: null,
   shellLayout: null,
+  savedViews: null,
 };
 
 const sampleHome = {

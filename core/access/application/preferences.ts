@@ -35,6 +35,7 @@ const emptyPreferences: UserPreferences = {
   quickAccess: null,
   pinnedModules: null,
   shellLayout: null,
+  savedViews: null,
 };
 
 /**
@@ -144,6 +145,8 @@ function preferencesFromStored(stored: Record<string, unknown> | null): UserPref
     pinnedModules:
       Object.hasOwn(stored, 'pinnedModules') && pinnedModules.success ? pinnedModules.data : null,
     shellLayout: Object.hasOwn(stored, 'shellLayout') && shellLayout.success ? shellLayout.data : null,
+    // Storing views is #1837. Until then a read answers null, including older rows.
+    savedViews: null,
   };
 }
 
