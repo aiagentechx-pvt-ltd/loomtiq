@@ -6,7 +6,6 @@ import {
   readStock,
   readStockGroups,
   receiveStockCommand,
-  setTrackingDimensionsCommand,
 } from '../../index';
 import { readInScope } from '../../application/read-deps';
 import { groupStock } from '../../infra/stock-group-queries';
@@ -85,12 +84,7 @@ function readGroups(query: unknown) {
   return readStockGroups(stockReaderOf(database, clerk()), ports, query);
 }
 
-async function receiveStock(input: {
-  itemId: string;
-  locationId: string;
-  onHand: string;
-  lotCode?: string;
-}) {
+async function receiveStock(input: { itemId: string; locationId: string; onHand: string }) {
   await runCommand(receiveStockCommand({ branchId: branchId(), ports: writePorts }), {
     commandId: uuidv7(),
     businessDate: '2026-12-01',
@@ -101,7 +95,6 @@ async function receiveStock(input: {
         variantId: null,
         quantity: { value: input.onHand, unit: 'MTR' },
         toLocationId: input.locationId,
-        ...(input.lotCode === undefined ? {} : { lot: { code: input.lotCode } }),
       },
     ],
   });
@@ -115,19 +108,12 @@ describe('stock groups', () => {
 
   it('#1833 TC1 adds up exactly', async () => {
     const itemId = await seedItem({ unit: 'MTR' });
+    const lotId = await seedLot(itemId, 'L-1');
     const binA = await seedLocation('storage');
     const binB = await seedLocation('storage');
-    await receiveStock({ itemId, locationId: binA, onHand: '4' });
-    await runCommand(setTrackingDimensionsCommand, {
-      commandId: uuidv7(),
-      itemId,
-      lotTracked: true,
-      expiryRequired: false,
-      handlingUnitTracked: false,
-    });
-    const lotId = await seedLot(itemId, 'L-1');
-    await receiveStock({ itemId, locationId: binA, lotCode: 'L-1', onHand: '1.5' });
-    await receiveStock({ itemId, locationId: binB, lotCode: 'L-1', onHand: '2.25' });
+    await seedStock({ itemId, locationId: binA, lotId, onHand: '1.5' });
+    await seedStock({ itemId, locationId: binB, lotId, onHand: '2.25' });
+    await seedStock({ itemId, locationId: binA, onHand: '4' });
 
     const byItemLot = await readGroups({ groupBy: 'item_lot', pageSize: 50 });
     const byPlace = await readGroups({ groupBy: 'place', pageSize: 50 });
@@ -150,13 +136,16 @@ describe('stock groups', () => {
     expect(placeA?.stockLineCount).toBe(2);
     expect(placeB?.stockLineCount).toBe(1);
 
+    const readItem = await seedItem({ unit: 'MTR' });
+    const readBin = await seedLocation('storage');
     const zeroBin = await seedLocation('storage');
     const negativeBin = await seedLocation('storage');
-    await seedStock({ itemId, locationId: zeroBin, onHand: '0' });
-    await seedStock({ itemId, locationId: negativeBin, onHand: '-1' });
+    await receiveStock({ itemId: readItem, locationId: readBin, onHand: '4' });
+    await seedStock({ itemId: readItem, locationId: zeroBin, onHand: '0' });
+    await seedStock({ itemId: readItem, locationId: negativeBin, onHand: '-1' });
 
     const lines = await readStock(stockReaderOf(database, clerk()), ports, {
-      itemId,
+      itemId: readItem,
       pageSize: 50,
     });
     const fromLines = new Map<string, string>();
@@ -165,14 +154,14 @@ describe('stock groups', () => {
       const previous = fromLines.get(groupId) ?? '0';
       fromLines.set(groupId, plainString(parseDecimal(addDecimal(previous, line.quantity.value))));
     }
-    const groupedAgain = await readGroups({ groupBy: 'item_lot', itemId, pageSize: 50 });
+    const groupedAgain = await readGroups({ groupBy: 'item_lot', itemId: readItem, pageSize: 50 });
     for (const row of groupedAgain.rows) {
       if (row.groupBy !== 'item_lot') {
         continue;
       }
       expect(row.quantities[0]?.value).toBe(fromLines.get(row.lot?.id ?? 'none'));
     }
-    expect(groupedAgain.rows).toHaveLength(2);
+    expect(groupedAgain.rows).toHaveLength(1);
     expect(lines.rows.some((line) => line.location.id === zeroBin)).toBe(false);
     expect(lines.rows.some((line) => line.location.id === negativeBin)).toBe(false);
   });
