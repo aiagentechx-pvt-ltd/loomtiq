@@ -99,6 +99,19 @@ describe('StackedMeter', () => {
     expect(screen.getByRole('img', { name: 'Available' })).toHaveAttribute('data-size', 'cell');
   });
 
+  it('#2317 TC4 marks a narrow cell-sized meter with its own data-size', () => {
+    wrap(
+      <StackedMeter
+        size="cell-narrow"
+        segments={[{ tone: 'teal', label: 'Counted', percent: 40 }]}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Counted' })).toHaveAttribute(
+      'data-size',
+      'cell-narrow',
+    );
+  });
+
   it('#819 TC2 leaves the default meter without a size attribute', () => {
     wrap(<StackedMeter segments={[{ tone: 'teal', label: 'Available', percent: 40 }]} />);
     expect(screen.getByRole('img', { name: 'Available' })).not.toHaveAttribute('data-size');

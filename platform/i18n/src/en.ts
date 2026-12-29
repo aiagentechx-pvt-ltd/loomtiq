@@ -3207,7 +3207,6 @@ export const en = {
   'purchasing.receiving.column.item': 'Item',
   'purchasing.receiving.column.variant': 'Variant',
   'purchasing.receiving.column.progress': 'Progress',
-  'purchasing.receiving.column.actions': 'Actions',
   'purchasing.receiving.location': 'Location',
   'purchasing.receiving.difference': 'Difference',
   'purchasing.receiving.needsApproval': 'Needs approval',
@@ -4020,6 +4019,7 @@ export const en = {
   'purchasing.gatePass.issue.notSubmitted':
     'This expected receipt is not submitted yet, so no gate pass can be issued.',
   'purchasing.packages.title': 'Packages',
+  'purchasing.packages.region': 'Packages and their weights',
   'purchasing.packages.hint': 'Start unloading to weigh packages',
   'purchasing.packages.failed': 'The packages could not be loaded.',
   'purchasing.packages.empty': 'No packages match this filter.',

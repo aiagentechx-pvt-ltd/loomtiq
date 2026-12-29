@@ -184,7 +184,7 @@ export function ProgressCell({ line }: { line: ReceivingLineState }) {
   });
   return (
     <StackedMeter
-      size="cell"
+      size="cell-narrow"
       segments={[
         {
           tone: 'teal',
@@ -196,14 +196,16 @@ export function ProgressCell({ line }: { line: ReceivingLineState }) {
   );
 }
 
-export function ActionsCell(props: {
+/** Under the line and not in a column: the table has no room for one beside the fields. */
+export function LineActions(props: {
+  line: ReceivingLineState;
   expanded: boolean;
   onExpand: () => void;
   onAddDiscrepancy: () => void;
 }) {
   const t = useMessages();
   return (
-    <div className="lq-row-actions">
+    <div className="lq-row-actions" role="group" aria-label={rowName(props.line, t)}>
       <Button kind="link" size="small" onClick={props.onExpand}>
         {props.expanded ? t('purchasing.receiving.hideUnits') : t('purchasing.receiving.showUnits')}
       </Button>

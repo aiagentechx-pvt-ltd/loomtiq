@@ -7,6 +7,7 @@ const quantity = { value: '100.000', unit: 'PCS' };
 
 const line: ReceivingLineState = {
   purchaseOrderLineId: 'pol-1',
+  onExpectedReceipt: true,
   purchaseOrderNumber: 'PO-1',
   lineNumber: 10,
   variantLabel: null,

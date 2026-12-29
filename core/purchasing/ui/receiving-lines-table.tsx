@@ -3,11 +3,11 @@ import { PlanTableCard, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { LotDates } from './lot-dates';
 import {
-  ActionsCell,
   CountedCell,
   DifferenceCell,
   ExpectedCell,
   ItemCell,
+  LineActions,
   LineDetail,
   LocationCell,
   LotCell,
@@ -27,7 +27,6 @@ const columns = [
   { word: 'purchasing.receiving.location' },
   { word: 'purchasing.receiving.difference', numeric: true },
   { word: 'purchasing.receiving.column.progress' },
-  { word: 'purchasing.receiving.column.actions' },
 ] as const satisfies readonly { word: MessageKey; numeric?: true }[];
 
 export interface ReceivingLinesTableProps {
@@ -86,14 +85,15 @@ function ReceivingLineRow(
         <td>
           <ProgressCell line={line} />
         </td>
-        <td>
-          <ActionsCell
-            expanded={props.expanded}
-            onExpand={() => props.onExpand(rowKeyOf(line))}
-            onAddDiscrepancy={() => props.onAddDiscrepancy(rowKeyOf(line))}
-          />
-        </td>
       </tr>
+      <WholeRow>
+        <LineActions
+          line={line}
+          expanded={props.expanded}
+          onExpand={() => props.onExpand(rowKeyOf(line))}
+          onAddDiscrepancy={() => props.onAddDiscrepancy(rowKeyOf(line))}
+        />
+      </WholeRow>
       {line.trackedByLot ? (
         <WholeRow>
           <LotDates line={line} onChange={onChange} />
