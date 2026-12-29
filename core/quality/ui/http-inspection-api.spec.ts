@@ -55,6 +55,24 @@ describe('http inspection api', () => {
     ]);
   });
 
+  it('#2071 TC7 posts a unit taken out of the sample to its contract path', async () => {
+    const commandId = '0199b2a0-7c31-7abc-8def-0b0000000003';
+    const removal = { commandId, inspectionUnitId: unitId, replacementUnitId: requestId };
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(reply({ ['data']: removal }));
+
+    const outcome = await httpInspectionApi(fetchImpl).removeSampleUnit({
+      commandId,
+      inspectionUnitId: unitId,
+      reasonCode: 'not_found',
+    });
+
+    expect(outcome).toEqual({ ok: true, result: removal });
+    const [path, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(`${init?.method ?? 'GET'} ${String(path)}`).toBe(
+      `POST /v1/quality/inspection-units/${unitId}/sample-removal`,
+    );
+  });
+
   it('#956 TC4 posts each command to its contract path and parses the result', async () => {
     const commandId = '0199b2a0-7c31-7abc-8def-0b0000000002';
     const startResult = {

@@ -56,6 +56,7 @@ function summaryOf(
     method: plan.method,
     basis: plan.basis,
     selection: plan.selection,
+    plan,
     targetSize,
     lotSize: sumOf(lots.map((lot) => lot.lotSize)),
     unitsInSample: sample.length,

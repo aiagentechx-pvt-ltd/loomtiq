@@ -7,11 +7,18 @@ export { DispositionScreen, type DispositionScreenProps } from './disposition-sc
 export { httpQualityApi } from './http-quality-api';
 export { httpInspectionApi } from './http-inspection-api';
 export { MemoryInspectionApi } from './memory-inspection-api';
-export { characteristicLimitsSample, inspectionSetupSample } from './inspection-sample';
+export {
+  characteristicLimitsSample,
+  inspectionSetupSample,
+  samplingSample,
+} from './inspection-sample';
 export {
   CharacteristicCaptureScreen,
   type CharacteristicCaptureScreenProps,
 } from './characteristic-capture-screen';
+export { SampleChip, type SampleChipProps } from './sample-chip';
+export { sampleProgressLine, sampleSummaryLine } from './sample-summary';
+export { TakeOutUnitButton, type TakeOutUnitButtonProps } from './take-out-unit-dialog';
 export { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 export type {
   CaptureOutcome,

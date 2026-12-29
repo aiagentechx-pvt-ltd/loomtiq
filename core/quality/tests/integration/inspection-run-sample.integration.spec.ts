@@ -74,6 +74,7 @@ describe('reading an inspection run with its sample', () => {
     const outside = (await unitsOf(requestId)).find((unit) => !sampled.has(unit.id));
     await captureUnit(outside?.id ?? '');
     const { sample } = await readRun(requestId);
+    expect(sample?.plan).toMatchObject({ method: 'percentage', percentage: '10', minimum: 4 });
     expect(sample).toMatchObject({
       method: 'percentage',
       basis: 'units',

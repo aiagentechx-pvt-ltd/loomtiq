@@ -64,6 +64,8 @@ function sampleScore(unit: Pick<InspectionUnitView, 'defects'>): Score {
 /** What `MemoryInspectionApi` serves: the setup, and the scores of a unit and of the lot. */
 export interface InspectionSample {
   setup: InspectionSetup;
+  /** How many units a started inspection has; two when left out. */
+  unitCount?: number;
   scoreUnit: (unit: Pick<InspectionUnitView, 'defects' | 'measurements'>) => Score;
   scoreLot: (units: readonly InspectionUnitView[]) => Score;
 }
@@ -142,4 +144,29 @@ export const characteristicLimitsSample: InspectionSample = {
   },
   scoreUnit: limitsScore,
   scoreLot: limitsLotScore,
+};
+
+/** The same standard with a sampling plan, on a lot of twelve units, and reasons for taking a unit out. */
+export const samplingSample: InspectionSample = {
+  ...characteristicLimitsSample,
+  setup: {
+    ...characteristicLimitsSample.setup,
+    standards: characteristicLimitsSample.setup.standards.map((standard) => ({
+      ...standard,
+      sampling: {
+        method: 'percentage',
+        basis: 'units',
+        selection: 'systematic',
+        percentage: '10',
+        minimum: 4,
+        flaggedUnitsJoin: true,
+        onUnitFail: { action: 'raise', raisedPercentage: '30' },
+      },
+    })),
+    unitRemovalReasons: [
+      { code: 'not_found', label: 'Not found' },
+      { code: 'damaged', label: 'Damaged' },
+    ],
+  },
+  unitCount: 12,
 };

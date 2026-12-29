@@ -32,6 +32,7 @@ const sample = {
   method: 'percentage',
   basis: 'units',
   selection: 'systematic',
+  plan: percentagePlan,
   targetSize: 4,
   lotSize: 40,
   unitsInSample: 4,
@@ -119,6 +120,13 @@ describe('sample of a run', () => {
   it('#2040 TC6 may be empty when the plan was skipped', () => {
     const skipped = { ...sample, skipped: true, targetSize: 0, lots: [] };
     expect(inspectionSampleSchema.safeParse(skipped).success).toBe(true);
+  });
+
+  it('#2071 TC6 carries the plan it was picked by', () => {
+    expect(inspectionSampleSchema.parse(sample).plan).toEqual(percentagePlan);
+    expect(issuePaths(inspectionSampleSchema.safeParse({ ...sample, plan: undefined }))).toEqual([
+      'plan',
+    ]);
   });
 
   it('#2040 TC6 has a target of at least 1 when the plan was used', () => {
