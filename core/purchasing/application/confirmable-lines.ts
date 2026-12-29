@@ -1,9 +1,16 @@
 import { permissionKey } from '@loomtiq/auth';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
+import { takesOffMoreThanCounted } from '../domain/accepted-quantity';
 import { differenceNeedsDiscrepancy } from '../domain/line-difference';
 import { goodsReceiptApprove } from '../domain/permissions';
+import type { GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
 import type { OrderLineRecord } from '../infra/purchase-order-repository';
-import { discrepancyLinesOf, type AcceptedLine } from './accepted-lines';
+import {
+  discrepancyLinesOf,
+  lotsOfOrderLine,
+  sumLotsOfOrderLine,
+  type AcceptedLine,
+} from './accepted-lines';
 import type { ClosedShortages } from './closed-shortages';
 import { invalid } from './errors';
 import { assertKeptOpenFits } from './kept-open-check';
@@ -12,6 +19,8 @@ import type { StillExpectedByOrderLine } from './still-expected';
 
 const APPROVE = permissionKey(goodsReceiptApprove);
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
+const takesOffTooMuch =
+  'The discrepancies take off more than this lot counted. Record them on the lot that holds the goods.';
 
 interface Approval {
   readonly granted: ReadonlySet<string>;
@@ -49,19 +58,42 @@ export function assertConfirmable(
     if (orderLine.status !== 'open') {
       throw invalid(field, purchasingCommandErrors.purchaseOrderLineClosed.message);
     }
-    if (
-      differenceNeedsDiscrepancy(
-        line.expectedValue,
-        line.countedValue,
-        discrepancyLinesOf(entry.discrepancies),
-      )
-    ) {
+    if (losesPartOfReturn(entry, lines)) {
+      throw invalid(`${field}.discrepancies`, takesOffTooMuch);
+    }
+    if (lacksDiscrepancy(line, lines)) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
     if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
       assertApproved(field, approval);
     }
   });
+}
+
+/**
+ * True when the order line of this line differs from what was expected and no discrepancy says why.
+ * Its lots are looked at together: each alone would look short of the whole order line.
+ */
+function lacksDiscrepancy(line: GoodsReceiptLineRecord, entries: readonly AcceptedLine[]): boolean {
+  const orderLineId = line.purchaseOrderLineId;
+  const { counted } = sumLotsOfOrderLine(entries, orderLineId);
+  const discrepancies = lotsOfOrderLine(entries, orderLineId).flatMap((lot) => lot.discrepancies);
+  return differenceNeedsDiscrepancy(line.expectedValue, counted, discrepancyLinesOf(discrepancies));
+}
+
+/**
+ * True when a lot takes off more than it counted while other lots of its order line are posted. A lot
+ * never posts below zero, so the rest would be taken off nowhere and too much would reach stock. An
+ * order line with one lot has no other lot to post too much.
+ */
+function losesPartOfReturn(
+  { line, discrepancies }: AcceptedLine,
+  entries: readonly AcceptedLine[],
+): boolean {
+  return (
+    lotsOfOrderLine(entries, line.purchaseOrderLineId).length > 1 &&
+    takesOffMoreThanCounted(line.countedValue, discrepancyLinesOf(discrepancies))
+  );
 }
 
 function assertApproved(field: string, approval: Approval): void {

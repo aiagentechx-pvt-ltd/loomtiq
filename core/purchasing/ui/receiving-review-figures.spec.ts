@@ -2,15 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { createPurchasingReceivingSample } from './purchasing-receiving-sample';
 import { packageFigures, reviewFigures, type ReviewLine } from './receiving-review-figures';
 
+const ORDER_LINE = '0199b2a0-7c31-7abc-8def-130000000001';
+
 function lineOf(args: {
   unit: string;
   expected: string;
   counted: string;
   underPercent?: string;
   damaged?: string;
+  /** The same for the lots of one order line; left out, the line is an order line of its own. */
+  orderLineId?: string;
 }): ReviewLine {
   const openQuantity = { value: args.expected, unit: args.unit };
   return {
+    purchaseOrderLineId: args.orderLineId ?? crypto.randomUUID(),
     expectedQuantity: openQuantity,
     countedQuantity: { value: args.counted, unit: args.unit },
     toleranceCheck: {
@@ -54,6 +59,38 @@ describe('review figures', () => {
       { value: '10.5', unit: 'KGM' },
     ]);
     expect(figures.short).toEqual([{ value: '4', unit: 'ROLL' }]);
+  });
+
+  it('#2303 TC4 counts the expected quantity of an order line once for two lots that complete it', () => {
+    const lot = lineOf({ unit: 'ROLL', expected: '86', counted: '43', orderLineId: ORDER_LINE });
+
+    expect(reviewFigures([lot, lot])).toMatchObject({
+      expected: [{ value: '86', unit: 'ROLL' }],
+      received: [{ value: '86', unit: 'ROLL' }],
+      short: [],
+      shortPercent: null,
+    });
+  });
+
+  it('#2303 TC5 shows what two lots together leave short', () => {
+    const lot = lineOf({ unit: 'ROLL', expected: '86', counted: '40', orderLineId: ORDER_LINE });
+
+    expect(reviewFigures([lot, lot])).toMatchObject({
+      expected: [{ value: '86', unit: 'ROLL' }],
+      received: [{ value: '80', unit: 'ROLL' }],
+      short: [{ value: '6', unit: 'ROLL' }],
+      shortPercent: '7.0',
+    });
+  });
+
+  it('#2303 TC6 does not cover the shortage of one order line with the excess of another', () => {
+    const figures = reviewFigures([
+      lineOf({ unit: 'ROLL', expected: '40', counted: '38' }),
+      lineOf({ unit: 'ROLL', expected: '40', counted: '42' }),
+    ]);
+
+    expect(figures.expected).toEqual([{ value: '80', unit: 'ROLL' }]);
+    expect(figures.short).toEqual([{ value: '2', unit: 'ROLL' }]);
   });
 
   it('RCV-U8 TC1 counts an excess line as no shortage', () => {
