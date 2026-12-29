@@ -19,9 +19,24 @@ import {
 /** The id comes from the address: one that is not a UUID would fail in the database as a server error. */
 const orderIdSchema = z.uuid();
 
+type StoredLine = Awaited<ReturnType<typeof findLinesOfOrder>>[number];
+
+/** The stored price of a line, or null when the amount or the currency is missing. */
+function unitPriceOf(line: StoredLine) {
+  if (!line.unitPriceAmount || !line.unitPriceCurrency) {
+    return null;
+  }
+  return {
+    amount: line.unitPriceAmount,
+    currency: line.unitPriceCurrency,
+    unit: line.orderedUnit,
+  };
+}
+
 /**
- * One confirmed order of the signed-in supplier with the quantities of its lines. Any other order,
- * such as a draft or another supplier's, is not found: the answer never says that it exists.
+ * One confirmed order of the signed-in supplier with the quantities and the stored price of its
+ * lines. Any other order, such as a draft or another supplier's, is not found: the answer never
+ * says that it exists.
  */
 export async function readSupplierOrder(
   caller: PurchasingReadCaller,
@@ -60,6 +75,7 @@ export async function readSupplierOrder(
           receivedQuantity: quantityOf(receivedValue, line.orderedUnit),
           openQuantity: quantityOf(openOf(line.orderedValue, receivedValue), line.orderedUnit),
           expectedDate: line.expectedDate,
+          unitPrice: unitPriceOf(line),
           status: line.status,
         };
       }),
