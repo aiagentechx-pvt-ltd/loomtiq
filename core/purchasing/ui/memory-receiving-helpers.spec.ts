@@ -25,12 +25,12 @@ function excessOf(disposition: DiscrepancyDraft['disposition']): DiscrepancyDraf
   };
 }
 
-/** Counts 103.000 against 100.000 expected and saves the draft through the in-memory server. */
-async function saveCountOf103(discrepancies: DiscrepancyDraft[]) {
+/** Counts this much against 100.000 expected and saves the draft through the in-memory server. */
+async function saveCountOf(countedValue: string, discrepancies: DiscrepancyDraft[]) {
   const sample = createPurchasingReceivingSample();
   const orders = new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]);
   const lines = linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location).map(
-    (line) => ({ ...line, countedValue: '103.000', discrepancies }),
+    (line) => ({ ...line, countedValue, discrepancies }),
   );
   const command = buildDraftCommand({
     lines,
@@ -90,7 +90,7 @@ function acceptedOf(counted: string, rows: Row[]): string {
 
 describe('the in-memory accepted quantity', () => {
   it('#863 TC1 takes an excess marked return off the counted quantity', async () => {
-    const { api, receipt } = await saveCountOf103([excessOf('return')]);
+    const { api, receipt } = await saveCountOf('103.000', [excessOf('return')]);
 
     const saved = await api.goodsReceipt(receipt.goodsReceiptId);
 
@@ -99,7 +99,7 @@ describe('the in-memory accepted quantity', () => {
   });
 
   it('#863 TC2 keeps an excess marked accept in the accepted quantity', async () => {
-    const { api, receipt } = await saveCountOf103([excessOf('accept')]);
+    const { api, receipt } = await saveCountOf('103.000', [excessOf('accept')]);
 
     const saved = await api.goodsReceipt(receipt.goodsReceiptId);
 
@@ -165,7 +165,7 @@ describe('the in-memory accepted quantity', () => {
   });
 
   it('#863 TC4 posts the accepted quantity, not the counted one, to the purchase order', async () => {
-    const { api, sample, receipt } = await saveCountOf103([excessOf('return')]);
+    const { api, sample, receipt } = await saveCountOf('103.000', [excessOf('return')]);
 
     const confirmed = await api.confirmGoodsReceipt({
       commandId: CONFIRM_COMMAND_ID,
@@ -177,5 +177,24 @@ describe('the in-memory accepted quantity', () => {
     expect(confirmed.ok).toBe(true);
     const order = await api.purchaseOrder(sample.purchaseOrder.id);
     expect(order?.lines[0]?.receivedQuantity.value).toBe('100.000');
+  });
+
+  it.each([
+    { record: 'an accepted excess of 3', disposition: 'accept' as const },
+    { record: 'a returned excess of 3', disposition: 'return' as const },
+  ])('#2347 TC1 TC4 refuses 120 for 100 with $record', async ({ disposition }) => {
+    const { api, receipt } = await saveCountOf('120.000', [excessOf(disposition)]);
+
+    const refused = await api.confirmGoodsReceipt({
+      commandId: CONFIRM_COMMAND_ID,
+      businessDate: BUSINESS_DATE,
+      goodsReceiptId: receipt.goodsReceiptId,
+      expectedVersion: receipt.version,
+    });
+
+    expect(refused).toMatchObject({
+      ok: false,
+      failure: { message: expect.stringContaining('for all that is too much') },
+    });
   });
 });

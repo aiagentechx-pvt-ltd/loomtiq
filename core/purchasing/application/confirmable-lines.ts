@@ -23,7 +23,7 @@ import type { StillExpectedByOrderLine } from './still-expected';
 const APPROVE = permissionKey(goodsReceiptApprove);
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
 const needsExcess =
-  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for it.';
+  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
 const takesOffTooMuch =
   'The discrepancies take off more than this lot counted. Correct the count or the discrepancies of this lot.';
 
