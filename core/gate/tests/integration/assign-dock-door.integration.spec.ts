@@ -1,13 +1,11 @@
 import { dockDoorErrors, gateCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { GateController } from '../../api/gate.controller';
 import { assignDockDoorCommand } from '../../index';
-import { updateDockDoor } from '../../infra/dock-door-repository';
 import { findVisitById } from '../../infra/gate-visit-repository';
 import { gateVisitDoor } from '../../infra/schema';
-import { giveDoor, refusalOf, stampOf, vehicleOnSite } from './dock-door-fixture';
+import { giveDoor, refusalOf, switchDoorOff, vehicleOnSite } from './dock-door-fixture';
 import {
   auditedValues,
   callerWith,
@@ -42,15 +40,6 @@ const doorRows = async () => {
 };
 
 const visitRow = (id: string) => readAs(home().user, (tx) => findVisitById(tx, id));
-
-const switchOff = (dockDoorId: string) =>
-  asUser(database, home().user, (tx) =>
-    updateDockDoor(tx, {
-      dockDoorId,
-      values: { code: 'OFF', name: 'Off', status: 'inactive' },
-      stamp: { ...stampOf(home().user), version: 2 },
-    }),
-  );
 
 describe('give a vehicle on site a dock door', () => {
   beforeEach(async () => {
@@ -118,7 +107,7 @@ describe('give a vehicle on site a dock door', () => {
   it('#2020 TC5 refuses a door that is switched off, unknown or of another branch', async () => {
     const vehicle = await vehicleOnSite();
     const off = await storeDoor('DOCK-1');
-    await switchOff(off);
+    await switchDoorOff(off);
     const elsewhere = await storeDoor('DOCK-2', home().otherBranch.id);
 
     expect(await outcomeOf(vehicle, off)).toBe(dockDoorErrors.dockDoorInactive.code);

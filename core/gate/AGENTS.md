@@ -13,3 +13,5 @@ A stop (`gate_stop`) is not a visit. Holding or turning away writes no visit, no
 Take the lock of a dock door (`lockDockDoor`) before writing anything about it: a vehicle on it, or a slot. Two transactions that skip the lock can both find the door free. A command that also locks a visit takes the door's lock first. Freeing a door (`clearDoorOfVisits`) needs no lock: at worst another command still sees the door as taken and refuses.
 
 A dock door is switched off and never deleted, and its code is never used for another door of the branch. Switching it off takes `lockDockDoor` and is refused while a vehicle is on it.
+
+A dock slot is a plan (`gate_dock_slot`). It never decides which door a vehicle gets, and a vehicle on a door never decides about a slot. No constraint refuses an overlap: every command that writes a slot holds the door's lock and calls `assertWindowFree`.

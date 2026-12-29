@@ -2,6 +2,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, type SeededUser } from '@loomtiq/testing';
 import { WriteError, type WriteStamp } from '@loomtiq/write';
 import type { GateReadCaller } from '../../application/read-gate-visit';
+import { updateDockDoor } from '../../infra/dock-door-repository';
 import { clearDoorOfVisits, insertVisitDoor } from '../../infra/visit-door-repository';
 import { database, home, storeVisit } from './gate-fixture';
 
@@ -46,6 +47,15 @@ export const giveDoor = (gateVisitId: string, dockDoorId: string, branchId?: str
 export const leaveDoor = (gateVisitId: string) =>
   asUser(database, home().user, (tx) =>
     clearDoorOfVisits(tx, { gateVisitIds: [gateVisitId], stamp: stampOf(home().user) }),
+  );
+
+export const switchDoorOff = (dockDoorId: string, code = 'DOCK-1') =>
+  asUser(database, home().user, (tx) =>
+    updateDockDoor(tx, {
+      dockDoorId,
+      values: { code, name: code, status: 'inactive' },
+      stamp: { ...stampOf(home().user), version: 2 },
+    }),
   );
 
 /** Who reads the doors: the home user, in a host that knows no expected receipt. */

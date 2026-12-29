@@ -1,4 +1,9 @@
-import type { dockDoorErrors, gateCommandErrors, gateStopErrors } from '@loomtiq/contracts';
+import type {
+  dockDoorErrors,
+  dockSlotErrors,
+  gateCommandErrors,
+  gateStopErrors,
+} from '@loomtiq/contracts';
 import {
   WriteError,
   WriteErrorCode,
@@ -32,7 +37,9 @@ type GateRefusalCode =
   | typeof dockDoorErrors.dockDoorInactive
   | typeof dockDoorErrors.dockDoorInUse
   | typeof dockDoorErrors.dockDoorOccupied
-  | typeof dockDoorErrors.dockDoorUnchanged;
+  | typeof dockDoorErrors.dockDoorUnchanged
+  | typeof dockSlotErrors.dockSlotOverlap
+  | typeof dockSlotErrors.expectedReceiptHasOpenSlot;
 
 /** The status each refusal travels with. The body carries the gate code, not this one. */
 const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
@@ -53,6 +60,8 @@ const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
   dock_door_in_use: WriteErrorCode.inUse,
   dock_door_occupied: WriteErrorCode.inUse,
   dock_door_unchanged: WriteErrorCode.invalid,
+  dock_slot_overlap: WriteErrorCode.inUse,
+  expected_receipt_has_open_slot: WriteErrorCode.inUse,
 };
 
 /**

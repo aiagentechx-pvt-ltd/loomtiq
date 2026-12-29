@@ -80,6 +80,46 @@ export const gateDockDoorSave = {
   moduleLabel: 'Gate',
 } as const satisfies PermissionDefinition;
 
+export const gateDockSlotView = {
+  module: 'gate',
+  menu: 'dock-slot',
+  action: 'view',
+  label: 'View dock slots',
+  group: 'transaction',
+  menuLabel: 'Dock slots',
+  moduleLabel: 'Gate',
+} as const satisfies PermissionDefinition;
+
+export const gateDockSlotSave = {
+  module: 'gate',
+  menu: 'dock-slot',
+  action: 'save',
+  label: 'Book a dock slot',
+  group: 'transaction',
+  menuLabel: 'Dock slots',
+  moduleLabel: 'Gate',
+} as const satisfies PermissionDefinition;
+
+export const gateDockSlotEdit = {
+  module: 'gate',
+  menu: 'dock-slot',
+  action: 'edit',
+  label: 'Change a dock slot',
+  group: 'transaction',
+  menuLabel: 'Dock slots',
+  moduleLabel: 'Gate',
+} as const satisfies PermissionDefinition;
+
+export const gateDockSlotCancel = {
+  module: 'gate',
+  menu: 'dock-slot',
+  action: 'cancel',
+  label: 'Cancel a dock slot',
+  group: 'transaction',
+  menuLabel: 'Dock slots',
+  moduleLabel: 'Gate',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   gateVisitView,
@@ -90,4 +130,8 @@ export const permissions = [
   gateStopEdit,
   gateDockDoorView,
   gateDockDoorSave,
+  gateDockSlotView,
+  gateDockSlotSave,
+  gateDockSlotEdit,
+  gateDockSlotCancel,
 ];
