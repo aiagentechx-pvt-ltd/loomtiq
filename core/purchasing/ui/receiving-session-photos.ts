@@ -66,6 +66,7 @@ export function useSessionPhotos(args: {
   const readIssues = issueReader({ api, openedWith: loaded.draft, ui });
   return {
     receiptPhotos,
+    keepPhotos: receiptPhotos.addStored,
     discrepancyPhotoLimit: Math.min(purchasingLimits.photosPerDiscrepancyMax, photosLeft),
     packageIssues: {
       stored,

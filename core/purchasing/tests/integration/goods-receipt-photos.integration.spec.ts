@@ -118,6 +118,26 @@ describe('purchasing goods receipt photos', () => {
     expect(receipt.photoFileIds).toEqual([]);
   });
 
+  it('#2373 TC3 keeps the photo of a removed discrepancy as one of the receipt’s own', async () => {
+    const photo = await uploadPhoto(home().user);
+    const base = draftBody(parties, lineIds);
+    const [firstLine, secondLine] = base.lines;
+    const recorded = { ...firstLine, discrepancies: [damaged([photo])] };
+    const saved = await saveDraft({ ...base, lines: [recorded, secondLine] });
+
+    await saveDraft(
+      draftBody(parties, lineIds, {
+        goodsReceiptId: saved.data.goodsReceiptId,
+        expectedVersion: 1,
+        photoFileIds: [photo],
+      }),
+    );
+
+    const receipt = await read(saved.data.goodsReceiptId);
+    expect(receipt.lines[0]?.discrepancies).toEqual([]);
+    expect(receipt.photoFileIds).toEqual([photo]);
+  });
+
   it('#66 TC5 refuses another tenant’s file', async () => {
     const photo = await uploadPhoto(home().user);
     const stranger = database.fixture.tenants[1]?.users.corporate;
