@@ -167,6 +167,30 @@ export function findStopPhotos(
     .orderBy(gateStopPhoto.id);
 }
 
+/** Every stop that names one of these expected receipts, with the receipt it names. One query. */
+export function findStopLinksOfReceipts(
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+): Promise<(StopLinkRow & Pick<StopRow, 'status' | 'reasonCode' | 'stoppedAt' | 'decidedAt'>)[]> {
+  return tx
+    .select({
+      ...stopLinkColumns,
+      status: gateStop.status,
+      reasonCode: gateStop.reasonCode,
+      stoppedAt: gateStop.stoppedAt,
+      decidedAt: gateStop.decidedAt,
+    })
+    .from(gateStopExpectedReceipt)
+    .innerJoin(
+      gateStop,
+      and(
+        eq(gateStop.tenantId, gateStopExpectedReceipt.tenantId),
+        eq(gateStop.id, gateStopExpectedReceipt.gateStopId),
+      ),
+    )
+    .where(inArray(gateStopExpectedReceipt.expectedReceiptId, [...expectedReceiptIds]));
+}
+
 export interface StopDecision {
   gateStopId: string;
   branchId: string;

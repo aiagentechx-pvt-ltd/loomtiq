@@ -4,7 +4,13 @@ import type { GateVisitDetails } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import type { OnSiteCursor } from '../domain/page-cursor';
-import { gateVisit, gateVisitCheck, gateVisitExpectedReceipt, gateVisitPhoto } from './schema';
+import {
+  gateStop,
+  gateVisit,
+  gateVisitCheck,
+  gateVisitExpectedReceipt,
+  gateVisitPhoto,
+} from './schema';
 
 export interface NewGateVisit {
   branchId: string;
@@ -27,6 +33,8 @@ export interface VisitLinkRow {
   gateInAt: Date;
   gateOutAt: Date | null;
   visitReceiptId: string;
+  /** The stop the visit was let in from. Null for a vehicle that was not held. */
+  letInFromStop: { gateStopId: string; reasonCode: string; stoppedAt: Date } | null;
 }
 
 /** Writes the visit, one link per expected receipt (all on site), and each check and photo it came with. Returns the visit id. */
@@ -103,6 +111,11 @@ export function findVisitLinks(
       gateInAt: gateVisit.gateInAt,
       gateOutAt: gateVisit.gateOutAt,
       visitReceiptId: sibling.expectedReceiptId,
+      letInFromStop: {
+        gateStopId: gateStop.id,
+        reasonCode: gateStop.reasonCode,
+        stoppedAt: gateStop.stoppedAt,
+      },
     })
     .from(wanted)
     .innerJoin(
@@ -112,6 +125,10 @@ export function findVisitLinks(
     .innerJoin(
       sibling,
       and(eq(sibling.tenantId, gateVisit.tenantId), eq(sibling.gateVisitId, gateVisit.id)),
+    )
+    .leftJoin(
+      gateStop,
+      and(eq(gateStop.tenantId, gateVisit.tenantId), eq(gateStop.id, gateVisit.gateStopId)),
     )
     .where(inArray(wanted.expectedReceiptId, [...expectedReceiptIds]));
 }
