@@ -8,6 +8,7 @@ import {
   decodeMovementCursor,
   decodeLedgerCursor,
   decodeStockCursor,
+  decodeStockGroupCursor,
   encodeIdCursor,
   encodeItemCursor,
   encodeLineNumberCursor,
@@ -15,6 +16,7 @@ import {
   encodeMovementCursor,
   encodeLedgerCursor,
   encodeStockCursor,
+  encodeStockGroupCursor,
 } from '../domain/page-cursor';
 
 const sampleId = '019a0000-0000-7000-8000-000000000001';
@@ -205,5 +207,24 @@ describe('strict cursors', () => {
 
   it('#701 TC7 encodes and decodes an id cursor', () => {
     expect(decodeIdCursor(encodeIdCursor(sampleId))).toBe(sampleId);
+  });
+
+  it('#1833 TC3 encodes and decodes a stock group cursor', () => {
+    const cursor = { groupBy: 'item_lot' as const, key: 'ITEM\0' };
+    expect(decodeStockGroupCursor(encodeStockGroupCursor(cursor))).toEqual(cursor);
+    expect(decodeStockGroupCursor(undefined)).toBeUndefined();
+  });
+
+  it('#1833 TC3 takes back the key of a place with the longest path', () => {
+    const cursor = { groupBy: 'place' as const, key: `${'ß'.repeat(400)}\0${sampleId}` };
+    expect(decodeStockGroupCursor(encodeStockGroupCursor(cursor))).toEqual(cursor);
+  });
+
+  it('#1833 TC3 refuses a stock group cursor whose key is longer than any place gives', () => {
+    const token = encodeStockGroupCursor({
+      groupBy: 'place',
+      key: `${'A'.repeat(401)}\0${sampleId}`,
+    });
+    expect(() => decodeStockGroupCursor(token)).toThrowError(refusesPageToken);
   });
 });

@@ -66,6 +66,7 @@ describe('http material request api', () => {
       await first.memory.reservations(requestId),
       await fresh.board(boardQuery),
       await fresh.boardSummary('next_14_days'),
+      await first.memory.holds({ pageSize: 10 }),
       await fresh.proposal({ requestLineIds: [lineId] }),
       first.allocated,
       await first.memory.release(release),
@@ -82,6 +83,7 @@ describe('http material request api', () => {
     await api.reservations(requestId);
     await api.board(boardQuery);
     await api.boardSummary('next_14_days');
+    await api.holds({ pageSize: 10 });
     await api.proposal({ requestLineIds: [lineId, otherLineId] });
     await api.allocate(allocate);
     await api.release(release);
@@ -94,18 +96,19 @@ describe('http material request api', () => {
       allocationPaths.requestReservations.replace('{materialRequestId}', requestId),
       `${allocationBoardPaths.board}?window=next_7_days&pageSize=10`,
       `${allocationBoardPaths.summary}?window=next_14_days`,
+      `${allocationBoardPaths.holds}?pageSize=10`,
       `${allocationPaths.proposal}?requestLineIds=${lineId}%2C${otherLineId}`,
       allocationPaths.allocate,
       allocationPaths.release,
       allocationPaths.issue,
     ]);
     expect(calls.map((call) => call[1]?.method ?? 'GET')).toEqual([
-      ...Array<string>(6).fill('GET'),
+      ...Array<string>(7).fill('GET'),
       ...Array<string>(3).fill('POST'),
     ]);
-    expect(JSON.parse(String(calls[6]?.[1]?.body))).toEqual(allocate);
-    expect(JSON.parse(String(calls[7]?.[1]?.body))).toEqual(release);
-    expect(JSON.parse(String(calls[8]?.[1]?.body))).toEqual(issue);
+    expect(JSON.parse(String(calls[7]?.[1]?.body))).toEqual(allocate);
+    expect(JSON.parse(String(calls[8]?.[1]?.body))).toEqual(release);
+    expect(JSON.parse(String(calls[9]?.[1]?.body))).toEqual(issue);
   });
 
   it('MRI-T14 TC1 returns null for an unknown request', async () => {

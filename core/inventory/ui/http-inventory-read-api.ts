@@ -16,6 +16,7 @@ import {
   putAwayQueuePageSchema,
   scanResultSchema,
   stockLineSchema,
+  stockGroupPageSchema,
   stockPageSchema,
   stockStateLabelsSchema,
   stockSummarySchema,
@@ -27,6 +28,7 @@ import {
   type PickOrderQuery,
   type PutAwayQueueQuery,
   type ScanQuery,
+  type StockGroupQuery,
   type StockQuery,
   type StockSummaryQuery,
 } from '@loomtiq/contracts';
@@ -152,6 +154,14 @@ async function readScan(fetchImpl: typeof fetch, query: ScanQuery) {
   return scanResultSchema.parse(await readData(response));
 }
 
+async function readStockGroups(fetchImpl: typeof fetch, query: StockGroupQuery) {
+  const response = await send(fetchImpl, `${inventoryReadPaths.stockGroups}?${queryString(query)}`);
+  if (!response.ok) {
+    throw new Error('Stock groups could not be loaded.');
+  }
+  return stockGroupPageSchema.parse(await readData(response));
+}
+
 /** Browser client for the inventory read routes. The shell proxies `/v1` to the api. */
 export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): InventoryReadApi {
   return {
@@ -179,6 +189,7 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
       }
       return stockPageSchema.parse(await readData(response));
     },
+    stockGroups: (query: StockGroupQuery) => readStockGroups(fetchImpl, query),
     async stockLine(stockKeyId: string) {
       const response = await send(
         fetchImpl,

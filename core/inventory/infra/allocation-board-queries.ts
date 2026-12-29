@@ -210,9 +210,27 @@ export interface OpenHoldRow {
 }
 
 export interface OpenHoldFilter {
+  branchId: string;
   itemId?: string | undefined;
   after?: { reservedAt: Date; reservationId: string } | undefined;
   limit: number;
+}
+
+function openHoldWhere(held: SQL, filter: OpenHoldFilter) {
+  return and(
+    sql`${held} > 0`,
+    eq(reservation.branchId, filter.branchId),
+    filter.itemId === undefined ? undefined : eq(itemCopy.id, filter.itemId),
+    filter.after === undefined
+      ? undefined
+      : or(
+          gt(reservation.createdAt, filter.after.reservedAt),
+          and(
+            eq(reservation.createdAt, filter.after.reservedAt),
+            gt(reservation.id, filter.after.reservationId),
+          ),
+        ),
+  );
 }
 
 /** Open holds, oldest first. One statement. A hold with nothing left is left out. */
@@ -258,21 +276,7 @@ export function loadOpenHolds(tx: AppDatabase, filter: OpenHoldFilter): Promise<
       and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
     )
     .leftJoin(lot, and(eq(lot.tenantId, stockKey.tenantId), eq(lot.id, stockKey.lotId)))
-    .where(
-      and(
-        sql`${held} > 0`,
-        filter.itemId === undefined ? undefined : eq(itemCopy.id, filter.itemId),
-        filter.after === undefined
-          ? undefined
-          : or(
-              gt(reservation.createdAt, filter.after.reservedAt),
-              and(
-                eq(reservation.createdAt, filter.after.reservedAt),
-                gt(reservation.id, filter.after.reservationId),
-              ),
-            ),
-      ),
-    )
+    .where(openHoldWhere(held, filter))
     .orderBy(asc(reservation.createdAt), asc(reservation.id))
     .limit(filter.limit);
 }

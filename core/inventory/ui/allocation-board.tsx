@@ -32,6 +32,8 @@ export interface AllocationBoardProps {
   issueHref: (materialRequestId: string) => string;
   /** The user holds `inventory.allocation.save`. */
   canAllocate: boolean;
+  /** The user holds `inventory.allocation.cancel`. */
+  canRelease: boolean;
 }
 
 interface BoardResultsProps extends Pick<AllocationBoardProps, 'issueHref' | 'canAllocate'> {
@@ -128,18 +130,22 @@ function useAllocating() {
   return { rows, open, close };
 }
 
+function useBoardRows(api: MaterialRequestApi, window: BoardWindow) {
+  const fetchPage = useCallback(
+    (pageToken: string | undefined) => api.board({ window, pageSize: BOARD_PAGE_SIZE, pageToken }),
+    [api, window],
+  );
+  return usePagedLoad(fetchPage);
+}
+
 /** Every open request line in the chosen window, with how much of it stock can cover. */
-export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoardProps) {
+export function AllocationBoard({ api, issueHref, canAllocate, canRelease }: AllocationBoardProps) {
   const t = useMessages();
   const [window, setWindow] = useState<BoardWindow>('next_7_days');
   const { selected, toggle, clear } = useSelection();
   const allocating = useAllocating();
   const [summaryVersion, setSummaryVersion] = useState(0);
-  const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.board({ window, pageSize: BOARD_PAGE_SIZE, pageToken }),
-    [api, window],
-  );
-  const { state, loadMore, retry } = usePagedLoad(fetchPage);
+  const { state, loadMore, retry } = useBoardRows(api, window);
   const rows = state.kind === 'ready' ? state.rows : [];
 
   function allocated() {
@@ -172,14 +178,17 @@ export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoard
         selected={selected}
         onToggle={toggle}
         canAllocate={canAllocate}
-        onAllocate={(row) => {
-          allocating.open([row]);
-        }}
+        onAllocate={(row) => allocating.open([row])}
         issueHref={issueHref}
         onRetry={retry}
         onLoadMore={loadMore}
       />
-      <AllocationHoldsSlot />
+      <AllocationHoldsSlot
+        api={api}
+        canRelease={canRelease}
+        onReleased={allocated}
+        reloadKey={summaryVersion}
+      />
       {allocating.rows === null ? null : (
         <AllocateDialog
           api={api}

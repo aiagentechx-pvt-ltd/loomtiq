@@ -1,10 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  inventoryReadLimits,
-  type StockLine,
-  type StockQuery,
-  type StockStateLabel,
-} from '@loomtiq/contracts';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { type StockLine, type StockStateLabel } from '@loomtiq/contracts';
 import {
   Button,
   EmptyState,
@@ -14,7 +9,6 @@ import {
   MainAside,
   PlanTableCard,
   quantityText,
-  usePagedLoad,
   useLoaded,
   type PagedState,
 } from '@loomtiq/ui/form';
@@ -24,6 +18,7 @@ import { lineTitle } from './line-title';
 import type { StateLabels } from './state-chip';
 import type { StockLabelPrintAction } from './stock-label-print-job';
 import { StockHeaderActions } from './stock-header-actions';
+import type { SavedStockViewsSetup } from './saved-stock-views';
 import {
   hasStockFilter,
   noStockFilters,
@@ -31,19 +26,19 @@ import {
   type StockFilterValues,
 } from './stock-filters';
 import { StockLinePanel } from './stock-line-panel';
+import { StockGroupCard } from './stock-group-card';
 import { StockTable } from './stock-table';
 import { useKnownLocations, type KnownLocation } from './use-known-locations';
 import { useHoldReasons } from './use-hold-reasons';
 import type { PlaceFinder } from './use-place-search';
 import { useStockChange, type StockChanger } from './use-stock-change';
 import type { StockChangeApis } from './stock-change-commands';
-import { StockChanges } from './stock-changes';
+import { StockChangeDialogs } from './stock-change-dialogs';
+import type { MoveWarning } from './move-stock-dialog';
 import type { StockLineActionSetup } from './stock-line-offers';
+import { useSentFilters, useStockPages } from './stock-pages';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.stock' }];
-
-/** How long typing in the search field must pause before stock is asked for. */
-const STOCK_SEARCH_DEBOUNCE_MS = 300;
 
 /** What the host gives to change stock from the page, and what the person may do with it. */
 export interface StockChangeSetup
@@ -52,6 +47,11 @@ export interface StockChangeSetup
     Pick<StockLineActionSetup, 'canMove' | 'canChangeStatus' | 'onOpenInspection'> {
   /** Finds the places stock may be moved to, one page at a time. */
   findPlaces: PlaceFinder;
+  /**
+   * The warning to show before this line is moved. Absent, or a result of undefined, leaves the
+   * move dialog as it is. The host builds the text; this page does not interpret it.
+   */
+  moveWarning?: (stockKeyId: string) => Promise<MoveWarning | undefined>;
 }
 
 /** What the filters start on; the person can change them afterwards. */
@@ -72,18 +72,8 @@ export interface StockExplorerProps extends InitialFilters {
   changes?: StockChangeSetup;
   /** The host's print and reprint buttons for the chosen line's handling unit and place. Without it none show. */
   printAction?: StockLabelPrintAction;
-}
-
-function stockQuery(filters: StockFilterValues, pageToken: string | undefined): StockQuery {
-  const search = filters.search.trim();
-  return {
-    pageSize: inventoryReadLimits.pageSizeDefault,
-    ...(search === '' ? {} : { search }),
-    ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
-    ...(filters.status === '' ? {} : { status: filters.status }),
-    ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
-    ...(pageToken === undefined ? {} : { pageToken }),
-  };
+  /** The person's saved views. Without them the views menu is not drawn. */
+  savedViews?: SavedStockViewsSetup;
 }
 
 interface StockResultsProps {
@@ -198,6 +188,10 @@ function AvailabilityFootnote({
 
 interface StockExplorerBodyProps extends StockExplorerProps {
   states: readonly StockStateLabel[];
+  /** Tells the header which filters are on screen, so Save view stores the current ones. */
+  onFiltersShown: (filters: StockFilterValues) => void;
+  /** Written on every render so choosing a view can put those filters back. */
+  applyFiltersRef: { current: (filters: StockFilterValues) => void };
 }
 
 function seedFilters(
@@ -211,41 +205,6 @@ function seedFilters(
     locationId: initialLocation?.id ?? '',
     stateKey: knownState?.key ?? '',
   };
-}
-
-/** The search text once typing has paused; the other filters need no wait. */
-function useSettledSearch(search: string): string {
-  const [settled, setSettled] = useState(search);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSettled(search);
-    }, STOCK_SEARCH_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [search]);
-  return settled;
-}
-
-/** The filters as sent: the search text once typing has paused, the other values as they are. */
-function useSentFilters(filters: StockFilterValues): StockFilterValues {
-  const settledSearch = useSettledSearch(filters.search);
-  const { locationId, status, stateKey } = filters;
-  // Keyed on the values, so typing in the search field alone does not change what is sent.
-  return useMemo(
-    () => ({ search: settledSearch, locationId, status, stateKey }),
-    [settledSearch, locationId, status, stateKey],
-  );
-}
-
-/** The pages of stock for the filters, read again whenever the values sent change. */
-function useStockPages(api: InventoryReadApi, filters: StockFilterValues) {
-  const sentFilters = useSentFilters(filters);
-  const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
-    [api, sentFilters],
-  );
-  return usePagedLoad(fetchPage);
 }
 
 function useStateLabels(states: readonly StockStateLabel[]): StateLabels {
@@ -305,16 +264,78 @@ function useChosenStock(changes: StockChangeSetup | undefined, readPagesAgain: (
   return { openStockKeyId, setOpenStockKeyId, cardReads, changer };
 }
 
+function StockMain({
+  api,
+  filters,
+  stockReads,
+  pages,
+  labels,
+  openStockKeyId,
+  onOpen,
+  onClearFilters,
+  onOpenAllocation,
+}: {
+  api: InventoryReadApi;
+  filters: StockFilterValues;
+  /** Grows after each change of stock, so that the groups are read again too. */
+  stockReads: number;
+  pages: ReturnType<typeof useStockPages>;
+  labels: StateLabels;
+  openStockKeyId: string | null;
+  onOpen: (stockKeyId: string) => void;
+  onClearFilters: () => void;
+  onOpenAllocation: (() => void) | undefined;
+}) {
+  return (
+    <>
+      {filters.groupBy === 'none' ? (
+        <StockListCard
+          pages={pages}
+          labels={labels}
+          isFiltered={hasStockFilter(filters)}
+          selectedStockKeyId={openStockKeyId}
+          onOpen={onOpen}
+          onClearFilters={onClearFilters}
+        />
+      ) : (
+        <StockGroupCard
+          api={api}
+          filters={filters}
+          groupBy={filters.groupBy}
+          stockReads={stockReads}
+          labels={labels}
+          selectedStockKeyId={openStockKeyId}
+          isFiltered={hasStockFilter(filters)}
+          onOpenLine={onOpen}
+          onClearFilters={onClearFilters}
+        />
+      )}
+      <AvailabilityFootnote
+        state={pages.state}
+        selectedStockKeyId={openStockKeyId}
+        onOpenAllocation={onOpenAllocation}
+      />
+    </>
+  );
+}
+
 function StockExplorerBody({
   api,
   states,
   onOpenAllocation,
   changes,
   printAction,
+  onFiltersShown,
+  applyFiltersRef,
   ...initial
 }: StockExplorerBodyProps) {
   const [filters, setFilters] = useState<StockFilterValues>(() => seedFilters(states, initial));
-  const pages = useStockPages(api, filters);
+  applyFiltersRef.current = setFilters;
+  useEffect(() => {
+    onFiltersShown(filters);
+  }, [filters, onFiltersShown]);
+  const sentFilters = useSentFilters(filters);
+  const pages = useStockPages(api, sentFilters);
   const { state, retry } = pages;
   const { openStockKeyId, setOpenStockKeyId, cardReads, changer } = useChosenStock(changes, retry);
   const holdReasons = useHoldReasons(api);
@@ -325,27 +346,23 @@ function StockExplorerBody({
     <>
       <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
       {changes ? (
-        <StockChanges changer={changer} findPlaces={changes.findPlaces} holdReasons={holdReasons} />
+        <StockChangeDialogs changes={changes} changer={changer} holdReasons={holdReasons} />
       ) : null}
       <MainAside
         main={
-          <>
-            <StockListCard
-              pages={pages}
-              labels={labels}
-              isFiltered={hasStockFilter(filters)}
-              selectedStockKeyId={openStockKeyId}
-              onOpen={setOpenStockKeyId}
-              onClearFilters={() => {
-                setFilters(noStockFilters);
-              }}
-            />
-            <AvailabilityFootnote
-              state={state}
-              selectedStockKeyId={openStockKeyId}
-              onOpenAllocation={onOpenAllocation}
-            />
-          </>
+          <StockMain
+            api={api}
+            filters={sentFilters}
+            stockReads={cardReads}
+            pages={pages}
+            labels={labels}
+            openStockKeyId={openStockKeyId}
+            onOpen={setOpenStockKeyId}
+            onClearFilters={() => {
+              setFilters(noStockFilters);
+            }}
+            onOpenAllocation={onOpenAllocation}
+          />
         }
         aside={
           <StockLinePanel
@@ -364,7 +381,9 @@ function StockExplorerBody({
   );
 }
 
-function StockExplorerContent(props: StockExplorerProps) {
+function StockExplorerContent(
+  props: StockExplorerProps & Pick<StockExplorerBodyProps, 'onFiltersShown' | 'applyFiltersRef'>,
+) {
   const { api } = props;
   const loadStateLabels = useCallback(() => api.stockStateLabels(), [api]);
   const stateLabels = useLoaded(loadStateLabels);
@@ -381,14 +400,32 @@ function StockExplorerContent(props: StockExplorerProps) {
 /** Find stock lines, open one for its detail and history, and move, hold or release its stock. */
 export function StockExplorer(props: StockExplorerProps) {
   const t = useMessages();
+  const [filters, setFilters] = useState<StockFilterValues>(noStockFilters);
+  const applyFiltersRef = useRef<(filters: StockFilterValues) => void>(() => undefined);
+  const showFilters = useCallback((shown: StockFilterValues) => {
+    setFilters(shown);
+  }, []);
   return (
     <PageFrame
       crumbs={crumbs}
       titleKey="nav.inventory.stock"
       subtitle={t('inventory.subtitle')}
-      actions={<StockHeaderActions />}
+      actions={
+        <StockHeaderActions
+          api={props.api}
+          savedViews={props.savedViews}
+          filters={filters}
+          onApply={(next) => {
+            applyFiltersRef.current(next);
+          }}
+        />
+      }
     >
-      <StockExplorerContent {...props} />
+      <StockExplorerContent
+        {...props}
+        onFiltersShown={showFilters}
+        applyFiltersRef={applyFiltersRef}
+      />
     </PageFrame>
   );
 }

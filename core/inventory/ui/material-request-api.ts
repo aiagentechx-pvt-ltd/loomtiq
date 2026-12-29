@@ -5,6 +5,8 @@ import type {
   AllocationBoardQuery,
   AllocationBoardSummary,
   AllocationBoardSummaryQuery,
+  AllocationHoldPage,
+  AllocationHoldQuery,
   AllocationProposal,
   AllocationProposalQuery,
   DocumentHistoryPage,
@@ -30,6 +32,7 @@ export interface MaterialRequestApi {
   reservations(materialRequestId: string): Promise<RequestReservations>;
   board(query: AllocationBoardQuery): Promise<AllocationBoardPage>;
   boardSummary(window: AllocationBoardSummaryQuery['window']): Promise<AllocationBoardSummary>;
+  holds(query: AllocationHoldQuery): Promise<AllocationHoldPage>;
   proposal(query: AllocationProposalQuery): Promise<AllocationProposal>;
   allocate(command: AllocateCommand): Promise<AllocateResult>;
   release(command: ReleaseReservationsCommand): Promise<ReleaseReservationsResult>;

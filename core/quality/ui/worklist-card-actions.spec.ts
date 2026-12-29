@@ -112,4 +112,14 @@ describe('worklist card actions', () => {
       { kind: 'continue', primary: true },
     ]);
   });
+
+  it('#1821 TC2 offers Assign only with the permission to give a request', () => {
+    const without = { canMove: false, canDecide: false, canInspect: false };
+    const withAssign = { ...without, canAssign: true };
+
+    expect(worklistCardActions({ state: 'requested', place }, without)).toEqual([]);
+    expect(worklistCardActions({ state: 'requested', place }, withAssign)).toEqual([
+      { kind: 'assign', primary: false },
+    ]);
+  });
 });

@@ -19,8 +19,11 @@ export interface WorklistCardProps {
   canDecide?: boolean;
   /** The user holds `quality.inspection.save`. */
   canInspect?: boolean;
+  /** The user holds `quality.request.edit`. */
+  canAssign?: boolean;
   onStart: (row: WorklistRow) => void;
   onOpenInspection: (row: WorklistRow) => void;
+  onAssign: (row: WorklistRow) => void;
 }
 
 interface CardActionButtonProps {
@@ -29,6 +32,7 @@ interface CardActionButtonProps {
   onContinue: () => void;
   onMove: () => void;
   onDecide: () => void;
+  onAssign: () => void;
 }
 
 /** One action of a card. */
@@ -38,6 +42,7 @@ function CardActionButton({
   onContinue,
   onMove,
   onDecide,
+  onAssign,
 }: CardActionButtonProps) {
   const t = useMessages();
   if (action.kind === 'start') {
@@ -58,6 +63,13 @@ function CardActionButton({
     return (
       <Button primary={action.primary} onClick={onDecide}>
         {t('quality.card.decide')}
+      </Button>
+    );
+  }
+  if (action.kind === 'assign') {
+    return (
+      <Button kind="text" onClick={onAssign}>
+        {t('quality.assign.action')}
       </Button>
     );
   }
@@ -103,20 +115,63 @@ function InspectionProgressBar({ row }: { row: WorklistRow }) {
   );
 }
 
-/** One request, with what the inspector needs to pick the next one. A missing value is left out. */
-export function WorklistCard({
-  api,
+interface CardActionsProps extends WorklistCardProps {
+  actions: ReturnType<typeof worklistCardActions>;
+}
+
+/** The buttons a card offers, or nothing when it offers none. */
+function CardActions({
+  actions,
   row,
   onOpenRequest,
-  canMove,
   onMove,
-  canDecide = false,
-  canInspect = false,
   onStart,
   onOpenInspection,
-}: WorklistCardProps) {
+  onAssign,
+}: CardActionsProps) {
+  if (actions.length === 0) {
+    return undefined;
+  }
+  return (
+    <>
+      {actions.map((action) => (
+        <CardActionButton
+          key={action.kind}
+          action={action}
+          onStart={() => {
+            onStart(row);
+          }}
+          onContinue={() => {
+            onOpenInspection(row);
+          }}
+          onMove={() => {
+            onMove(row);
+          }}
+          onDecide={() => {
+            onOpenRequest(row);
+          }}
+          onAssign={() => {
+            onAssign(row);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+/** One request, with what the inspector needs to pick the next one. A missing value is left out. */
+export function WorklistCard(props: WorklistCardProps) {
+  const {
+    api,
+    row,
+    onOpenRequest,
+    canMove,
+    canDecide = false,
+    canInspect = false,
+    canAssign = false,
+  } = props;
   const t = useMessages();
-  const actions = worklistCardActions(row, { canMove, canDecide, canInspect });
+  const actions = worklistCardActions(row, { canMove, canDecide, canInspect, canAssign });
   const followedNumber = useFollowedNumber(api, row);
   const kindText = t(`quality.kind.${row.kind}`);
   const lines = worklistCardLines(row, kindText, followedNumber).map((line) => ({
@@ -131,30 +186,7 @@ export function WorklistCard({
       }}
       flags={<CardFlags row={row} />}
       lines={lines}
-      actions={
-        actions.length === 0 ? undefined : (
-          <>
-            {actions.map((action) => (
-              <CardActionButton
-                key={action.kind}
-                action={action}
-                onStart={() => {
-                  onStart(row);
-                }}
-                onContinue={() => {
-                  onOpenInspection(row);
-                }}
-                onMove={() => {
-                  onMove(row);
-                }}
-                onDecide={() => {
-                  onOpenRequest(row);
-                }}
-              />
-            ))}
-          </>
-        )
-      }
+      actions={<CardActions {...props} actions={actions} />}
     >
       <InspectionProgressBar row={row} />
     </BoardCard>

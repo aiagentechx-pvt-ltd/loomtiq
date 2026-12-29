@@ -248,6 +248,7 @@ export const stockKey = inventory.table(
       .nullsNotDistinct(),
     index('stock_key_item_variant_idx').on(table.tenantId, table.itemId, table.variantId),
     index('stock_key_location_idx').on(table.tenantId, table.locationId),
+    index('stock_key_tenant_lot_idx').on(table.tenantId, table.lotId),
     stockKeyHandlingUnitIndex(table.tenantId, table.handlingUnitId),
     foreignKey({
       name: 'stock_key_item_fk',

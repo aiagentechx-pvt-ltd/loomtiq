@@ -107,6 +107,7 @@ async function allocateStarted(fetchImpl: FetchStub) {
       api={materialRequestApiOver(fetchImpl)}
       issueHref={(id) => `/issue/${id}`}
       canAllocate
+      canRelease={false}
     />,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Allocate 10 m' }));

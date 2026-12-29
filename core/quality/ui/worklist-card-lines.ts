@@ -78,8 +78,17 @@ function lotLines({ state, place, unitCount }: WorklistRow): WorklistCardLine[] 
   return lines;
 }
 
+/** Who the request is given to. An In progress card already names its inspector. */
+function assigneeLines({ state, assignee, inspector }: WorklistRow): WorklistCardLine[] {
+  if (!assignee || (state === 'in_progress' && inspector !== null)) {
+    return [];
+  }
+  return [{ key: 'quality.card.assignee', values: { name: assignee.name }, muted: true }];
+}
+
 /**
- * The card's text lines in reading order: at most four, and one more in a further round. The first line leads with the standard's
+ * The card's text lines in reading order: at most four, one more when the request is given to a
+ * person, and one more in a further round. The first line leads with the standard's
  * label once an inspection has started, and with the kind's word (`kindText`) before; a missing
  * fact is left out. `followedNumber` names the request a further round follows.
  */
@@ -108,5 +117,5 @@ export function worklistCardLines(
             muted: true,
           },
         ];
-  return [leadLine, itemLine(row), ...stateLines, ...followedLine];
+  return [leadLine, itemLine(row), ...stateLines, ...assigneeLines(row), ...followedLine];
 }

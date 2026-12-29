@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { itemMasterLimits } from '@loomtiq/contracts';
+import { itemMasterLimits, stockGroupings } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 
 /** The page writes `toISOString()`: UTC to the millisecond. Year 0000 is refused: Postgres has no year 0. */
@@ -100,11 +100,14 @@ export function encodeLocationCursor(cursor: LocationCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 }
 
+/** The longest place path the location table stores. */
+const locationPathLength = 400;
+
 const locationCursorSchema = z.object({
   path: z
     .string()
     .min(1)
-    .max(400)
+    .max(locationPathLength)
     .refine((path) => !path.includes('\u0000')),
   locationId: z.uuid(),
 });
@@ -142,6 +145,36 @@ export function decodeLineNumberCursor(token: string | undefined): number | unde
     return refusePageToken();
   }
   return Number(text);
+}
+
+const uuidLength = 36;
+
+/**
+ * The longest key a page can end on: a place path, a separator and the place's id. An item and lot
+ * key holds two short codes and two ids, which is less.
+ */
+const stockGroupKeyLength = locationPathLength + 1 + uuidLength;
+
+export interface StockGroupCursor {
+  readonly groupBy: (typeof stockGroupings)[number];
+  readonly key: string;
+}
+
+const stockGroupCursorSchema = z.object({
+  groupBy: z.enum(stockGroupings),
+  key: z.string().min(1).max(stockGroupKeyLength),
+});
+
+/** Keyset cursor for stock groups: base64url JSON of the grouping and the last group key. */
+export function encodeStockGroupCursor(cursor: StockGroupCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+export function decodeStockGroupCursor(token: string | undefined): StockGroupCursor | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  return parseCursorJson(stockGroupCursorSchema, token);
 }
 
 export interface MovementCursor {

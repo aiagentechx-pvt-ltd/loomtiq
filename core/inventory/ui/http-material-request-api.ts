@@ -3,6 +3,7 @@ import {
   allocationBoardPageSchema,
   allocationBoardPaths,
   allocationBoardSummarySchema,
+  allocationHoldPageSchema,
   allocationPaths,
   allocationProposalSchema,
   documentHistoryPageSchema,
@@ -135,6 +136,12 @@ export function httpMaterialRequestApi(fetchImpl: typeof fetch = fetch): Materia
         `${allocationBoardPaths.summary}?${queryString({ window })}`,
         'The allocation board summary could not be loaded.',
         (value) => allocationBoardSummarySchema.parse(value),
+      ),
+    holds: (query) =>
+      read(
+        `${allocationBoardPaths.holds}?${queryString(query)}`,
+        'The allocation holds could not be loaded.',
+        (value) => allocationHoldPageSchema.parse(value),
       ),
     proposal: (query) =>
       read(

@@ -11,6 +11,7 @@ import {
   type AllocationBoardQuery,
   type AllocationBoardRow,
   type AllocationBoardSummary,
+  type AllocationHoldQuery,
   type AllocationProposal,
   type AllocationProposalQuery,
   type CoverageKind,
@@ -31,6 +32,7 @@ import {
   type ReservationRow,
 } from '@loomtiq/contracts';
 import { InventoryCommandFailure } from './http-inventory-command-api';
+import { memoryHolds } from './memory-allocation-holds';
 import type { MaterialRequestApi } from './material-request-api';
 import {
   materialRequestSample,
@@ -112,6 +114,11 @@ export class MemoryMaterialRequestApi implements MaterialRequestApi {
     return Promise.resolve(
       memoryPage(this.boardRows(query.window), query.pageToken, query.pageSize),
     );
+  }
+
+  holds(query: AllocationHoldQuery) {
+    const requestOf = (lineId: string) => this.lineOf(lineId).request;
+    return Promise.resolve(memoryHolds(this.reservationList, requestOf, query));
   }
 
   boardSummary(window: AllocationBoardQuery['window']): Promise<AllocationBoardSummary> {

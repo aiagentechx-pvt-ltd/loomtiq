@@ -36,6 +36,7 @@ import { readPlacesWithoutZone } from '../application/read-places-without-zone';
 import { readRequestableItems } from '../application/read-requestable-items';
 import { readScan } from '../application/read-scan';
 import { readStock, readStockLine } from '../application/read-stock';
+import { readStockGroups } from '../application/read-stock-groups';
 import { readStockSummary } from '../application/read-summary';
 import { savePlaceRuleCommand } from '../application/save-place-rule';
 import { setInspectionRequiredCommand } from '../application/set-inspection-required';
@@ -119,6 +120,14 @@ export class InventoryController {
   @RequirePermission(permissionKey(stockView))
   async stock(@Req() request: InventoryRequest, @Query() query: unknown) {
     return { ['data']: await readStock(reader(request, this.deps), readPorts(this.deps), query) };
+  }
+
+  @Get('stock-groups')
+  @RequirePermission(permissionKey(stockView))
+  async stockGroups(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return {
+      ['data']: await readStockGroups(reader(request, this.deps), readPorts(this.deps), query),
+    };
   }
 
   // Declared before the stock line route, whose parameter would take `pick-order` as a key.

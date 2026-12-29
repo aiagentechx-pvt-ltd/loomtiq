@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -7,13 +7,17 @@ import {
   qualityDecisionErrors,
   type InspectionPlace,
   type WorklistRow,
+  type WorklistSummary,
 } from '@loomtiq/contracts';
 import {
   InspectorWorklist,
   inspectionPlacesSample,
   MemoryQualityReadApi,
+  memoryLead,
+  memoryViewer,
   type QualityReadApi,
 } from '@loomtiq/quality/ui';
+import { newCommandId } from '@loomtiq/ui/form';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 const fullPage = 100;
@@ -139,6 +143,31 @@ async function boardLoaded() {
   });
 }
 
+function tileOf(label: string): HTMLElement {
+  const [tile] = screen.getAllByText(label, { selector: 'span' });
+  if (!tile?.parentElement) {
+    throw new Error(`The board has no ${label} tile.`);
+  }
+  return tile.parentElement;
+}
+
+/** A memory board whose summary is fixed, or fails. */
+class SummaryApi extends MemoryQualityReadApi {
+  constructor(
+    private readonly figures: WorklistSummary | 'fail',
+    rows?: readonly WorklistRow[],
+  ) {
+    super(rows);
+  }
+
+  override worklistSummary(): Promise<WorklistSummary> {
+    if (this.figures === 'fail') {
+      return Promise.reject(new Error('The figures failed.'));
+    }
+    return Promise.resolve(this.figures);
+  }
+}
+
 /** `count` ready requests, numbered so each is told apart. */
 async function manyReady(count: number): Promise<WorklistRow[]> {
   const template = await sampleRowIn('ready');
@@ -166,28 +195,24 @@ describe('inspector worklist', () => {
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(boardColumns.length);
   });
 
-  it('INS-U5 TC2 starts on Team, shows a message with no columns and no read on My work, and Team brings the board back', async () => {
+  it('INS-U5 TC2 starts on Team, reads My work with mine, and Team brings the full board back', async () => {
     const api = new MemoryQualityReadApi();
     const read = vi.spyOn(api, 'worklist');
     renderWorklist(api);
     await boardLoaded();
     const team = screen.getByRole('radio', { name: 'Team' });
     expect(team).toBeChecked();
-    const readsAtLoad = read.mock.calls.length;
 
     fireEvent.click(screen.getByRole('radio', { name: 'My work' }));
+    await boardLoaded();
 
-    expect(screen.getByText('Requests are not assigned to inspectors yet.')).toBeInTheDocument();
-    expect(screen.queryByRole('region')).not.toBeInTheDocument();
-    expect(read).toHaveBeenCalledTimes(readsAtLoad);
+    expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
+    expect(read.mock.calls.some(([query]) => query.mine === true)).toBe(true);
 
     fireEvent.click(screen.getByRole('radio', { name: 'Team' }));
     await waitFor(() => {
       expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
     });
-    expect(
-      screen.queryByText('Requests are not assigned to inspectors yet.'),
-    ).not.toBeInTheDocument();
   });
 
   it('INS-U5 TC3 turns Request material to inspection off and says why', async () => {
@@ -207,18 +232,17 @@ describe('inspector worklist', () => {
     const awaiting = rows.filter((row) => row.state === 'awaiting_decision');
     const searched = awaiting.filter((row) => row.item.code === awaiting[0]?.item.code);
     renderWorklist(new MemoryQualityReadApi());
-    const tile = () => screen.getByText('Awaiting decision', { selector: 'span' }).parentElement;
-    expect(tile()).toHaveTextContent('—');
+    expect(tileOf('Awaiting decision')).toHaveTextContent('—');
     await boardLoaded();
 
-    expect(tile()).toHaveTextContent(String(awaiting.length));
+    expect(tileOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
     expect(headingOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
 
     fireEvent.change(screen.getByLabelText('Search item, lot code'), {
       target: { value: awaiting[0]?.item.code ?? '' },
     });
     await waitFor(() => {
-      expect(tile()).toHaveTextContent(String(searched.length));
+      expect(tileOf('Awaiting decision')).toHaveTextContent(String(searched.length));
     });
     expect(searched.length).toBeLessThan(awaiting.length);
     expect(headingOf('Awaiting decision')).toHaveTextContent(String(searched.length));
@@ -236,16 +260,81 @@ describe('inspector worklist', () => {
     );
   });
 
-  it('INS-U5 TC6 shows Due today, Overdue and Median turnaround as dashes with their reasons', async () => {
-    renderWorklist(new MemoryQualityReadApi());
+  it('INS-U5 TC6 shows Due today, Overdue and Median turnaround from the summary', async () => {
+    const api = new MemoryQualityReadApi();
+    const summary = await api.worklistSummary();
+    renderWorklist(api);
     await boardLoaded();
 
-    for (const label of ['Due today', 'Overdue', 'Median turnaround']) {
-      const [tile] = screen.getAllByText(label, { selector: 'span' });
-      expect(tile?.parentElement).toHaveTextContent('—');
-    }
-    expect(screen.getAllByText('Counts by due date are not built yet')).toHaveLength(2);
-    expect(screen.getByText('Turnaround time is not recorded yet')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(tileOf('Due today')).toHaveTextContent(String(summary.dueToday));
+    });
+    expect(tileOf('Overdue')).toHaveTextContent(String(summary.overdue));
+    expect(tileOf('Median turnaround')).toHaveTextContent('21 h 0 min');
+  });
+
+  it('INS-U5 TC7 shows a dash while the Awaiting decision count is unknown, and 0 when none awaits a decision', async () => {
+    renderWorklist(new MemoryQualityReadApi([await sampleRowIn('ready')]));
+
+    expect(tileOf('Awaiting decision')).toHaveTextContent(/^Awaiting decision—$/);
+    await boardLoaded();
+    await waitFor(() => {
+      expect(tileOf('Awaiting decision')).toHaveTextContent(/^Awaiting decision0$/);
+    });
+  });
+
+  it('#1826 TC1 shows the figures and names the oldest late request', async () => {
+    const late = await sampleRowIn('ready');
+    const summary: WorklistSummary = {
+      dueToday: 11,
+      overdue: 3,
+      oldestOverdue: { requestId: late.requestId, number: late.number, dueDate: '2026-12-23' },
+      awaitingDecision: 4,
+      turnaround: { medianMinutes: 95, windowDays: 30 },
+    };
+    renderWorklist(new SummaryApi(summary));
+    await boardLoaded();
+
+    await waitFor(() => {
+      expect(tileOf('Due today')).toHaveTextContent('11');
+    });
+    expect(tileOf('Overdue')).toHaveTextContent('3');
+    expect(tileOf('Overdue')).toHaveTextContent(`Oldest ${late.number}`);
+    expect(tileOf('Awaiting decision')).toHaveTextContent(
+      String((await sampleRows()).filter((row) => row.state === 'awaiting_decision').length),
+    );
+    expect(tileOf('Median turnaround')).toHaveTextContent('1 h 35 min');
+  });
+
+  it('#1826 TC2 says why a figure is missing', async () => {
+    const summary: WorklistSummary = {
+      dueToday: 0,
+      overdue: 0,
+      oldestOverdue: null,
+      awaitingDecision: 0,
+      turnaround: { medianMinutes: null, windowDays: 30 },
+    };
+    renderWorklist(new SummaryApi(summary));
+    await boardLoaded();
+
+    await waitFor(() => {
+      expect(tileOf('Median turnaround')).toHaveTextContent(
+        'Nothing was decided in the last 30 days',
+      );
+    });
+    expect(tileOf('Median turnaround')).toHaveTextContent('—');
+  });
+
+  it('#1826 TC3 keeps the board when the tiles fail', async () => {
+    const ready = await sampleRowIn('ready');
+    renderWorklist(new SummaryApi('fail', [ready]));
+    await boardLoaded();
+
+    expect(screen.getByRole('button', { name: ready.number })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getAllByText('The figures could not be loaded.')).toHaveLength(3);
+    });
+    expect(tileOf('Due today')).toHaveTextContent('—');
   });
 
   it('INS-U5 TC8 says there is nothing yet under the frame and tiles when no request exists', async () => {
@@ -758,5 +847,130 @@ describe('inspector worklist', () => {
     });
     expect(move).toHaveBeenCalledTimes(2);
     expect(move.mock.calls[1]?.[0].commandId).toBe(move.mock.calls[0]?.[0].commandId);
+  });
+
+  function renderAssignable(api: QualityReadApi) {
+    render(
+      <UiKitProvider timeZone="UTC">
+        <InspectorWorklist api={api} onOpenRequest={vi.fn()} canAssign />
+      </UiKitProvider>,
+    );
+  }
+
+  async function assignIn(dialog: HTMLElement, name: string) {
+    fireEvent.mouseDown(within(dialog).getByLabelText('Person'));
+    fireEvent.click(await screen.findByTitle(name));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }));
+  }
+
+  it('#1821 TC1 shows who has it after a lead assigns the request', async () => {
+    const requested = { ...(await heldRow('requested', 'QR-ASSIGN')), assignee: null };
+    const api = new MemoryQualityReadApi([requested]);
+    renderAssignable(api);
+    await boardLoaded();
+
+    fireEvent.click(within(cardOf('QR-ASSIGN')).getByRole('button', { name: 'Assign' }));
+    await assignIn(await screen.findByRole('dialog'), memoryLead.name);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await boardLoaded();
+    expect(cardOf('QR-ASSIGN')).toHaveTextContent(`Assigned to ${memoryLead.name}`);
+  });
+
+  it('#1821 TC2 needs the permission: a card without it offers no Assign', async () => {
+    const requested = await heldRow('requested', 'QR-NO-ASSIGN');
+    renderWorklist(new MemoryQualityReadApi([requested]));
+    await boardLoaded();
+
+    expect(
+      within(cardOf('QR-NO-ASSIGN')).queryByRole('button', { name: 'Assign' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('#1821 TC3 uses the assignment for my work: assigned to me or started by me', async () => {
+    const assigned = {
+      ...(await heldRow('requested', 'QR-MINE-ASSIGNED')),
+      assignee: memoryViewer,
+      inspector: null,
+    };
+    const started = {
+      ...(await heldRow('in_progress', 'QR-MINE-STARTED')),
+      assignee: null,
+      inspector: memoryViewer,
+    };
+    const other = {
+      ...(await heldRow('requested', 'QR-OTHER')),
+      assignee: memoryLead,
+      inspector: null,
+    };
+    renderWorklist(new MemoryQualityReadApi([assigned, started, other]));
+    await boardLoaded();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'My work' }));
+    await boardLoaded();
+
+    expect(screen.getByRole('button', { name: 'QR-MINE-ASSIGNED' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'QR-MINE-STARTED' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'QR-OTHER' })).not.toBeInTheDocument();
+  });
+
+  it('#1821 TC4 recovers from a conflict: the request is read again and the next Assign succeeds', async () => {
+    const stale = { ...(await heldRow('requested', 'QR-CONFLICT')), assignee: null };
+    const api = new MemoryQualityReadApi([stale]);
+    renderAssignable(api);
+    await boardLoaded();
+    fireEvent.click(within(cardOf('QR-CONFLICT')).getByRole('button', { name: 'Assign' }));
+    const dialog = await screen.findByRole('dialog');
+    await api.assign({
+      commandId: newCommandId(),
+      requestId: stale.requestId,
+      expectedVersion: stale.version,
+      assigneeId: memoryViewer.id,
+    });
+
+    await assignIn(dialog, memoryLead.name);
+    expect(
+      await within(dialog).findByText(/^This request changed, so it was not assigned/),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(cardOf('QR-CONFLICT')).toHaveTextContent(`Assigned to ${memoryViewer.name}`);
+    });
+
+    // The button still carries its leaving spinner, so its name is "loading Assign".
+    fireEvent.click(within(dialog).getByRole('button', { name: /Assign$/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await boardLoaded();
+    expect(cardOf('QR-CONFLICT')).toHaveTextContent(`Assigned to ${memoryLead.name}`);
+  });
+
+  it('#1821 TC3 keeps the counts of My work when a read of Team ends after the switch', async () => {
+    const api = new MemoryQualityReadApi([
+      { ...(await heldRow('requested', 'QR-OTHER')), assignee: memoryLead, inspector: null },
+    ]);
+    const answer = api.worklist.bind(api);
+    let endTeamReads = () => {};
+    const teamReads = new Promise<void>((resolve) => {
+      endTeamReads = resolve;
+    });
+    vi.spyOn(api, 'worklist').mockImplementation(async (query) => {
+      if (query.mine !== true) {
+        await teamReads;
+      }
+      return answer(query);
+    });
+    renderWorklist(api);
+    fireEvent.click(screen.getByRole('radio', { name: 'My work' }));
+    const nothingMine = 'Nothing is assigned to you, and you have started no inspection.';
+    expect(await screen.findByText(nothingMine)).toBeInTheDocument();
+
+    await act(async () => {
+      endTeamReads();
+      await teamReads;
+    });
+    expect(screen.getByText(nothingMine)).toBeInTheDocument();
   });
 });

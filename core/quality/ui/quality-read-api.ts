@@ -1,7 +1,10 @@
 import type {
+  AssignInspectionRequestInput,
   DecideDispositionInput,
   DispositionResult,
   InspectMoreDecisionInput,
+  InspectionAssignees,
+  InspectionRequestResult,
   MoveToInspectionInput,
   MoveToInspectionResult,
   ReceiptRejected,
@@ -14,18 +17,25 @@ import type {
   WorklistPage,
   WorklistQuery,
   WorklistRow,
+  WorklistSummary,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
 /** The inspector worklist and the dashboard talk to this port. The HTTP client and the sample store both fit. */
 export interface QualityReadApi {
   worklist(query: WorklistQuery): Promise<WorklistPage>;
+  /** The figures above the board. A failed read throws. */
+  worklistSummary(): Promise<WorklistSummary>;
   /** Null when the request is unknown. A failed read throws. */
   request(requestId: string): Promise<WorklistRow | null>;
   /** The branch's first-pass yield, beside the period before. A failed read throws. */
   measures(query: ReportPeriodQuery): Promise<QualityMeasures>;
   /** A refusal comes back as a failure with the server's message. A send that was not judged throws. */
   moveToInspection(command: MoveToInspectionInput): Promise<MoveOutcome>;
+  /** The people a request of the branch can be given to. A failed read throws. */
+  assignees(): Promise<InspectionAssignees>;
+  /** A refusal comes back as a failure. A send that was not judged throws. */
+  assign(command: AssignInspectionRequestInput): Promise<AssignOutcome>;
 }
 
 /** A decision on a request: on its stock, or to inspect further units of it first. */
@@ -39,6 +49,9 @@ export type DecisionOutcome =
 
 export type MoveOutcome =
   { ok: true; result: MoveToInspectionResult } | { ok: false; failure: DecisionFailure };
+
+export type AssignOutcome =
+  { ok: true; result: InspectionRequestResult } | { ok: false; failure: DecisionFailure };
 
 export type ReceiptResultOutcome =
   { ok: true; result: ReceiptResultRecorded } | { ok: false; failure: DecisionFailure };

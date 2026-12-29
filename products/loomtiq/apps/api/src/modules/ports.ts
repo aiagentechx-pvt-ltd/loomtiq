@@ -73,7 +73,7 @@ import {
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
-import { lookupPeopleWhoCanAssign } from './quality-people';
+import { qualityPeoplePorts } from './quality-people';
 import { loadQualityPack, type ResolvedQualityPack } from './quality-pack';
 import { loadRestClosureReasons } from './rest-closure-pack-source';
 import { loadPlaceZoneLabels } from './place-zone-labels';
@@ -354,7 +354,7 @@ function qualityPorts(
     lookupItems: itemLookup(),
     lookupVariants,
     lookupSuppliers: namedParties,
-    lookupPeople: lookupPeopleWhoCanAssign,
+    ...qualityPeoplePorts,
     turnaroundWindowDays: turnaroundWindowPort({ db, resolver, settings }, signedInAuth),
     lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>
