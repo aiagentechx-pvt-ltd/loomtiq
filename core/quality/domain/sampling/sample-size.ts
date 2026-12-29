@@ -69,3 +69,27 @@ export function raisedSampleSize(plan: SamplingPlan, lotSize: number, currentSiz
       );
   }
 }
+
+/**
+ * Spreads the sample size of a table's row over the lots of a request in proportion to their units,
+ * by largest remainder, so that the parts add up to it. Every lot gets at least 1, which can take
+ * the total above the size. The size is at most the units of all lots.
+ */
+export function splitSampleSize(sampleSize: number, lotSizes: readonly number[]): number[] {
+  const unitCount = lotSizes.reduce((total, lotSize) => total + lotSize, 0);
+  const shares = lotSizes.map((lotSize, lotIndex) => ({
+    lotIndex,
+    whole: Math.floor((sampleSize * lotSize) / unitCount),
+    remainder: (sampleSize * lotSize) % unitCount,
+  }));
+  const spread = shares.reduce((total, share) => total + share.whole, 0);
+  const lotsWithOneMore = new Set(
+    [...shares]
+      .sort((first, second) => second.remainder - first.remainder)
+      .slice(0, sampleSize - spread)
+      .map((share) => share.lotIndex),
+  );
+  return shares.map(({ lotIndex, whole }) =>
+    Math.max(1, whole + (lotsWithOneMore.has(lotIndex) ? 1 : 0)),
+  );
+}

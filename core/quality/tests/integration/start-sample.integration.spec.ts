@@ -159,21 +159,16 @@ describe('the sample an inspection starts with', () => {
     expect(rows.every((row) => row.origin === 'plan')).toBe(true);
   });
 
-  it.each([
-    {
-      named: 'acceptance_table',
-      plan: { method: 'acceptance_table' as const, basis: 'units' as const, tableCode: 'table_a' },
-    },
-    { named: 'pieces', plan: { method: 'all' as const, basis: 'pieces' as const } },
-  ])('#2049 TC9 cannot follow a plan with $named yet', async ({ named, plan }) => {
+  it('#2049 TC9 cannot follow a plan on the basis pieces yet', async () => {
     const requestId = await createLotsRequest([{ lotCode: 'LOT-A', unitCount: 5 }]);
     const ports = portsWithPlan({
+      method: 'all',
+      basis: 'pieces',
       selection: 'manual',
       flaggedUnitsJoin: false,
       onUnitFail: { action: 'none' },
-      ...plan,
     });
-    await expect(startWith(ports, startBody(requestId))).rejects.toThrow(named);
+    await expect(startWith(ports, startBody(requestId))).rejects.toThrow('pieces');
     expect(await storedInspection(requestId)).toBeUndefined();
   });
 
