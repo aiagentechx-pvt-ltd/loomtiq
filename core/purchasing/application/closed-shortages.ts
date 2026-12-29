@@ -26,10 +26,10 @@ function eventsBefore(
 }
 
 /**
- * Uses the fold that writes the progress, so both add up shortages the same way. A confirm judges in
- * the order in which it gets the lock. A later read orders the parts by the instant their confirm
- * started, so for two confirms that overlapped it can show another part as the one that needed
- * approval.
+ * Uses the fold that writes the progress, so both add up shortages the same way. Confirms are
+ * judged in the order in which they get the expected receipt's lock. A later read orders the parts by
+ * the instant their confirm started, so for two confirms that overlapped it can show another part as
+ * the one that needed approval.
  */
 export async function findClosedShortages(
   tx: AppDatabase,
