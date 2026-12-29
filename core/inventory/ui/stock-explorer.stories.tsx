@@ -32,7 +32,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Stock lines with lot / unit, quantity, place, state and reserved; the caption counts the lines shown and Load more fetches the next page. */
+/** Stock lines with lot / unit, quantity, place, state and reserved; the caption counts the lines shown and Load more fetches the next page. Export writes every matching line. */
 export const Ready: Story = {};
 
 /** A line is chosen: the card beside the table shows its fields, attributes, its actions and its History, and the footnote names what is available to promise. */
