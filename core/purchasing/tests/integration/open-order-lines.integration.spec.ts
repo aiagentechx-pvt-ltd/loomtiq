@@ -19,6 +19,7 @@ import {
   insertExpectedReceipt,
   insertGoodsReceipt,
   insertGoodsReceiptLine,
+  insertLineProgress,
   insertOrder,
   insertOrderLine,
   type Writer,
@@ -238,6 +239,26 @@ describe('open order lines', () => {
 
     expect(row?.declaredOnOtherExpectedReceipts).toEqual({ value: '2', unit: 'MTR' });
     expect(row?.openQuantity).toEqual({ value: '10', unit: 'MTR' });
+  });
+
+  it('#2093 TC6 shows the rest of a delivery received in part, in as many selects as before', async () => {
+    const lineId = await openLine();
+    const selectsBefore = await selectsOfRead({});
+    await inHome(async (tx) => {
+      const expectedReceiptId = await insertExpectedReceipt(tx, homeWriter());
+      const expectedReceiptLineId = await insertExpectedLine(tx, homeWriter(), {
+        expectedReceiptId,
+        purchaseOrderLineId: lineId,
+        quantityValue: '86',
+      });
+      await insertGoodsReceipt(tx, homeWriter(), { status: 'confirmed', expectedReceiptId });
+      await insertLineProgress(tx, homeWriter(), { expectedReceiptId, expectedReceiptLineId });
+    });
+
+    const [row] = (await linesOf({})).rows;
+
+    expect(row?.declaredOnOtherExpectedReceipts).toEqual({ value: '4', unit: 'MTR' });
+    expect(await selectsOfRead({})).toBe(selectsBefore);
   });
 });
 
