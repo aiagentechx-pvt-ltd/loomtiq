@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { productionFloorPaths, type OrderLineResult } from '@loomtiq/contracts';
+import { productionFloorPaths } from '@loomtiq/contracts';
 import { disposition } from '@loomtiq/quality';
 import { useTestDatabase } from '@loomtiq/testing';
 import { BULK_ITEM } from '../demo/seed-paints-data';
@@ -16,7 +16,7 @@ import {
 import {
   itemIdOf,
   kilograms,
-  readOrder,
+  lineOf,
   readStock,
   releaseBatch,
   usePaintsPlant,
@@ -44,15 +44,14 @@ describe('PP3 a batch that fails its test and is adjusted', () => {
     return { ...batch, run };
   }
 
-  /** 20 kg of thickener beyond the recipe, reported on the same lot. */
+  /** 20 kg of thickener, where the recipe allows 15.15, reported on the same lot. */
   async function thickenAndReport() {
     const batch = await failAndAdjust();
     const { plant, orderId } = batch;
-    await plant.as('OPR-1').post<OrderLineResult>(productionFloorPaths.addExtraLine, {
-      orderId,
-      itemId: itemIdOf(plant, THICKENER),
-      quantity: kilograms('20'),
-      reasonCode: 'adjust_after_failed_test',
+    await plant.as('MGR-1').post(productionFloorPaths.acceptDeviation, {
+      orderLineId: (await lineOf(plant, orderId, THICKENER)).lineId,
+      limit: { side: 'upper', quantity: kilograms('20') },
+      reason: 'The batch is too thin',
     });
     await dispense(plant, { orderId, itemCode: THICKENER, kilos: '20' });
     const reported = await reportBulk(plant, { orderId, lotCode: LOT_CODE, kilos: '20' });
@@ -98,15 +97,25 @@ describe('PP3 a batch that fails its test and is adjusted', () => {
       state: 'ready',
       lot: { code: LOT_CODE },
     });
-    const { lines } = await readOrder(plant, orderId);
-    expect(lines.at(-1)).toMatchObject({
-      item: { code: THICKENER },
-      extraReasonCode: 'adjust_after_failed_test',
+    expect(await lineOf(plant, orderId, THICKENER)).toMatchObject({
       dispensed: kilograms('20'),
+      deviations: [{ side: 'upper', reason: 'The batch is too thin' }],
     });
     expect(await readStock(plant, BULK_ITEM)).toMatchObject([
       { status: 'quality_hold', onHand: kilograms('1020') },
     ]);
+  });
+
+  it('#2140 TC5 adds no extra line for a material that the recipe has', async () => {
+    const { plant, orderId } = await failAndAdjust();
+
+    const refused = await plant.as('OPR-1').tryPost(productionFloorPaths.addExtraLine, {
+      orderId,
+      itemId: itemIdOf(plant, THICKENER),
+      quantity: kilograms('5'),
+      reasonCode: 'adjust_after_failed_test',
+    });
+    expect(refused.body).toMatchObject({ code: 'WRITE-001', fields: [{ field: 'itemId' }] });
   });
 
   it('PP3 TC4, TC5 a passing retest frees the batch, and both runs and decisions stay readable', async () => {
