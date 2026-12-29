@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { StockLine } from '@loomtiq/contracts';
 import { httpLabellingApi } from '@loomtiq/labelling/ui';
-import { AccessDenied } from '@loomtiq/ui/shell';
+import { AccessDenied, useMessages } from '@loomtiq/ui/shell';
 import {
   httpHandlingUnitApi,
   httpInventoryCommandApi,
@@ -10,6 +10,7 @@ import {
   StockExplorer,
 } from '@loomtiq/inventory/ui';
 import { httpQualityApi } from '@loomtiq/quality/ui';
+import { httpShippingApi, type ShippingApi } from '@loomtiq/shipping/ui';
 import { useSession } from '../../session/session';
 import { stockLabelPrintAction } from '../labelling/label-print-action';
 import { readReprintReasons } from '../labelling/reprint-reasons-api';
@@ -26,16 +27,37 @@ function locationIn(params: URLSearchParams) {
   return id === null ? undefined : { id, name: params.get('locationPath') ?? id };
 }
 
+/**
+ * The warning for a move of this stock. Several ready dispatches are named newest first.
+ * A failed read still lets the person move, and asks for no second confirmation.
+ */
+async function warningBeforeMove(
+  shipping: ShippingApi,
+  t: ReturnType<typeof useMessages>,
+  stockKeyId: string,
+) {
+  try {
+    const dispatches = await shipping.readyDispatchesOfStock(stockKeyId);
+    if (dispatches.length === 0) return undefined;
+    const number = dispatches.map((dispatch) => dispatch.number).join(', ');
+    return { text: t('inventory.stock.move.onDispatch', { number }), confirmAgain: true };
+  } catch {
+    return { text: t('inventory.stock.move.couldNotCheck'), confirmAgain: false };
+  }
+}
+
 /** Route chunk. The stock explorer loads with this page, not with the shell entry. */
 export default function StockPage() {
   const session = useSession();
   const navigate = useNavigate();
+  const t = useMessages();
   const [params] = useSearchParams();
   const [api] = useState(() => httpInventoryReadApi());
   const [commands] = useState(() => httpInventoryCommandApi());
   const [unitCommands] = useState(() => httpHandlingUnitApi());
   const [labelling] = useState(() => httpLabellingApi());
   const [quality] = useState(() => httpQualityApi());
+  const [shipping] = useState(() => httpShippingApi());
   const { openWorklist, openRequestOf } = useOpenInspection({ stock: api, quality });
   const menu = session.menu;
   if (!menu || !allowsScreen(menu, 'inventory.stock.view')) {
@@ -54,6 +76,7 @@ export default function StockPage() {
         commands,
         unitCommands,
         findPlaces: findPlacesToMoveTo,
+        moveWarning: (stockKeyId) => warningBeforeMove(shipping, t, stockKeyId),
         canMove: allows(menu, 'inventory.transfer.save'),
         canChangeStatus: allows(menu, 'inventory.status-change.save'),
         onOpenInspection: allowsScreen(menu, 'quality.request.view') ? openInspection : undefined,

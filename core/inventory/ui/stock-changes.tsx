@@ -1,7 +1,7 @@
 import { Button, HeldCommandNotice, InlineAlert } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { HoldStockDialog } from './hold-stock-dialog';
-import { MoveStockDialog } from './move-stock-dialog';
+import { MoveStockDialog, type MoveWarning } from './move-stock-dialog';
 import type { HoldReasonRead } from './use-hold-reasons';
 import type { PlaceFinder } from './use-place-search';
 import type { StockChanger } from './use-stock-change';
@@ -57,14 +57,24 @@ export interface StockChangesProps {
   changer: StockChanger;
   findPlaces: PlaceFinder;
   holdReasons: HoldReasonRead;
+  warning?: MoveWarning;
+  /** False while the host is still reading the warning for the line being moved. */
+  warningReady?: boolean;
 }
 
 /** Changing stock on the page: the open dialog, or what the last change left to say. */
-export function StockChanges({ changer, findPlaces, holdReasons }: StockChangesProps) {
+export function StockChanges({
+  changer,
+  findPlaces,
+  holdReasons,
+  warning,
+  warningReady = true,
+}: StockChangesProps) {
   if (changer.opened === null) return <ChangeNotices changer={changer} />;
   const { action, stock } = changer.opened;
+  if (action === 'move' && !warningReady) return null;
   return action === 'move' ? (
-    <MoveStockDialog changer={changer} stock={stock} findPlaces={findPlaces} />
+    <MoveStockDialog changer={changer} stock={stock} findPlaces={findPlaces} warning={warning} />
   ) : (
     <HoldStockDialog changer={changer} action={action} stock={stock} holdReasons={holdReasons} />
   );
