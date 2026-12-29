@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LedgerPage, SavedStockView, StockLine, UserPreferences } from '@loomtiq/contracts';
@@ -217,19 +217,36 @@ describe('the stock page', () => {
 
   it('#1839 TC1 keeps a view over sign-ins', async () => {
     session.grants = [stockRight];
-    preferences.savedViews = [
-      { name: 'Crew rolls', filters: { search: 'ITEM-100' }, grouping: 'item_lot' },
-    ];
-
     renderStockPage();
     await screen.findByRole('table', { name: 'Stock' });
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Saved views' }));
-    expect(await screen.findByTitle('Crew rolls')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Search item, handling unit or lot'), {
+      target: { value: 'ITEM-100' },
+    });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Group by' }));
+    fireEvent.click(screen.getByTitle('Item and lot'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+    const saveDialog = await screen.findByRole('dialog', { name: 'Save view' });
+    fireEvent.change(within(saveDialog).getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Crew rolls' },
+    });
+    fireEvent.click(within(saveDialog).getByRole('button', { name: 'Save view' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Save view' })).toBeNull();
+    });
+    expect(preferences.savedViews).toEqual([
+      { name: 'Crew rolls', filters: { search: 'ITEM-100' }, grouping: 'item_lot' },
+    ]);
 
     cleanup();
     renderStockPage();
     await screen.findByRole('combobox', { name: 'Saved views' });
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Saved views' }));
-    expect(await screen.findByTitle('Crew rolls')).toBeInTheDocument();
+    fireEvent.click(await screen.findByTitle('Crew rolls'));
+
+    expect(await screen.findByLabelText('Search item, handling unit or lot')).toHaveValue(
+      'ITEM-100',
+    );
+    expect(await screen.findByRole('button', { name: 'Open ITEM-100 · LOT-0' })).toBeVisible();
   });
 });
