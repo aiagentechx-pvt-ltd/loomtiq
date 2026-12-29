@@ -24,7 +24,7 @@ export const gateVisitEdit = {
   module: 'gate',
   menu: 'visit',
   action: 'edit',
-  label: 'Record gate-out',
+  label: 'Record gate-out and give a dock door',
   group: 'transaction',
   menuLabel: 'Gate visits',
   moduleLabel: 'Gate',

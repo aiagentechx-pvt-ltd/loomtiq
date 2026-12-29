@@ -22,6 +22,7 @@ import {
   type CommandDefinition,
   type WriteCaller,
 } from '@loomtiq/write';
+import { assignDockDoorCommand } from '../application/assign-dock-door';
 import { recordGateInCommand } from '../application/gate-in';
 import { recordGateOutCommand } from '../application/gate-out';
 import {
@@ -108,6 +109,18 @@ export class GateController {
   async recordGateOut(@Req() request: GateRequest, @Param('id') id: string, @Body() body: unknown) {
     assertSameId(id, body, 'gateVisitId');
     return this.runCommand(request, (branchId) => recordGateOutCommand({ branchId }), body);
+  }
+
+  @Post('visits/:id/dock-door')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateVisitEdit))
+  async assignDockDoor(
+    @Req() request: GateRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameId(id, body, 'gateVisitId');
+    return this.runCommand(request, (branchId) => assignDockDoorCommand({ branchId }), body);
   }
 
   /** Static segment before `:id`, so `on-site` is never read as a visit id. */
