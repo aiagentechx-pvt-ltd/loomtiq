@@ -130,7 +130,7 @@ describe('two drafts of one order line', () => {
     });
   });
 
-  it('#2348 TC1 refuses to claim the half that came on the other goods receipt', async () => {
+  it('#2348 TC1 #2355 TC5 refuses to claim the half that came on the other goods receipt', async () => {
     const [first, claiming] = await twoDrafts({
       counted: '43',
       shorts: [{ quantity: '43', disposition: 'claim' }],
@@ -141,7 +141,9 @@ describe('two drafts of one order line', () => {
       fields: [
         {
           field: 'lines.0.discrepancies',
-          message: expect.stringContaining('claimed as short than is missing now'),
+          message: expect.stringMatching(
+            /claimed as short than is missing now.*then claim only what is still missing/,
+          ),
         },
       ],
     });

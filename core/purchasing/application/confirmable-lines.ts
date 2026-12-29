@@ -26,7 +26,7 @@ const needsDiscrepancy = 'A difference from the expected quantity needs a discre
 const needsExcess =
   'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
 const claimsTooMuch =
-  'More is claimed as short than is missing now. Accept the shortage instead of claiming it, or discard the draft and count again.';
+  'More is claimed as short than is missing now. Accept that shortage instead of claiming it, then claim only what is still missing.';
 const takesOffTooMuch =
   'The discrepancies take off more than this lot counted. Correct the count or the discrepancies of this lot.';
 

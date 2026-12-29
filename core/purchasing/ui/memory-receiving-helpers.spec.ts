@@ -198,7 +198,7 @@ describe('the in-memory accepted quantity', () => {
     });
   });
 
-  it('#2348 TC1 refuses a claim for goods that are not missing', async () => {
+  it('#2348 TC1 #2355 TC5 refuses a claim for goods that are not missing and says how to go on', async () => {
     const claim: DiscrepancyDraft = { ...excessOf('claim'), kind: 'short' };
     const { api, receipt } = await saveCountOf('100.000', [claim]);
 
@@ -211,7 +211,11 @@ describe('the in-memory accepted quantity', () => {
 
     expect(refused).toMatchObject({
       ok: false,
-      failure: { message: expect.stringContaining('claimed as short than is missing now') },
+      failure: {
+        message: expect.stringMatching(
+          /claimed as short than is missing now.*then claim only what is still missing/,
+        ),
+      },
     });
   });
 });

@@ -146,17 +146,19 @@ function DiscrepancyRowView(
   );
 }
 
-/** A count that differs with nothing recorded: the way to resolve it is the Add discrepancy dialog. */
+/** A difference that is not recorded in full: the way to resolve it is the Add discrepancy dialog. */
 function CountRowView(props: RowProps & { row: UnresolvedCountRow }) {
   const t = useMessages();
   const { row, session } = props;
   // The difference is the whole order line's, so no lot is named.
   const orderLine = { ...row.line, lotPosition: null };
-  const name = rowName(orderLine, t);
-  const issueWord =
+  const issue = t(
     row.direction === 'short'
       ? 'purchasing.review.issue.countShort'
-      : 'purchasing.review.issue.countExcess';
+      : 'purchasing.review.issue.countExcess',
+  );
+  // One order line can have both a short and an excess row, so the issue is part of the name.
+  const name = `${rowName(orderLine, t)}, ${issue}`;
   const addDiscrepancy = () => {
     session.setDiscrepancyRowKey(rowKeyOf(row.line));
     session.closeReview();
@@ -167,7 +169,7 @@ function CountRowView(props: RowProps & { row: UnresolvedCountRow }) {
       <ItemCell line={orderLine} />
       <td>
         <StatusChip tone="warning" dot>
-          {t(issueWord)}
+          {issue}
         </StatusChip>
       </td>
       <td className="lq-qty">{quantityText(row.supplier)}</td>
