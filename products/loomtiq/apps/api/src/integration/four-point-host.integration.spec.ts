@@ -4,17 +4,12 @@ import { useTestDatabase } from '@loomtiq/testing';
 import { demoReceivedRollOrder } from '../demo/seed-roll-data';
 import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
-import { FOURTEEN_POINTS, rollInspectionSteps } from './roll-inspection-support';
+import { FOURTEEN_POINTS, OVER_THE_LIMIT, rollInspectionSteps } from './roll-inspection-support';
 
 const database = useTestDatabase();
 const ROLL_COUNT = 3;
 const ROLL_PIECES = '10';
 const LINE_PIECES = '30';
-/**
- * Sixteen 4-point holes make 64 points: 40.6 per 100 square yards, over the roll limit of 40. With
- * two rolls of 14 points the lot average is 19.5, still within its limit of 20.
- */
-const OVER_THE_LIMIT = Array.from({ length: 16 }, () => 'hole' as const);
 const [{ itemCode: SEEDED_FABRIC }] = demoReceivedRollOrder.lines;
 /** The seeded delivery of rolls that is still expected. */
 const ROLL_RECEIPT_INDEX = 3;

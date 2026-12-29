@@ -5,6 +5,11 @@ const ROLL_LENGTH = { value: '91.0', unit: 'MTR' };
 const ROLL_WIDTH = { value: '57', unit: 'INH' };
 /** Three 4-point holes and one 2-point slub make 14 points on a roll: 8.9 per 100 square yards. */
 export const FOURTEEN_POINTS = ['hole', 'hole', 'hole', 'slub'] as const;
+/**
+ * Sixteen 4-point holes make 64 points: 40.6 per 100 square yards, over the roll limit of 40. With
+ * two rolls of 14 points the lot average is 19.5, still within its limit of 20.
+ */
+export const OVER_THE_LIMIT = Array.from({ length: 16 }, () => 'hole' as const);
 
 interface WorklistRow {
   requestId: string;

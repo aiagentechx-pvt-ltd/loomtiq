@@ -3,12 +3,10 @@ import { inspectionRunSchema } from '@loomtiq/contracts';
 import { useTestDatabase } from '@loomtiq/testing';
 import { demoSampledRollOrder } from '../demo/seed-roll-data';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
-import { rollInspectionSteps } from './roll-inspection-support';
+import { OVER_THE_LIMIT, rollInspectionSteps } from './roll-inspection-support';
 
 const database = useTestDatabase();
 const [{ itemCode: SAMPLED_FABRIC }] = demoSampledRollOrder.lines;
-/** Sixteen holes of 4 points fail a 91 m roll. */
-const OVER_THE_LIMIT = Array.from({ length: 16 }, () => 'hole' as const);
 
 describe('#2277 the sampled inspection of a freshly seeded demo', () => {
   const host = useInspectionHost(database);

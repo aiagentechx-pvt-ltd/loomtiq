@@ -15,9 +15,11 @@ const unusedDatabase = createDatabase(
 );
 
 describe('#2277 the sampled inspection of the demo seed', () => {
-  it('#2277 TC1 the plan passes the contract, and the rolls of an inspected fabric add up to the order line', () => {
+  it('#2277 TC1 the plan passes the contract', () => {
     expect(samplingPlanSchema.safeParse(demoSamplingPlan).error).toBeUndefined();
+  });
 
+  it('#2277 TC1 ten rolls of an inspected fabric add up to the order line', () => {
     const [line] = demoSampledRollOrder.lines;
     const rolls = declaredPackagesOf(line);
     const total = rolls.reduce((sum, roll) => addDecimal(sum, roll.quantity.value), '0');

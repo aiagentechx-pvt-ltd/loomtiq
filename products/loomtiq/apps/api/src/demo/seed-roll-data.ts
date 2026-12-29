@@ -39,7 +39,7 @@ export const demoSampledRollOrder = {
   arrivalDaysFromToday: 0,
   vehicleRef: 'DHAKA-METRO-TA-1106',
   deliveryNoteRef: 'DN-ROLLS-2',
-  note: 'Poplin in rolls, received and inspected by a sample',
+  note: 'Poplin in rolls, received, with a sample to inspect',
   lines: [
     {
       itemCode: 'FAB-POP-01',

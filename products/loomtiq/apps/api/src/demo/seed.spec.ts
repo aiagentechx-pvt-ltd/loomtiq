@@ -35,7 +35,7 @@ import {
 import { declaredPackagesOf, demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs, runSeedCli } from './seed-cli';
 import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
-import { demoReceivedRollOrder } from './seed-roll-data';
+import { demoReceivedRollOrder, demoSampledRollOrder } from './seed-roll-data';
 import { seedDemo } from './seed';
 
 /** A typed database no test reaches: its pool never connects unless a query runs, and none runs. */
@@ -69,7 +69,12 @@ describe('HOST-2 demo seed contracts and grants', () => {
     }
 
     const fixedToday = '2026-12-05';
-    for (const order of [...demoPurchaseOrders, demoOpenPurchaseOrder, demoReceivedRollOrder]) {
+    for (const order of [
+      ...demoPurchaseOrders,
+      demoOpenPurchaseOrder,
+      demoReceivedRollOrder,
+      demoSampledRollOrder,
+    ]) {
       const dates = demoDatesOf(order, fixedToday);
       const lines = order.lines.map((line) => {
         const unit = unitByCode.get(line.itemCode);
@@ -202,7 +207,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
     const openingLots = demoOpeningStock.lines
       .filter(({ itemCode }) => trackedByLot.has(itemCode))
       .map((line) => ('lotCode' in line ? line.lotCode : null));
-    const announcedLots = [...demoPurchaseOrders, demoReceivedRollOrder]
+    const announcedLots = [...demoPurchaseOrders, demoReceivedRollOrder, demoSampledRollOrder]
       .flatMap((order) => [...order.lines])
       .filter(({ itemCode }) => trackedByLot.has(itemCode))
       .flatMap((line) =>
@@ -216,6 +221,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
       'WOV-LOT-2',
       ...['TWL-LOT-1', 'TWL-LOT-1', 'TWL-LOT-1'],
       ...['TWL-LOT-2', 'TWL-LOT-2', 'TWL-LOT-2'],
+      ...Array.from({ length: 10 }, () => 'POP-LOT-1'),
     ]);
   });
 
