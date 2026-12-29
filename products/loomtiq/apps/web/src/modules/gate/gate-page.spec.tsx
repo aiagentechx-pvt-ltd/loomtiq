@@ -1,14 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InboundStage } from '@loomtiq/contracts';
-import { createGateSample, MemoryGateApi } from '@loomtiq/gate/ui';
+import { createGateSample, gateSampleDoors, MemoryGateApi } from '@loomtiq/gate/ui';
 import {
   httpPurchasingApi,
   MemoryPurchasingApi,
   receivingSamplePeople,
   sampleGatePassCode,
 } from '@loomtiq/purchasing/ui';
+import { newCommandId } from '@loomtiq/ui/form';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import { navigationLabels } from '../../test/nav-labels';
@@ -73,7 +74,13 @@ function renderPage() {
   return api;
 }
 
+const guardWithDoors = [
+  { module: 'gate', menu: 'visit', actions: ['view', 'save', 'edit'] },
+  { module: 'gate', menu: 'dock-door', actions: ['view'] },
+];
+
 describe('gate page', () => {
+  // #2026 TC6 (the new route has its menu key) is covered by registry.parity.spec.ts.
   // #730 TC3 (the existing cases still pass) is covered by #123 TC7, RCV-T20 TC3 and PICK-09 TC5 below.
   it('#123 TC7 shows AccessDenied without gate.visit.view', async () => {
     session.grants = [{ module: 'purchasing', menu: 'expected-receipt', actions: ['view'] }];
@@ -119,6 +126,65 @@ describe('gate page', () => {
     expect(screen.queryByRole('checkbox', { name: /ER-000[123]/ })).not.toBeInTheDocument();
     expect(board).toHaveBeenCalledWith({ pageSize: 50, stages: ['expected', 'part_received'] });
     board.mockRestore();
+  });
+
+  it('#2026 TC4 offers the guard the free doors, and asks for the active ones only', async () => {
+    session.grants = guardWithDoors;
+    const gate = new MemoryGateApi({ withSampleDoors: true, withSampleVisit: true });
+    const [takenDoor] = gateSampleDoors;
+    const [visit] = (await gate.onSite()).rows;
+    if (!takenDoor || !visit) throw new Error('The samples hold a door and a vehicle.');
+    await gate.assignDockDoor({
+      commandId: newCommandId(),
+      businessDate: '2026-12-01',
+      gateVisitId: visit.id,
+      dockDoorId: takenDoor.id,
+    });
+    const readDoors = vi.spyOn(gate, 'dockDoors');
+    gateApi.current = gate;
+    renderPage();
+
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Assign dock' }));
+    expect(await screen.findByTitle('DOCK-2 Dock 2 (free)')).toBeInTheDocument();
+    expect(screen.queryByTitle('DOCK-1 Dock 1 (free)')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Change dock of/ })).toBeInTheDocument();
+    expect(readDoors).toHaveBeenCalledWith({ status: 'active' });
+  });
+
+  it('#2026 TC5 opens with its door parts off and their reason when the doors cannot be read', async () => {
+    session.grants = guardWithDoors;
+    const gate = new MemoryGateApi({ withSampleDoors: true });
+    vi.spyOn(gate, 'dockDoors').mockRejectedValue(new Error('down'));
+    gateApi.current = gate;
+    renderPage();
+
+    expect(await screen.findByRole('combobox', { name: 'Assign dock' })).toBeDisabled();
+    expect(screen.getByText(/Docks are not set up yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gate in' })).toBeInTheDocument();
+  });
+
+  it('#2026 keeps the doors it knows when a later read fails', async () => {
+    session.grants = guardWithDoors;
+    const gate = new MemoryGateApi({ withSampleDoors: true });
+    gateApi.current = gate;
+    renderPage();
+    await screen.findByRole('combobox', { name: 'Assign dock' });
+    const readDoors = vi.spyOn(gate, 'dockDoors').mockRejectedValue(new Error('down'));
+
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(readDoors).toHaveBeenCalled();
+    expect(screen.getByRole('combobox', { name: 'Assign dock' })).toBeEnabled();
+  });
+
+  it('#2026 does not ask for the doors without gate.dock-door.view', async () => {
+    session.grants = [{ module: 'gate', menu: 'visit', actions: ['view', 'save', 'edit'] }];
+    const gate = new MemoryGateApi({ withSampleDoors: true });
+    const readDoors = vi.spyOn(gate, 'dockDoors');
+    gateApi.current = gate;
+    renderPage();
+
+    await screen.findByRole('button', { name: 'Gate in' });
+    expect(readDoors).not.toHaveBeenCalled();
   });
 
   it('PICK-09 TC5 waiting figures are read in groups of at most 50 receipts and joined', async () => {

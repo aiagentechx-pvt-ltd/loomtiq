@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import type { InboundBoardRow } from '@loomtiq/contracts';
 import { purchasingLimits } from '@loomtiq/contracts';
 import {
@@ -248,6 +248,8 @@ export interface InboundBoardProps extends InboundTileProps, InboundRowHandlers 
   replaceApi?: ReplaceReceiptApi;
   /** Opens the entry of a new expected receipt; leave it out when the user may not make one. */
   onNewExpectedReceipt?: () => void;
+  /** The gate's dock schedule, from the host, which shows nothing to a user who may not view it. Without it the card says that dock booking is not set up. */
+  dockSchedule?: ReactNode;
 }
 
 function InboundFooter({
@@ -321,6 +323,7 @@ export function InboundBoard({
   onOpenGatePass,
   onReceiveRest,
   onCloseRest,
+  dockSchedule = <DockScheduleCard />,
   ...tiles
 }: InboundBoardProps) {
   const board = useInboundBoardControls(api);
@@ -334,7 +337,7 @@ export function InboundBoard({
     >
       <Stack>
         <InboundSummaryTiles summary={board.summary.state} {...tiles} />
-        <DockScheduleCard />
+        {dockSchedule}
         <InboundBoardCard
           board={board}
           handlers={{

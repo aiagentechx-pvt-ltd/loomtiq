@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
+import { recordGateInSchema } from '@loomtiq/contracts';
 import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
 import {
   createGatePassSheet,
@@ -216,6 +217,45 @@ export const LetInHeldVehicle: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(
       await within(canvasElement).findByRole('button', { name: 'Let in TRK-5120' }),
+    );
+  },
+};
+
+/** A fresh api with three doors: one vehicle on Dock 1, and the sample vehicle waiting for a door. */
+async function newApiWithDoors() {
+  const api = new MemoryGateApi({ withSampleVisit: true, withSampleDoors: true });
+  const command = recordGateInSchema.parse({
+    commandId: newCommandId(),
+    businessDate: '2026-12-19',
+    vehicleRef: WEIGHED_VEHICLE,
+    driverName: 'Asha',
+    expectedReceiptIds: [heldReceiptChoice.expectedReceiptId],
+    dockDoorId: gateSampleIds.dockDoor,
+  });
+  await api.recordGateIn(command);
+  return { api, dockDoors: (await api.dockDoors({ status: 'active' })).rows };
+}
+
+/** The doors of the branch: one vehicle on a door, one that waits, and a free door for the next. */
+export const DockDoors: Story = {
+  loaders: [newApiWithDoors],
+  render: (args, { loaded }) => (
+    <GateScreen
+      {...args}
+      api={loaded.api}
+      dockDoors={loaded.dockDoors}
+      expectedReceiptChoices={[sample.choice, heldReceiptChoice]}
+      canAssignDoor
+    />
+  ),
+};
+
+/** Assign dock pressed on the vehicle that waits: the dialog offers the free doors. */
+export const AssignDock: Story = {
+  ...DockDoors,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      await within(canvasElement).findByRole('button', { name: 'Assign dock to TRK-4471' }),
     );
   },
 };
