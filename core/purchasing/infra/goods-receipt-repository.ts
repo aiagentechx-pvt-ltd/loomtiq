@@ -263,11 +263,11 @@ export async function findDiscrepancyPhotos(
 }
 
 /**
- * Replaces the open quantity of these lines. They are always stored already, so the insert never adds
- * one: it is how one statement gives each line its own value. The stamp comes after the line, which
- * still carries the stamp of the last save.
+ * Replaces the open and the expected quantity of these lines. They are always stored already, so
+ * the insert never adds one: it is how one statement gives each line its own value. The stamp
+ * comes after the line, which still carries the stamp of the last save.
  */
-export async function storeOpenQuantities(
+export async function storeJudgedQuantities(
   tx: AppDatabase,
   input: {
     receipt: { id: string; branchId: string };
@@ -291,6 +291,7 @@ export async function storeOpenQuantities(
       target: goodsReceiptLine.id,
       set: {
         openValue: sql`excluded.open_value`,
+        expectedValue: sql`excluded.expected_value`,
         updatedAt: sql`excluded.updated_at`,
         updatedBy: sql`excluded.updated_by`,
         version: sql`${goodsReceiptLine.version} + 1`,

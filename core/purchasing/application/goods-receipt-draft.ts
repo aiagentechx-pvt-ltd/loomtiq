@@ -31,7 +31,7 @@ import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
 import { assertKeptOpenFits } from './kept-open-check';
 import type { DatedCommandOptions, PurchasingCommandOptions } from './options';
-import { expectedByOrderLine, type StillExpectedByOrderLine } from './still-expected';
+import { requireStillExpectedByOrderLine, type StillExpectedByOrderLine } from './still-expected';
 import { refuseStoredLineId } from './stored-line-id';
 
 type DraftInput = SaveGoodsReceiptDraftInput;
@@ -77,7 +77,7 @@ async function assertExpectedReceiptUsable(
   if (expected.status === VOIDED) {
     throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
   }
-  return expectedByOrderLine(tx, expectedReceiptId);
+  return requireStillExpectedByOrderLine(tx, expectedReceiptId);
 }
 
 /**

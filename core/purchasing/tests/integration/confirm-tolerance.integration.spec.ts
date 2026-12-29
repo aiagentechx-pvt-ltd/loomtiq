@@ -253,27 +253,28 @@ describe('the tolerance of a part', () => {
   });
 
   describe('counted on two lots', () => {
-    /**
-     * A draft that counts two equal lots for a delivery of 86, the whole order line. Each lot carries
-     * its own shortage against the 86, because the check that a difference has a discrepancy looks at
-     * each lot.
-     */
+    /** A draft with these lots for a delivery of 86, the whole order line. */
+    async function saveLots(...lots: Omit<CountedLine, 'orderLineId'>[]): Promise<string> {
+      const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+      const orderLineId = orderLineIds[0] ?? '';
+      return saveCount(
+        expectedReceiptId,
+        lots.map((lot) => ({ orderLineId, ...lot })),
+      );
+    }
+
+    /** Two equal lots that each carry this shortage, needed or not: a confirm does not refuse one too many. */
     async function saveTwoLots(
       counted: string,
       short: string,
       disposition: 'claim' | 'keep_open' = 'claim',
     ): Promise<string> {
-      const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
-      const lot: CountedLine = {
-        orderLineId: orderLineIds[0] ?? '',
-        counted,
-        shorts: [{ quantity: short, disposition }],
-      };
-      return saveCount(expectedReceiptId, [lot, lot]);
+      const lot = { counted, shorts: [{ quantity: short, disposition }] };
+      return saveLots(lot, lot);
     }
 
     it('#2295 TC1 TC4 needs a second person for two lots of 82 for 86, as the read says', async () => {
-      const id = await saveTwoLots('82', '4');
+      const id = await saveLots({ counted: '82', excess: '78' }, { counted: '82' });
 
       expect(await readGoodsReceipt(readerAtDesk(), id)).toMatchObject({
         needsApproval: true,
@@ -302,8 +303,98 @@ describe('the tolerance of a part', () => {
       expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
     });
 
+    it('#2303 TC1 needs no discrepancy for two lots that complete the order line', async () => {
+      const id = await saveLots({ counted: '43' }, { counted: '43' });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual(['43', '43']);
+    });
+
+    it('#2303 TC2 asks the first lot for the shortage of the order line', async () => {
+      const id = await saveLots({ counted: '40' }, { counted: '40' });
+
+      await expect(confirmCount(id, { user: approver(), inventory })).rejects.toMatchObject({
+        fields: [{ field: 'lines.0.discrepancies' }],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    const shortLot = { counted: '40', shorts: [{ quantity: '6', disposition: 'claim' as const }] };
+    const otherLot = { counted: '40' };
+
+    it.each([
+      { place: 'first', lots: [shortLot, otherLot] },
+      { place: 'second', lots: [otherLot, shortLot] },
+    ])(
+      '#2303 TC3 takes one short discrepancy of the order line on the $place lot',
+      async ({ lots }) => {
+        const id = await saveLots(...lots);
+
+        const confirmed = await confirmCount(id, { user: approver(), inventory });
+
+        expect(confirmed.data.status).toBe('confirmed');
+      },
+    );
+
+    it('#2303 TC7 refuses a lot that sends back more than it counted', async () => {
+      const id = await saveLots({ counted: '3', returned: '4' }, { counted: '87' });
+
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
+        fields: [{ field: 'lines.0.discrepancies' }],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2303 TC7 posts what is expected when the lot that counted the excess sends it back', async () => {
+      const id = await saveLots({ counted: '3' }, { counted: '87', returned: '4' });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual(['3', '83']);
+    });
+
+    it('#2303 TC8 takes the shortage on a lot that counted nothing', async () => {
+      const id = await saveLots(
+        { counted: '0', shorts: [{ quantity: '3', disposition: 'claim' }] },
+        { counted: '83' },
+      );
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual(['83']);
+    });
+
+    it('#2303 TC8 still confirms an order line of one lot that sends back more than it counted', async () => {
+      const id = await saveLots({
+        counted: '3',
+        returned: '5',
+        shorts: [{ quantity: '83', disposition: 'claim' }],
+      });
+
+      const confirmed = await confirmCount(id, { user: approver(), inventory });
+
+      expect(confirmed.data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2303 TC6 does not explain one order line with the discrepancy of another', async () => {
+      const { expectedReceiptId, orderLineIds } = await declareDelivery(['86', '86']);
+      const [explained = '', unexplained = ''] = orderLineIds;
+      const id = await saveCount(expectedReceiptId, [
+        {
+          orderLineId: explained,
+          counted: '80',
+          shorts: [{ quantity: '6', disposition: 'claim' }],
+        },
+        { orderLineId: unexplained, counted: '80' },
+      ]);
+
+      await expect(confirmCount(id, { user: approver(), inventory })).rejects.toMatchObject({
+        fields: [{ field: 'lines.1.discrepancies' }],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
     it('#2295 TC3 posts the approved lots once when the confirm is sent again', async () => {
-      const id = await saveTwoLots('82', '4');
+      const id = await saveLots({ counted: '82', excess: '78' }, { counted: '82' });
       const sent = { user: approver(), commandId: uuidv7(), inventory };
 
       const first = await confirmCount(id, sent);

@@ -7,9 +7,11 @@ const quantity = { value: '100.000', unit: 'PCS' };
 
 const line: ReceivingLineState = {
   purchaseOrderLineId: 'pol-1',
+  onExpectedReceipt: true,
   purchaseOrderNumber: 'PO-1',
   lineNumber: 10,
   variantLabel: null,
+  lotPosition: null,
   lineId: null,
   item: { code: 'FAB-1', name: 'Cotton' },
   expectedQuantity: quantity,
@@ -78,6 +80,26 @@ describe('receivingStepStates', () => {
         unloadingState: 'running',
       }),
     ).toEqual({ ...outsideFlow, receive: 'done', resolve: 'current', confirm: 'waiting' });
+  });
+
+  it('#2304 moves on once one lot of the order line carries a discrepancy', () => {
+    const lots = [
+      { ...outsideTolerance, lotPosition: 1 },
+      { ...outsideTolerance, lotPosition: 2, discrepancies: [recordedDiscrepancy] },
+    ];
+    const steps = receivingStepStates({
+      hasGateVisit: true,
+      confirmedNumber: null,
+      lines: lots,
+      unloadingState: 'running',
+    });
+
+    expect(steps).toEqual({
+      ...outsideFlow,
+      receive: 'current',
+      resolve: 'waiting',
+      confirm: 'waiting',
+    });
   });
 
   it('#89 TC2 RCV-U1 TC6 moves on once the line carries a discrepancy', () => {

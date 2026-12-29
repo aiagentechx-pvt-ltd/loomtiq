@@ -59,24 +59,26 @@ function acceptedOf(counted: string, rows: Row[]): string {
   const sample = createPurchasingReceivingSample();
   const [orderLine] = sample.purchaseOrder.lines;
   if (!orderLine) throw new Error('The sample has no line.');
+  const lineInput = {
+    lineId: null,
+    purchaseOrderLineId: orderLine.lineId,
+    toLocationId: receivingSampleIds.location,
+    countedQuantity: { value: counted, unit: 'PCS' },
+    lot: null,
+    units: [],
+    discrepancies: rows.map(([kind, value, disposition], index) => ({
+      kind,
+      quantity: { value, unit: 'PCS' },
+      reasonCode: 'damage_in_transit',
+      disposition,
+      note: null,
+      photoFileIds: [],
+      discrepancyId: `0199b2a0-7c31-7abc-8def-0a0000000b${String(index).padStart(2, '0')}`,
+    })),
+  };
   const line = draftLineFromInput({
-    lineInput: {
-      lineId: null,
-      purchaseOrderLineId: orderLine.lineId,
-      toLocationId: receivingSampleIds.location,
-      countedQuantity: { value: counted, unit: 'PCS' },
-      lot: null,
-      units: [],
-      discrepancies: rows.map(([kind, value, disposition], index) => ({
-        kind,
-        quantity: { value, unit: 'PCS' },
-        reasonCode: 'damage_in_transit',
-        disposition,
-        note: null,
-        photoFileIds: [],
-        discrepancyId: `0199b2a0-7c31-7abc-8def-0a0000000b${String(index).padStart(2, '0')}`,
-      })),
-    },
+    lineInput,
+    draftLines: [lineInput],
     index: 0,
     found: { order: sample.purchaseOrder, line: orderLine },
     expected: sample.expectedReceipt,
