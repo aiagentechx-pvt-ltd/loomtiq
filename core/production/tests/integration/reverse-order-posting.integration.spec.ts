@@ -271,10 +271,10 @@ describe('reversing a dispensing of a finished line', () => {
     const audits = await asPlanner((tx) =>
       tx.select().from(auditEntryProbe).where(eq(auditEntryProbe.entityId, binderLine.id)),
     );
-    const names = audits.filter(({ fieldName }) => fieldName === 'finished_by_name');
+    const finishedByAudits = audits.filter(({ fieldName }) => fieldName === 'finished_by_name');
     const finishedBy = colleague().email;
-    expect(names).toHaveLength(2);
-    expect(names).toEqual(
+    expect(finishedByAudits).toHaveLength(2);
+    expect(finishedByAudits).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ beforeValue: null, afterValue: finishedBy }),
         expect.objectContaining({ beforeValue: finishedBy, afterValue: null }),
@@ -285,6 +285,7 @@ describe('reversing a dispensing of a finished line', () => {
   it('#2287 TC2 lets the order complete only once the line is finished again', async () => {
     const { orderId, take, binderLine } = await releaseWithStockAtTheLine(wired);
     const [movementId] = await dispense(take('600'));
+    // Alone, because finishLines accepts a limit, and who accepted one cannot dispense afterwards.
     await finish(binderLine.id);
     await finishLines(wired, orderId);
     await report(orderId, made());

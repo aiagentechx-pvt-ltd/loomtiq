@@ -217,7 +217,7 @@ async function reverseDispensings(
 
 /**
  * Opens the finished lines whose dispensings were reversed, so each is judged again when it is
- * finished (ADR-0039 D5). A completed order takes no dispensing, so a line opened there could never
+ * finished (ADR-0039, its amendment). A completed order takes no dispensing, so a line opened there could never
  * be finished: it stays as it is, and the shortage shows in the variances before the close.
  */
 async function reopenFinishedLines(

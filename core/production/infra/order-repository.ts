@@ -345,7 +345,7 @@ export async function reopenOrderLines(
   orderLineIds: readonly string[],
   stamp: WriteStamp,
 ): Promise<void> {
-  await tx
+  const changed = await tx
     .update(productionOrderLine)
     .set({
       finishedAt: null,
@@ -354,7 +354,11 @@ export async function reopenOrderLines(
       ...stampUpdate(stamp),
       version: sql`${productionOrderLine.version} + 1`,
     })
-    .where(inArray(productionOrderLine.id, [...orderLineIds]));
+    .where(inArray(productionOrderLine.id, [...orderLineIds]))
+    .returning({ id: productionOrderLine.id });
+  if (changed.length !== orderLineIds.length) {
+    throw new Error(`Not all of the order lines ${orderLineIds.join(', ')} could be opened.`);
+  }
 }
 
 type NewExtraLine = Pick<

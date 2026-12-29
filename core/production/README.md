@@ -246,7 +246,7 @@ A packed line of the same route (`application/packed-lines.ts`, `application/pac
 - Output that quality released has another stock key than the one it was reported into, so its report can no longer be reversed: inventory finds not enough stock. A wrong quantity that is found after the inspection is put right by a count.
 - Inventory refuses a movement that was reversed already, a reversal, and stock that is no longer there. What it says about a line is shown at `movementId`.
 - Each dispensing of the movement gets a reversal row (`production_order_dispensing.reverses_id`), which takes it off the total of its line.
-- **While the order is in progress, a finished line that the movement was dispensed against opens again**, also when the rest is still within its limits ([ADR-0039](../../design/decisions/0039-production-orders.md) D5). The order completes only after it is finished once more. The audit keeps who had finished it.
+- **While the order is in progress, a finished line that the movement was dispensed against opens again**, also when the rest is still within its limits ([ADR-0039](../../design/decisions/0039-production-orders.md), its amendment). The order completes only after it is finished once more. The audit keeps who had finished it.
 - **On a completed order the line stays finished**, because nothing can be dispensed against it any more. What is short then shows in the variances, for the person who closes the order.
 - One call undoes one movement. A packing whose bulk was moved first is two, and its report comes first.
 - A completed order takes no new output, so a wrong report is reversed and reported again before the completion.
