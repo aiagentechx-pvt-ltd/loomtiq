@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  inventoryReadLimits,
-  type StockLine,
-  type StockQuery,
-  type StockStateLabel,
-} from '@loomtiq/contracts';
+import { inventoryReadLimits, type StockLine, type StockStateLabel } from '@loomtiq/contracts';
 import {
   Button,
   EmptyState,
@@ -32,6 +27,7 @@ import {
 } from './stock-filters';
 import { StockLinePanel } from './stock-line-panel';
 import { StockGroupCard } from './stock-group-card';
+import { stockQuery } from './stock-query';
 import { StockTable } from './stock-table';
 import { useKnownLocations, type KnownLocation } from './use-known-locations';
 import { useHoldReasons } from './use-hold-reasons';
@@ -73,18 +69,6 @@ export interface StockExplorerProps extends InitialFilters {
   changes?: StockChangeSetup;
   /** The host's print and reprint buttons for the chosen line's handling unit and place. Without it none show. */
   printAction?: StockLabelPrintAction;
-}
-
-function stockQuery(filters: StockFilterValues, pageToken: string | undefined): StockQuery {
-  const search = filters.search.trim();
-  return {
-    pageSize: inventoryReadLimits.pageSizeDefault,
-    ...(search === '' ? {} : { search }),
-    ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
-    ...(filters.status === '' ? {} : { status: filters.status }),
-    ...(filters.stateKey === '' ? {} : { stateKey: filters.stateKey }),
-    ...(pageToken === undefined ? {} : { pageToken }),
-  };
 }
 
 interface StockResultsProps {
@@ -242,7 +226,10 @@ function useSentFilters(filters: StockFilterValues): StockFilterValues {
 /** The pages of stock for the filters, read again whenever the values sent change. */
 function useStockPages(api: InventoryReadApi, sentFilters: StockFilterValues) {
   const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
+    (pageToken: string | undefined) =>
+      api.stock(
+        stockQuery(sentFilters, { pageSize: inventoryReadLimits.pageSizeDefault, pageToken }),
+      ),
     [api, sentFilters],
   );
   return usePagedLoad(fetchPage);
@@ -308,6 +295,7 @@ function useChosenStock(changes: StockChangeSetup | undefined, readPagesAgain: (
 function StockMain({
   api,
   filters,
+  stockReads,
   pages,
   labels,
   openStockKeyId,
@@ -317,6 +305,8 @@ function StockMain({
 }: {
   api: InventoryReadApi;
   filters: StockFilterValues;
+  /** Grows after each change of stock, so that the groups are read again too. */
+  stockReads: number;
   pages: ReturnType<typeof useStockPages>;
   labels: StateLabels;
   openStockKeyId: string | null;
@@ -340,6 +330,7 @@ function StockMain({
           api={api}
           filters={filters}
           groupBy={filters.groupBy}
+          stockReads={stockReads}
           labels={labels}
           selectedStockKeyId={openStockKeyId}
           isFiltered={hasStockFilter(filters)}
@@ -384,6 +375,7 @@ function StockExplorerBody({
           <StockMain
             api={api}
             filters={sentFilters}
+            stockReads={cardReads}
             pages={pages}
             labels={labels}
             openStockKeyId={openStockKeyId}

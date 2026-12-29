@@ -155,10 +155,7 @@ async function readScan(fetchImpl: typeof fetch, query: ScanQuery) {
 }
 
 async function readStockGroups(fetchImpl: typeof fetch, query: StockGroupQuery) {
-  const response = await send(
-    fetchImpl,
-    `${inventoryReadPaths.stockGroups}?${queryString(query)}`,
-  );
+  const response = await send(fetchImpl, `${inventoryReadPaths.stockGroups}?${queryString(query)}`);
   if (!response.ok) {
     throw new Error('Stock groups could not be loaded.');
   }
