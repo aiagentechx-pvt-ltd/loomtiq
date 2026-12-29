@@ -8,6 +8,7 @@ import {
   type WorklistPage,
   type WorklistQuery,
   type WorklistRow,
+  type WorklistSummary,
 } from '@loomtiq/contracts';
 import { memoryPage, newCommandId } from '@loomtiq/ui/form';
 import type { MoveOutcome, QualityReadApi } from './quality-read-api';
@@ -52,6 +53,41 @@ const measuresSample: QualityMeasures = {
   firstPass: { current: { passed: 47, decided: 50 }, previous: { passed: 44, decided: 48 } },
 };
 
+const CLOSED_STATES = ['decided', 'cancelled'] as const;
+const SAMPLE_TURNAROUND_MINUTES = 1260;
+const SAMPLE_WINDOW_DAYS = 30;
+
+function utcToday(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function isOpen(row: WorklistRow): boolean {
+  return !CLOSED_STATES.some((state) => state === row.state);
+}
+
+/** The figures the sample rows give on today's UTC date, with a sample turnaround. */
+function summaryOfRows(rows: readonly WorklistRow[], today = utcToday()): WorklistSummary {
+  const open = rows.filter(isOpen);
+  const overdue = open.filter((row) => row.dueDate !== null && row.dueDate < today);
+  const oldest = [...overdue].sort((left, right) => {
+    const leftDue = left.dueDate ?? '';
+    const rightDue = right.dueDate ?? '';
+    return leftDue === rightDue
+      ? left.number.localeCompare(right.number)
+      : leftDue.localeCompare(rightDue);
+  })[0];
+  return {
+    dueToday: open.filter((row) => row.dueDate === today).length,
+    overdue: overdue.length,
+    oldestOverdue:
+      oldest === undefined || oldest.dueDate === null
+        ? null
+        : { requestId: oldest.requestId, number: oldest.number, dueDate: oldest.dueDate },
+    awaitingDecision: open.filter((row) => row.state === 'awaiting_decision').length,
+    turnaround: { medianMinutes: SAMPLE_TURNAROUND_MINUTES, windowDays: SAMPLE_WINDOW_DAYS },
+  };
+}
+
 /** In-memory requests for the screen tests and for building screens before the backend exists. */
 export class MemoryQualityReadApi implements QualityReadApi {
   #rows: WorklistRow[];
@@ -79,6 +115,10 @@ export class MemoryQualityReadApi implements QualityReadApi {
 
   request(requestId: string): Promise<WorklistRow | null> {
     return Promise.resolve(this.findRow(requestId) ?? null);
+  }
+
+  worklistSummary(): Promise<WorklistSummary> {
+    return Promise.resolve(summaryOfRows(this.#rows));
   }
 
   worklist(query: WorklistQuery): Promise<WorklistPage> {
