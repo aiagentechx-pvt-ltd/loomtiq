@@ -91,10 +91,7 @@ function startSteps({ step }: InspectionHost) {
   return { rollRequest, inspectorWrite, readRun, startInspection };
 }
 
-/** The inspector's steps through the 4-point inspection of a lot of rolls. */
-export function rollInspectionSteps(host: InspectionHost) {
-  const { rollRequest, inspectorWrite, readRun, startInspection } = startSteps(host);
-
+function captureSteps({ inspectorWrite }: Pick<ReturnType<typeof startSteps>, 'inspectorWrite'>) {
   /** Measures one roll, records its defects and finishes it. */
   async function inspectRoll(
     shift: InspectionShift,
@@ -125,6 +122,14 @@ export function rollInspectionSteps(host: InspectionHost) {
     await inspectorWrite(shift, `${unitPath}/finish`, common);
   }
 
+  return { inspectRoll };
+}
+
+/** The inspector's steps through the 4-point inspection of a lot of rolls. */
+export function rollInspectionSteps(host: InspectionHost) {
+  const { rollRequest, inspectorWrite, readRun, startInspection } = startSteps(host);
+  const { inspectRoll } = captureSteps({ inspectorWrite });
+
   /** Finishes each roll of a started inspection with its defects, then the lot. */
   async function inspectStarted(
     shift: InspectionShift,
@@ -153,5 +158,13 @@ export function rollInspectionSteps(host: InspectionHost) {
     return inspectStarted(shift, held, defectsOfRoll);
   }
 
-  return { rollRequest, inspectorWrite, readRun, startInspection, inspectStarted, inspectLot };
+  return {
+    rollRequest,
+    inspectorWrite,
+    readRun,
+    startInspection,
+    inspectRoll,
+    inspectStarted,
+    inspectLot,
+  };
 }

@@ -28,7 +28,6 @@ import {
   demoMaterialRequests,
   demoOpenPurchaseOrder,
   demoPurchaseOrders,
-  demoReceivedRollOrder,
   demoRoles,
   demoSuppliers,
   demoWaitingTerms,
@@ -36,6 +35,7 @@ import {
 import { declaredPackagesOf, demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs, runSeedCli } from './seed-cli';
 import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
+import { demoReceivedRollOrder } from './seed-roll-data';
 import { seedDemo } from './seed';
 
 /** A typed database no test reaches: its pool never connects unless a query runs, and none runs. */
@@ -195,8 +195,8 @@ describe('HOST-2 demo seed contracts and grants', () => {
     );
   });
 
-  it('#1417 TC1 the two fabrics are tracked by lot, and every delivery and opening stock of them names one', () => {
-    expect([...demoItemsTrackedByLot].sort()).toEqual(['FAB-TWL-01', 'FAB-WOV-01']);
+  it('#1417 TC1 the fabrics are tracked by lot, and every delivery and opening stock of them names one', () => {
+    expect([...demoItemsTrackedByLot].sort()).toEqual(['FAB-POP-01', 'FAB-TWL-01', 'FAB-WOV-01']);
     const trackedByLot = new Set<string>(demoItemsTrackedByLot);
 
     const openingLots = demoOpeningStock.lines

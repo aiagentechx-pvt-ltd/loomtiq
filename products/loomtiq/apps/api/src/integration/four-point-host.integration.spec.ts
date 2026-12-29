@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
-import { demoReceivedRollOrder } from '../demo/seed-data';
+import { demoReceivedRollOrder } from '../demo/seed-roll-data';
 import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
 import { FOURTEEN_POINTS, rollInspectionSteps } from './roll-inspection-support';
