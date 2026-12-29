@@ -421,7 +421,9 @@ describe('the tolerance of a part', () => {
       const shorts = [{ quantity: '6', disposition: 'claim' as const }];
       const id = await saveLots({ counted: '86', wrong: '6', shorts });
 
-      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect((await confirmCount(id, { user: approver(), inventory })).data.status).toBe(
+        'confirmed',
+      );
       expect(postedQuantities(inventory)).toEqual(['80']);
     });
 
@@ -442,7 +444,9 @@ describe('the tolerance of a part', () => {
     it('#2360 TC1 confirms one lot that claims all it counted', async () => {
       const id = await saveLots({ counted: '86', damagedAndClaimed: '86' });
 
-      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect((await confirmCount(id, { user: approver(), inventory })).data.status).toBe(
+        'confirmed',
+      );
     });
 
     it('#2359 TC2 refuses to claim damaged goods once more as short', async () => {
@@ -527,11 +531,74 @@ describe('the tolerance of a part', () => {
           {
             field: 'lines.0.discrepancies',
             message:
-              'More is on record as excess than was counted above what is due: 20 EA recorded, at most 0 EA possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.',
+              'More is on record as excess than there is above what is due, without the damaged and wrong goods: 20 EA recorded, at most 0 EA possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.',
           },
         ],
       });
       expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2386 TC1 refuses goods that are taken off as damaged and once more as excess', async () => {
+      const id = await saveLots({ counted: '90', damaged: '4', returned: '4' });
+
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
+        fields: [{ message: expect.stringContaining('4 EA recorded, at most 0 EA possible') }],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2386 TC1 posts 86 of 100 when 10 are damaged and 4 are excess', async () => {
+      const id = await saveLots({ counted: '100', damaged: '10', returned: '4' });
+
+      await confirmCount(id, { user: approver(), inventory });
+
+      expect(postedQuantities(inventory)).toEqual(['86']);
+    });
+
+    it.each([
+      { taken: 'damaged', lots: [{ counted: '86', damaged: '5' }], posted: ['81'] },
+      { taken: 'wrong', lots: [{ counted: '86', wrong: '86' }], posted: [] },
+      {
+        taken: 'damaged and claimed',
+        lots: [{ counted: '86', damagedAndClaimed: '5' }],
+        posted: ['81'],
+      },
+      {
+        taken: 'damaged on two lots',
+        lots: [
+          { counted: '43', damaged: '3' },
+          { counted: '43', damaged: '2' },
+        ],
+        posted: ['40', '41'],
+      },
+    ])(
+      '#2386 TC2 needs a second person for more than 5 % of 86 $taken',
+      async ({ lots, posted }) => {
+        const id = await saveLots(...lots);
+
+        expect(await readGoodsReceipt(readerAtDesk(), id)).toMatchObject({ needsApproval: true });
+        await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(
+          refusal(purchasingCommandErrors.approvalRequired),
+        );
+        await confirmCount(id, { user: approver(), inventory });
+
+        expect(postedQuantities(inventory)).toEqual(posted);
+      },
+    );
+
+    it('#2386 TC2 needs no second person for 4 of 86 damaged', async () => {
+      const id = await saveLots({ counted: '86', damaged: '4' });
+
+      expect(await readGoodsReceipt(readerAtDesk(), id)).toMatchObject({ needsApproval: false });
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+    });
+
+    it('#2386 TC5 confirms two lots whose excess is exactly what is above due', async () => {
+      const id = await saveLots({ counted: '50', returned: '6' }, { counted: '50', returned: '8' });
+
+      await confirmCount(id, { user: approver(), inventory });
+
+      expect(postedQuantities(inventory)).toEqual(['44', '42']);
     });
 
     it('#2371 TC2 posts 86 when the 14 above it are sent back as excess', async () => {

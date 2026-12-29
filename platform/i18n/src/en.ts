@@ -3315,8 +3315,9 @@ export const en = {
   'purchasing.review.noteTooLong': 'A note is at most {max} characters.',
   'purchasing.review.approval.title': 'Approval',
   'purchasing.review.approval.needed':
-    'Needed because a line is beyond tolerance. Someone with the approve permission, other than the person who saved the draft, must confirm.',
-  'purchasing.review.approval.notNeeded': 'No approval needed: every line is within tolerance.',
+    'Needed because a line is beyond tolerance, or too much of it is damaged or wrong. Someone with the approve permission, other than the person who saved the draft, must confirm.',
+  'purchasing.review.approval.notNeeded':
+    'No approval needed: every line is within tolerance, and little is damaged or wrong.',
   'purchasing.review.reject': 'Reject GRN',
   'purchasing.review.rejectReason': 'Not available yet. To drop this draft, use Discard.',
   'purchasing.review.effects.title': 'What happens on confirm',
@@ -3408,6 +3409,8 @@ export const en = {
   'purchasing.receiving.discrepancy.add': 'Add',
   'purchasing.receiving.discrepancy.kind': 'Kind',
   'purchasing.receiving.discrepancy.quantity': 'Quantity',
+  'purchasing.receiving.discrepancy.quantityInvalid':
+    '"{value}" is not a quantity. Enter a number such as 12.5.',
   'purchasing.receiving.discrepancy.reason': 'Reason',
   'purchasing.receiving.discrepancy.disposition': 'Disposition',
   'purchasing.receiving.discrepancy.note': 'Note',

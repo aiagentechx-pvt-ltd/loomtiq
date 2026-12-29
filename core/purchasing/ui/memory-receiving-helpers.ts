@@ -27,6 +27,7 @@ import {
   claimedArrivalsValue,
   claimedShortageValue,
   dueValue,
+  needsSecondPerson,
   recordableExcessValue,
   recordedExcessValue,
   unrecordedExcess,
@@ -118,7 +119,7 @@ interface CountedLot {
   countedQuantity: Quantity;
   discrepancies: readonly Pick<
     GoodsReceiptLine['discrepancies'][number],
-    'disposition' | 'quantity'
+    'kind' | 'disposition' | 'quantity'
   >[];
 }
 
@@ -131,15 +132,17 @@ function judgedNow(
   const { openQuantity } = line;
   const expectedLine = expected?.lines.find((row) => row.purchaseOrderLineId === line.lineId);
   const stillExpected = expectedLine ? stillExpectedOf(expectedLine) : null;
+  const expectedQuantity = stillExpected ?? openQuantity;
+  const discrepancies = lots.flatMap((lot) => lot.discrepancies);
   const result = partToleranceResult({
     orderLineOpen: openQuantity,
     stillExpected,
     closedBefore: expectedLine ? closedBeforeOf(expectedLine) : null,
     countedValue: sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value)),
-    discrepancies: lots.flatMap((lot) => lot.discrepancies),
+    discrepancies,
   });
   return {
-    expectedQuantity: stillExpected ?? openQuantity,
+    expectedQuantity,
     toleranceCheck: {
       openQuantity,
       overPercent: SAMPLE_OVER_PERCENT,
@@ -147,7 +150,12 @@ function judgedNow(
       approvalBeyond: true,
       result,
     },
-    needsApproval: result !== 'within',
+    needsApproval: needsSecondPerson({
+      countResult: result,
+      expectedQuantity,
+      openQuantity,
+      discrepancies,
+    }),
   };
 }
 
@@ -292,7 +300,7 @@ const needsExcess = (unrecorded: string) =>
 const claimsTooMuch = (claimed: string, claimable: string) =>
   `More is claimed as short than is missing now: ${claimed} claimed, at most ${claimable} possible. Accept that shortage instead of claiming it, then claim only what is still missing.`;
 const excessTooLarge = (recorded: string, recordable: string) =>
-  `More is on record as excess than was counted above what is due: ${recorded} recorded, at most ${recordable} possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`;
+  `More is on record as excess than there is above what is due, without the damaged and wrong goods: ${recorded} recorded, at most ${recordable} possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`;
 const claimsUncounted = (claimed: string, counted: string) =>
   `More goods are claimed as damaged, wrong or excess than this lot counted: ${claimed} claimed, ${counted} counted. Correct the count, or change an entry to Return.`;
 
@@ -331,7 +339,7 @@ function excessOrClaimRefusal(
     return claimsTooMuch(`${claimed} ${unit}`, `${claimable} ${unit}`);
   }
   const recorded = plainString(parseDecimal(recordedExcessValue(discrepancies)));
-  const recordable = recordableExcessValue(due, countedValue);
+  const recordable = recordableExcessValue(due, { countedValue, discrepancies });
   return compareDecimal(recorded, recordable) > 0
     ? excessTooLarge(`${recorded} ${unit}`, `${recordable} ${unit}`)
     : null;

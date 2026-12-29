@@ -11,6 +11,7 @@ import type { ReceiptNote } from './receipt-note';
 import type { ReceivingLineState } from './receiving-line';
 import { countedOfOrderLine, lotsOfOrderLine, orderLineIdsOf } from './receiving-lots';
 import { closedBeforeOf, partToleranceResult, stillExpectedOf } from './receiving-tolerance';
+import { needsSecondPerson } from './recorded-discrepancies';
 
 type PurchaseOrders = ReadonlyMap<string, PurchaseOrderDetail>;
 
@@ -220,14 +221,22 @@ export function withTolerance(
   >[],
 ): ReceivingLineState {
   const orderLineId = next.purchaseOrderLineId;
+  const discrepancies = lotsOfOrderLine(lines, orderLineId).flatMap((lot) => lot.discrepancies);
   const result = partToleranceResult({
     orderLineOpen: next.openQuantity,
     stillExpected: next.expectedQuantity,
     closedBefore: next.closedBefore,
     countedValue: countedOfOrderLine(lines, orderLineId) || '0',
-    discrepancies: lotsOfOrderLine(lines, orderLineId).flatMap((lot) => lot.discrepancies),
+    discrepancies,
   });
-  return { ...next, toleranceResult: result, needsApproval: result !== 'within' };
+  const { expectedQuantity, openQuantity } = next;
+  const needsApproval = needsSecondPerson({
+    countResult: result,
+    expectedQuantity,
+    openQuantity,
+    discrepancies,
+  });
+  return { ...next, toleranceResult: result, needsApproval };
 }
 
 /**

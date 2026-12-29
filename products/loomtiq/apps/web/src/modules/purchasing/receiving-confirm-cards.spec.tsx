@@ -64,7 +64,9 @@ describe('review confirm cards', () => {
 
     const approval = card('Approval');
     expect(
-      approval.getByText('No approval needed: every line is within tolerance.'),
+      approval.getByText(
+        'No approval needed: every line is within tolerance, and little is damaged or wrong.',
+      ),
     ).toBeInTheDocument();
     expect(approval.queryByRole('list')).toBeNull();
   });
@@ -380,7 +382,8 @@ describe('review confirm cards', () => {
 
   it('#2116 TC3 asks for no approval once the whole shortage is kept open', async () => {
     await openReviewWithShortages(['10']);
-    const notNeeded = 'No approval needed: every line is within tolerance.';
+    const notNeeded =
+      'No approval needed: every line is within tolerance, and little is damaged or wrong.';
     expect(card('Approval').queryByText(notNeeded)).toBeNull();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Partial GRN' }));
