@@ -32,6 +32,8 @@ export interface AllocationBoardProps {
   issueHref: (materialRequestId: string) => string;
   /** The user holds `inventory.allocation.save`. */
   canAllocate: boolean;
+  /** The user holds `inventory.allocation.cancel`. */
+  canRelease: boolean;
 }
 
 interface BoardResultsProps extends Pick<AllocationBoardProps, 'issueHref' | 'canAllocate'> {
@@ -129,7 +131,7 @@ function useAllocating() {
 }
 
 /** Every open request line in the chosen window, with how much of it stock can cover. */
-export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoardProps) {
+export function AllocationBoard({ api, issueHref, canAllocate, canRelease }: AllocationBoardProps) {
   const t = useMessages();
   const [window, setWindow] = useState<BoardWindow>('next_7_days');
   const { selected, toggle, clear } = useSelection();
@@ -179,14 +181,9 @@ export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoard
         onRetry={retry}
         onLoadMore={loadMore}
       />
-      <AllocationHoldsSlot />
+      <AllocationHoldsSlot api={api} canRelease={canRelease} onReleased={allocated} reloadKey={summaryVersion} />
       {allocating.rows === null ? null : (
-        <AllocateDialog
-          api={api}
-          rows={allocating.rows}
-          onClose={allocating.close}
-          onAllocated={allocated}
-        />
+        <AllocateDialog api={api} rows={allocating.rows} onClose={allocating.close} onAllocated={allocated} />
       )}
     </PageFrame>
   );

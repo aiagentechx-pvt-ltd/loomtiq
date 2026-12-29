@@ -35,7 +35,12 @@ async function renderedBoard(
 ) {
   const view = render(
     <UiKitProvider>
-      <AllocationBoard api={api} issueHref={(id) => `/issue/${id}`} canAllocate={canAllocate} />
+      <AllocationBoard
+        api={api}
+        issueHref={(id) => `/issue/${id}`}
+        canAllocate={canAllocate}
+        canRelease={canAllocate}
+      />
     </UiKitProvider>,
   );
   await screen.findByRole('table', { name: 'Allocation board' });

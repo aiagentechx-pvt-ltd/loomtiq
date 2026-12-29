@@ -2468,7 +2468,12 @@ export const en = {
   'inventory.allocation.holds.column.heldBy': 'Held by',
   'inventory.allocation.holds.empty': 'Long-held stock is not listed here yet.',
   'inventory.allocation.holds.release': 'Release',
-  'inventory.allocation.holds.releaseReason': 'Releasing a hold from this board is not built yet.',
+  'inventory.allocation.holds.noReleaseRight': 'Release is off: it needs access to release a hold.',
+  'inventory.allocation.holds.releaseTitle': 'Release this hold',
+  'inventory.allocation.holds.releaseBody':
+    'The stock held for {number} becomes available to allocate again.',
+  'inventory.allocation.holds.releaseInvalid': 'The hold could not be released.',
+  'inventory.allocation.holds.error.load': 'The holds could not be loaded.',
   'inventory.allocation.holds.ask': 'Ask the holder',
   'inventory.allocation.holds.askReason': 'Messages to the holder are not set up yet.',
   'inventory.allocate.title': 'Allocate stock',
