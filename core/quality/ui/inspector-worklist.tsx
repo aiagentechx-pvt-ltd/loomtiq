@@ -236,7 +236,11 @@ export function InspectorWorklist({
       subtitle={t('quality.subtitle')}
       actions={<WorklistHeaderActions scope={scope} onScopeChange={changeScope} />}
     >
-      <WorklistTiles summary={figures.summary} failed={figures.failed} />
+      {/* A Team read still running when My work is chosen may report its counts after the switch. */}
+      <WorklistTiles
+        awaitingDecision={countOf(scope === 'team' ? counts : [], 'awaiting_decision')}
+        {...figures}
+      />
       {scope === 'mine' ? (
         <EmptyState kind="nothing-yet" titleKey="quality.scope.mineEmpty" />
       ) : (

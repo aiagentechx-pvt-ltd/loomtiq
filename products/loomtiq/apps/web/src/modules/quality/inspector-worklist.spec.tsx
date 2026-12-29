@@ -228,7 +228,7 @@ describe('inspector worklist', () => {
     expect(request).toHaveAttribute('aria-describedby', reason.id);
   });
 
-  it('INS-U5 TC4 shows the Awaiting decision count from the summary, a dash before it arrives, and keeps it when search narrows the column', async () => {
+  it('INS-U5 TC4 shows the Awaiting decision count as its column count, a dash before the counts, and follows search', async () => {
     const rows = await sampleRows();
     const awaiting = rows.filter((row) => row.state === 'awaiting_decision');
     const searched = awaiting.filter((row) => row.item.code === awaiting[0]?.item.code);
@@ -236,19 +236,17 @@ describe('inspector worklist', () => {
     expect(tileOf('Awaiting decision')).toHaveTextContent('—');
     await boardLoaded();
 
-    await waitFor(() => {
-      expect(tileOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
-    });
+    expect(tileOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
     expect(headingOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
 
     fireEvent.change(screen.getByLabelText('Search item, lot code'), {
       target: { value: awaiting[0]?.item.code ?? '' },
     });
     await waitFor(() => {
-      expect(headingOf('Awaiting decision')).toHaveTextContent(String(searched.length));
+      expect(tileOf('Awaiting decision')).toHaveTextContent(String(searched.length));
     });
     expect(searched.length).toBeLessThan(awaiting.length);
-    expect(tileOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
+    expect(headingOf('Awaiting decision')).toHaveTextContent(String(searched.length));
   });
 
   it('INS-U5 TC5 reads the worklist exactly four times per load, one per column', async () => {
@@ -273,7 +271,7 @@ describe('inspector worklist', () => {
       expect(tileOf('Due today')).toHaveTextContent(String(summary.dueToday));
     });
     expect(tileOf('Overdue')).toHaveTextContent(String(summary.overdue));
-    expect(tileOf('Median turnaround')).toHaveTextContent('21 h');
+    expect(tileOf('Median turnaround')).toHaveTextContent('21 h 0 min');
   });
 
   it('#1826 TC1 shows the figures and names the oldest late request', async () => {
@@ -283,7 +281,7 @@ describe('inspector worklist', () => {
       overdue: 3,
       oldestOverdue: { requestId: late.requestId, number: late.number, dueDate: '2026-12-23' },
       awaitingDecision: 4,
-      turnaround: { medianMinutes: 1260, windowDays: 30 },
+      turnaround: { medianMinutes: 95, windowDays: 30 },
     };
     renderWorklist(new SummaryApi(summary));
     await boardLoaded();
@@ -293,8 +291,7 @@ describe('inspector worklist', () => {
     });
     expect(tileOf('Overdue')).toHaveTextContent('3');
     expect(tileOf('Overdue')).toHaveTextContent(`Oldest ${late.number}`);
-    expect(tileOf('Awaiting decision')).toHaveTextContent('4');
-    expect(tileOf('Median turnaround')).toHaveTextContent('21 h');
+    expect(tileOf('Median turnaround')).toHaveTextContent('1 h 35 min');
   });
 
   it('#1826 TC2 says why a figure is missing', async () => {
@@ -309,11 +306,11 @@ describe('inspector worklist', () => {
     await boardLoaded();
 
     await waitFor(() => {
-      expect(tileOf('Median turnaround')).toHaveTextContent('—');
+      expect(tileOf('Median turnaround')).toHaveTextContent(
+        'Nothing was decided in the last 30 days',
+      );
     });
-    expect(tileOf('Median turnaround')).toHaveTextContent(
-      'Nothing was decided in the last 30 days',
-    );
+    expect(tileOf('Median turnaround')).toHaveTextContent('—');
   });
 
   it('#1826 TC3 keeps the board when the tiles fail', async () => {
@@ -323,7 +320,7 @@ describe('inspector worklist', () => {
 
     expect(screen.getByRole('button', { name: ready.number })).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getAllByText('The figures could not be loaded.')).toHaveLength(4);
+      expect(screen.getAllByText('The figures could not be loaded.')).toHaveLength(3);
     });
     expect(tileOf('Due today')).toHaveTextContent('—');
   });
