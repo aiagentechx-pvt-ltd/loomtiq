@@ -1,13 +1,45 @@
 import { useState } from 'react';
-import { httpInventoryReadApi, MovementList } from '@loomtiq/inventory/ui';
+import { useNavigate, useSearchParams } from 'react-router';
+import {
+  httpHandlingUnitApi,
+  httpInventoryCommandApi,
+  httpInventoryReadApi,
+  MovementList,
+  type MovementListFilter,
+} from '@loomtiq/inventory/ui';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
-import { allowsScreen } from '../registry';
+import { allows, allowsScreen } from '../registry';
+import { placePathFinder } from './place-finder';
+
+const findPlacesToMoveTo = placePathFinder('storage,staging,receiving,quality');
+const plainDate = /^\d{4}-\d{2}-\d{2}$/;
+
+function filterIn(params: URLSearchParams): MovementListFilter {
+  const movementType = params.get('movementType') ?? undefined;
+  const date = params.get('date');
+  const businessDate = date !== null && plainDate.test(date) ? date : undefined;
+  return {
+    ...(movementType === undefined || movementType === '' ? {} : { movementType }),
+    ...(businessDate === undefined ? {} : { from: businessDate, to: businessDate }),
+  };
+}
+
+function paramsOf(filter: MovementListFilter): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filter.movementType !== undefined) params.set('movementType', filter.movementType);
+  if (filter.from !== undefined) params.set('date', filter.from);
+  return params;
+}
 
 /** Route chunk. The movements list loads with this page, not with the shell entry. */
 export default function MovementsPage() {
   const menu = useSession().menu;
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const [api] = useState(() => httpInventoryReadApi());
+  const [commands] = useState(() => httpInventoryCommandApi());
+  const [unitCommands] = useState(() => httpHandlingUnitApi());
   if (!menu || !allowsScreen(menu, 'inventory.ledger.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
@@ -15,6 +47,18 @@ export default function MovementsPage() {
     <MovementList
       api={api}
       movementHref={(movementId) => `/inventory/movement/${encodeURIComponent(movementId)}`}
+      initialFilter={filterIn(params)}
+      actions={{
+        commands,
+        unitCommands,
+        findPlaces: findPlacesToMoveTo,
+        canTransfer: allows(menu, 'inventory.transfer.save'),
+        canReturn: allows(menu, 'inventory.return-production.save'),
+        onOpenCounts: () => {
+          void navigate('/inventory/counts');
+        },
+        onFilterChange: (filter) => setParams(paramsOf(filter)),
+      }}
     />
   );
 }

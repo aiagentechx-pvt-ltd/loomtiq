@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MovementPage } from '@loomtiq/contracts';
 import {
   inventorySample,
@@ -9,6 +11,8 @@ import {
   type InventoryReadApi,
 } from '@loomtiq/inventory/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import type { MenuResponse } from '../../session/menu';
+import MovementsPage from './movements-page';
 
 const firstPageRows = 50;
 const manyMovementsCount = 120;
@@ -125,5 +129,64 @@ describe('movement list', () => {
 
     const { violations } = await axe.run(container);
     expect(violations).toEqual([]);
+  });
+});
+
+const session = vi.hoisted(
+  (): { grants: { module: string; menu: string; actions: string[] }[] } => ({
+    grants: [],
+  }),
+);
+const store = vi.hoisted((): { api: InventoryReadApi | null } => ({ api: null }));
+
+vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/inventory/ui')>()),
+  httpInventoryReadApi: () => store.api,
+}));
+
+vi.mock('../../session/session', () => ({
+  useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
+}));
+
+afterEach(() => {
+  cleanup();
+  session.grants = [];
+  store.api = null;
+});
+
+function renderMovementsPage(path: string) {
+  session.grants = [{ module: 'inventory', menu: 'ledger', actions: ['view'] }];
+  store.api = new MemoryInventoryReadApi();
+  render(
+    <UiKitProvider timeZone="UTC">
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/inventory/movements" element={<MovementsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </UiKitProvider>,
+  );
+}
+
+describe('movements page filters', () => {
+  it('#1830 TC1 reads the filters from the address', async () => {
+    renderMovementsPage('/inventory/movements?movementType=receipt&date=2026-11-01');
+
+    const table = await screen.findByRole('table', { name: 'Stock movements' });
+    expect(within(table).getByText('RN-901')).toBeInTheDocument();
+    expect(within(table).queryAllByText('Moved')).toEqual([]);
+    expect(screen.getByRole('combobox', { name: 'Type' })).toBeInTheDocument();
+    expect(screen.getByTitle('Received')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Date/)).toHaveValue('1 Nov 2026');
+  });
+
+  it('#1830 TC2 matches INV-Movements', async () => {
+    renderMovementsPage('/inventory/movements');
+
+    expect(await screen.findByRole('table', { name: 'Stock movements' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bin transfer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cycle count' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disposal' })).toBeDisabled();
   });
 });
