@@ -4190,6 +4190,7 @@ export const en = {
   'purchasing.history.field.status': 'Status',
   'purchasing.history.field.line_count': 'Number of lines',
   'purchasing.history.field.note': 'Note',
+  'purchasing.history.field.removed_discrepancies': 'Discrepancies removed',
   'purchasing.history.field.number': 'Number',
   'purchasing.history.field.reason': 'Reason',
   'purchasing.history.field.movement_id': 'Stock movement',

@@ -1,11 +1,57 @@
 import { attachToRecord, listRecordAttachments, type RecordRef } from '@loomtiq/files';
-import { purchasingLimits } from '@loomtiq/contracts';
+import { purchasingLimits, type SaveGoodsReceiptDraftInput } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import { findPackageIssues } from '../infra/package-issue-repository';
 import { invalid } from './errors';
 
 export function receiptRecord(goodsReceiptId: string): RecordRef {
   return { module: 'purchasing', entity: 'goods_receipt', id: goodsReceiptId };
+}
+
+interface NamedPhoto {
+  field: string;
+  photoFileId: string;
+}
+
+type DraftPhotos = Pick<SaveGoodsReceiptDraftInput, 'lines' | 'photoFileIds'>;
+
+/** Every photo a draft names, with the field that names it: on the receipt or on a discrepancy. */
+function namedPhotos(input: DraftPhotos): NamedPhoto[] {
+  const ownPhotos = [...new Set(input.photoFileIds)].map((photoFileId) => ({
+    field: 'photoFileIds',
+    photoFileId,
+  }));
+  const discrepancyPhotos = input.lines.flatMap((line, index) =>
+    line.discrepancies.flatMap((discrepancy, discrepancyIndex) =>
+      discrepancy.photoFileIds.map((photoFileId) => ({
+        field: `lines.${index}.discrepancies.${discrepancyIndex}.photoFileIds`,
+        photoFileId,
+      })),
+    ),
+  );
+  return [...ownPhotos, ...discrepancyPhotos];
+}
+
+/**
+ * A photo is evidence of one thing, so it stands in one place: on the receipt, on one discrepancy or
+ * on one flagged package. Refuses the first photo named again, at the place that repeats it.
+ */
+async function assertPhotosInOnePlace(
+  tx: AppDatabase,
+  input: { goodsReceiptId: string; photos: readonly NamedPhoto[] },
+): Promise<void> {
+  const issues = await findPackageIssues(tx, input.goodsReceiptId);
+  const placed = new Set(issues.flatMap((issue) => issue.photoAttachmentIds));
+  for (const { field, photoFileId } of input.photos) {
+    if (placed.has(photoFileId)) {
+      throw invalid(
+        field,
+        `Photo ${photoFileId} is named more than once in this save, or belongs to a flagged package.`,
+      );
+    }
+    placed.add(photoFileId);
+  }
 }
 
 /**
@@ -37,6 +83,22 @@ export async function attachReceiptPhotos(
   await attachToRecord(tx, { auth: input.auth, attachmentIds, record });
 }
 
+/** Attaches every photo a draft names, once each stands in one place only. */
+export async function attachDraftPhotos(
+  tx: AppDatabase,
+  input: {
+    auth: Pick<VerifiedAuthContext, 'userId'>;
+    goodsReceiptId: string;
+    draft: DraftPhotos;
+  },
+): Promise<void> {
+  const { auth, goodsReceiptId } = input;
+  const photos = namedPhotos(input.draft);
+  await assertPhotosInOnePlace(tx, { goodsReceiptId, photos });
+  const photoFileIds = photos.map(({ photoFileId }) => photoFileId);
+  await attachReceiptPhotos(tx, { auth, goodsReceiptId, photoFileIds });
+}
+
 /**
  * Attaches the photos of a package issue to its receipt. A photo the receipt already holds is
  * refused naming `photoFileIds`, because it would then stand in two places of the receipt.
@@ -59,12 +121,8 @@ export async function attachPackageIssuePhotos(
   await attachReceiptPhotos(tx, input);
 }
 
-/** The files held by the receipt that no discrepancy and no package issue lists: the receipt's own photos. */
-export async function receiptPhotoIds(
-  tx: AppDatabase,
-  input: { goodsReceiptId: string; photosListedElsewhere: readonly string[] },
-): Promise<string[]> {
-  const listedElsewhere = new Set(input.photosListedElsewhere);
-  const held = await listRecordAttachments(tx, receiptRecord(input.goodsReceiptId));
-  return held.map((attachment) => attachment.attachmentId).filter((id) => !listedElsewhere.has(id));
+/** The photo files a goods receipt holds, wherever they are named. */
+export async function heldPhotoIds(tx: AppDatabase, goodsReceiptId: string): Promise<string[]> {
+  const held = await listRecordAttachments(tx, receiptRecord(goodsReceiptId));
+  return held.map((attachment) => attachment.attachmentId);
 }
