@@ -29,6 +29,20 @@ describe('give an inspection request to a person', () => {
     }
     return user;
   };
+  const withoutRight = () => {
+    const [user] = home().users.company;
+    if (!user) {
+      throw new Error('the fixture needs a company user');
+    }
+    return user;
+  };
+  const otherTenantPerson = () => {
+    const tenant = database.fixture.tenants[1];
+    if (!tenant) {
+      throw new Error('the fixture needs a second tenant');
+    }
+    return tenant.users.corporate;
+  };
   let lineNumber = 0;
 
   const assignPorts = {
@@ -172,5 +186,42 @@ describe('give an inspection request to a person', () => {
     const second = await assign(body);
     expect(second.data).toEqual(first.data);
     expect(await assigneeAudits(created.requestId)).toHaveLength(1);
+  });
+
+  async function expectNotAssignable(requestId: string, assigneeId: string) {
+    const refusal: unknown = await assign(assignBody(requestId, assigneeId)).catch(
+      (error: unknown) => error,
+    );
+    if (!(refusal instanceof WriteError)) {
+      throw new Error(`expected a refusal, got ${String(refusal)}`);
+    }
+    expect(refusal.toBody()).toMatchObject({
+      code: inspectionAssignmentErrors.notAssignable.code,
+    });
+  }
+
+  it('refuses a person with person_not_assignable', async () => {
+    const created = await openRequest();
+    await expectNotAssignable(created.requestId, uuidv7());
+  });
+
+  it('refuses a person without the right to take a request', async () => {
+    const created = await openRequest();
+    await expectNotAssignable(created.requestId, withoutRight().id);
+  });
+
+  it('refuses a person from the second tenant', async () => {
+    const created = await openRequest();
+    await expectNotAssignable(created.requestId, otherTenantPerson().id);
+  });
+
+  it('clears an assignment with null', async () => {
+    const created = await openRequest();
+    await assign(assignBody(created.requestId, colleague().id));
+    const { data: cleared } = await assign(assignBody(created.requestId, null, 2));
+    expect(cleared).toMatchObject({ requestId: created.requestId, version: 3 });
+    const { rows } = await readWorklist(reader(), {});
+    const row = rows.find((found) => found.requestId === created.requestId);
+    expect(row?.assignee).toBeNull();
   });
 });

@@ -3,9 +3,9 @@ import type { AppDatabase } from '@loomtiq/db';
 import { companyIdOfBranch } from '@loomtiq/org';
 import { orgTreeReads, unitIdsAboveBranch } from '../push/floor-push';
 
-const ASSIGN_KEY = 'quality.request.edit';
+const TAKE_KEY = 'quality.inspection.save';
 
-/** Names of the people who hold the assign permission at this branch. Anyone else is left out. */
+/** Names of the people who may take a request at this branch. Anyone else is left out. */
 export async function lookupPeopleWhoCanAssign(
   tx: AppDatabase,
   branchId: string,
@@ -17,7 +17,7 @@ export async function lookupPeopleWhoCanAssign(
   const companyId = await companyIdOfBranch(tx, branchId);
   const unitIds = await unitIdsAboveBranch({ branchId, at: new Date() }, orgTreeReads(tx));
   const holders = new Set(
-    await usersHoldingPermissionAtBranch(tx, ASSIGN_KEY, { branchId, companyId, unitIds }),
+    await usersHoldingPermissionAtBranch(tx, TAKE_KEY, { branchId, companyId, unitIds }),
   );
   return findUserNames(
     tx,

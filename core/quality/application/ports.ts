@@ -100,8 +100,9 @@ export interface QualityPorts {
    */
   readonly inspectionRequested?: (request: InspectionRequested) => Promise<void>;
   /**
-   * The display names of these people. An unknown id is left out. Without it, a request cannot be
-   * given to anyone, and the worklist shows an assignee by id.
+   * The display names of these people who may take a request: holders of `quality.inspection.save`
+   * at the branch. An unknown id, or a person without that right, is left out. Without it, a request
+   * cannot be given to anyone, and the worklist shows an assignee by id.
    */
   readonly lookupPeople?: (
     tx: AppDatabase,
