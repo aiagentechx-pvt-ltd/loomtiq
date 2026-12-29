@@ -37,6 +37,6 @@ describe('preferences contracts', () => {
     expect(updatePreferencesSchema.parse({ home: null })).toEqual({ home: null });
     expect(updatePreferencesSchema.parse({})).toEqual({});
     expect(updatePreferencesSchema.safeParse({ colour: 'red' }).success).toBe(false);
-    expect(updatePreferencesSchema.safeParse({ savedViews: null }).success).toBe(false);
+    expect(updatePreferencesSchema.parse({ savedViews: null })).toEqual({ savedViews: null });
   });
 });

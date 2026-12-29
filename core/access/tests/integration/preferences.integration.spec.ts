@@ -308,6 +308,54 @@ describe('User preferences (SHELL-T01)', () => {
     });
   });
 
+  it('#1837 TC1 stores a view', async () => {
+    const user = await signedInUser();
+    await user.patch({ home: sampleHome });
+    const view = {
+      name: 'Navy twill',
+      filters: { search: 'twill', stateKey: 'available' },
+      grouping: 'item_lot' as const,
+    };
+    const saved = await user.patch({ savedViews: [view] });
+    expect(saved).toEqual({ ...empty, home: sampleHome, savedViews: [view] });
+    expect(await user.read()).toEqual(saved);
+  });
+
+  it('#1837 TC2 keeps views personal', async () => {
+    const tenantId = uuidv7();
+    const first = await signedInUser(tenantId);
+    const second = await signedInUser(tenantId);
+    const view = {
+      name: 'Rack A1',
+      filters: { locationId: '0199b2a0-7c31-7abc-8def-000000000010' },
+      grouping: 'place' as const,
+    };
+    await first.patch({ savedViews: [view] });
+    expect((await first.read()).savedViews).toEqual([view]);
+    expect((await second.read()).savedViews).toBeNull();
+  });
+
+  it('#1837 TC3 survives an old view', async () => {
+    const user = await signedInUser();
+    await user.patch({ quickAccess: ['access.roles'] });
+    await scoped(user.tenantId, user.userId, (tx) =>
+      tx
+        .update(userPreference)
+        .set({
+          preferences: {
+            quickAccess: ['access.roles'],
+            savedViews: [{ name: 'Broken', filters: {}, grouping: 'customer_order' }],
+          },
+        })
+        .where(eq(userPreference.userId, user.userId)),
+    );
+    expect(await user.read()).toEqual({
+      ...empty,
+      quickAccess: ['access.roles'],
+      savedViews: null,
+    });
+  });
+
   it('SHELL-T01 TC7 lets two concurrent PATCHes of different keys both land', async () => {
     const user = await signedInUser();
     const outcomes = await Promise.all([
