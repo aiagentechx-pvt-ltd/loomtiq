@@ -211,6 +211,7 @@ async function pageIdsForQuery(input: {
     locationId: parsed.locationId,
     locationType: parsed.locationType,
     status: parsed.status,
+    lotId: parsed.lotId,
     afterId,
     limit: parsed.pageSize + 1,
   });
