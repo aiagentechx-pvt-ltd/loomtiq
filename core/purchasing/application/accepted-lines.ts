@@ -75,12 +75,20 @@ export function acceptedLines(
   });
 }
 
+/** The lines of a goods receipt that count this order line, one for each lot. */
+export function lotsOfOrderLine(
+  entries: readonly AcceptedLine[],
+  orderLineId: string,
+): AcceptedLine[] {
+  return entries.filter(({ line }) => line.purchaseOrderLineId === orderLineId);
+}
+
 /** What a goods receipt counts and keeps open of an order line, over all its lots. */
 export function sumLotsOfOrderLine(
   entries: readonly AcceptedLine[],
   orderLineId: string,
 ): { counted: string; keptOpen: string } {
-  const lots = entries.filter(({ line }) => line.purchaseOrderLineId === orderLineId);
+  const lots = lotsOfOrderLine(entries, orderLineId);
   const sumOf = (quantityOf: (entry: AcceptedLine) => string) =>
     lots.reduce((total, entry) => addDecimal(total, quantityOf(entry)), ZERO);
   return {
