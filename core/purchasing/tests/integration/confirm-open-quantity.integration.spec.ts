@@ -184,6 +184,20 @@ describe('two drafts of one order line', () => {
     expect((await confirmAsClerk(inventory, second)).data.status).toBe('confirmed');
   });
 
+  it('#2340 TC2 needs no discrepancy for two lots that count all that another draft left open', async () => {
+    const { orderLineIds } = await declareDelivery(['86']);
+    const orderLineId = orderLineIds[0] ?? '';
+    const lot = { orderLineId, counted: '40' };
+    const twoLots = await saveCount(null, [lot, lot]);
+    const rest = await saveCount(null, [
+      { orderLineId, counted: '6', shorts: [{ quantity: '80', disposition: 'claim' }] },
+    ]);
+    await confirmCount(rest, { user: approver(), inventory });
+
+    expect((await confirmAsClerk(inventory, twoLots)).data.status).toBe('confirmed');
+    expect(postedQuantities(inventory)).toEqual(['6', '40', '40']);
+  });
+
   it('#2308 TC6 compares with what the expected receipt still expects now', async () => {
     const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
     const orderLineId = orderLineIds[0] ?? '';

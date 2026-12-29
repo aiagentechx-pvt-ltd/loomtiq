@@ -314,6 +314,41 @@ describe('purchasing goods receipt draft', () => {
     });
   });
 
+  it('#2340 TC1 refuses a discrepancy in another unit than its count and stores nothing', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const base = draftBody(parties, lineIds);
+    const inUnit = (unit: string) => ({
+      kind: 'damaged',
+      quantity: { value: '2', unit },
+      reasonCode: 'broken',
+      disposition: 'return',
+      note: null,
+      photoFileIds: [],
+    });
+    const goodsReceiptId = (await saveDraft(base)).data.goodsReceiptId;
+
+    await expect(
+      saveDraft({
+        ...base,
+        commandId: uuidv7(),
+        goodsReceiptId,
+        expectedVersion: 1,
+        lines: [{ ...base.lines[0], discrepancies: [inUnit('EA'), inUnit('KG')] }],
+      }),
+    ).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [
+        {
+          field: 'lines.0.discrepancies.1.quantity',
+          message: 'A discrepancy needs the unit of its count, EA. This one is in KG.',
+        },
+      ],
+    });
+    const after = await stored(goodsReceiptId);
+    expect(after.receipt?.version).toBe(1);
+    expect(after.lines).toHaveLength(base.lines.length);
+  });
+
   it('PUR-F1 TC1 reads a line discrepancies in the order they were entered after more saves', async () => {
     const lineIds = await placeOrder(directory, parties);
     const discrepancy = (note: string) => ({
