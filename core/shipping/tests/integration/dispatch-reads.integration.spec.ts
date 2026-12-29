@@ -1,3 +1,4 @@
+import { dispatchLimits } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, countingDatabase, type CountingDatabase, type SeededUser } from '@loomtiq/testing';
 import {
@@ -242,6 +243,19 @@ describe('dispatch reads', () => {
       { dispatchId: second, number: 'DSP-81002' },
       { dispatchId: first, number: 'DSP-81001' },
     ]);
+  });
+
+  it('#2276 TC1 names only the newest dispatches when a stock key is on more than the list holds', async () => {
+    const stockKeyId = uuidv7();
+    const oldest = await storeDispatchOf(stockKeyId);
+    for (let more = 0; more < dispatchLimits.listMax; more += 1) {
+      await storeDispatchOf(stockKeyId);
+    }
+
+    const { dispatches } = await readReadyDispatchesOfStock(await readerFor(), { stockKeyId });
+
+    expect(dispatches).toHaveLength(dispatchLimits.listMax);
+    expect(dispatches.map((row) => row.dispatchId)).not.toContain(oldest);
   });
 
   it('#2276 TC2 names no dispatch that was shipped or cancelled, and none for stock never on one', async () => {

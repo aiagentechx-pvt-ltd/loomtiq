@@ -26,7 +26,7 @@ export interface ShippingApi {
   dispatch(dispatchId: string): Promise<DispatchSheet | null>;
   /** Null when no dispatch has this pass code, pass number or dispatch number. */
   lookupDispatch(code: string): Promise<DispatchSheet | null>;
-  /** The ready dispatches that take stock of this key, newest first; empty when there are none. */
+  /** The ready dispatches with a line of this stock key, newest first; empty when there are none. */
   readyDispatchesOfStock(stockKeyId: string): Promise<ReadyDispatches['dispatches']>;
   gateOut(command: RecordDispatchGateOutInput): Promise<ShippingWriteResult<DispatchGateOutResult>>;
   /** Only a ready dispatch can be cancelled. */

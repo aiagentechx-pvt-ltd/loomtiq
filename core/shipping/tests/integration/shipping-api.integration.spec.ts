@@ -251,11 +251,11 @@ describe('dispatch routes through the controller', () => {
     const stockKeyId = stock.addKey();
     const dispatchId = await createdId([looseLine(stockKeyId)]);
 
-    const whileReady = await controller.readyOfStock(requestAtHome(), { stockKeyId });
+    const whileReady = await controller.readyDispatchesOfStock(requestAtHome(), { stockKeyId });
     await controller.gateOut(requestAtHome(), gateOutBody(dispatchId));
-    const afterGateOut = await controller.readyOfStock(requestAtHome(), { stockKeyId });
+    const afterGateOut = await controller.readyDispatchesOfStock(requestAtHome(), { stockKeyId });
     const refused = httpWriteFailure(
-      await failureOf(controller.readyOfStock(requestAtHome(), { stockKeyId: 'FG-01' })),
+      await failureOf(controller.readyDispatchesOfStock(requestAtHome(), { stockKeyId: 'FG-01' })),
     );
 
     expect(whileReady.data).toEqual({ dispatches: [{ dispatchId, number: 'DSP-00001' }] });

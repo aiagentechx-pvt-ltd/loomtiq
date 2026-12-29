@@ -13,7 +13,7 @@ describe('shipping routes check their own action', () => {
     ['create', 'shipping.dispatch.save'],
     ['list', 'shipping.dispatch.view'],
     ['lookup', 'shipping.gate-out.save'],
-    ['readyOfStock', 'shipping.dispatch.view'],
+    ['readyDispatchesOfStock', 'shipping.dispatch.view'],
     ['sheet', 'shipping.dispatch.view'],
     ['gateOut', 'shipping.gate-out.save'],
     ['cancel', 'shipping.dispatch.save'],
@@ -32,7 +32,7 @@ describe('shipping routes are declared in an order that keeps the fixed paths ap
 
   it('#2276 TC5 declares the dispatches of a stock key before the dispatch id route', () => {
     const declared = Object.getOwnPropertyNames(ShippingController.prototype);
-    expect(declared.indexOf('readyOfStock')).toBeGreaterThan(-1);
-    expect(declared.indexOf('readyOfStock')).toBeLessThan(declared.indexOf('sheet'));
+    expect(declared.indexOf('readyDispatchesOfStock')).toBeGreaterThan(-1);
+    expect(declared.indexOf('readyDispatchesOfStock')).toBeLessThan(declared.indexOf('sheet'));
   });
 });

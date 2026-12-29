@@ -30,7 +30,7 @@ export const dispatchPaths = {
   sheet: '/v1/shipping/dispatches/{dispatchId}',
   /** GET with `?code=`: the pass code from the QR, the pass number or the dispatch number. */
   lookup: '/v1/shipping/dispatches/lookup',
-  /** GET with `?stockKeyId=`: the ready dispatches that take stock of this key. */
+  /** GET with `?stockKeyId=`: the ready dispatches with a line of this stock key. */
   byStockKey: '/v1/shipping/dispatches/by-stock-key',
   gateOut: '/v1/shipping/dispatches/gate-out',
   cancel: '/v1/shipping/dispatches/cancel',

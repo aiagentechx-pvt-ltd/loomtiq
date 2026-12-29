@@ -188,7 +188,10 @@ export async function lookupDispatch(
   });
 }
 
-/** The ready dispatches that take stock of one key, so a caller can warn before that stock moves. */
+/**
+ * The ready dispatches in the caller's scope with a line of this stock key, newest first, at most
+ * `listMax`. A caller warns with it before that stock moves; for a whole unit it asks for each key inside.
+ */
 export async function readReadyDispatchesOfStock(
   reader: ShippingReader,
   query: unknown,

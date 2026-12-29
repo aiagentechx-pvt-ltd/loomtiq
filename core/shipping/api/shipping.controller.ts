@@ -62,7 +62,7 @@ export class ShippingController {
   // Declared before `:dispatchId`, as `lookup` is.
   @Get('dispatches/by-stock-key')
   @RequirePermission(permissionKey(dispatchView))
-  async readyOfStock(@Req() request: ShippingRequest, @Query() query: unknown) {
+  async readyDispatchesOfStock(@Req() request: ShippingRequest, @Query() query: unknown) {
     return { ['data']: await readReadyDispatchesOfStock(this.reader(request), query) };
   }
 
