@@ -5,6 +5,7 @@ export {
   type TileCountSource,
   type TileSource,
 } from './inbound-tile-ports';
+export { CloseRestDialog, type CloseRestDialogProps } from './close-rest-dialog';
 export { InboundTable, type InboundTableProps } from './inbound-table';
 export { GatePassSheet, type GatePassSheetProps } from './gate-pass-sheet';
 export { sampleGatePassCode, sampleGatePassSheet } from './gate-pass-sample';
@@ -85,6 +86,7 @@ export {
 export {
   createPurchasingReceivingSample,
   purchasingReceivingSample,
+  createPartReceivedSample,
   receivingSampleIds,
   receivingSampleLocations,
   receivingSamplePeople,

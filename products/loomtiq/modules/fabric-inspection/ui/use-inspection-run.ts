@@ -26,6 +26,7 @@ export type InspectionRunState =
       run: InspectionRun;
       standard: InspectionStandard | null;
       catalogue: DefectCatalogue;
+      removalReasons: InspectionSetup['unitRemovalReasons'];
     };
 
 /** The request's run as the server last answered it. A refresh keeps the run on screen until the new one arrives. */
@@ -52,6 +53,7 @@ export function useInspectionRun(api: QualityInspectionApi, requestId: string) {
                 zones: setup.zones,
                 defects: setup.defects,
               },
+              removalReasons: setup.unitRemovalReasons,
             },
       );
     } catch {

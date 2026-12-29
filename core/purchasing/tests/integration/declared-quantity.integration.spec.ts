@@ -3,6 +3,7 @@ import { PermissionCatalogue } from '@loomtiq/auth';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { InMemoryObjectStorage } from '@loomtiq/files';
+import type { SeededUser } from '@loomtiq/testing';
 import { executeCommand, WriteError } from '@loomtiq/write';
 import { PurchasingController } from '../../api/purchasing.controller';
 import type { PurchasingRequest } from '../../api/request';
@@ -17,6 +18,9 @@ import {
   submitExpectedReceiptCommand,
   voidExpectedReceiptCommand,
 } from '../../index';
+import { recomputeExpectedReceiptProgress } from '../../application/line-progress';
+import { findDeclaredLinesOf } from '../../infra/line-progress-facts';
+import { sumDeclaredByOrderLine } from '../../infra/open-line-queries';
 import { purchaseOrderLine } from '../../infra/schema';
 import {
   ALL_KEYS,
@@ -30,6 +34,8 @@ import {
   orderLineOf,
   readAs,
 } from './command-fixture';
+import { insertPart } from './parts-fixture';
+import { userOfSupplier } from './supplier-user';
 
 const catalogue = new PermissionCatalogue();
 catalogue.register(permissions);
@@ -286,5 +292,87 @@ describe('saving refuses a declaration beyond the open quantity and its toleranc
       message: declaredBeyond.message,
       fields: [{ field: 'lines.0.quantity' }],
     });
+  });
+});
+
+describe('the rest of a delivery received in part stays declared', () => {
+  let lineId: string;
+
+  beforeEach(async () => {
+    await database.reset();
+    await createSeries(home());
+    [lineId = ''] = await confirmedOrder(1);
+  });
+
+  async function submitted(value: string): Promise<string> {
+    const { expectedReceiptId } = (await saveReceipt(lineId, value)).data;
+    await submitReceipt(expectedReceiptId);
+    return expectedReceiptId;
+  }
+
+  /** Confirms a part, and keeps its progress unless the delivery is one from before it was kept. */
+  function receivePart(
+    expectedReceiptId: string,
+    part: { counted: string; keptOpen?: string; withoutProgress?: true },
+  ): Promise<void> {
+    const { tenant, branch, user } = home();
+    const { withoutProgress, ...quantities } = part;
+    return readAs(user, async (tx) => {
+      const [line] = await findDeclaredLinesOf(tx, expectedReceiptId);
+      const expectedLine = { orderLineId: lineId, expectedLineId: line?.id ?? '' };
+      await insertPart(
+        tx,
+        { tenant, branchId: branch.id },
+        {
+          expected: { id: expectedReceiptId, supplierId, lines: [expectedLine] },
+          lines: [{ line: expectedLine, ...quantities }],
+        },
+      );
+      if (withoutProgress) {
+        return;
+      }
+      await recomputeExpectedReceiptProgress(tx, {
+        expectedReceiptId,
+        version: 2,
+        stamp: { tenantId: tenant.id, actorId: user.id, at: new Date(), version: 1 },
+      });
+    });
+  }
+
+  const declaredAs = async (user: SeededUser) =>
+    (await readAs(user, (tx) => sumDeclaredByOrderLine(tx, [lineId]))).get(lineId);
+
+  it('#2093 TC1 TC3 counts only the rest, for our staff and for the supplier alike', async () => {
+    await receivePart(await submitted('86'), { counted: '82', keptOpen: '4' });
+
+    expect(await declaredAs(home().user)).toBe('4.000000');
+    expect(await declaredAs(await userOfSupplier(supplierId))).toBe('4.000000');
+  });
+
+  it('#2093 TC2 refuses a packing list that promises the rest a second time', async () => {
+    await receivePart(await submitted('86'), { counted: '82', keptOpen: '4' });
+
+    await expect(saveReceipt(lineId, '20')).rejects.toMatchObject(
+      refusedFor('20 H87 with 4 already declared, 18 open, 5 percent over allowed'),
+    );
+    expect((await saveReceipt(lineId, '14')).data.version).toBe(1);
+  });
+
+  it('#2093 TC4 counts all that was declared while no part is confirmed', async () => {
+    await submitted('86');
+
+    expect(await declaredAs(home().user)).toBe('86.000000');
+  });
+
+  it('#2093 TC5 counts nothing for a received delivery', async () => {
+    await receivePart(await submitted('86'), { counted: '86' });
+
+    expect(await declaredAs(home().user)).toBeUndefined();
+  });
+
+  it('#2093 TC5 counts nothing for a delivery confirmed before progress was kept', async () => {
+    await receivePart(await submitted('86'), { counted: '82', withoutProgress: true });
+
+    expect(await declaredAs(home().user)).toBeUndefined();
   });
 });

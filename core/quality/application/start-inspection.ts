@@ -2,12 +2,11 @@ import {
   inspectionErrors,
   startInspectionResultSchema,
   startInspectionSchema,
-  type InspectionStandard,
   type StartInspectionInput,
   type StartInspectionResult,
 } from '@loomtiq/contracts';
 import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
 import {
   WriteError,
   WriteErrorCode,
@@ -16,6 +15,8 @@ import {
   type CommandDefinition,
   type CommandSession,
 } from '@loomtiq/write';
+import { samplingSnapshotText } from '../domain/sampling';
+import { UnlistedClassError, withTableRow } from '../domain/scoring/acceptance-count-params';
 import { canonicalParams } from '../domain/scoring/canonical-params';
 import type { ScoringMethod, ScoringParameters } from '../domain/scoring/method';
 import { UnknownScoringMethodError } from '../domain/scoring/registry';
@@ -26,8 +27,15 @@ import {
   type NewInspectionUnit,
 } from '../infra/inspection-repository';
 import { lockRequestToStart, startRequest, type RequestToStart } from '../infra/request-repository';
-import { findStockKeysOfRequest } from '../infra/request-stock-key-repository';
+import {
+  findStockKeysOfRequest,
+  type RequestStockKey,
+} from '../infra/request-stock-key-repository';
+import { insertJoiningUnits } from '../infra/sample-repository';
+import { refusalOf } from './field-refusal';
+import { followUpStart, type InspectionStart, type UnitOfRound } from './follow-up-start';
 import type { QualityPorts } from './ports';
+import { sampleAtStart, type SampleAtStart, type SampleRequest } from './sample-at-start';
 
 const STARTABLE_STATE = 'ready';
 const STARTED_STATE = 'in_progress';
@@ -36,7 +44,10 @@ const FIRST_POSITION = 1;
 export interface StartInspectionFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
-  readonly ports: Pick<QualityPorts, 'standards' | 'scoringMethods' | 'tenantLimits'>;
+  readonly ports: Pick<
+    QualityPorts,
+    'standards' | 'scoringMethods' | 'tenantLimits' | 'tenantSampling' | 'receivingFindings'
+  >;
 }
 
 type WiredPorts = {
@@ -47,14 +58,6 @@ type ChosenStandard = ReturnType<WiredPorts['standards']>[number];
 
 function staleVersion(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
-}
-
-/** The refusal of one field, with the contract's words for it. */
-function refusalOf(field: string, message: string): WriteError {
-  const fields = [{ field, message }];
-  return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields,
-  });
 }
 
 function loadStartable(
@@ -140,9 +143,30 @@ async function parametersToStart(
   return settableLimits.apply(parameters, limits);
 }
 
+/** The parameters the inspection keeps: those of a standard with a table take the row's numbers. */
+function parametersByRow(
+  parameters: ScoringParameters,
+  standardCode: string,
+  sample: SampleAtStart | null,
+): ScoringParameters {
+  if (!sample?.snapshot.tableRow) {
+    return parameters;
+  }
+  try {
+    return withTableRow(parameters, sample.snapshot.tableRow);
+  } catch (error) {
+    if (error instanceof UnlistedClassError) {
+      throw refusalOf('standardCode', `Standard "${standardCode}": ${error.message}`);
+    }
+    throw error;
+  }
+}
+
+/** A unit of the new inspection, with the lot its stock key row names; null without such a row. */
+type StartedUnit = NewInspectionUnit & UnitOfRound;
+
 /** One unit per stock key row; a request with a single stock key has one unit named by the lot code. Ordered by label. */
-async function unitsOf(tx: AppDatabase, request: RequestToStart): Promise<NewInspectionUnit[]> {
-  const keys = await findStockKeysOfRequest(tx, request.id);
+function unitsOf(request: RequestToStart, keys: readonly RequestStockKey[]): StartedUnit[] {
   const unlabelled =
     keys.length > 0
       ? keys.map((key) => ({
@@ -150,6 +174,7 @@ async function unitsOf(tx: AppDatabase, request: RequestToStart): Promise<NewIns
           label: key.handlingUnitCode,
           quantityValue: key.quantityValue,
           quantityUnit: key.quantityUnit,
+          lotCode: key.lotCode,
         }))
       : singleKeyUnit(request);
   return [...unlabelled]
@@ -167,6 +192,7 @@ function singleKeyUnit(request: RequestToStart) {
       label: request.lotCode,
       quantityValue: request.lotValue,
       quantityUnit: request.lotUnit,
+      lotCode: null,
     },
   ];
 }
@@ -175,10 +201,11 @@ function auditedStart(input: {
   branchId: string;
   inspectionId: string;
   request: RequestToStart;
-  standard: InspectionStandard;
+  standardCode: string;
   unitCount: number;
+  sample: SampleAtStart | null;
 }): readonly AuditedRow[] {
-  const { branchId, inspectionId, request, standard, unitCount } = input;
+  const { branchId, inspectionId, request, standardCode, unitCount, sample } = input;
   return [
     {
       entity: 'inspection',
@@ -187,8 +214,9 @@ function auditedStart(input: {
       branchId,
       fields: [
         { field: 'request_id', after: request.id },
-        { field: 'standard_code', after: standard.code },
+        { field: 'standard_code', after: standardCode },
         { field: 'unit_count', after: String(unitCount) },
+        ...(sample ? [{ field: 'sample_unit_count', after: String(sample.joining.length) }] : []),
       ],
     },
     {
@@ -201,39 +229,72 @@ function auditedStart(input: {
   ];
 }
 
-/** Stores the inspection and its units and moves the request on; returns the new inspection's id. */
-async function storeStart(
+/** How the first inspection of a lot starts: with the standard the inspector chose. */
+async function firstStart(
   session: CommandSession<StartInspectionInput>,
-  start: {
-    request: RequestToStart;
-    chosen: { standard: InspectionStandard; parameters: ScoringParameters; method: ScoringMethod };
-    units: readonly NewInspectionUnit[];
-  },
-): Promise<string> {
-  const { tx, stamp, actor } = session;
-  const { request, units } = start;
-  const { standard, parameters, method } = start.chosen;
-  const inspectionId = uuidv7();
-  await insertInspection(tx, stamp, {
-    inspection: {
-      id: inspectionId,
-      branchId: request.branchId,
-      requestId: request.id,
+  factory: StartInspectionFactoryInput,
+  request: Omit<SampleRequest, 'standard'>,
+): Promise<InspectionStart> {
+  const { chosen, method } = chooseStandard(wiredPorts(factory.ports), session.input.standardCode);
+  const { standard } = chosen;
+  const parameters = await parametersToStart(session, factory, { chosen, method });
+  const sample = await sampleAtStart(session, factory, { ...request, standard });
+  return {
+    standard: {
       standardCode: standard.code,
       standardVersion: standard.version,
       packVersion: standard.packVersion,
       methodKey: method.key,
       methodVersion: method.version,
       minimumUnits: standard.minimumUnits,
-      paramsSnapshot: canonicalParams(parameters),
+      paramsSnapshot: canonicalParams(parametersByRow(parameters, standard.code, sample)),
+    },
+    sample,
+  };
+}
+
+/** Stores the inspection, its units and its sample, and moves the request on; returns the new inspection's id. */
+async function storeStart(
+  { tx, stamp, actor }: CommandSession<StartInspectionInput>,
+  request: RequestToStart,
+  { standard, sample, units }: InspectionStart & { units: readonly NewInspectionUnit[] },
+): Promise<string> {
+  const inspectionId = uuidv7();
+  await insertInspection(tx, stamp, {
+    inspection: {
+      ...standard,
+      id: inspectionId,
+      branchId: request.branchId,
+      requestId: request.id,
+      samplingSnapshot: sample && samplingSnapshotText(sample.snapshot),
       startedByName: actor.label,
     },
     units,
+  });
+  await insertJoiningUnits(tx, stamp, {
+    inspectionId,
+    branchId: request.branchId,
+    units: sample?.joining ?? [],
   });
   if (!(await startRequest(tx, request, { ...stamp, version: request.version + 1 }))) {
     throw staleVersion();
   }
   return inspectionId;
+}
+
+/** The request to start, locked: of this branch, ready, and not started before. */
+async function lockStartable(
+  { input, tx, scope }: CommandSession<StartInspectionInput>,
+  branchId: string,
+): Promise<RequestToStart> {
+  if (!scope.branchIds.includes(branchId)) {
+    throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
+  }
+  const request = loadStartable(await lockRequestToStart(tx, input.requestId), input, branchId);
+  if (await findInspectionOfRequest(tx, request.id)) {
+    throw refusalOf('requestId', inspectionErrors.alreadyStarted.message);
+  }
+  return request;
 }
 
 export function startInspectionCommand(
@@ -247,30 +308,22 @@ export function startInspectionCommand(
     commandId: (input) => input.commandId,
     resultSchema: startInspectionResultSchema,
     handle: async (session) => {
-      const { input, tx, scope } = session;
-      if (!scope.branchIds.includes(factory.branchId)) {
-        throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
-      }
-      const ports = wiredPorts(factory.ports);
-      const request = loadStartable(
-        await lockRequestToStart(tx, input.requestId),
-        input,
-        factory.branchId,
-      );
-      if (await findInspectionOfRequest(tx, request.id)) {
-        throw refusalOf('requestId', inspectionErrors.alreadyStarted.message);
-      }
-      const { chosen, method } = chooseStandard(ports, input.standardCode);
-      const units = await unitsOf(tx, request);
+      const { input, tx } = session;
+      const request = await lockStartable(session, factory.branchId);
+      const stockKeys = await findStockKeysOfRequest(tx, request.id);
+      const units = unitsOf(request, stockKeys);
       if (units.length === 0) {
         throw refusalOf('requestId', inspectionErrors.noUnits.message);
       }
-      const parameters = await parametersToStart(session, factory, { chosen, method });
-      const inspectionId = await storeStart(session, {
-        request,
-        chosen: { standard: chosen.standard, parameters, method },
-        units,
-      });
+      const start =
+        (await followUpStart(session, request.id, units)) ??
+        (await firstStart(session, factory, {
+          requestId: request.id,
+          source: request,
+          units,
+          hasHandlingUnits: stockKeys.length > 0,
+        }));
+      const inspectionId = await storeStart(session, request, { ...start, units });
       return {
         result: {
           commandId: input.commandId,
@@ -283,8 +336,9 @@ export function startInspectionCommand(
           branchId: factory.branchId,
           inspectionId,
           request,
-          standard: chosen.standard,
+          standardCode: start.standard.standardCode,
           unitCount: units.length,
+          sample: start.sample,
         }),
       };
     },

@@ -1,15 +1,19 @@
 import type { DecideDispositionInput, InspectionRun } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/ui/shell';
+import { isFailedUnit } from './decision-header-facts';
 
 /** The five ways the mockup offers to close an inspection, in the order they are shown. */
 export const dispositionChoices = ['release', 'partial', 'hold', 'reject', 'concession'] as const;
 export type DispositionChoice = (typeof dispositionChoices)[number];
 
-/** The choices the decide command can carry; the others wait for sampling and approvals. */
-export type DecidableChoice = Extract<DispositionChoice, 'release' | 'partial' | 'reject'>;
+/** The choices a decision can carry; a concession waits for approvals. */
+export type DecidableChoice = Exclude<DispositionChoice, 'concession'>;
+
+/** A choice that moves stock, or says of each unit where it goes. */
+export type StockChoice = Exclude<DecidableChoice, 'hold'>;
 
 /** The command's action for a choice: a partial release is a release that lists the units it rejects. */
-export function actionOf(choice: DecidableChoice): DecideDispositionInput['action'] {
+export function actionOf(choice: StockChoice): DecideDispositionInput['action'] {
   return choice === 'partial' ? 'release' : choice;
 }
 
@@ -34,7 +38,7 @@ export const dispositionOptions: readonly DispositionOption[] = [
   {
     choice: 'hold',
     titleKey: 'quality.disposition.option.hold',
-    descriptionKey: 'quality.disposition.option.hold.reason',
+    descriptionKey: 'quality.disposition.option.hold.effect',
   },
   {
     choice: 'reject',
@@ -50,7 +54,7 @@ export const dispositionOptions: readonly DispositionOption[] = [
 
 /** Whether the inspector can decide with this choice today. */
 export function isDecidable(choice: DispositionChoice): choice is DecidableChoice {
-  return choice === 'release' || choice === 'partial' || choice === 'reject';
+  return choice !== 'concession';
 }
 
 /** Why a finished run forbids releasing the lot: the server's `lot_result_failed` or `unit_result_failed`. */
@@ -60,7 +64,7 @@ export type ReleaseBlock = 'lot_failed' | 'unit_failed';
 export function releaseBlock(run: InspectionRun | null): ReleaseBlock | null {
   if (run === null) return null;
   if (run.lotResult?.verdict === 'fail') return 'lot_failed';
-  return run.units.some((unit) => unit.score?.verdict === 'fail') ? 'unit_failed' : null;
+  return run.units.some(isFailedUnit) ? 'unit_failed' : null;
 }
 
 export interface OutcomeFacts {

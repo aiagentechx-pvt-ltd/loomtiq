@@ -3,6 +3,7 @@ import { Button } from '../components/controls';
 import { useMessages } from '../provider/use-ui';
 import { PhotoCaptureList } from './photo-capture-list';
 import type { UploadFileResult } from './upload-file';
+import { useUnstoredReport, type UnstoredPhotos } from './use-unstored-report';
 import { usePhotoCapture } from './use-photo-capture';
 
 export interface PhotoCaptureProps<T> {
@@ -14,6 +15,8 @@ export interface PhotoCaptureProps<T> {
   toStored: (body: unknown, file: File) => T;
   storedMeta: (item: T) => { name: string; sizeBytes: number };
   disabled?: boolean;
+  /** Told once at the start and when the number of picked photos that are not stored changes, so a form can wait for them. */
+  onUnstoredChange?: (unstored: UnstoredPhotos) => void;
 }
 
 /**
@@ -27,6 +30,7 @@ export function PhotoCapture<T>(props: PhotoCaptureProps<T>) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const capture = usePhotoCapture(props);
+  useUnstoredReport(capture.localRows, props.onUnstoredChange);
 
   const onInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const list = event.target.files;

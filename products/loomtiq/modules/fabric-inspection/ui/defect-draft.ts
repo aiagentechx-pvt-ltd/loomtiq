@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { InspectionUnitView } from '@loomtiq/contracts';
+import type { DefectPhoto, PendingPhoto } from '@loomtiq/quality/ui';
 import type { DefectEntry } from './use-capture-commands';
 import type { DefectCatalogue } from './use-inspection-run';
 
@@ -25,6 +26,15 @@ export interface DefectDraft {
   allowed: readonly SeverityClass[];
   severityClass: string;
   setSeverityPick: (code: string) => void;
+  photos: readonly DefectPhoto[];
+  setPhotos: (photos: readonly DefectPhoto[]) => void;
+  /** Why the defect waits for a picked photo, or null. */
+  pendingPhoto: PendingPhoto | null;
+  setPendingPhoto: (pending: PendingPhoto | null) => void;
+  /** How many defects were added from this draft; the photo control starts anew for each. */
+  addedCount: number;
+  /** Clears what belongs to one defect only; the zone, the defect and the points stay for the next. */
+  clearAdded: () => void;
 }
 
 /** What the inspector has entered. The severity follows the defect: it is reset to what that defect takes. */
@@ -33,6 +43,9 @@ export function useDefectDraft(catalogue: DefectCatalogue): DefectDraft {
   const [zoneCode, setZoneCode] = useState(NOTHING_CHOSEN);
   const [defectChoice, setDefectChoice] = useState<string | null>(null);
   const [severityPick, setSeverityPick] = useState(NOTHING_CHOSEN);
+  const [photos, setPhotos] = useState<readonly DefectPhoto[]>([]);
+  const [pendingPhoto, setPendingPhoto] = useState<PendingPhoto | null>(null);
+  const [addedCount, setAddedCount] = useState(0);
   const defectCode = defectChoice ?? catalogue.defects[0]?.code ?? NOTHING_CHOSEN;
   const defect = catalogue.defects.find((candidate) => candidate.code === defectCode);
   const allowed = catalogue.severityClasses.filter((candidate) =>
@@ -48,6 +61,16 @@ export function useDefectDraft(catalogue: DefectCatalogue): DefectDraft {
     allowed,
     severityClass: severityChoice(allowed, severityPick),
     setSeverityPick,
+    photos,
+    setPhotos,
+    pendingPhoto,
+    setPendingPhoto,
+    addedCount,
+    clearAdded: () => {
+      setAlongText('');
+      setPhotos([]);
+      setAddedCount((count) => count + 1);
+    },
   };
 }
 
@@ -64,6 +87,7 @@ function entryOf(
     severityClass: draft.severityClass,
     zone: draft.zoneCode === NOTHING_CHOSEN ? null : draft.zoneCode,
     along: position === '' || alongUnit === null ? null : { value: position, unit: alongUnit },
+    photoFileIds: draft.photos.map((photo) => photo.id),
   };
 }
 
@@ -78,12 +102,12 @@ interface AddDefectInput {
 /** Whether the draft can be added, and the two ways to add it: the button and Enter in the position field. */
 export function useAddDefect({ unit, draft, alongUnit, canAdd, onAdd }: AddDefectInput) {
   const isOpen = canAdd && unit.state !== 'finished';
-  const isReady = isOpen && draft.severityClass !== NOTHING_CHOSEN;
+  const isReady = isOpen && draft.severityClass !== NOTHING_CHOSEN && draft.pendingPhoto === null;
 
   async function add() {
     if (!isReady) return;
     const isAdded = await onAdd(entryOf(unit, draft, alongUnit));
-    if (isAdded) draft.setAlongText('');
+    if (isAdded) draft.clearAdded();
   }
 
   function addOnEnter(event: KeyboardEvent<HTMLFormElement>) {

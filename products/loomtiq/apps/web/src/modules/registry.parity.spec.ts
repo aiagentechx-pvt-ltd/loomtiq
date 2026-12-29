@@ -109,6 +109,7 @@ describe('route catalogue', () => {
       'access.plan.view',
       'labelling.printer.view',
       'labelling.printer.view',
+      'gate.dock-door.view',
       'access.devices.view',
       'support.tickets.view',
       'purchasing.supplier-portal.view',
@@ -150,6 +151,7 @@ describe('route catalogue', () => {
         'purchasing/gate-pass/*',
         'labelling/printers',
         'labelling/jobs',
+        'administration/gate-doors',
         'purchasing/supplier',
         'purchasing/supplier/orders/*',
         'purchasing/supplier/packing-list',
@@ -221,6 +223,10 @@ describe('route catalogue', () => {
     expect(webRoutes.find((route) => route.path === 'administration/security')?.corporateOnly).toBe(
       true,
     );
+  });
+
+  it('#2081 TC4 finds the right to approve an inspection, which the decision page asks for, in the catalogue', () => {
+    expect(catalogueKeys(permissionsSource)).toContain('quality.inspection.approve');
   });
 
   it('#1281 TC5 lists the executive page for a holder of any of its five screens and nobody else', () => {

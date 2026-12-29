@@ -79,11 +79,15 @@ function lotLines({ state, place, unitCount }: WorklistRow): WorklistCardLine[] 
 }
 
 /**
- * The card's text lines in reading order, at most four. The first line leads with the standard's
+ * The card's text lines in reading order: at most four, and one more in a further round. The first line leads with the standard's
  * label once an inspection has started, and with the kind's word (`kindText`) before; a missing
- * fact is left out.
+ * fact is left out. `followedNumber` names the request a further round follows.
  */
-export function worklistCardLines(row: WorklistRow, kindText: string): WorklistCardLine[] {
+export function worklistCardLines(
+  row: WorklistRow,
+  kindText: string,
+  followedNumber: string | null = null,
+): WorklistCardLine[] {
   const leadLine: WorklistCardLine = {
     key: 'quality.card.typeOrKindLot',
     values: {
@@ -94,5 +98,15 @@ export function worklistCardLines(row: WorklistRow, kindText: string): WorklistC
     muted: false,
   };
   const stateLines = row.state === 'in_progress' ? inspectionLines(row) : lotLines(row);
-  return [leadLine, itemLine(row), ...stateLines];
+  const followedLine: WorklistCardLine[] =
+    followedNumber === null
+      ? []
+      : [
+          {
+            key: 'quality.worklist.round.follows',
+            values: { number: followedNumber },
+            muted: true,
+          },
+        ];
+  return [leadLine, itemLine(row), ...stateLines, ...followedLine];
 }

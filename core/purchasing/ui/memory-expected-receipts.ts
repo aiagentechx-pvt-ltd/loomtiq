@@ -40,7 +40,7 @@ import {
   type SampleOpenOrderLine,
 } from './purchasing-sample';
 
-type Refusal = { ok: false; failure: WriteFailureBody };
+export type Refusal = { ok: false; failure: WriteFailureBody };
 type SaveLine = SaveExpectedReceiptInput['lines'][number];
 
 export interface ExpectedReceiptState {
@@ -106,7 +106,7 @@ function saveRefusal(input: SaveExpectedReceiptInput): Refusal | null {
  * receipt and declared packages are not applied here.
  */
 export class MemoryExpectedReceipts extends MemoryPackageIssues implements PurchasingEntryApi {
-  private receipts: ExpectedReceiptState = {
+  protected receipts: ExpectedReceiptState = {
     expectedReceipts: new Map(),
     goodsReceipts: new Map(),
     expectedReceiptCommands: new Map(),
@@ -194,8 +194,8 @@ export class MemoryExpectedReceipts extends MemoryPackageIssues implements Purch
   }
 
   /** The stored receipt at its next version, or why it cannot change. */
-  private moveReceipt(
-    input: SubmitExpectedReceiptInput,
+  protected moveReceipt(
+    input: Pick<SubmitExpectedReceiptInput, 'expectedReceiptId' | 'expectedVersion'>,
     change: (receipt: ExpectedReceiptDetail) => ExpectedReceiptDetail | Refusal,
   ): ExpectedReceiptDetail | Refusal {
     const receipt = this.receipts.expectedReceipts.get(input.expectedReceiptId);
@@ -211,8 +211,8 @@ export class MemoryExpectedReceipts extends MemoryPackageIssues implements Purch
   }
 
   /** Runs a command once per id: a repeat gives the stored result, another body is refused. */
-  private applyOnce<Input extends { commandId: string }>(
-    action: 'save' | 'submit' | 'void',
+  protected applyOnce<Input extends { commandId: string }>(
+    action: 'save' | 'submit' | 'void' | 'close-rest',
     { command, schema }: { command: Input; schema: z.ZodType<Input> },
     change: (input: Input) => ExpectedReceiptDetail | Refusal,
   ): ExpectedReceiptWriteResult {

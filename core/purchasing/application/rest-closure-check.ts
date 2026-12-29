@@ -1,0 +1,164 @@
+import { permissionKey } from '@loomtiq/auth';
+import {
+  closeRestErrors,
+  purchasingCommandErrors,
+  type CloseExpectedReceiptRestInput,
+  type RestClosureReasons,
+} from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
+import { compareDecimal } from '@loomtiq/decimal';
+import { goodsReceiptApprove } from '../domain/permissions';
+import { checkRestClosureTolerance } from '../domain/receipt-tolerance';
+import {
+  findConfirmedPartsOf,
+  findDeclaredLinesOf,
+  type ConfirmedPart,
+} from '../infra/line-progress-facts';
+import { refuseWith } from './errors';
+import { readStillExpected, type StillExpectedLine } from './line-progress';
+
+const APPROVE = permissionKey(goodsReceiptApprove);
+const LINES = 'lines';
+
+type Closing = Pick<CloseExpectedReceiptRestInput, 'expectedReceiptId' | 'lines'>;
+type ClosedLine = Closing['lines'][number];
+
+interface Closer {
+  readonly granted: ReadonlySet<string>;
+  readonly actorId: string;
+}
+
+/** A line of the closing with what is stored about its rest. */
+interface MatchedLine {
+  readonly field: string;
+  readonly rest: StillExpectedLine;
+}
+
+function isRestOf(rest: StillExpectedLine, line: ClosedLine): boolean {
+  return (
+    compareDecimal(rest.stillExpected, line.quantity.value) === 0 &&
+    rest.unit === line.quantity.unit
+  );
+}
+
+/** The closing names each line that still expects something, with all that it expects, and no other. */
+function matchRests(
+  lines: readonly ClosedLine[],
+  stored: readonly StillExpectedLine[],
+): MatchedLine[] {
+  const rests = new Map(
+    stored
+      .filter((line) => compareDecimal(line.stillExpected, '0') > 0)
+      .map((line) => [line.expectedReceiptLineId, line]),
+  );
+  const matched = lines.map((line, index) => {
+    const lineId = line.expectedReceiptLineId.toLowerCase();
+    const rest = rests.get(lineId);
+    const field = `${LINES}.${index}`;
+    if (!rest || !isRestOf(rest, line)) {
+      const { value, unit } = line.quantity;
+      const expected = rest ? `${rest.stillExpected} ${rest.unit}` : 'nothing';
+      return refuseWith(
+        closeRestErrors.restDoesNotMatch,
+        `${field}.quantity`,
+        `line ${lineId}: ${value} ${unit} closed, ${expected} still expected`,
+      );
+    }
+    rests.delete(lineId);
+    return { field, rest };
+  });
+  const [leftOut] = rests.values();
+  if (leftOut) {
+    refuseWith(
+      closeRestErrors.restDoesNotMatch,
+      LINES,
+      `line ${leftOut.expectedReceiptLineId}: ${leftOut.stillExpected} ${leftOut.unit} still expected, not closed`,
+    );
+  }
+  return matched;
+}
+
+function assertReasonsKnown(lines: readonly ClosedLine[], reasons: RestClosureReasons['rows']) {
+  const codes = new Set(reasons.map((reason) => reason.code));
+  lines.forEach(({ reasonCode }, index) => {
+    if (!codes.has(reasonCode)) {
+      refuseWith(closeRestErrors.restReasonUnknown, `${LINES}.${index}.reasonCode`, reasonCode);
+    }
+  });
+}
+
+function keptOpen(part: ConfirmedPart, orderLineId: string): boolean {
+  return compareDecimal(part.byOrderLine.get(orderLineId)?.keptOpenValue ?? '0', '0') > 0;
+}
+
+/**
+ * The people who left something of the order line open: who last saved and who confirmed a part that
+ * kept it open (ADR-0025, amendment of 25 Dec 2026, R6). The rest is the sum of what the parts kept,
+ * so each of them is barred, also when a later part brought some of it. When no part kept it open,
+ * every part left the line out, so the people of every part are barred.
+ */
+function peopleWhoLeftOpen(orderLineId: string, parts: readonly ConfirmedPart[]): Set<string> {
+  const keeping = parts.filter((part) => keptOpen(part, orderLineId));
+  const barred = keeping.length > 0 ? keeping : parts;
+  return new Set(barred.flatMap((part) => [part.confirmedBy, part.lastSavedBy]));
+}
+
+function isBeyondTolerance({ rest }: MatchedLine): boolean {
+  const { declared, closed: alreadyClosed, stillExpected: closing } = rest;
+  return checkRestClosureTolerance({ declared, alreadyClosed, closing }).needsApproval;
+}
+
+function assertSecondPerson(
+  { field, rest }: MatchedLine,
+  barred: ReadonlySet<string>,
+  closer: Closer,
+): void {
+  const { expectedReceiptLineId, declared, closed, stillExpected, unit } = rest;
+  const detail = `line ${expectedReceiptLineId}: ${stillExpected} ${unit} closed after ${closed}, ${declared} declared`;
+  if (!closer.granted.has(APPROVE)) {
+    refuseWith(purchasingCommandErrors.approvalRequired, field, detail);
+  }
+  if (barred.has(closer.actorId)) {
+    refuseWith(purchasingCommandErrors.samePersonApproval, field, detail);
+  }
+}
+
+/** The order line of each line of the expected receipt, by the id of that line. */
+async function orderLinesOf(
+  tx: AppDatabase,
+  expectedReceiptId: string,
+): Promise<ReadonlyMap<string, string>> {
+  const declared = await findDeclaredLinesOf(tx, expectedReceiptId);
+  return new Map(declared.map((line) => [line.id, line.purchaseOrderLineId]));
+}
+
+/**
+ * Checks that a closing takes all that is still expected, for reasons of the edition, and that the
+ * right person closes. Beyond the tolerance that is a second person: otherwise keeping a shortage
+ * open and closing it later would be a way round the approval of the confirm. The caller holds the
+ * expected receipt.
+ */
+export async function assertRestClosable(
+  tx: AppDatabase,
+  closing: Closing & { reasons: RestClosureReasons['rows'] },
+  closer: Closer,
+): Promise<{ neededApproval: boolean }> {
+  const { lines } = await readStillExpected(tx, closing.expectedReceiptId);
+  const matched = matchRests(closing.lines, lines);
+  assertReasonsKnown(closing.lines, closing.reasons);
+  const beyond = matched.filter(isBeyondTolerance);
+  if (beyond.length === 0) {
+    return { neededApproval: false };
+  }
+  const parts = await findConfirmedPartsOf(tx, closing.expectedReceiptId);
+  const orderLines = await orderLinesOf(tx, closing.expectedReceiptId);
+  for (const line of beyond) {
+    const lineId = line.rest.expectedReceiptLineId;
+    const orderLineId = orderLines.get(lineId);
+    if (orderLineId === undefined) {
+      throw new Error(`Expected receipt line ${lineId} has progress but is not declared.`);
+    }
+    assertSecondPerson(line, peopleWhoLeftOpen(orderLineId, parts), closer);
+  }
+  return { neededApproval: true };
+}

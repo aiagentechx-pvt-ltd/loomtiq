@@ -290,7 +290,7 @@ describe('disposition screen', () => {
     expect(radios.map((radio) => radio.textContent)).toEqual([
       'Release the lot12.5 KG becomes available.',
       'Partial releaseRelease the units that passed and reject the ones you tick.Not available yet: results per sample unit are not recorded.',
-      'Hold and inspect moreNot available yet: the sampling plan cannot be raised here.',
+      'Hold and inspect moreNothing moves. A new request asks for further units of the lot.Finish the inspection before asking for more units.',
       'Reject the lot12.5 KG becomes blocked as rejected. Give a reason.',
       "ConcessionNot available yet: a concession needs a second person's approval, which is not set up.",
     ]);

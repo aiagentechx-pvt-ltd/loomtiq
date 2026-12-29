@@ -1,4 +1,10 @@
-import type { ReceivingFindings, WorklistRow } from '@loomtiq/contracts';
+import type {
+  InspectionRun,
+  ReceivingFindings,
+  Score,
+  SamplingPlan,
+  WorklistRow,
+} from '@loomtiq/contracts';
 
 const sampleReceipt = {
   module: 'purchasing',
@@ -85,4 +91,81 @@ export const readyRequestFindingsSample: ReceivingFindings = {
       reason: { code: 'moisture', label: 'Moisture' },
     },
   ],
+};
+
+const SAMPLED_LOT_SIZE = 40;
+const RAISED_SAMPLE_SIZE = 12;
+
+const sampledPlan: SamplingPlan = {
+  method: 'percentage',
+  basis: 'units',
+  selection: 'systematic',
+  percentage: '10',
+  minimum: 4,
+  flaggedUnitsJoin: true,
+  onUnitFail: { action: 'raise', raisedPercentage: '30' },
+};
+
+/** The first unit failed, so the sample was raised; the others of the sample passed. */
+function sampledUnit(index: number): InspectionRun['units'][number] {
+  const suffix = String(index).padStart(2, '0');
+  const isInspected = index < RAISED_SAMPLE_SIZE;
+  const score: Score = { verdict: index === 0 ? 'fail' : 'pass', grade: null, measures: [] };
+  return {
+    inspectionUnitId: `0199b2a0-7c31-7abc-8def-0a00000000${suffix}`,
+    stockKeyId: `0199b2a0-7c31-7abc-8def-0c00000000${suffix}`,
+    label: `Unit ${String(index + 1)}`,
+    quantity: { value: '25', unit: 'KGM' },
+    state: isInspected ? 'finished' : 'open',
+    measurements: [],
+    defects: [],
+    score: isInspected ? score : null,
+    scoreIsLive: false,
+    missingCharacteristics: [],
+    earlierResult: null,
+    lotCode: null,
+    sampleOrigin: isInspected ? 'plan' : null,
+    removal: null,
+    piecesChecked: null,
+  };
+}
+
+/** A finished inspection of twelve units of a lot of forty, under a plan of ten percent that a failed unit raised. */
+export const sampledRunSample: InspectionRun = {
+  inspectionId: '0199b2a0-7c31-7abc-8def-0b0000000001',
+  requestId: readyRequestSample.requestId,
+  requestVersion: 1,
+  requestState: 'awaiting_decision',
+  state: 'finished',
+  standard: {
+    code: 'standard_a',
+    version: 1,
+    label: 'Standard A',
+    unitLabel: 'Unit',
+    minimumUnits: 1,
+  },
+  units: Array.from({ length: SAMPLED_LOT_SIZE }, (_, index) => sampledUnit(index)),
+  lotResult: {
+    verdict: 'pass',
+    grade: null,
+    measures: [{ code: 'defect_count', value: '2', unit: null, decimals: 0, limit: '5' }],
+    unitsInspected: RAISED_SAMPLE_SIZE,
+    rounds: 1,
+  },
+  sample: {
+    method: 'percentage',
+    basis: 'units',
+    selection: 'systematic',
+    plan: sampledPlan,
+    targetSize: RAISED_SAMPLE_SIZE,
+    lotSize: SAMPLED_LOT_SIZE,
+    unitsInSample: RAISED_SAMPLE_SIZE,
+    unitsFinished: RAISED_SAMPLE_SIZE,
+    piecesChecked: 0,
+    raised: true,
+    skipped: false,
+    lots: [{ lotCode: null, lotSize: SAMPLED_LOT_SIZE, targetSize: RAISED_SAMPLE_SIZE }],
+  },
+  round: 1,
+  furtherUnits: null,
 };

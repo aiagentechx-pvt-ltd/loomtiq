@@ -4,6 +4,7 @@ import type {
   PackageWeightReasons,
   PurchaseOrderDetail,
   ReceivedPackages,
+  RestClosureReasons,
   WaitingCharge,
   WaitingStatus,
 } from '@loomtiq/contracts';
@@ -64,6 +65,8 @@ export interface PurchasingReceivingSample {
   packageWeightReasons: PackageWeightReasons['rows'];
   /** Empty is an edition that flags no packages. */
   packageIssueReasons: PackageIssueReasons['rows'];
+  /** Empty is an edition that closes no rests. */
+  restClosureReasons: RestClosureReasons['rows'];
 }
 
 const bdt = (amount: string) => ({ amount, currency: 'BDT' });
@@ -108,6 +111,11 @@ const sampleWeightReasons = [
 const sampleIssueReasons = [
   { code: 'torn', label: 'Torn' },
   { code: 'wet', label: 'Wet' },
+] as const;
+
+const sampleRestClosureReasons = [
+  { code: 'supplier_will_not_deliver', label: 'The supplier will not deliver the rest' },
+  { code: 'no_longer_needed', label: 'No longer needed' },
 ] as const;
 
 type SampleWeighing = NonNullable<ReceivedPackages['rows'][number]['weighing']>;
@@ -266,7 +274,23 @@ export function createPurchasingReceivingSample(): PurchasingReceivingSample {
     receivedPackages: sampleReceivedPackages(),
     packageWeightReasons: [...sampleWeightReasons],
     packageIssueReasons: [...sampleIssueReasons],
+    restClosureReasons: [...sampleRestClosureReasons],
   };
+}
+
+/** The same delivery after a first part: 82 of the 86 declared arrived and 4 are still expected. */
+export function createPartReceivedSample(): PurchasingReceivingSample {
+  const sample = createPurchasingReceivingSample();
+  const pieces = (value: string) => ({ value, unit: openQuantity.unit });
+  for (const line of sample.expectedReceipt.lines) {
+    line.quantity = pieces('86');
+    line.progress = { declared: pieces('86'), stillExpected: pieces('4') };
+  }
+  for (const line of sample.purchaseOrder.lines) {
+    line.receivedQuantity = pieces('82');
+    line.openQuantity = pieces('18');
+  }
+  return sample;
 }
 
 export const purchasingReceivingSample = createPurchasingReceivingSample();

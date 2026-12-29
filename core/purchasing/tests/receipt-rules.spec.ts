@@ -84,6 +84,10 @@ describe('tolerance of a part', () => {
     expect(judge({ stillExpected: null, counted })).toEqual(checkTolerance('100', counted));
   });
 
+  it('#2096 TC5 does not count a quantity kept open when no packing list names the line', () => {
+    expect(judge({ stillExpected: null, counted: '50', keptOpen: '50' })).toMatchObject(under);
+  });
+
   it('#2089 TC2 accepts a full packing list for part of an order line', () => {
     expect(judge({ stillExpected: '40', counted: '40' })).toMatchObject(within);
   });

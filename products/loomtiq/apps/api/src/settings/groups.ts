@@ -1,6 +1,7 @@
 import { defineGroup, TENANT_LEVEL, type GroupDefinition } from '@loomtiq/settings';
 import { unitLevels } from '@loomtiq/contracts';
 import { shelfLifeGroup } from './shelf-life';
+import { samplingNumbersGroup, type StandardWithPlan } from './sampling-numbers';
 import { standardLimitsGroup, type StandardWithLimits } from './standard-limits';
 
 const everyLevel = [TENANT_LEVEL, ...unitLevels];
@@ -24,8 +25,18 @@ export const negativeStockGroup = defineGroup({
   },
 });
 
-/** Every group the host declares. The limits group is there only when a standard of the pack has limits. */
-export function declaredGroups(standards: readonly StandardWithLimits[]): GroupDefinition[] {
-  const limitGroups = standards.length > 0 ? [standardLimitsGroup(standards)] : [];
-  return [negativeStockGroup, ...limitGroups, shelfLifeGroup];
+/**
+ * Every group the host declares. The groups of limits and of sampling numbers are there only when a
+ * standard of the pack has limits, or a plan.
+ */
+export function declaredGroups(
+  standardsWithLimits: readonly StandardWithLimits[],
+  standardsWithPlan: readonly StandardWithPlan[],
+): GroupDefinition[] {
+  return [
+    negativeStockGroup,
+    ...(standardsWithLimits.length > 0 ? [standardLimitsGroup(standardsWithLimits)] : []),
+    ...(standardsWithPlan.length > 0 ? [samplingNumbersGroup(standardsWithPlan)] : []),
+    shelfLifeGroup,
+  ];
 }

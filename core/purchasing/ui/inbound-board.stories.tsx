@@ -5,7 +5,7 @@ import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { receivingSamplePeople } from './purchasing-receiving-sample';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 import { InboundBoard } from './inbound-board';
-import { stoppedAtGateSample } from './purchasing-sample';
+import { purchasingSample, stoppedAtGateSample } from './purchasing-sample';
 
 /** The board read fails; the summary tiles still answer. */
 class FailedBoardApi extends MemoryPurchasingReadApi {
@@ -42,6 +42,21 @@ export const Ready: Story = {};
 /** The stage cell says that a vehicle is held at the gate or was turned away, why and when. */
 export const StoppedAtTheGate: Story = {
   args: { api: new MemoryPurchasingReadApi(stoppedAtGateSample) },
+};
+
+/** Part received: what is still expected and since when, with "Receive the rest" and "Close the rest". */
+export const PartReceived: Story = {
+  args: {
+    api: new MemoryPurchasingReadApi(
+      purchasingSample.filter(({ stage }) => stage === 'part_received'),
+    ),
+    onReceiveRest: doNothing,
+    onCloseRest: doNothing,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: /^Row actions / }));
+  },
 };
 
 /** Nothing is expected yet. */

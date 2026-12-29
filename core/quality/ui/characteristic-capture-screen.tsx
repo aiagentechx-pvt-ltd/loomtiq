@@ -3,6 +3,7 @@ import { EmptyState, ErrorState, InlineAlert, LoadingState } from '@loomtiq/ui/f
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { CharacteristicUnitWork, type CaptureWorkProps } from './characteristic-unit-work';
 import type { QualityInspectionApi } from './quality-inspection-api';
+import { shownUnit } from './sample-units';
 import { useCharacteristicRun } from './use-characteristic-run';
 
 export interface CharacteristicCaptureScreenProps {
@@ -20,9 +21,8 @@ const captureCrumbs: Crumb[] = [
 ];
 
 function CaptureWork(work: CaptureWorkProps) {
-  const { units } = work.run;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const unit = units.find((candidate) => candidate.inspectionUnitId === selectedId) ?? units[0];
+  const unit = shownUnit(work.run, selectedId);
   if (unit === undefined) {
     return <EmptyState kind="nothing-yet" titleKey="inspection.capture.none" />;
   }
@@ -51,7 +51,7 @@ export function CharacteristicCaptureScreen({
       </PageFrame>
     );
   }
-  const { run, standard, isStale } = state;
+  const { run, standard, removalReasons, isStale } = state;
   return (
     <PageFrame
       crumbs={[...captureCrumbs, { label: run.standard.label }]}
@@ -70,6 +70,7 @@ export function CharacteristicCaptureScreen({
         run={run}
         standard={standard}
         canCapture={canCapture}
+        takeOut={canCapture ? { api, reasons: removalReasons, refresh } : null}
         refresh={refresh}
         onFinished={onFinished}
       />

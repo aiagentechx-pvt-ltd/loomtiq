@@ -8,6 +8,18 @@ export type NewInspection = Omit<
   'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'version' | 'tenantId' | 'id' | 'state'
 > & { id: string };
 
+/** The standard, method and parameters an inspection keeps from its start (ADR-0026 D4). */
+export type StandardOfInspection = Pick<
+  NewInspection,
+  | 'standardCode'
+  | 'standardVersion'
+  | 'packVersion'
+  | 'methodKey'
+  | 'methodVersion'
+  | 'minimumUnits'
+  | 'paramsSnapshot'
+>;
+
 export type NewInspectionUnit = Pick<
   typeof inspectionUnit.$inferInsert,
   'id' | 'stockKeyId' | 'label' | 'quantityValue' | 'quantityUnit' | 'position'

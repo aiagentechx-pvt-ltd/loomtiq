@@ -1,19 +1,25 @@
-import { unpostedDiscrepancyKinds, type PackageIssue, type Quantity } from '@loomtiq/contracts';
+import {
+  keepOpenDisposition,
+  unpostedDiscrepancyKinds,
+  type PackageIssue,
+  type Quantity,
+} from '@loomtiq/contracts';
 import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
 import type { ReceivingLineState } from './receiving-line';
-import { quantityDifference } from './receiving-tolerance';
+import { keptOpenQuantities, quantityDifference } from './receiving-tolerance';
 
 export type DiscrepancyKind = DiscrepancyDraft['kind'];
 export type DiscrepancyDisposition = DiscrepancyDraft['disposition'];
 
 /** The choices a clerk is offered, in the order the mockup lists them. */
-export const allDecisions = [
+const allDecisions = [
   'claim',
   'accept',
   'inspect',
   'return',
+  keepOpenDisposition,
 ] as const satisfies readonly DiscrepancyDisposition[];
 
 /** Goods that are damaged or the wrong item are never posted, so they cannot be allowed. */
@@ -21,9 +27,28 @@ function canAllow(kind: DiscrepancyKind): boolean {
   return !unpostedDiscrepancyKinds.some((unposted) => unposted === kind);
 }
 
-/** The decisions one kind of discrepancy may take. */
-export function decisionsFor(kind: DiscrepancyKind): DiscrepancyDisposition[] {
-  return allDecisions.filter((disposition) => disposition !== 'accept' || canAllow(kind));
+/**
+ * Whether a discrepancy of this kind may take this decision. A line does not know whether its goods
+ * receipt has an expected receipt, so `decisionsFor` leaves "Keep open" out when there is none.
+ */
+function kindTakes(kind: DiscrepancyKind, disposition: DiscrepancyDisposition): boolean {
+  if (disposition === 'accept') return canAllow(kind);
+  return disposition !== keepOpenDisposition || kind === 'short';
+}
+
+/**
+ * The decisions a discrepancy is offered. What is missing can only be kept open on an expected
+ * receipt, because that is what goes on expecting it.
+ */
+export function decisionsFor(discrepancy: {
+  kind: DiscrepancyKind;
+  hasExpectedReceipt: boolean;
+}): DiscrepancyDisposition[] {
+  const { kind, hasExpectedReceipt } = discrepancy;
+  return allDecisions.filter(
+    (disposition) =>
+      kindTakes(kind, disposition) && (hasExpectedReceipt || disposition !== keepOpenDisposition),
+  );
 }
 
 type RowLine = Pick<
@@ -77,7 +102,10 @@ export interface PackageIssueRow {
 export type DecisionRow =
   DiscrepancyDecisionRow | UnresolvedCountRow | WeightFindingRow | PackageIssueRow;
 
-function discrepancyRows(line: ReceivingLineState): DiscrepancyDecisionRow[] {
+function discrepancyRows(
+  line: ReceivingLineState,
+  hasExpectedReceipt: boolean,
+): DiscrepancyDecisionRow[] {
   const actual = { value: line.countedValue.trim(), unit: line.expectedQuantity.unit };
   return line.discrepancies.map((discrepancy, index): DiscrepancyDecisionRow => ({
     type: 'discrepancy',
@@ -94,7 +122,7 @@ function discrepancyRows(line: ReceivingLineState): DiscrepancyDecisionRow[] {
     photoCount: discrepancy.photoFileIds.length,
     note: discrepancy.note,
     disposition: discrepancy.disposition,
-    choices: decisionsFor(discrepancy.kind),
+    choices: decisionsFor({ kind: discrepancy.kind, hasExpectedReceipt }),
   }));
 }
 
@@ -117,9 +145,10 @@ function unresolvedCountRow(line: ReceivingLineState): UnresolvedCountRow | null
   };
 }
 
-function lineRows(line: ReceivingLineState): DecisionRow[] {
+function lineRows(line: ReceivingLineState, hasExpectedReceipt: boolean): DecisionRow[] {
+  const decided = discrepancyRows(line, hasExpectedReceipt);
   const unresolved = unresolvedCountRow(line);
-  return unresolved ? [...discrepancyRows(line), unresolved] : discrepancyRows(line);
+  return unresolved ? [...decided, unresolved] : decided;
 }
 
 /**
@@ -127,11 +156,13 @@ function lineRows(line: ReceivingLineState): DecisionRow[] {
  * them: each discrepancy, each count that differs with none recorded, and the findings, which ask no
  * decision: each package weighed beyond tolerance and each issue flagged.
  */
-export function decisionRows(
-  lines: readonly ReceivingLineState[],
-  packages: readonly ReceivedPackageRow[],
-  issues: readonly PackageIssue[],
-): DecisionRow[] {
+export function decisionRows(reviewed: {
+  lines: readonly ReceivingLineState[];
+  packages: readonly ReceivedPackageRow[];
+  issues: readonly PackageIssue[];
+  hasExpectedReceipt: boolean;
+}): DecisionRow[] {
+  const { lines, packages, issues, hasExpectedReceipt } = reviewed;
   const weights = packages.filter(isBeyondTolerance).map((row): WeightFindingRow => ({
     type: 'weight',
     key: `package:${row.packageId}`,
@@ -142,7 +173,7 @@ export function decisionRows(
     key: `issue:${issue.issueId}`,
     issue,
   }));
-  return [...lines.flatMap(lineRows), ...weights, ...flagged];
+  return [...lines.flatMap((line) => lineRows(line, hasExpectedReceipt)), ...weights, ...flagged];
 }
 
 /** The line with one discrepancy's decision changed; a decision the kind may not take changes nothing. */
@@ -154,10 +185,43 @@ export function withDisposition(
   return {
     ...line,
     discrepancies: line.discrepancies.map((discrepancy, index) =>
-      index === discrepancyIndex && decisionsFor(discrepancy.kind).includes(disposition)
+      index === discrepancyIndex && kindTakes(discrepancy.kind, disposition)
         ? { ...discrepancy, disposition }
         : discrepancy,
     ),
+  };
+}
+
+/** Whether what is missing stays expected (`partial`) or the expected receipt is closed (`full`). */
+export type ConfirmMode = 'full' | 'partial';
+
+function shortagesOf(lines: readonly ReceivingLineState[]): DiscrepancyDraft[] {
+  return lines.flatMap((line) => line.discrepancies).filter(({ kind }) => kind === 'short');
+}
+
+export function hasShortage(lines: readonly ReceivingLineState[]): boolean {
+  return shortagesOf(lines).length > 0;
+}
+
+/** The mode the decisions add up to; null when only some of what is missing is kept open. */
+export function confirmModeOf(lines: readonly ReceivingLineState[]): ConfirmMode | null {
+  const shortages = shortagesOf(lines);
+  const keptOpenCount = keptOpenQuantities(shortages).length;
+  if (keptOpenCount === 0) return 'full';
+  return keptOpenCount === shortages.length ? 'partial' : null;
+}
+
+/** The line with its shortages decided as the mode asks; every other decision is left as it was. */
+export function withConfirmMode(line: ReceivingLineState, mode: ConfirmMode): ReceivingLineState {
+  return {
+    ...line,
+    discrepancies: line.discrepancies.map((discrepancy) => {
+      if (discrepancy.kind !== 'short') return discrepancy;
+      if (mode === 'partial') return { ...discrepancy, disposition: keepOpenDisposition };
+      return discrepancy.disposition === keepOpenDisposition
+        ? { ...discrepancy, disposition: 'claim' }
+        : discrepancy;
+    }),
   };
 }
 

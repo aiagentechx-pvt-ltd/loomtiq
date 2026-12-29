@@ -56,18 +56,16 @@ export interface ReceiptToleranceInput {
 /**
  * Judges one part of a delivery (ADR-0025, amendment of 25 Dec 2026, R6). Too much is judged against
  * the order line's open quantity. Too little is judged against what the expected receipt still
- * expects, and a quantity kept open counts as if it had arrived.
+ * expects, and a quantity kept open counts as if it had arrived. An order line that no expected
+ * receipt names has nothing to keep open, so its count is judged alone.
  */
 export function checkReceiptTolerance(receipt: ReceiptToleranceInput): ToleranceCheck {
   const againstOrderLine = checkTolerance(receipt.orderLineOpen, receipt.counted);
-  if (againstOrderLine.result === 'over') {
+  if (againstOrderLine.result === 'over' || receipt.stillExpected === null) {
     return againstOrderLine;
   }
   const countedOrKeptOpen = addDecimal(receipt.counted, receipt.keptOpen);
-  const againstExpected = checkTolerance(
-    receipt.stillExpected ?? receipt.orderLineOpen,
-    countedOrKeptOpen,
-  );
+  const againstExpected = checkTolerance(receipt.stillExpected, countedOrKeptOpen);
   return againstExpected.result === 'under' ? againstExpected : toleranceCheckOf('within');
 }
 

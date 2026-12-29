@@ -1,6 +1,7 @@
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { SamplingPlan } from '@loomtiq/contracts';
 import { DEFAULT_EDITION, type Edition } from './edition';
 
 export interface PackEdit {
@@ -36,5 +37,25 @@ export function widthLinkedTo(attributeCode: string): PackEdit {
     file: 'quality/standards.json',
     was: '"code": "cuttable_width",',
     now: `"code": "cuttable_width", "attributeCode": "${attributeCode}",`,
+  };
+}
+
+/** Takes 10 % of a lot, at least 3 units, and 20 % once a unit fails. */
+export const PERCENTAGE_PLAN = {
+  method: 'percentage',
+  basis: 'units',
+  selection: 'systematic',
+  percentage: '10',
+  minimum: 3,
+  flaggedUnitsJoin: true,
+  onUnitFail: { action: 'raise', raisedPercentage: '20' },
+} as const satisfies SamplingPlan;
+
+/** Gives the default standard this sampling plan. */
+export function withSamplingPlan(plan: SamplingPlan): PackEdit {
+  return {
+    file: 'quality/standards.json',
+    was: '"minimumUnits": 1,',
+    now: `"minimumUnits": 1, "sampling": ${JSON.stringify(plan)},`,
   };
 }

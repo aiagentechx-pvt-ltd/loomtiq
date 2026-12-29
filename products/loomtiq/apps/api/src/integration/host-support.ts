@@ -13,6 +13,7 @@ import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
 import { applyBodyLimits } from '../body-limit';
 import type { AppEnv } from '../env';
+import type { FileStorage } from '../files/storage';
 import type { Edition } from '../modules/edition';
 import { registeredPermissions } from '../permissions';
 
@@ -211,9 +212,11 @@ export async function startHostApiOn(options: {
   printerSender?: PrinterSender;
   /** The deployment's `INTEGRATION_FILE_ROOT`; left out, no file adapter is installed. */
   integrationFileRoot?: string;
+  /** Where uploads go; left out, the host picks a storage from its settings. */
+  fileStorage?: FileStorage;
 }): Promise<{ app: INestApplication; baseUrl: string }> {
   const { database, issuer, resolver, poolMax, edition } = options;
-  const { printNetworks, printerSender, integrationFileRoot } = options;
+  const { printNetworks, printerSender, integrationFileRoot, fileStorage } = options;
   const verifier = createAccessTokenVerifier({
     issuer: issuer.issuer,
     accessAudience: issuer.audience,
@@ -244,6 +247,7 @@ export async function startHostApiOn(options: {
       access: { verifier, identity, ...(resolver ? { resolver } : {}) },
       ...(edition ? { edition } : {}),
       ...(printerSender ? { printerSender } : {}),
+      ...(fileStorage ? { files: { storage: fileStorage } } : {}),
     }),
     { logger: false },
   );

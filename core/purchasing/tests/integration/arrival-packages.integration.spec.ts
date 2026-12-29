@@ -18,10 +18,12 @@ import {
   insertExpectedLine,
   insertExpectedReceipt,
   insertGoodsReceipt,
+  insertLineProgress,
   insertOrder,
   insertOrderLine,
   insertUnloadingEvent,
 } from './purchasing-fixtures';
+import { receivePackages } from './parts-fixture';
 import { selectsRunBy } from './select-count';
 
 const TODAY = '2026-12-24';
@@ -166,6 +168,78 @@ describe('purchasing arrival packages', () => {
     await receiving(expectedReceiptId, { isUnloaded: true });
     await receiving(expectedReceiptId);
     expect(await packagesOf()).toEqual({ ...NOTHING, atGateOrUnloading: 3 });
+  });
+
+  /** A delivery of 10 packages whose confirmed part brought 6; this many of the line are still expected. */
+  function partReceived(stillExpectedValue = '4'): Promise<{ id: string; restIds: string[] }> {
+    const at = home();
+    const writer = { tenant: at.tenant, branchId: at.branch.id };
+    return readAs(at.user, async (tx) => {
+      const purchaseOrderId = await insertOrder(tx, writer);
+      const purchaseOrderLineId = await insertOrderLine(tx, writer, { purchaseOrderId });
+      const id = await insertExpectedReceipt(tx, writer, {
+        supplierId,
+        expectedArrivalDate: TODAY,
+      });
+      const line = {
+        expectedReceiptId: id,
+        expectedReceiptLineId: await insertExpectedLine(tx, writer, {
+          expectedReceiptId: id,
+          purchaseOrderLineId,
+        }),
+      };
+      const packageIds: string[] = [];
+      for (let index = 0; index < 10; index += 1) {
+        packageIds.push(await insertDeclaredPackage(tx, writer, line));
+      }
+      const goodsReceiptId = await insertGoodsReceipt(tx, writer, {
+        expectedReceiptId: id,
+        ...confirmedNow(),
+      });
+      await receivePackages(tx, writer, { goodsReceiptId, packageIds: packageIds.slice(0, 6) });
+      await insertLineProgress(tx, writer, { ...line, stillExpectedValue });
+      return { id, restIds: packageIds.slice(6) };
+    });
+  }
+
+  it('#2105 TC1 counts the rest of a delivery in no figure while nobody receives it', async () => {
+    gateIn((await partReceived()).id);
+
+    expect(await packagesOf()).toEqual(NOTHING);
+  });
+
+  it('#2105 TC2 counts only the packages still expected while the next part is unloaded, scanned or not', async () => {
+    const { id, restIds } = await partReceived();
+    const goodsReceiptId = await receiving(id);
+    const at = home();
+    await readAs(at.user, (tx) =>
+      receivePackages(
+        tx,
+        { tenant: at.tenant, branchId: at.branch.id },
+        { goodsReceiptId, packageIds: restIds.slice(0, 1) },
+      ),
+    );
+
+    expect(await packagesOf()).toEqual({ ...NOTHING, atGateOrUnloading: 4 });
+  });
+
+  it('#2105 TC3 counts them as open once the next part is unloaded', async () => {
+    await receiving((await partReceived()).id, { isUnloaded: true });
+
+    expect(await packagesOf()).toEqual({ ...NOTHING, receiptOpen: 4 });
+  });
+
+  it('#2105 TC4 counts a first part next to a rest as before', async () => {
+    await receiving(await declared(20));
+    await receiving((await partReceived()).id);
+
+    expect(await packagesOf()).toEqual({ ...NOTHING, atGateOrUnloading: 24 });
+  });
+
+  it('#2105 TC5 counts a delivery with nothing still expected in no figure', async () => {
+    await receiving((await partReceived('0')).id);
+
+    expect(await packagesOf()).toEqual(NOTHING);
   });
 
   it('#1276 TC4 gives a board row in review the instant unloading was completed, and any other row null', async () => {

@@ -151,16 +151,20 @@ async function findOpenAdjustmentsOfKeys(
   return idsOfAdjustments(lastPerKey);
 }
 
-/** What a decision wants to release, and the request's own lot result. */
+/**
+ * What a decision wants to release, and the lot result to compare with an adjustment. Over several
+ * rounds it is the first one: a later result also rests on units judged before the adjustment.
+ */
 export interface ReleaseToCheck {
   readonly stockKeyIds: readonly string[];
-  readonly lotResultId: string | null;
+  readonly firstLotResultId: string | null;
 }
 
 /**
  * True when the lot, or one of the released stock keys, was held for an adjustment, was not released
- * since, and the request has no lot result from after it. Only a release ends the wait for the other
- * requests: a rejection may have covered another part of the lot, or another lot on the same key.
+ * since, and the request has no lot result, or a first one from before it. Only a release ends the
+ * wait for the other requests: a rejection may have covered another part of the lot, or another lot
+ * on the same key.
  *
  * Ids are compared, not times: both a result and a decision get theirs while they hold the request.
  */
@@ -169,10 +173,10 @@ export async function awaitsRetest(
   request: RequestToDecide,
   release: ReleaseToCheck,
 ): Promise<boolean> {
-  const { stockKeyIds, lotResultId } = release;
+  const { stockKeyIds, firstLotResultId } = release;
   const ofLot = await findOpenAdjustmentsOfLot(tx, request);
   const ofKeys = await findOpenAdjustmentsOfKeys(tx, request.branchId, stockKeyIds);
   return [...ofLot, ...ofKeys].some(
-    (adjustmentId) => lotResultId === null || lotResultId < adjustmentId,
+    (adjustmentId) => firstLotResultId === null || firstLotResultId < adjustmentId,
   );
 }

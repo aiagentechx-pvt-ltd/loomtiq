@@ -70,12 +70,13 @@ describe('memory purchasing read api summary', () => {
     });
   });
 
-  it('#746 TC1 the sample carries the new fields and every stage but the part-received one', () => {
-    const sampled = inboundStages.filter((stage) => stage !== 'part_received');
-    expect(new Set(purchasingSample.map((row) => row.stage))).toEqual(new Set(sampled));
+  it('#746 TC1 the sample carries the new fields and every stage', () => {
+    expect(new Set(purchasingSample.map((row) => row.stage))).toEqual(new Set(inboundStages));
     for (const row of purchasingSample) {
       expect(inboundBoardRowSchema.parse(row)).toEqual(row);
-      expect(row.confirmedAt === null).toBe(row.stage !== 'confirmed');
+      expect(row.confirmedAt === null).toBe(
+        row.stage !== 'confirmed' && row.stage !== 'part_received',
+      );
       expect(row.discrepancyCount > 0 ? row.stage !== 'expected' : true).toBe(true);
     }
     expect(purchasingSample.some((row) => row.discrepancyCount > 0)).toBe(true);
@@ -96,6 +97,28 @@ describe('memory purchasing read api summary', () => {
     const withoutReceipt = purchasingSample.filter((row) => row.expectedReceiptId === null);
     expect(withoutReceipt.length).toBeGreaterThan(0);
     expect(withoutReceipt.every((row) => row.arrivedAt === null)).toBe(true);
+  });
+
+  it('#2112 TC6 fills what is still expected on the part-received row alone', async () => {
+    const { rows } = await new MemoryPurchasingReadApi().inboundBoard({ pageSize: 50 });
+    const nothing = {
+      stillExpectedLineCount: 0,
+      stillExpectedPackageCount: 0,
+      stillExpectedSince: null,
+    };
+
+    for (const row of rows.map((sampled) => inboundBoardRowSchema.parse(sampled))) {
+      expect(row).toMatchObject(
+        row.stage === 'part_received'
+          ? {
+              stillExpectedLineCount: 2,
+              stillExpectedPackageCount: 3,
+              stillExpectedSince: '2026-12-08',
+            }
+          : nothing,
+      );
+    }
+    expect(rows.filter((row) => row.stage === 'part_received')).toHaveLength(1);
   });
 
   it('#746 TC1 no sample instant is after the sample business date', () => {

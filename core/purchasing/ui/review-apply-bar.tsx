@@ -1,11 +1,12 @@
 import { Button, Select } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { decisionOptions } from './review-decision-row-views';
-import { allDecisions, type DiscrepancyDisposition } from './review-decision-rows';
+import type { DiscrepancyDisposition } from './review-decision-rows';
 
 /** The bar that gives one decision to every selected discrepancy row. */
 export function ReviewApplyBar(props: {
   disposition: DiscrepancyDisposition;
+  choices: readonly DiscrepancyDisposition[];
   onDisposition: (disposition: DiscrepancyDisposition) => void;
   /** True once the receipt is confirmed or a save is running: nothing can be changed. */
   locked: boolean;
@@ -20,7 +21,7 @@ export function ReviewApplyBar(props: {
       <Select
         aria-label={t('purchasing.review.apply.bulk')}
         value={props.disposition}
-        options={decisionOptions(allDecisions, t)}
+        options={decisionOptions(props.choices, t)}
         width="compact"
         disabled={props.locked}
         onChange={props.onDisposition}

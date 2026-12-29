@@ -167,6 +167,8 @@ export const inspectionSampleSchema = z
     method: z.enum(samplingMethods),
     basis: z.enum(samplingBases),
     selection: z.enum(samplingSelections),
+    /** The plan as the inspection keeps it, with the tenant's numbers in place. */
+    plan: samplingPlanSchema,
     targetSize: count,
     lotSize: count,
     unitsInSample: count,

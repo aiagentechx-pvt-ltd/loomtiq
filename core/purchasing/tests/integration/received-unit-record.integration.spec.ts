@@ -375,7 +375,7 @@ describe('purchasing received unit', () => {
     expect(await storedUnits(goodsReceiptId)).toHaveLength(1);
   });
 
-  it('PUR-FA03 TC3 refuses a package a confirmed receipt of the same expected receipt already received, naming its pallet and number', async () => {
+  it('PUR-FA03 TC3 #2097 TC1 refuses a package a confirmed part of the same expected receipt already received, naming it, its pallet and number', async () => {
     const scene = await setUpScene();
     await scan({ goodsReceiptId: scene.goodsReceiptId, packageId: scene.rollId });
     await setReceiptStatus(scene.goodsReceiptId, { status: 'confirmed', number: 'GRN-00001' });
@@ -388,14 +388,14 @@ describe('purchasing received unit', () => {
       fields: [
         {
           field: 'packageId',
-          message: expect.stringMatching(new RegExp(`${PALLET.code}.*GRN-00001`)),
+          message: expect.stringMatching(new RegExp(`ROLL-1.*${PALLET.code}.*GRN-00001`)),
         },
       ],
     });
     expect(await storedUnits(secondReceiptId)).toHaveLength(0);
   });
 
-  it('PUR-FA03 TC3 refuses a package a draft receipt of the same expected receipt already received, and accepts it once that receipt is discarded', async () => {
+  it('PUR-FA03 TC3 #2097 TC2 refuses a package a draft receipt of the same expected receipt already received, and accepts it once that receipt is discarded', async () => {
     const scene = await setUpScene();
     await scan({ goodsReceiptId: scene.goodsReceiptId, packageId: scene.rollId });
     const secondReceiptId = await openAnotherDraft(scene);

@@ -10,19 +10,29 @@ import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { SettingsDeps } from '@loomtiq/settings';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
+import type { StandardWithPlan } from './sampling-numbers';
+import { SamplingNumbersController } from './sampling-numbers.controller';
 import { SettingsController } from './settings.controller';
 import type { SettingsHost } from './signed-in';
 import type { StandardWithLimits } from './standard-limits';
 import { StandardLimitsController } from './standard-limits.controller';
-import { SETTINGS_HOST, SETTINGS_OWNS_POOL, SETTINGS_POOL, STANDARDS_WITH_LIMITS } from './tokens';
+import {
+  SETTINGS_HOST,
+  SETTINGS_OWNS_POOL,
+  SETTINGS_POOL,
+  STANDARDS_WITH_LIMITS,
+  STANDARDS_WITH_PLAN,
+} from './tokens';
 
 export interface SettingsModuleOptions {
   databaseUrl: string;
   catalogue: PermissionCatalogue;
   resolver: ScopeResolver;
-  /** The settings quality's `tenantLimits` port reads too: pass `modulePorts.settings`, never a second registry. */
+  /** The settings quality's `tenantLimits` and `tenantSampling` ports read too: pass `modulePorts.settings`, never a second registry. */
   settings: SettingsDeps;
   standardsWithLimits: readonly StandardWithLimits[];
+  /** Without one, the routes of the sampling numbers are not there. */
+  standardsWithPlan: readonly StandardWithPlan[];
   db?: AppDatabase;
   pool?: Pool;
 }
@@ -40,10 +50,15 @@ export class SettingsModule {
     };
     return {
       module: SettingsModule,
-      controllers: [SettingsController, StandardLimitsController],
+      controllers: [
+        SettingsController,
+        StandardLimitsController,
+        ...(options.standardsWithPlan.length > 0 ? [SamplingNumbersController] : []),
+      ],
       providers: [
         { provide: SETTINGS_HOST, useValue: host },
         { provide: STANDARDS_WITH_LIMITS, useValue: options.standardsWithLimits },
+        { provide: STANDARDS_WITH_PLAN, useValue: options.standardsWithPlan },
         { provide: SETTINGS_POOL, useValue: pool },
         { provide: SETTINGS_OWNS_POOL, useValue: ownsPool },
         SettingsPoolShutdown,

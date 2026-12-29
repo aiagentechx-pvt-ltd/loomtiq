@@ -23,7 +23,7 @@ const captureStandard = {
   ],
 };
 
-const capturePorts: Required<
+export const capturePorts: Required<
   Pick<QualityPorts, 'standards' | 'defectCatalogue' | 'scoringMethods'>
 > = {
   standards: () => [{ standard: captureStandard, parameters: {} }],

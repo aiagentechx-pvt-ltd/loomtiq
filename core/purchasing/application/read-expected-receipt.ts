@@ -1,7 +1,9 @@
 import { expectedReceiptDetailSchema, type ExpectedReceiptDetail } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import { findGatePassByExpectedReceipt } from '../infra/gate-pass-queries';
 import { findOpenDraftId } from '../infra/goods-receipt-repository';
 import { expectedReceiptParts } from './expected-receipt-parts';
+import { readStillExpected } from './line-progress';
 import { stockAttributeOf } from './package-attribute-check';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
@@ -52,6 +54,17 @@ function packagesGrouped(found: DeclaredPackages) {
   return { packagesByLine, attributesByUnit };
 }
 
+/** What is declared and what is still expected on each line, by the id of the line. */
+async function progressByLine(tx: AppDatabase, expectedReceiptId: string) {
+  const { lines } = await readStillExpected(tx, expectedReceiptId);
+  return new Map(
+    lines.map(({ expectedReceiptLineId, declared, stillExpected, unit }) => [
+      expectedReceiptLineId,
+      { declared: quantityOf(declared, unit), stillExpected: quantityOf(stillExpected, unit) },
+    ]),
+  );
+}
+
 export async function readExpectedReceipt(
   caller: PurchasingReadCaller,
   id: string,
@@ -63,6 +76,7 @@ export async function readExpectedReceipt(
     const items = await caller.ports.lookupItems(tx, itemIds);
     const trackedByLot = await caller.ports.itemsTrackedByLot(tx, itemIds);
     const suppliers = await caller.ports.lookupSuppliers(tx, [receipt.supplierId]);
+    const progress = await progressByLine(tx, id);
     const newestVisit = (await caller.ports.findGateArrivals(tx, [id])).get(id);
     return expectedReceiptDetailSchema.parse({
       id: receipt.id,
@@ -94,6 +108,7 @@ export async function readExpectedReceipt(
           supplierLotCode: line.supplierLotCode,
           trackedByLot: trackedByLot.get(head.itemId) ?? false,
           units: unitsOfLine(line.id, grouped.packagesByLine, grouped.attributesByUnit),
+          progress: progress.get(line.id) ?? null,
         };
       }),
     });

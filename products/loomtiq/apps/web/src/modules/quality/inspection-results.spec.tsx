@@ -215,7 +215,7 @@ describe('decision screen with an inspection', () => {
     const table = await screen.findByRole('table', { name: 'Test results by sample unit' });
     expect(within(table).getByRole('row', { name: /UNIT-2/ })).toHaveClass('lq-row-failed');
     expect(within(table).getByRole('row', { name: /UNIT-1/ })).not.toHaveClass('lq-row-failed');
-    expect(screen.getByText('1 not inspected')).toBeInTheDocument();
+    expect(screen.getByText('1 unit not inspected')).toBeInTheDocument();
   });
 
   it("#957 TC1 words each choice as a full-width row with what it does to this lot's units", async () => {
