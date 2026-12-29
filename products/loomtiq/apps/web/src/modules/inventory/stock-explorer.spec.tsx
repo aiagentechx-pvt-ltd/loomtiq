@@ -804,8 +804,9 @@ describe('stock explorer', () => {
   describe('an open group', () => {
     const [seedLine] = inventorySample.lines;
     if (!seedLine) throw new Error('The sample has no stock lines.');
-    const lot = inventorySample.lines.find((line) => line.lot !== null)?.lot;
-    if (!lot) throw new Error('The sample has no lot.');
+    const lotLine = inventorySample.lines.find((line) => line.lot !== null);
+    if (!lotLine?.lot) throw new Error('The sample has no lot.');
+    const { lot } = lotLine;
 
     /** Lines of one item: the first `lotLineCount` are of one lot, the others of none. */
     function linesOfOneItem(lotLineCount: number, looseLineCount: number): StockLine[] {
