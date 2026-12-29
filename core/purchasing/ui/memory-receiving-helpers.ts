@@ -24,6 +24,7 @@ import { lotsOfOrderLine, sumOfCounts } from './receiving-lots';
 import {
   acceptedValue,
   claimableShortageValue,
+  claimedArrivalsValue,
   claimedShortageValue,
   dueValue,
   unrecordedExcess,
@@ -231,6 +232,20 @@ const needsExcess = (unrecorded: string) =>
   `More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much: ${unrecorded} more.`;
 const claimsTooMuch = (claimed: string, claimable: string) =>
   `More is claimed as short than is missing now: ${claimed} claimed, at most ${claimable} possible. Accept that shortage instead of claiming it, then claim only what is still missing.`;
+const claimsUncounted = (claimed: string, counted: string) =>
+  `More goods are claimed as damaged, wrong or excess than this lot counted: ${claimed} claimed, ${counted} counted. Correct the count, or change an entry to Return.`;
+
+/** Mirrors `assertClaimsWereCounted` of the server's confirm: why it refuses the lot, or null. */
+function uncountedClaimRefusal({
+  countedQuantity,
+  discrepancies,
+}: GoodsReceiptLine): string | null {
+  const { value, unit } = countedQuantity;
+  const claimed = claimedArrivalsValue(discrepancies);
+  if (compareDecimal(claimed, value) <= 0) return null;
+  const inUnit = (quantity: string) => `${plainString(parseDecimal(quantity))} ${unit}`;
+  return claimsUncounted(inUnit(claimed), inUnit(value));
+}
 
 /** Mirrors `assertExcessAndClaimFit` of the server's confirm: why it refuses, or null. */
 function excessOrClaimRefusal(
@@ -258,6 +273,8 @@ function excessOrClaimRefusal(
 
 export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
   for (const line of receipt.lines) {
+    const uncounted = uncountedClaimRefusal(line);
+    if (uncounted !== null) return { code: 'WRITE-001', message: uncounted };
     const lots = lotsOfOrderLine(receipt.lines, line.purchaseOrderLineId);
     const counted = sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value));
     const discrepancies = lots.flatMap((lot) => lot.discrepancies);
