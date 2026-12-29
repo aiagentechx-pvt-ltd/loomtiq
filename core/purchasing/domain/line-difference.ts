@@ -7,8 +7,9 @@ import {
 } from '@loomtiq/decimal';
 import {
   acceptedQuantity,
-  claimedArrivals,
+  claimedDamagedOrWrongGoods,
   postedExcess,
+  damagedOrWrongGoods,
   type DiscrepancyLine,
 } from './accepted-quantity';
 import { keptOpenQuantity } from './kept-open';
@@ -24,7 +25,7 @@ export interface ExplainedCount {
 
 /** The smaller of what is expected and what is open on the order line: no more is due than that. */
 export function dueQuantity(expected: string, open: string): string {
-  return plainString(ExactDecimal.min(parseDecimal(expected), parseDecimal(open)));
+  return smallerOf(expected, open);
 }
 
 /**
@@ -43,16 +44,26 @@ export function unexplainedExcess(due: string, { counted, discrepancies }: Expla
 
 /**
  * How much can be claimed as short: what is missing of `due`, less what is kept open and still to
- * come. Damaged, wrong and returned goods count as missing, unless they are claimed themselves: the
- * supplier is asked for the same goods once.
+ * come. Damaged and wrong goods count as missing, unless they are claimed themselves: the supplier
+ * is asked for the same goods once. An excess entry changes nothing: those goods came.
  */
-export function claimableShortage(due: string, { counted, discrepancies }: ExplainedCount): string {
-  const missing = subtractDecimal(due, acceptedQuantity(counted, discrepancies));
+export function claimableShortage(due: string, count: ExplainedCount): string {
+  const { discrepancies } = count;
+  const missing = subtractDecimal(due, usableQuantity(count));
   const keptOpenOrClaimed = addDecimal(
     keptOpenQuantity(discrepancies),
-    claimedArrivals(discrepancies),
+    claimedDamagedOrWrongGoods(discrepancies),
   );
   return neverNegative(subtractDecimal(missing, keptOpenOrClaimed));
+}
+
+/** The counted goods that are neither damaged nor wrong. */
+function usableQuantity({ counted, discrepancies }: ExplainedCount): string {
+  return neverNegative(subtractDecimal(counted, damagedOrWrongGoods(discrepancies)));
+}
+
+function smallerOf(one: string, other: string): string {
+  return plainString(ExactDecimal.min(parseDecimal(one), parseDecimal(other)));
 }
 
 function neverNegative(quantity: string): string {

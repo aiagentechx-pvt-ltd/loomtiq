@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { inventoryReadLimits, type MovementSummary } from '@loomtiq/contracts';
 import {
   EmptyState,
@@ -13,13 +13,24 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
+import {
+  MovementListActionsPanel,
+  type MovementListActions,
+  type MovementListFilter,
+} from './movement-list-actions';
 import { useMovementTypeWords } from './use-movement-type-words';
 
 export interface MovementListProps {
   api: InventoryReadApi;
   /** The page of one movement; the host owns routes. */
   movementHref: (movementId: string) => string;
+  /** Starts a transfer or a return and filters the list. Without it the list is read only. */
+  actions?: MovementListActions;
+  /** Seeds the type and date once, from the address. */
+  initialFilter?: MovementListFilter;
 }
+
+export type { MovementListActions, MovementListFilter };
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }];
 
@@ -95,20 +106,34 @@ function MovementResults({
 }
 
 /** Posted movements, newest first as the API returns them; each Posted time opens its movement. */
-export function MovementList({ api, movementHref }: MovementListProps) {
+export function MovementList({ api, movementHref, actions, initialFilter }: MovementListProps) {
   const t = useMessages();
+  const [filter, setFilter] = useState<MovementListFilter>(initialFilter ?? {});
+  const [reload, setReload] = useState(0);
   const fetchPage = useCallback(
-    (pageToken: string | undefined) =>
-      api.movements({
+    (pageToken: string | undefined) => {
+      void reload;
+      return api.movements({
         pageSize: inventoryReadLimits.pageSizeDefault,
+        ...filter,
         ...(pageToken === undefined ? {} : { pageToken }),
-      }),
-    [api],
+      });
+    },
+    [api, filter, reload],
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
   const hasMore = state.kind === 'ready' && state.nextPageToken !== null;
   return (
     <PageFrame crumbs={crumbs} titleKey="inventory.movementList.title">
+      {actions === undefined ? null : (
+        <MovementListActionsPanel
+          api={api}
+          actions={actions}
+          filter={filter}
+          onFilter={setFilter}
+          onPosted={() => setReload((count) => count + 1)}
+        />
+      )}
       <PlanTableCard
         label={t('inventory.movementList.title')}
         footer={

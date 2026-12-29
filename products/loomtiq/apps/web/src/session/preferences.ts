@@ -1,6 +1,7 @@
 import {
   updatePreferencesSchema,
   userPreferencesSchema,
+  type SavedStockView,
   type UpdatePreferencesInput,
   type UserPreferences,
 } from '@loomtiq/contracts';
@@ -43,4 +44,11 @@ export function httpPreferencesClient(fetchFn: typeof fetch = fetch): Preference
 /** The signed-in user's preferences. The session cookie says whose they are. */
 export function preferencesClientFor(): PreferencesClient {
   return httpPreferencesClient();
+}
+
+/** The views a preferences read holds. Null, and a read still under way, mean none yet. */
+export function savedStockViewsOf(
+  savedViews: UserPreferences['savedViews'] | undefined,
+): readonly SavedStockView[] {
+  return savedViews ?? [];
 }

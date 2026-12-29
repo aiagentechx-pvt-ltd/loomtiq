@@ -16,13 +16,15 @@ type RecordedDiscrepancy = Pick<
 
 const removedDispositions: readonly string[] = ['return', 'claim'];
 
+/** Mirrors `isDamagedOrWrong` in domain/accepted-quantity.ts. */
+function isDamagedOrWrong({ kind }: RecordedDiscrepancy): boolean {
+  return unpostedDiscrepancyKinds.some((unposted) => unposted === kind);
+}
+
 /** Mirrors the server rule in domain/accepted-quantity.ts: short goods never reached the count. */
-function isRemovedFromCount({ kind, disposition }: RecordedDiscrepancy): boolean {
-  if (kind === 'short') return false;
-  return (
-    unpostedDiscrepancyKinds.some((unposted) => unposted === kind) ||
-    removedDispositions.includes(disposition)
-  );
+function isRemovedFromCount(entry: RecordedDiscrepancy): boolean {
+  if (entry.kind === 'short') return false;
+  return isDamagedOrWrong(entry) || removedDispositions.includes(entry.disposition);
 }
 
 function sumOf(discrepancies: readonly RecordedDiscrepancy[]): string {
@@ -61,7 +63,7 @@ export function claimedArrivalsValue(discrepancies: readonly RecordedDiscrepancy
 
 /** Mirrors `dueQuantity` in domain/line-difference.ts. */
 export function dueValue(expected: Quantity, open: Quantity): string {
-  return plainString(ExactDecimal.min(parseDecimal(expected.value), parseDecimal(open.value)));
+  return smallerOf(expected.value, open.value);
 }
 
 /** An order line's count over all its lots, with what is recorded about it. */
@@ -71,18 +73,32 @@ interface RecordedCount {
   discrepancies: readonly RecordedDiscrepancy[];
 }
 
-/** Mirrors `claimableShortage` in domain/line-difference.ts. */
-export function claimableShortageValue(
-  due: string,
-  { countedValue, discrepancies }: Pick<RecordedCount, 'countedValue' | 'discrepancies'>,
-): string {
-  const missing = subtractDecimal(due, acceptedValue(countedValue, discrepancies));
-  const keptOpenOrClaimed = addDecimal(
-    keptOpenValue(discrepancies),
-    claimedArrivalsValue(discrepancies),
+function smallerOf(one: string, other: string): string {
+  return plainString(ExactDecimal.min(parseDecimal(one), parseDecimal(other)));
+}
+
+function neverNegative(quantity: string): string {
+  return plainString(ExactDecimal.max(0, parseDecimal(quantity)));
+}
+
+type CountOfLots = Pick<RecordedCount, 'countedValue' | 'discrepancies'>;
+
+/** Mirrors `usableQuantity` in domain/line-difference.ts. */
+function usableQuantity({ countedValue, discrepancies }: CountOfLots): string {
+  return neverNegative(
+    subtractDecimal(countedValue, sumOf(discrepancies.filter(isDamagedOrWrong))),
   );
-  const claimable = subtractDecimal(missing, keptOpenOrClaimed);
-  return plainString(ExactDecimal.max(0, parseDecimal(claimable)));
+}
+
+/** Mirrors `claimableShortage` in domain/line-difference.ts. */
+export function claimableShortageValue(due: string, count: CountOfLots): string {
+  const { discrepancies } = count;
+  const missing = subtractDecimal(due, usableQuantity(count));
+  const claimedDamagedOrWrong = sumOf(
+    discrepancies.filter((entry) => isDamagedOrWrong(entry) && entry.disposition === 'claim'),
+  );
+  const keptOpenOrClaimed = addDecimal(keptOpenValue(discrepancies), claimedDamagedOrWrong);
+  return neverNegative(subtractDecimal(missing, keptOpenOrClaimed));
 }
 
 /**

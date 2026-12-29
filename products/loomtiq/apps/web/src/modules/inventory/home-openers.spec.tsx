@@ -36,6 +36,10 @@ vi.mock('../../session/session', () => ({
   }),
 }));
 
+vi.mock('../../shell/home-preferences', () => ({
+  usePreference: () => ({ value: null, editable: true, save: () => Promise.resolve() }),
+}));
+
 const stockRight = { module: 'inventory', menu: 'stock', actions: ['view'] };
 const requestRight = { module: 'inventory', menu: 'material-request', actions: ['view'] };
 const countRight = { module: 'inventory', menu: 'stock-count', actions: ['view'] };

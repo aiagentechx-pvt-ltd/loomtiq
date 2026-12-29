@@ -38,10 +38,11 @@ import {
   confirmDiscrepancyError,
   draftLineFromInput,
   fail,
+  findOpenLine,
+  goodsReceiptOfNow,
   nextId,
   openDraftIdOf,
   personFor,
-  type OpenLine,
   type Person,
 } from './memory-receiving-helpers';
 import { samplePackageLabels } from './package-labels-sample';
@@ -178,7 +179,7 @@ export class MemoryPurchasingApi extends MemoryDeliveryRests implements Purchasi
   }
 
   goodsReceipt(id: string): Promise<GoodsReceiptDetail | null> {
-    const row = this.state.goodsReceipts.get(id);
+    const row = goodsReceiptOfNow(this.state, id);
     return Promise.resolve(row ? structuredClone(row) : null);
   }
 
@@ -229,12 +230,12 @@ export class MemoryPurchasingApi extends MemoryDeliveryRests implements Purchasi
         ? { ok: true, receipt: replay.result }
         : fail(purchasingCommandErrors.idempotencyConflict);
     }
-    const receipt = this.state.goodsReceipts.get(input.goodsReceiptId);
+    const receipt = goodsReceiptOfNow(this.state, input.goodsReceiptId);
     const ready = this.confirmReady(receipt, input.expectedVersion);
     if (ready) return ready;
     if (!receipt) return fail({ code: 'WRITE-002', message: 'The record was not found.' });
     for (const line of receipt.lines) {
-      const found = this.findOpenLine(line.purchaseOrderLineId);
+      const found = findOpenLine(this.state.purchaseOrders, line.purchaseOrderLineId);
       if (!found) return fail(purchasingCommandErrors.purchaseOrderLineClosed);
       applyReceivedProgress(found, line.acceptedQuantity);
     }
@@ -300,7 +301,7 @@ export class MemoryPurchasingApi extends MemoryDeliveryRests implements Purchasi
       : undefined;
     const lines: GoodsReceiptLine[] = [];
     for (const [index, lineInput] of input.lines.entries()) {
-      const found = this.findOpenLine(lineInput.purchaseOrderLineId);
+      const found = findOpenLine(this.state.purchaseOrders, lineInput.purchaseOrderLineId);
       if (!found) return fail(purchasingCommandErrors.purchaseOrderLineClosed, `lines.${index}`);
       lines.push(
         draftLineFromInput({
@@ -407,15 +408,6 @@ export class MemoryPurchasingApi extends MemoryDeliveryRests implements Purchasi
     const discrepancyError = confirmDiscrepancyError(receipt);
     if (discrepancyError) return fail(discrepancyError);
     return approvalFailure(receipt, this.actor.id, this.canApprove);
-  }
-
-  private findOpenLine(purchaseOrderLineId: string): OpenLine | null {
-    for (const order of this.state.purchaseOrders.values()) {
-      if (order.status !== 'confirmed') continue;
-      const line = order.lines.find((row) => row.lineId === purchaseOrderLineId);
-      if (line?.status === 'open') return { order, line };
-    }
-    return null;
   }
 
   private supplierOf(supplierId: string): ExpectedReceiptDetail['supplier'] {

@@ -8,10 +8,15 @@ import {
   httpInventoryCommandApi,
   httpInventoryReadApi,
   StockExplorer,
+  type SavedStockView,
+  type SavedStockViewsSetup,
 } from '@loomtiq/inventory/ui';
 import { httpQualityApi } from '@loomtiq/quality/ui';
 import { httpShippingApi, type ShippingApi } from '@loomtiq/shipping/ui';
+import { savedStockViewsOf } from '../../session/preferences';
+import type { MenuResponse } from '../../session/menu';
 import { useSession } from '../../session/session';
+import { usePreference } from '../../shell/home-preferences';
 import { stockLabelPrintAction } from '../labelling/label-print-action';
 import { readReprintReasons } from '../labelling/reprint-reasons-api';
 import { allows, allowsScreen } from '../registry';
@@ -28,6 +33,20 @@ const DISPATCH_READ_WAIT_MS = 5000;
 function locationIn(params: URLSearchParams) {
   const id = params.get('locationId');
   return id === null ? undefined : { id, name: params.get('locationPath') ?? id };
+}
+
+/** The person's saved views, read the same way the host reads quick access. */
+function useStockSavedViews(menu: MenuResponse | null): SavedStockViewsSetup {
+  const userKey = menu === null ? null : `${menu.user.tenantId}:${menu.user.id}`;
+  const preference = usePreference(userKey, 'savedViews');
+  const views = savedStockViewsOf(preference.value);
+  return {
+    views,
+    save: async (view: SavedStockView) => {
+      const kept = views.filter((saved) => saved.name.toLowerCase() !== view.name.toLowerCase());
+      await preference.save([...kept, view]);
+    },
+  };
 }
 
 /**
@@ -78,6 +97,7 @@ export default function StockPage() {
   const [shipping] = useState(() => httpShippingApi());
   const { openWorklist, openRequestOf } = useOpenInspection({ stock: api, quality });
   const menu = session.menu;
+  const savedViews = useStockSavedViews(menu);
   if (!menu || !allowsScreen(menu, 'inventory.stock.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
@@ -101,6 +121,7 @@ export default function StockPage() {
         canChangeStatus: allows(menu, 'inventory.status-change.save'),
         onOpenInspection: allowsScreen(menu, 'quality.request.view') ? openInspection : undefined,
       }}
+      savedViews={savedViews}
       printAction={stockLabelPrintAction(menu, {
         api: labelling,
         readReasons: readReprintReasons,
