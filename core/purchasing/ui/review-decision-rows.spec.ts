@@ -14,12 +14,16 @@ import {
   type DiscrepancyDecisionRow,
 } from './review-decision-rows';
 
-function discrepancyOf(kind: DiscrepancyDraft['kind'], quantity = '2'): DiscrepancyDraft {
+function discrepancyOf(
+  kind: DiscrepancyDraft['kind'],
+  quantity = '2',
+  disposition: DiscrepancyDraft['disposition'] = 'claim',
+): DiscrepancyDraft {
   return {
     kind,
     quantity: { value: quantity, unit: 'ROLL' },
     reasonCode: 'damage_in_transit',
-    disposition: 'claim',
+    disposition,
     note: null,
     photoFileIds: [],
   };
@@ -29,6 +33,7 @@ function lineOf(args: {
   counted: string;
   discrepancies?: DiscrepancyDraft[];
   lotPosition?: number;
+  open?: string;
 }): ReceivingLineState {
   const quantity = { value: '100', unit: 'ROLL' };
   return {
@@ -41,7 +46,7 @@ function lineOf(args: {
     lineId: null,
     item: { code: 'FAB-1', name: 'Poplin' },
     expectedQuantity: quantity,
-    openQuantity: quantity,
+    openQuantity: { value: args.open ?? '100', unit: 'ROLL' },
     closedBefore: null,
     countedValue: args.counted,
     lotCode: '',
@@ -152,6 +157,64 @@ describe('review decision rows', () => {
     expect(rowsOf(lots, [], [])).toMatchObject([
       { type: 'discrepancy', line: { lotPosition: 2 }, actual: { value: '94' } },
     ]);
+  });
+
+  describe('what is left to record', () => {
+    /** The direction and quantity of each row that offers to add a discrepancy, for 100 expected. */
+    const leftOf = (...lots: Parameters<typeof lineOf>[0][]) =>
+      rowsOf(lots.map(lineOf), [], [])
+        .filter((row) => row.type === 'count')
+        .map(({ direction, variance }) => [direction, variance.value]);
+
+    it('#2355 TC1 asks for the rest of an excess that is too small, until it covers all', () => {
+      const excessOf = (quantity: string) => [discrepancyOf('excess', quantity, 'accept')];
+
+      expect(leftOf({ counted: '120', discrepancies: excessOf('5') })).toEqual([['excess', '15']]);
+      expect(leftOf({ counted: '120', discrepancies: excessOf('20') })).toEqual([]);
+    });
+
+    it('#2355 TC1 adds up the excess of all lots', () => {
+      const discrepancies = [discrepancyOf('excess', '10', 'inspect')];
+      const first = { counted: '60', lotPosition: 1, discrepancies };
+      const second = { counted: '60', lotPosition: 2 };
+
+      expect(leftOf(first, { ...second, discrepancies })).toEqual([]);
+      expect(leftOf(first, second)).toEqual([['excess', '10']]);
+    });
+
+    it('#2355 TC2 asks for the excess over what is still open on the order line', () => {
+      expect(leftOf({ counted: '100', open: '43' })).toEqual([['excess', '57']]);
+      expect(leftOf({ counted: '90', open: '43' })).toEqual([
+        ['short', '-10'],
+        ['excess', '47'],
+      ]);
+    });
+
+    it('#2355 TC3 asks for what is still missing when more was accepted as short', () => {
+      const accepted = discrepancyOf('short', '43', 'accept');
+      const claimed = discrepancyOf('short', '10');
+      const acceptedAgain = discrepancyOf('short', '10', 'accept');
+
+      expect(leftOf({ counted: '90', discrepancies: [accepted] })).toEqual([['short', '-10']]);
+      expect(leftOf({ counted: '90', discrepancies: [accepted, claimed] })).toEqual([]);
+      expect(leftOf({ counted: '90', discrepancies: [accepted, acceptedAgain] })).toEqual([]);
+    });
+
+    it('#2355 TC3 asks for the rest of a shortage that is recorded in part', () => {
+      const accepted = discrepancyOf('short', '4', 'accept');
+      const claimed = discrepancyOf('short', '6');
+
+      expect(leftOf({ counted: '90', discrepancies: [accepted] })).toEqual([['short', '-6']]);
+      expect(leftOf({ counted: '90', discrepancies: [accepted, claimed] })).toEqual([]);
+    });
+
+    it.each([
+      discrepancyOf('damaged', '20'),
+      discrepancyOf('wrong_item', '20', 'inspect'),
+      discrepancyOf('excess', '20', 'return'),
+    ])('#2355 TC4 asks no excess for $kind goods that are not posted', (entry) => {
+      expect(leftOf({ counted: '120', discrepancies: [entry] })).toEqual([]);
+    });
   });
 
   it('RCV-U9 TC3 offers Allow for short and excess but not for damaged or wrong item', () => {

@@ -9,7 +9,6 @@ import {
 } from '@loomtiq/decimal';
 import {
   purchasingCommandErrors,
-  unpostedDiscrepancyKinds,
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
   type GoodsReceiptLine,
@@ -22,6 +21,7 @@ import { writeRefusal } from '@loomtiq/write/envelope';
 import { receivingSampleLocations, receivingSamplePeople } from './purchasing-receiving-sample';
 import type { PurchasingWriteResult } from './purchasing-read-api';
 import { lotsOfOrderLine, sumOfCounts } from './receiving-lots';
+import { acceptedValue, claimedShortageValue, postedExcessValue } from './recorded-discrepancies';
 import {
   keptOpenValue,
   closedBeforeOf,
@@ -42,31 +42,6 @@ export function nextId(prefix: number, sequence: number): string {
 }
 
 export const fail = writeRefusal;
-
-const removedDispositions: readonly string[] = ['return', 'claim'];
-
-/** Mirrors the server rule in domain/accepted-quantity.ts: short goods never reached the count. */
-function isRemovedFromCount(discrepancy: { kind: string; disposition: string }): boolean {
-  if (discrepancy.kind === 'short') return false;
-  return (
-    unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind) ||
-    removedDispositions.includes(discrepancy.disposition)
-  );
-}
-
-function acceptedFrom(
-  counted: Quantity,
-  discrepancies: readonly { kind: string; disposition: string; quantity: Quantity }[],
-): Quantity {
-  let accepted = counted.value;
-  for (const discrepancy of discrepancies.filter(isRemovedFromCount)) {
-    accepted = subtractDecimal(accepted, discrepancy.quantity.value);
-  }
-  return {
-    value: compareDecimal(accepted, '0') < 0 ? '0' : plainString(parseDecimal(accepted)),
-    unit: counted.unit,
-  };
-}
 
 /** Packages beyond tolerance whose latest weighing has no reason yet. */
 export function reasonsMissingOf(rows: ReceivedPackages['rows']): number {
@@ -167,7 +142,10 @@ export function draftLineFromInput(args: {
     variant: found.line.variant,
     expectedQuantity: stillExpected ?? openQuantity,
     countedQuantity: lineInput.countedQuantity,
-    acceptedQuantity: acceptedFrom(lineInput.countedQuantity, discrepancies),
+    acceptedQuantity: {
+      value: acceptedValue(lineInput.countedQuantity.value, discrepancies),
+      unit: lineInput.countedQuantity.unit,
+    },
     toLocation: { id: lineInput.toLocationId, code: locationCode(lineInput.toLocationId) },
     lot: lineInput.lot,
     units: lineInput.units.map((unit, unitIndex) => ({
@@ -241,33 +219,20 @@ export function approvalFailure(
   return null;
 }
 
-function sumDiscrepancies(
-  lots: readonly GoodsReceiptLine[],
-  isWanted: (entry: GoodsReceiptLine['discrepancies'][number]) => boolean,
-): string {
-  const wanted = lots.flatMap((lot) => lot.discrepancies).filter(isWanted);
-  return wanted.reduce((total, { quantity }) => addDecimal(total, quantity.value), '0');
-}
-
 /** Mirrors `acceptsTooMuchUnexplained` in domain/line-difference.ts. */
 function acceptsTooMuchUnexplained(limit: Quantity, lots: readonly GoodsReceiptLine[]): boolean {
   const accepted = acceptedOfLots(lots);
   if (toleranceResult(limit, accepted) !== 'over') return false;
-  const postedExcess = sumDiscrepancies(
-    lots,
-    (entry) => entry.kind === 'excess' && !isRemovedFromCount(entry),
-  );
+  const postedExcess = postedExcessValue(lots.flatMap((lot) => lot.discrepancies));
   return compareDecimal(postedExcess, subtractDecimal(accepted, limit.value)) < 0;
 }
 
 /** Mirrors `claimsMoreThanMissing` in domain/line-difference.ts. */
 function claimsMoreThanMissing(expected: Quantity, lots: readonly GoodsReceiptLine[]): boolean {
-  const claimed = sumDiscrepancies(
-    lots,
-    (entry) => entry.kind === 'short' && entry.disposition === 'claim',
-  );
+  const discrepancies = lots.flatMap((lot) => lot.discrepancies);
+  const claimed = claimedShortageValue(discrepancies);
   const notAccepted = subtractDecimal(expected.value, acceptedOfLots(lots));
-  const keptOpen = keptOpenValue(lots.flatMap((lot) => lot.discrepancies));
+  const keptOpen = keptOpenValue(discrepancies);
   const missing = subtractDecimal(notAccepted, keptOpen);
   return compareDecimal(claimed, '0') > 0 && compareDecimal(claimed, missing) > 0;
 }
@@ -281,7 +246,7 @@ const NEEDS_DISCREPANCY = 'A difference from the expected quantity needs a discr
 const NEEDS_EXCESS =
   'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
 const CLAIMS_TOO_MUCH =
-  'More is claimed as short than is missing now. Accept the shortage instead of claiming it, or discard the draft and count again.';
+  'More is claimed as short than is missing now. Accept that shortage instead of claiming it, then claim only what is still missing.';
 
 export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
   for (const line of receipt.lines) {
