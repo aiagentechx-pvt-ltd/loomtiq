@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { stockQuerySchema } from './inventory-read';
+import { stockGroupings } from './inventory-stock-groups';
 
 /** The widths a My Home widget may take, in twelfths of the row. */
 export const homeWidgetSpans = [3, 4, 5, 6, 7, 8, 12] as const;
@@ -9,22 +11,14 @@ export const preferenceLimits = {
   quickAccess: 12,
   pinnedModules: 12,
   savedViews: 12,
+  savedViewName: 60,
 } as const;
 
 const savedViewSchema = z.object({
-  name: z.string().trim().min(1).max(60),
-  filters: z.object({
-    search: z.string().optional(),
-    itemId: z.uuid().optional(),
-    variantId: z.uuid().optional(),
-    locationId: z.uuid().optional(),
-    locationType: z.string().min(1).optional(),
-    status: z.string().min(1).optional(),
-    stateKey: z.string().optional(),
-    lotId: z.uuid().optional(),
-  }),
-  /** The same groupings as the stock group contract. */
-  grouping: z.enum(['item_lot', 'place']),
+  name: z.string().trim().min(1).max(preferenceLimits.savedViewName),
+  filters: stockQuerySchema.omit({ pageSize: true, pageToken: true }),
+  /** Null when the view is a plain filtered list. */
+  grouping: z.enum(stockGroupings).nullable(),
 });
 
 export type SavedStockView = z.infer<typeof savedViewSchema>;
