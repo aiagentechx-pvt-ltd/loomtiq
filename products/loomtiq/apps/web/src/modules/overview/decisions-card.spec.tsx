@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
@@ -76,7 +76,10 @@ function renderCard(
   );
 }
 
-/** The card with a page around it that keeps what the card tells for the export. */
+/**
+ * The card with a page around it that keeps what the card tells for the export. The card tells it
+ * after it has drawn, so a test waits for it.
+ */
 function renderExportedCard(lists: Pick<DecisionsCardProps, 'lotApi' | 'countApi'>) {
   const tellPage = vi.fn<TellPage>();
   render(
@@ -154,12 +157,14 @@ describe('decisions card', () => {
     const { exportedMeasures } = renderExportedCard({ lotApi, countApi });
     await rowTexts();
 
-    expect(exportedMeasures()).toEqual([
-      'Lot LOT-7 · Steel bolt M8: Awaiting decision',
-      'Count CNT-0007 · STO-B1, STO-B2: 2 lines differ',
-      'A list is longer than what was read here, so an older decision may be missing.',
-      'Oldest first. Lots are of the branch you work in, the rest of all your branches.',
-    ]);
+    await waitFor(() => {
+      expect(exportedMeasures()).toEqual([
+        'Lot LOT-7 · Steel bolt M8: Awaiting decision',
+        'Count CNT-0007 · STO-B1, STO-B2: 2 lines differ',
+        'A list is longer than what was read here, so an older decision may be missing.',
+        'Oldest first. Lots are of the branch you work in, the rest of all your branches.',
+      ]);
+    });
   });
 
   it('#1285 TC1 exports that nothing waits for a decision', async () => {
@@ -168,7 +173,9 @@ describe('decisions card', () => {
     const { exportedMeasures } = renderExportedCard({ lotApi });
     await screen.findByText('Nothing waits for a decision.');
 
-    expect(exportedMeasures()).toEqual(['Nothing waits for a decision.']);
+    await waitFor(() => {
+      expect(exportedMeasures()).toEqual(['Nothing waits for a decision.']);
+    });
   });
 
   it('#1284 TC3 asks only the lists it was given and links to those', async () => {
