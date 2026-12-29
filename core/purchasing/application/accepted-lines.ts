@@ -6,6 +6,7 @@ import { needsInspectionHold } from '../domain/inspection-hold';
 import type { DiscrepancyRecord, GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
 import type { OrderLineRecord } from '../infra/purchase-order-repository';
+import type { StillExpectedByOrderLine } from './still-expected';
 
 const ZERO = '0';
 
@@ -28,18 +29,22 @@ export async function openQuantities(
   );
 }
 
-/** The lines of a draft with the open quantity of now, which the last save may no longer know. */
-export async function withOpenQuantities(
+/**
+ * The lines of a draft with what is open and what is expected now, which the last save may no longer
+ * know. An order line that no expected receipt names is expected to bring all that is open.
+ */
+export async function withQuantitiesOfNow(
   tx: AppDatabase,
   lines: readonly GoodsReceiptLineRecord[],
-  orderLines: readonly OrderedLine[],
+  basis: { orderLines: readonly OrderedLine[]; stillExpected: StillExpectedByOrderLine },
 ): Promise<GoodsReceiptLineRecord[]> {
-  const open = await openQuantities(tx, orderLines);
-  return lines.map((line) => ({
-    ...line,
+  const open = await openQuantities(tx, basis.orderLines);
+  return lines.map((line) => {
     // Without a visible order line the saved value stays: the confirm and the read both refuse that line.
-    openValue: open.get(line.purchaseOrderLineId) ?? line.openValue,
-  }));
+    const openValue = open.get(line.purchaseOrderLineId) ?? line.openValue;
+    const expectedValue = basis.stillExpected.get(line.purchaseOrderLineId) ?? openValue;
+    return { ...line, openValue, expectedValue };
+  });
 }
 
 export interface AcceptedLine {

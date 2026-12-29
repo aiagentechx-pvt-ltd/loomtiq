@@ -258,6 +258,15 @@ export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
     ) {
       return { code: 'WRITE-001', message: 'A short count needs a short discrepancy.' };
     }
+    if (
+      line.toleranceCheck.result === 'over' &&
+      !discrepancies.some((row) => row.kind === 'excess')
+    ) {
+      return {
+        code: 'WRITE-001',
+        message: 'A count that is too high needs an excess discrepancy.',
+      };
+    }
   }
   return null;
 }

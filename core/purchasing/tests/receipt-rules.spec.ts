@@ -206,8 +206,14 @@ describe('line difference', () => {
     expect(differenceNeedsDiscrepancy('100', '90', [discrepancy('short', '10')])).toBe(false);
   });
 
-  it('PUR-T02 TC4 accepts any discrepancy for a small shortfall or an excess', () => {
+  it('PUR-T02 TC4 accepts any discrepancy for a small difference', () => {
     expect(differenceNeedsDiscrepancy('100', '98', [discrepancy('damaged', '2')])).toBe(false);
+    expect(differenceNeedsDiscrepancy('100', '102', [discrepancy('damaged', '2')])).toBe(false);
+  });
+
+  it('#2308 TC7 asks for an excess discrepancy when the count is over the tolerance', () => {
     expect(differenceNeedsDiscrepancy('100', '110', [discrepancy('excess', '10')])).toBe(false);
+    expect(differenceNeedsDiscrepancy('100', '110', [discrepancy('short', '6')])).toBe(true);
+    expect(differenceNeedsDiscrepancy('0', '80', [discrepancy('short', '6')])).toBe(true);
   });
 });
