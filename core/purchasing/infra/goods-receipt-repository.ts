@@ -221,7 +221,20 @@ export function findGoodsReceiptLines(
   goodsReceiptId: string,
 ): Promise<GoodsReceiptLineRecord[]> {
   return tx
-    .select()
+    .select({
+      id: goodsReceiptLine.id,
+      lineNumber: goodsReceiptLine.lineNumber,
+      purchaseOrderLineId: goodsReceiptLine.purchaseOrderLineId,
+      expectedValue: goodsReceiptLine.expectedValue,
+      openValue: goodsReceiptLine.openValue,
+      countedValue: goodsReceiptLine.countedValue,
+      acceptedValue: goodsReceiptLine.acceptedValue,
+      unit: goodsReceiptLine.unit,
+      toLocationId: goodsReceiptLine.toLocationId,
+      lotCode: goodsReceiptLine.lotCode,
+      lotManufactureDate: goodsReceiptLine.lotManufactureDate,
+      lotExpiryDate: goodsReceiptLine.lotExpiryDate,
+    })
     .from(goodsReceiptLine)
     .where(eq(goodsReceiptLine.goodsReceiptId, goodsReceiptId))
     .orderBy(goodsReceiptLine.lineNumber);
@@ -264,8 +277,7 @@ export async function findDiscrepancyPhotos(
 
 /**
  * Replaces the open and the expected quantity of these lines. They are always stored already, so
- * the insert never adds one: it is how one statement gives each line its own value. The stamp
- * comes after the line, which still carries the stamp of the last save.
+ * the insert never adds one: it is how one statement gives each line its own value.
  */
 export async function storeJudgedQuantities(
   tx: AppDatabase,

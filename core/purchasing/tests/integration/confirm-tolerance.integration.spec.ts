@@ -11,6 +11,7 @@ import {
   confirmCount,
   declareDelivery,
   postedQuantities,
+  progressOf,
   readerAtDesk,
   saveCount,
   type CountedLine,
@@ -286,6 +287,14 @@ describe('the tolerance of a part', () => {
       expect(postedQuantities(inventory)).toEqual([]);
     });
 
+    it('#2295 TC1 #2326 TC6 posts both lots of 82 once a second person confirms', async () => {
+      const id = await saveLots({ counted: '82', excess: '78' }, { counted: '82' });
+
+      await confirmCount(id, { user: approver(), inventory });
+
+      expect(postedQuantities(inventory)).toEqual(['82', '82']);
+    });
+
     it('#2295 TC2 TC4 needs no second person for two lots of 43 for 86, as the read says', async () => {
       const id = await saveTwoLots('43', '43');
 
@@ -308,6 +317,31 @@ describe('the tolerance of a part', () => {
 
       expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
       expect(postedQuantities(inventory)).toEqual(['43', '43']);
+    });
+
+    it('#2340 TC5 closes nothing of a delivery that two lots complete', async () => {
+      const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+      const half = { orderLineId: orderLineIds[0] ?? '', counted: '43' };
+
+      await confirmAsClerk(inventory, await saveCount(expectedReceiptId, [half, half]));
+
+      expect(await progressOf(expectedReceiptId)).toMatchObject({
+        lines: [{ received: '86.000000', closed: '0.000000' }],
+      });
+    });
+
+    it('#2340 TC3 posts the accepted quantity when damaged goods explain a small shortage', async () => {
+      const id = await saveLots({ counted: '43', damaged: '1' }, { counted: '40' });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual(['42', '40']);
+    });
+
+    it('#2340 TC4 posts a small excess that is accepted', async () => {
+      const id = await saveLots({ counted: '43' }, { counted: '47', excess: '4' });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+      expect(postedQuantities(inventory)).toEqual(['43', '47']);
     });
 
     it('#2303 TC2 asks the first lot for the shortage of the order line', async () => {

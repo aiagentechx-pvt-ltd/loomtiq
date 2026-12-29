@@ -49,6 +49,8 @@ export interface CountedLine {
   returned?: string;
   /** Goods of another item, all sent back. */
   wrong?: string;
+  /** Damaged goods, all sent back. */
+  damaged?: string;
 }
 
 export interface Declared {
@@ -98,16 +100,27 @@ export async function declareDelivery(
   return { expectedReceiptId, orderLineIds };
 }
 
-function discrepanciesOf({ shorts = [], excess, returned, wrong }: CountedLine) {
+/** A second expected receipt for this much, in pieces, of an order line that one already names. */
+export function declareMore(orderLineId: string, declared: string): Promise<string> {
+  return submitExpected(directory, parties, {
+    lineIds: [orderLineId],
+    arrival: '2026-12-06',
+    quantities: [{ value: declared, unit: 'EA' }],
+  });
+}
+
+function discrepanciesOf({ shorts = [], excess, returned, wrong, damaged }: CountedLine) {
   const found = shorts.map((short) => ({ kind: 'short', ...short }));
   const accepted = { kind: 'excess', quantity: excess ?? '', disposition: 'accept' as const };
   const sentBack = { kind: 'excess', quantity: returned ?? '', disposition: 'return' as const };
   const wrongItem = { kind: 'wrong_item', quantity: wrong ?? '', disposition: 'return' as const };
+  const broken = { kind: 'damaged', quantity: damaged ?? '', disposition: 'return' as const };
   return [
     ...found,
     ...(excess === undefined ? [] : [accepted]),
     ...(returned === undefined ? [] : [sentBack]),
     ...(wrong === undefined ? [] : [wrongItem]),
+    ...(damaged === undefined ? [] : [broken]),
   ].map((entry) => ({
     ...entry,
     quantity: { value: entry.quantity, unit: 'EA' },

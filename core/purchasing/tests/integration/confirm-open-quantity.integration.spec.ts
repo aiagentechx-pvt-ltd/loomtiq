@@ -1,7 +1,8 @@
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
-import { auditedValues, createSeries, home } from './command-fixture';
+import { lockOrderLines } from '../../infra/purchase-order-repository';
+import { auditedValues, createSeries, home, readAs } from './command-fixture';
 import { linkSecondDraft, storedReceipt } from './receiving-fixture';
 import { FakeInventory } from './fake-inventory';
 import {
@@ -9,6 +10,7 @@ import {
   confirmAsClerk,
   confirmCount,
   declareDelivery,
+  declareMore,
   postedQuantities,
   withoutApprove,
   readerAtDesk,
@@ -33,6 +35,23 @@ async function twoDrafts(count: Omit<CountedLine, 'orderLineId'>): Promise<[stri
  * discrepancy that is not needed.
  */
 const wholeAsExcess = { counted: '86', excess: '86' };
+
+/** Long enough for a confirm that nothing holds up. */
+const WAIT_MS = 2_000;
+
+/** True when the attempt has neither finished nor failed after `waitMs`. */
+function stillPending(attempt: Promise<unknown>, waitMs: number): Promise<boolean> {
+  const settled = attempt.then(
+    () => false,
+    () => false,
+  );
+  return Promise.race([
+    settled,
+    new Promise<boolean>((resolve) => {
+      setTimeout(() => resolve(true), waitMs);
+    }),
+  ]);
+}
 
 describe('two drafts of one order line', () => {
   let inventory: FakeInventory;
@@ -74,15 +93,26 @@ describe('two drafts of one order line', () => {
     expect(lines).toMatchObject([{ updatedBy: approver().id, createdBy: home().user.id }]);
   });
 
-  it('#2301 TC2 confirms one and refuses the other when a clerk confirms both at once', async () => {
-    const drafts = await twoDrafts(wholeAsExcess);
+  it('#2301 TC2 #2326 TC5 confirms one and refuses the other when both wait for the order line', async () => {
+    const { orderLineIds } = await declareDelivery(['86']);
+    const line = { orderLineId: orderLineIds[0] ?? '', ...wholeAsExcess };
+    const drafts = [await saveCount(null, [line]), await saveCount(null, [line])];
 
-    const outcomes = await Promise.allSettled(drafts.map((id) => confirmAsClerk(inventory, id)));
+    // In an object, so that the transaction ends without waiting for the confirms it holds up.
+    const { confirms } = await readAs(home().user, async (tx) => {
+      await lockOrderLines(tx, orderLineIds);
+      const started = drafts.map((id) => confirmAsClerk(inventory, id));
+      const pending = started.map((confirm) => stillPending(confirm, WAIT_MS));
+      expect(await Promise.all(pending)).toEqual([true, true]);
+      return { confirms: started };
+    });
+    const outcomes = await Promise.allSettled(confirms);
 
     expect(outcomes.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
     expect(outcomes.find(({ status }) => status === 'rejected')).toMatchObject({
       reason: approvalRequired,
     });
+    expect(postedQuantities(inventory)).toEqual(['86']);
   });
 
   it('#2301 TC4 reads a confirmed goods receipt as its own confirm judged it', async () => {
@@ -100,7 +130,7 @@ describe('two drafts of one order line', () => {
     });
   });
 
-  it('#2301 TC5 needs no second person for the half that completes the order line', async () => {
+  it('#2301 needs no second person for the half that completes the order line', async () => {
     // The first draft leaves half of the order line open, which is itself for a second person.
     const [first, second] = await twoDrafts({
       counted: '43',
@@ -150,6 +180,7 @@ describe('two drafts of one order line', () => {
     expect(confirmed).toMatchObject({ lines: [{ expectedQuantity: { value: '0' } }] });
     const lineId = confirmed.lines[0]?.lineId ?? '';
     expect(await auditedValues(home().user, lineId, 'expected_value')).toEqual(['0']);
+    expect(await auditedValues(home().user, lineId, 'open_value')).toEqual(['0']);
   });
 
   it('#2308 TC4 needs no discrepancy for the half that is still open', async () => {
@@ -163,8 +194,22 @@ describe('two drafts of one order line', () => {
     expect((await confirmAsClerk(inventory, second)).data.status).toBe('confirmed');
   });
 
+  it('#2340 TC2 needs no discrepancy for two lots that count all that another draft left open', async () => {
+    const { orderLineIds } = await declareDelivery(['86']);
+    const orderLineId = orderLineIds[0] ?? '';
+    const lot = { orderLineId, counted: '40' };
+    const twoLots = await saveCount(null, [lot, lot]);
+    const rest = await saveCount(null, [
+      { orderLineId, counted: '6', shorts: [{ quantity: '80', disposition: 'claim' }] },
+    ]);
+    await confirmCount(rest, { user: approver(), inventory });
+
+    expect((await confirmAsClerk(inventory, twoLots)).data.status).toBe('confirmed');
+    expect(postedQuantities(inventory)).toEqual(['6', '40', '40']);
+  });
+
   it('#2308 TC6 compares with what the expected receipt still expects now', async () => {
-    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86'], ['100']);
     const orderLineId = orderLineIds[0] ?? '';
     const rest = await saveCount(null, [{ orderLineId, counted: '6' }]);
     const keptOpen = { quantity: '6', disposition: 'keep_open' as const };
@@ -201,15 +246,15 @@ describe('two drafts of one order line', () => {
   });
 
   it('#2308 TC8 needs the excess on record when a delivery finds nothing open on the order line', async () => {
-    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86']);
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86'], ['100']);
     const orderLineId = orderLineIds[0] ?? '';
     const delivered = await saveCount(expectedReceiptId, [{ orderLineId, counted: '86' }]);
-    await confirmAsClerk(inventory, await saveCount(null, [{ orderLineId, counted: '86' }]));
+    await confirmAsClerk(inventory, await saveCount(null, [{ orderLineId, counted: '100' }]));
 
     await expect(confirmCount(delivered, { user: approver(), inventory })).rejects.toMatchObject({
       fields: [{ field: 'lines.0.discrepancies' }],
     });
-    expect(postedQuantities(inventory)).toEqual(['86']);
+    expect(postedQuantities(inventory)).toEqual(['100']);
   });
 
   it('#2308 TC9 asks for no excess when the goods sent back are all that is too much', async () => {
@@ -221,13 +266,13 @@ describe('two drafts of one order line', () => {
     expect(postedQuantities(inventory)).toEqual(['100']);
   });
 
-  it('#2308 TC9 lets a clerk confirm the 40 expected of an order of 100 when 20 of 60 are wrong', async () => {
-    const { expectedReceiptId, orderLineIds } = await declareDelivery(['40'], ['100']);
-    const counted = [{ orderLineId: orderLineIds[0] ?? '', counted: '60', wrong: '20' }];
+  it('#2308 TC11 lets a clerk confirm the 86 expected of an order of 100 when 10 of 96 are wrong', async () => {
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['86'], ['100']);
+    const counted = [{ orderLineId: orderLineIds[0] ?? '', counted: '96', wrong: '10' }];
 
     await confirmAsClerk(inventory, await saveCount(expectedReceiptId, counted));
 
-    expect(postedQuantities(inventory)).toEqual(['40']);
+    expect(postedQuantities(inventory)).toEqual(['86']);
   });
 
   it('#2308 TC10 takes no single wrong piece as the reason for 86 too many', async () => {
@@ -240,5 +285,76 @@ describe('two drafts of one order line', () => {
     await expect(confirmCount(second, { user: approver(), inventory })).rejects.toMatchObject({
       fields: [{ field: 'lines.0.discrepancies' }],
     });
+  });
+});
+
+describe('an order line that two expected receipts name', () => {
+  let inventory: FakeInventory;
+
+  beforeEach(async () => {
+    await createSeries(home());
+    inventory = new FakeInventory();
+  });
+
+  /** Two expected receipts of 43 for one order line of 86. */
+  async function declareHalves() {
+    const { expectedReceiptId, orderLineIds } = await declareDelivery(['43'], ['86']);
+    const orderLineId = orderLineIds[0] ?? '';
+    return { orderLineId, first: expectedReceiptId, second: await declareMore(orderLineId, '43') };
+  }
+
+  it('#2301 TC5 #2326 TC1 needs no second person for two halves that complete it', async () => {
+    const { orderLineId, first, second } = await declareHalves();
+    for (const expectedReceiptId of [first, second]) {
+      const half = await saveCount(expectedReceiptId, [{ orderLineId, counted: '43' }]);
+      expect((await confirmAsClerk(inventory, half)).data.status).toBe('confirmed');
+    }
+
+    expect(postedQuantities(inventory)).toEqual(['43', '43']);
+  });
+
+  it('#2326 TC2 needs a second person when the second half brings the whole order line', async () => {
+    const { orderLineId, first, second } = await declareHalves();
+    const half = await saveCount(first, [{ orderLineId, counted: '43' }]);
+    const whole = await saveCount(second, [{ orderLineId, counted: '86', excess: '43' }]);
+    await confirmAsClerk(inventory, half);
+
+    await expect(confirmAsClerk(inventory, whole)).rejects.toMatchObject(approvalRequired);
+    expect(postedQuantities(inventory)).toEqual(['43']);
+  });
+});
+
+describe('an order line that another transaction holds', () => {
+  it('#2326 TC3 makes a confirm wait until it is free', async () => {
+    await createSeries(home());
+    const inventory = new FakeInventory();
+    const { orderLineIds } = await declareDelivery(['86']);
+    const [orderLineId = ''] = orderLineIds;
+    const draft = await saveCount(null, [{ orderLineId, counted: '86' }]);
+
+    // In an object, so that the transaction ends without waiting for the confirm it holds up.
+    const { confirm } = await readAs(home().user, async (tx) => {
+      await lockOrderLines(tx, orderLineIds);
+      const started = confirmAsClerk(inventory, draft);
+      expect(await stillPending(started, WAIT_MS)).toBe(true);
+      expect(postedQuantities(inventory)).toEqual([]);
+      return { confirm: started };
+    });
+
+    expect((await confirm).data.status).toBe('confirmed');
+  });
+
+  it('#2326 TC4 lets a draft of it be saved', async () => {
+    await createSeries(home());
+    const { orderLineIds } = await declareDelivery(['86']);
+    const [orderLineId = ''] = orderLineIds;
+
+    // A save that waits for the order line never returns here, and the test times out.
+    const draft = await readAs(home().user, async (tx) => {
+      await lockOrderLines(tx, orderLineIds);
+      return saveCount(null, [{ orderLineId, counted: '86' }]);
+    });
+
+    expect((await storedReceipt(draft)).lines).toHaveLength(1);
   });
 });

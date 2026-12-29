@@ -25,7 +25,7 @@ const needsDiscrepancy = 'A difference from the expected quantity needs a discre
 const needsExcess =
   'More would be accepted than is expected or open on the order line. Record an excess discrepancy for it.';
 const takesOffTooMuch =
-  'The discrepancies take off more than this lot counted. Record them on the lot that holds the goods.';
+  'The discrepancies take off more than this lot counted. Correct the count or the discrepancies of this lot.';
 
 interface Approval {
   readonly granted: ReadonlySet<string>;
