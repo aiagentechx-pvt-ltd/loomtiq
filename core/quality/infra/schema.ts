@@ -170,6 +170,11 @@ export const inspectionRequestStockKey = quality.table(
   (table) => [
     unique('inspection_request_stock_key_uk').on(table.tenantId, table.requestId, table.stockKeyId),
     index('inspection_request_stock_key_request_idx').on(table.tenantId, table.requestId),
+    index('inspection_request_stock_key_handling_unit_idx').on(
+      table.tenantId,
+      table.branchId,
+      table.handlingUnitCode,
+    ),
     foreignKey({
       name: 'inspection_request_stock_key_request_fk',
       columns: [table.tenantId, table.branchId, table.requestId],

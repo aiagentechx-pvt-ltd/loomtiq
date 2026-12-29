@@ -354,7 +354,7 @@ describe('the tolerance of a part', () => {
         fields: [
           {
             field: 'lines.0.discrepancies',
-            message: expect.stringContaining('for all that is too much'),
+            message: expect.stringContaining('for all that is too much: 13 EA more'),
           },
         ],
       });
@@ -423,6 +423,34 @@ describe('the tolerance of a part', () => {
 
       expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
       expect(postedQuantities(inventory)).toEqual(['80']);
+    });
+
+    it('#2360 TC1 refuses one lot that claims more goods than it counted', async () => {
+      const id = await saveLots({ counted: '86', damagedAndClaimed: '86', wrongAndClaimed: '86' });
+
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject({
+        fields: [
+          {
+            field: 'lines.0.discrepancies',
+            message: expect.stringContaining('172 EA claimed, 86 EA counted'),
+          },
+        ],
+      });
+      expect(postedQuantities(inventory)).toEqual([]);
+    });
+
+    it('#2360 TC1 confirms one lot that claims all it counted', async () => {
+      const id = await saveLots({ counted: '86', damagedAndClaimed: '86' });
+
+      expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
+    });
+
+    it('#2359 TC2 refuses to claim damaged goods once more as short', async () => {
+      const shorts = [{ quantity: '6', disposition: 'claim' as const }];
+      const id = await saveLots({ counted: '86', damagedAndClaimed: '6', shorts });
+
+      await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(claimsTooMuch);
+      expect(postedQuantities(inventory)).toEqual([]);
     });
 
     it('#2348 TC5 confirms a shortage that is accepted and no longer missing', async () => {
