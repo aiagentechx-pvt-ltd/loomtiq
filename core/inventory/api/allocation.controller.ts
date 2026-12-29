@@ -11,16 +11,18 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { allocationBoardPaths } from '@loomtiq/contracts';
 import { executeCommand } from '@loomtiq/write';
 import { allocateCommand } from '../application/allocate-stock';
 import { readAllocationBoard } from '../application/read-allocation-board';
+import { readAllocationHolds } from '../application/read-allocation-holds';
 import { readAllocationBoardSummary } from '../application/read-allocation-board-summary';
 import { readAllocationProposal } from '../application/read-allocation-proposal';
 import { releaseReservationsCommand } from '../application/release-reservations';
 import { allocationCancel, allocationSave, materialRequestView } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
 import { businessDateOf, readerOf, readPortsOf } from './read-session';
-import { signedInWithBranch, type InventoryRequest } from './request';
+import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
@@ -79,6 +81,18 @@ export class AllocationController {
     return {
       ['data']: await readAllocationBoard(readerOf(principal, this.deps), readPortsOf(this.deps), {
         businessDate,
+        query,
+        allocationPolicy: this.deps.ports.allocationPolicy,
+      }),
+    };
+  }
+
+  @Get(routeOf(allocationBoardPaths.holds))
+  @RequirePermission(permissionKey(materialRequestView))
+  async holds(@Req() request: InventoryRequest, @Query() query: unknown) {
+    const principal = signedInWithBranch(request);
+    return {
+      ['data']: await readAllocationHolds(readerOf(principal, this.deps), readPortsOf(this.deps), {
         query,
       }),
     };

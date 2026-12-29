@@ -20,6 +20,16 @@ export const requestSave = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+export const requestAssign = {
+  module: 'quality',
+  menu: 'request',
+  action: 'edit',
+  label: 'Give inspection requests to a person',
+  group: 'transaction',
+  menuLabel: 'Inspection requests',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
 export const dispositionSave = {
   module: 'quality',
   menu: 'disposition',
@@ -117,6 +127,7 @@ export const samplingPlanEdit = {
 export const permissions = [
   requestView,
   requestSave,
+  requestAssign,
   dispositionSave,
   inspectionMoveSave,
   inspectionView,

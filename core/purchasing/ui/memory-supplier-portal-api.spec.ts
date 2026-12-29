@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { gateCommandErrors, gatePassErrors, supplierPortalHomeSchema } from '@loomtiq/contracts';
 import { MemorySupplierPortalApi } from './memory-supplier-portal-api';
 import { packingListSampleFiles } from './packing-list-sample';
-import { sampleSupplierPortalHome, supplierPortalSampleIds } from './supplier-portal-sample';
+import {
+  sampleSupplierPortalHome,
+  sampleSupplierPortalOrder,
+  supplierPortalSampleIds,
+} from './supplier-portal-sample';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000090';
 
@@ -115,5 +119,16 @@ describe('memory supplier portal api', () => {
     });
     expect(first.ok && shipment?.gatePass?.number).toBe(first.ok && first.result.number);
     expect(shipment?.gatePass?.gatePassId).toBe(first.ok && first.result.gatePassId);
+  });
+
+  it('#2123 TC6 reads a sample order with one priced line and one unpriced line', async () => {
+    const api = new MemorySupplierPortalApi();
+    const order = await api.order(supplierPortalSampleIds.orderPartlyReceived);
+    const priced = order?.lines.filter((line) => line.unitPrice !== null) ?? [];
+    const unpriced = order?.lines.filter((line) => line.unitPrice === null) ?? [];
+
+    expect(order).toEqual(sampleSupplierPortalOrder());
+    expect(priced).toHaveLength(1);
+    expect(unpriced.length).toBeGreaterThan(0);
   });
 });

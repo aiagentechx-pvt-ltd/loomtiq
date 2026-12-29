@@ -28,7 +28,6 @@ import {
   demoMaterialRequests,
   demoOpenPurchaseOrder,
   demoPurchaseOrders,
-  demoReceivedRollOrder,
   demoRoles,
   demoSuppliers,
   demoWaitingTerms,
@@ -36,6 +35,7 @@ import {
 import { declaredPackagesOf, demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs, runSeedCli } from './seed-cli';
 import { demoOpeningStock, demoOpeningStockB1 } from './seed-opening-stock';
+import { demoReceivedRollOrder, demoSampledRollOrder } from './seed-roll-data';
 import { seedDemo } from './seed';
 
 /** A typed database no test reaches: its pool never connects unless a query runs, and none runs. */
@@ -69,7 +69,12 @@ describe('HOST-2 demo seed contracts and grants', () => {
     }
 
     const fixedToday = '2026-12-05';
-    for (const order of [...demoPurchaseOrders, demoOpenPurchaseOrder, demoReceivedRollOrder]) {
+    for (const order of [
+      ...demoPurchaseOrders,
+      demoOpenPurchaseOrder,
+      demoReceivedRollOrder,
+      demoSampledRollOrder,
+    ]) {
       const dates = demoDatesOf(order, fixedToday);
       const lines = order.lines.map((line) => {
         const unit = unitByCode.get(line.itemCode);
@@ -195,14 +200,14 @@ describe('HOST-2 demo seed contracts and grants', () => {
     );
   });
 
-  it('#1417 TC1 the two fabrics are tracked by lot, and every delivery and opening stock of them names one', () => {
-    expect([...demoItemsTrackedByLot].sort()).toEqual(['FAB-TWL-01', 'FAB-WOV-01']);
+  it('#1417 TC1 the fabrics are tracked by lot, and every delivery and opening stock of them names one', () => {
+    expect([...demoItemsTrackedByLot].sort()).toEqual(['FAB-POP-01', 'FAB-TWL-01', 'FAB-WOV-01']);
     const trackedByLot = new Set<string>(demoItemsTrackedByLot);
 
     const openingLots = demoOpeningStock.lines
       .filter(({ itemCode }) => trackedByLot.has(itemCode))
       .map((line) => ('lotCode' in line ? line.lotCode : null));
-    const announcedLots = [...demoPurchaseOrders, demoReceivedRollOrder]
+    const announcedLots = [...demoPurchaseOrders, demoReceivedRollOrder, demoSampledRollOrder]
       .flatMap((order) => [...order.lines])
       .filter(({ itemCode }) => trackedByLot.has(itemCode))
       .flatMap((line) =>
@@ -216,6 +221,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
       'WOV-LOT-2',
       ...['TWL-LOT-1', 'TWL-LOT-1', 'TWL-LOT-1'],
       ...['TWL-LOT-2', 'TWL-LOT-2', 'TWL-LOT-2'],
+      ...Array.from({ length: 10 }, () => 'POP-LOT-1'),
     ]);
   });
 

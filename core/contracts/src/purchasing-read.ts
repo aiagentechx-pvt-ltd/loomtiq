@@ -411,6 +411,8 @@ export type OpenOrderSuppliers = z.infer<typeof openOrderSuppliersSchema>;
 export const lineProgressSchema = z.object({
   declared: quantitySchema,
   stillExpected: quantitySchema,
+  /** The shortages that will not come. Left out for a supplier user, and by an older server. */
+  closed: quantitySchema.optional(),
 });
 
 export const expectedReceiptLineSchema = z.object({

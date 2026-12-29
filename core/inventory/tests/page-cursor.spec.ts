@@ -17,7 +17,6 @@ import {
   encodeLedgerCursor,
   encodeStockCursor,
   encodeStockGroupCursor,
-  stockGroupCursorLength,
 } from '../domain/page-cursor';
 
 const sampleId = '019a0000-0000-7000-8000-000000000001';
@@ -216,9 +215,16 @@ describe('strict cursors', () => {
     expect(decodeStockGroupCursor(undefined)).toBeUndefined();
   });
 
-  it('#1833 TC3 refuses a stock group cursor past the length bound', () => {
-    expect(() => decodeStockGroupCursor('a'.repeat(stockGroupCursorLength + 1))).toThrowError(
-      refusesPageToken,
-    );
+  it('#1833 TC3 takes back the key of a place with the longest path', () => {
+    const cursor = { groupBy: 'place' as const, key: `${'ß'.repeat(400)}\0${sampleId}` };
+    expect(decodeStockGroupCursor(encodeStockGroupCursor(cursor))).toEqual(cursor);
+  });
+
+  it('#1833 TC3 refuses a stock group cursor whose key is longer than any place gives', () => {
+    const token = encodeStockGroupCursor({
+      groupBy: 'place',
+      key: `${'A'.repeat(401)}\0${sampleId}`,
+    });
+    expect(() => decodeStockGroupCursor(token)).toThrowError(refusesPageToken);
   });
 });

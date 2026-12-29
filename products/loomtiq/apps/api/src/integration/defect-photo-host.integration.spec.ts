@@ -6,7 +6,7 @@ import { InMemoryObjectStorage, parseObjectKey } from '@loomtiq/files';
 import { orgScopeResolver } from '@loomtiq/org';
 import { useTestDatabase } from '@loomtiq/testing';
 import { seedDemo } from '../demo/seed';
-import { demoReceivedRollOrder } from '../demo/seed-data';
+import { demoReceivedRollOrder } from '../demo/seed-roll-data';
 import { registeredPermissions } from '../permissions';
 import { hostUsers } from './host-support';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
