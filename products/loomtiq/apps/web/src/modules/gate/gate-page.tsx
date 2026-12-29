@@ -46,7 +46,10 @@ export default function GatePage() {
   const { postings, onOpenPostings } = usePostingState(menu);
   const canViewStops = allows(menu, 'gate.stop.view');
   const stopReasons = useStopReasons(api, canViewStops);
-  const { doors, refreshDoors } = useActiveDoors(api, allows(menu, 'gate.dock-door.view'));
+  const { doors, hasReadFailed, refreshDoors } = useActiveDoors(
+    api,
+    allows(menu, 'gate.dock-door.view'),
+  );
 
   if (!menu || !allowsScreen(menu, 'gate.visit.view')) {
     return <AccessDenied code="AUTH-005" />;
@@ -80,6 +83,7 @@ export default function GatePage() {
       canHold={allows(menu, 'gate.stop.save')}
       canTurnAway={allows(menu, 'gate.stop.edit')}
       dockDoors={doors}
+      hasDoorsReadFailed={hasReadFailed}
       canAssignDoor={allows(menu, 'gate.visit.edit')}
       onRefreshDoors={refreshDoors}
     />

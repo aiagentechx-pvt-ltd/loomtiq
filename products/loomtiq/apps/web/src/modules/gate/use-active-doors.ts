@@ -7,14 +7,15 @@ const noDoors: readonly DockDoor[] = [];
 
 /**
  * The active dock doors of the branch, and a function to read them again. Null until the first
- * answer, and none for a person who may not view doors. When the first read fails there are none,
- * so the door parts of the gate page are off until a later read brings the doors.
+ * answer, and none for a person who may not view doors. When the first read fails there are none
+ * and `hasReadFailed` is true, until a later read brings the doors.
  */
 export function useActiveDoors(api: Pick<GateApi, 'dockDoors'>, canViewDoors: boolean) {
   const read = useCallback(
     async () => (canViewDoors ? (await api.dockDoors({ status: 'active' })).rows : noDoors),
     [api, canViewDoors],
   );
-  const { value, refresh } = useLatestRead(read, noDoors);
-  return { doors: value, refreshDoors: refresh };
+  const { value, refresh } = useLatestRead<readonly DockDoor[] | 'failed'>(read, 'failed');
+  const hasReadFailed = value === 'failed';
+  return { doors: hasReadFailed ? noDoors : value, hasReadFailed, refreshDoors: refresh };
 }

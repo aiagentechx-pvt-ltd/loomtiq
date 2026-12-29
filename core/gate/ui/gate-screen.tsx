@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { DockDoor, GateStop, GateStopReason } from '@loomtiq/contracts';
-import { ColumnPair, Stack, ViewToggle, type LookupOption } from '@loomtiq/ui/form';
+import { ColumnPair, InlineAlert, Stack, ViewToggle, type LookupOption } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { FindGatePass } from './arrival-scan';
 import { freeDoorsOf, type GateDoors } from './dock-door-select';
@@ -48,6 +48,8 @@ export interface GateScreenProps {
   canTurnAway?: boolean;
   /** The active dock doors of the branch; without any the door parts are off and say so. */
   dockDoors?: readonly DockDoor[];
+  /** The host could not read the doors: the page says so and offers a retry, instead of "not set up". */
+  hasDoorsReadFailed?: boolean;
   /** May give a vehicle on site a door, or change it. */
   canAssignDoor?: boolean;
   /**
@@ -136,6 +138,7 @@ function GateInSlot({ heldStops, lettingIn, ...props }: GateInSlotProps) {
       letIn={stop ? { stop, reasons: props.stopReasons ?? [], onCancel: end } : undefined}
       heldStops={heldRowsOf(heldStops)}
       doors={props.doors}
+      hasDoorsReadFailed={props.hasDoorsReadFailed}
       onRefused={() => {
         heldStops.refresh();
         props.onRefreshDoors?.();
@@ -168,6 +171,18 @@ function PostingLines({ postings, ...props }: GateScreenProps) {
         onRetryPosting={props.onRetryPosting}
       />
     </>
+  );
+}
+
+/** Said once for the page: the gate-in and the vehicles on site both need the doors. */
+function DoorsReadError({ onRetry }: { onRetry: () => void }) {
+  const t = useMessages();
+  return (
+    <InlineAlert
+      tone="error"
+      title={t('gate.dock.readFailed')}
+      action={{ label: t('list.error.retry'), onClick: onRetry }}
+    />
   );
 }
 
@@ -265,6 +280,7 @@ export function GateScreen(props: GateScreenProps) {
     >
       <Stack>
         <PostingLines {...props} />
+        {props.hasDoorsReadFailed ? <DoorsReadError onRetry={refreshDoors} /> : null}
         <ColumnPair
           first={
             <>

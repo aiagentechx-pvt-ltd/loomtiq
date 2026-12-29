@@ -79,6 +79,8 @@ const guardWithDoors = [
   { module: 'gate', menu: 'dock-door', actions: ['view'] },
 ];
 
+const doorsNotRead = 'The dock doors could not be read, so no dock can be assigned.';
+
 describe('gate page', () => {
   // #2026 TC6 (the new route has its menu key) is covered by registry.parity.spec.ts.
   // #730 TC3 (the existing cases still pass) is covered by #123 TC7, RCV-T20 TC3 and PICK-09 TC5 below.
@@ -151,19 +153,54 @@ describe('gate page', () => {
     expect(readDoors).toHaveBeenCalledWith({ status: 'active' });
   });
 
-  it('#2026 TC5 opens with its door parts off and their reason when the doors cannot be read', async () => {
+  it('#2026 TC5 #2273 TC1 says that the doors cannot be read, with its door parts off', async () => {
     session.grants = guardWithDoors;
     const gate = new MemoryGateApi({ withSampleDoors: true });
     vi.spyOn(gate, 'dockDoors').mockRejectedValue(new Error('down'));
     gateApi.current = gate;
     renderPage();
 
-    expect(await screen.findByRole('combobox', { name: 'Assign dock' })).toBeDisabled();
-    expect(screen.getByText(/Docks are not set up yet/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Gate in' })).toBeInTheDocument();
+    expect(await screen.findByText(doorsNotRead)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Assign dock' })).toBeDisabled();
+    expect(screen.queryByText(/not set up/)).toBeNull();
+    expect(screen.queryByText('No docks set up')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Gate in' })).toBeEnabled();
   });
 
-  it('#2026 keeps the doors it knows when a later read fails', async () => {
+  it('#2273 TC2 TC3 reads the doors again on Try again, and keeps what was typed', async () => {
+    session.grants = guardWithDoors;
+    const gate = new MemoryGateApi({ withSampleDoors: true });
+    const readDoors = vi
+      .spyOn(gate, 'dockDoors')
+      .mockRejectedValueOnce(new Error('down'))
+      .mockRejectedValueOnce(new Error('still down'));
+    gateApi.current = gate;
+    renderPage();
+    await screen.findByText(doorsNotRead);
+    const vehicle = screen.getByRole('textbox', { name: /^Vehicle/ });
+    fireEvent.change(vehicle, { target: { value: 'TRK-9001' } });
+
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    expect(readDoors).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(doorsNotRead)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(doorsNotRead)).toBeNull());
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Assign dock' }));
+    expect(await screen.findByTitle('DOCK-1 Dock 1 (free)')).toBeInTheDocument();
+    expect(vehicle).toHaveValue('TRK-9001');
+  });
+
+  it('#2273 TC4 still says that docks are not set up for a branch without doors', async () => {
+    session.grants = guardWithDoors;
+    renderPage();
+
+    expect(await screen.findByText(/Docks are not set up yet/)).toBeInTheDocument();
+    expect(screen.queryByText(doorsNotRead)).toBeNull();
+  });
+
+  it('#2026 #2273 TC6 keeps the doors it knows when a later read fails', async () => {
     session.grants = guardWithDoors;
     const gate = new MemoryGateApi({ withSampleDoors: true });
     gateApi.current = gate;
@@ -174,6 +211,7 @@ describe('gate page', () => {
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
     expect(readDoors).toHaveBeenCalled();
     expect(screen.getByRole('combobox', { name: 'Assign dock' })).toBeEnabled();
+    expect(screen.queryByText(doorsNotRead)).toBeNull();
   });
 
   it('#2026 does not ask for the doors without gate.dock-door.view', async () => {
