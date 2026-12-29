@@ -13,6 +13,8 @@ type GateRefusalCode =
   | typeof gateCommandErrors.gateVisitNotFound
   | typeof gateCommandErrors.gateVisitAlreadyOut
   | typeof gateStopErrors.expectedReceiptHeld
+  | typeof gateStopErrors.gateStopNotFound
+  | typeof gateStopErrors.gateStopNotHeld
   | typeof gateStopErrors.stopReasonUnknown
   | typeof gateStopErrors.stopNoteRequired;
 
@@ -24,6 +26,8 @@ const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
   gate_visit_not_found: WriteErrorCode.notFound,
   gate_visit_already_out: WriteErrorCode.conflict,
   expected_receipt_held: WriteErrorCode.inUse,
+  gate_stop_not_found: WriteErrorCode.notFound,
+  gate_stop_not_held: WriteErrorCode.conflict,
   stop_reason_unknown: WriteErrorCode.invalid,
   stop_note_required: WriteErrorCode.invalid,
 };

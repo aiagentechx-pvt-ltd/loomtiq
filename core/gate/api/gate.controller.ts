@@ -30,6 +30,7 @@ import {
   type GateReadCaller,
 } from '../application/read-gate-visit';
 import { holdVehicleCommand } from '../application/hold-vehicle';
+import { turnHeldVehicleAwayCommand } from '../application/turn-held-vehicle-away';
 import { turnVehicleAwayCommand } from '../application/turn-vehicle-away';
 import { moduleName, postgresSchema } from '../domain/name';
 import {
@@ -97,7 +98,7 @@ export class GateController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(gateVisitEdit))
   async recordGateOut(@Req() request: GateRequest, @Param('id') id: string, @Body() body: unknown) {
-    assertSameVisit(id, body);
+    assertSameId(id, body, 'gateVisitId');
     return this.runCommand(request, (branchId) => recordGateOutCommand({ branchId }), body);
   }
 
@@ -136,6 +137,22 @@ export class GateController {
     );
   }
 
+  @Post('stops/:id/turn-away')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateStopEdit))
+  async turnHeldVehicleAway(
+    @Req() request: GateRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameId(id, body, 'gateStopId');
+    return this.runCommand(
+      request,
+      (branchId) => turnHeldVehicleAwayCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
   private reader(request: GateRequest): GateReadCaller {
     return {
       db: this.deps.db,
@@ -169,18 +186,12 @@ export class GateController {
   }
 }
 
-/** The id in the URL is the visit; a body that names another one is refused. */
-function assertSameVisit(urlId: string, body: unknown): void {
-  const bodyId =
-    typeof body === 'object' && body !== null ? Reflect.get(body, 'gateVisitId') : undefined;
+/** The id in the URL is the record; a body that names another one is refused. */
+function assertSameId(urlId: string, body: unknown, field: string): void {
+  const bodyId = typeof body === 'object' && body !== null ? Reflect.get(body, field) : undefined;
   if (bodyId !== urlId) {
     throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: [
-        {
-          field: 'gateVisitId',
-          message: 'The id in the address and in the body must be the same.',
-        },
-      ],
+      fields: [{ field, message: 'The id in the address and in the body must be the same.' }],
     });
   }
 }
