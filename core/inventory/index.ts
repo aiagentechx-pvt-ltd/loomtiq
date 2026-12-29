@@ -244,6 +244,7 @@ export { readLotOrigins, type LotOrigin } from './application/read-lot-origins';
 export { readOpenHoldsOfRequest, type OpenHold } from './application/read-request-holds';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
+export { readStockGroups } from './application/read-stock-groups';
 export { readStockKeysTakenFrom } from './application/read-stock-keys-taken-from';
 export {
   readShortStock,

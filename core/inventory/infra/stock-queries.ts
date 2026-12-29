@@ -87,7 +87,7 @@ function ruleMatches(rule: StockStateRule): SQL {
 }
 
 /** Same meaning as `classifyStockState`: rule k matches and no earlier rule does; no rule at all is `unclassified`. */
-function stockStateCondition(rules: readonly StockStateRule[], stateKey: string): SQL {
+export function stockStateCondition(rules: readonly StockStateRule[], stateKey: string): SQL {
   const matches = rules.map(ruleMatches);
   const firstMatches = rules.flatMap((rule, index) =>
     rule.stateKey === stateKey
