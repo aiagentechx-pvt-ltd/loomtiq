@@ -113,6 +113,7 @@ function UnitAside({
 }
 
 interface DefectsPanelProps {
+  api: Pick<QualityInspectionApi, 'uploadPhoto'>;
   unit: InspectionUnitView;
   catalogue: DefectCatalogue;
   alongUnit: string | null;
@@ -122,12 +123,21 @@ interface DefectsPanelProps {
 }
 
 /** The form that adds a defect and the table of the unit's defects; on a tablet, the tile pad. */
-function DefectsPanel({ unit, catalogue, alongUnit, canEdit, commands, touch }: DefectsPanelProps) {
+function DefectsPanel({
+  api,
+  unit,
+  catalogue,
+  alongUnit,
+  canEdit,
+  commands,
+  touch,
+}: DefectsPanelProps) {
   const unitId = unit.inspectionUnitId;
   if (touch) {
     return (
       <TabletDefectPad
         key={`pad-${unitId}`}
+        api={api}
         unit={unit}
         catalogue={catalogue}
         alongUnit={alongUnit}
@@ -141,6 +151,7 @@ function DefectsPanel({ unit, catalogue, alongUnit, canEdit, commands, touch }: 
     <>
       <AddDefectCard
         key={`add-${unitId}`}
+        api={api}
         unit={unit}
         catalogue={catalogue}
         alongUnit={alongUnit}
@@ -197,11 +208,10 @@ function UnitWork({
   const canEdit = canCapture && !reading.isBusy && !commands.isBusy;
 
   async function finishAndScanNext() {
-    const { inspectionUnitId } = unit;
-    if (await commands.finishUnit(inspectionUnitId)) onUnitFinished(inspectionUnitId);
+    const isFinished = await commands.finishUnit(unit.inspectionUnitId);
+    if (isFinished) onUnitFinished(unit.inspectionUnitId);
   }
 
-  const alert = problem === null ? null : <InlineAlert tone="error" title={problem} />;
   const aside = (
     <UnitAside
       run={run}
@@ -216,6 +226,7 @@ function UnitWork({
   );
   const defects = (
     <DefectsPanel
+      api={api}
       unit={unit}
       catalogue={catalogue}
       alongUnit={lengthUnitOf(standard)}
@@ -232,7 +243,7 @@ function UnitWork({
       standard={standard}
       readings={{ canRecord: canEdit, onRecord: reading.record, onSelect, takeOut }}
       touch={touch}
-      alert={alert}
+      alert={problem === null ? null : <InlineAlert tone="error" title={problem} />}
       defects={defects}
       aside={aside}
     />

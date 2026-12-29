@@ -22,6 +22,7 @@ import {
   type QualityInspectionApi,
   type StartOutcome,
 } from '@loomtiq/quality/ui';
+import { newCommandId } from '@loomtiq/ui/form';
 
 export const sampleRequestId = '0199b2a0-7c31-7abc-8def-0f0000000001';
 
@@ -201,6 +202,9 @@ export class SampleCaptureApi implements QualityInspectionApi {
   readonly finishes: FinishUnitInput[] = [];
   readonly lotFinishes: FinishInspectionInput[] = [];
   readonly removals: RemoveSampleUnitInput[] = [];
+  /** Stores any photo. A test takes it away, or makes it wait or refuse. */
+  uploadPhoto: QualityInspectionApi['uploadPhoto'] = ({ name }) =>
+    Promise.resolve({ ok: true, result: { id: newCommandId(), name } });
   /** The next defect command is refused with this. */
   defectRefusal: { code: string; message: string } | null = null;
   /** Defect commands that are recorded and then fail without an answer, as a lost connection does. */
