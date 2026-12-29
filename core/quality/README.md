@@ -68,6 +68,10 @@ A plan by an acceptance table reads the row of the standard's table for the unit
 
 The inspector may work on any open unit. With a plan, the first measurement or defect on a unit outside the sample, or finishing it, adds it with the origin `inspector` in the same command (`loadUnitToInspect`, `application/sampled-unit.ts`); a void never does. A unit taken out of the sample refuses all three with `unit_removed_from_sample`. Without a plan, or with a skipped one, no row is stored.
 
+### A larger sample after a failed unit
+
+When the first unit of an inspection is finished with the verdict `fail`, the plan's `onUnitFail` says what follows (`application/grow-sample.ts`): `none` adds nothing, `raise` takes each lot to the higher percentage, and `all` takes every unit. The extra units join with the origin `failed_unit`; they are the raised size less the plan's own count, so flagged and added units stay on top. The sample grows once for an inspection, never in a further round. With the selection `manual` no row is added: the inspector picks up to the raised count.
+
 ### Taking a unit out of the sample
 
 `removeSampleUnitCommand({ branchId, ports })` takes out a unit that cannot be inspected. The route is `POST quality/inspection-units/:inspectionUnitId/sample-removal` and it needs `quality.inspection.save`. The reason is a code of the pack's `unitRemovalReasons`, given by the port `defectCatalogue`; a pack that lists none allows no removal (`removal_reason_unknown`). A unit with any line, voided or not, or with a result stays (`unit_has_result`), and so does one that joined by a flag or after a failed unit (`unit_joined_by_rule`). The `joined` row stays and a `taken_out` row is added. When the plan picked the unit, the next one of the same lot joins by the same rule, while one is left. The command locks the inspection first and then the unit, as finishing an inspection does.

@@ -16,6 +16,7 @@ import {
   markUnitFinished,
 } from '../infra/result-repository';
 import { type CaptureResult } from './capture-support';
+import { growSample } from './grow-sample';
 import { loadUnitToInspect } from './sampled-unit';
 import { measuresOf, scoreUnit, scoringOf, type ScoringPorts } from './scoring-support';
 
@@ -67,7 +68,8 @@ function auditedFinish(input: {
 
 /**
  * Scores an open unit from its current lines with the registered method, stores the result and
- * its measures, and freezes the unit. Nothing is stored when a required measurement is missing.
+ * its measures, and freezes the unit. The first unit that fails can make the sample larger, as the
+ * plan says. Nothing is stored when a required measurement is missing.
  */
 export function finishUnitCommand(
   factory: FinishUnitFactoryInput,
@@ -107,6 +109,8 @@ export function finishUnitCommand(
       if (!(await markUnitFinished(tx, unit, { ...stamp, version: unit.version + 1 }))) {
         throw conflict();
       }
+      const auditedGrowth =
+        score.verdict === 'fail' ? await growSample(session, factory.branchId, unit) : [];
       return {
         result: { commandId: input.commandId, lineId: resultId },
         auditedRows: [
@@ -117,6 +121,7 @@ export function finishUnitCommand(
             unitId: unit.id,
             score,
           }),
+          ...auditedGrowth,
         ],
       };
     },
