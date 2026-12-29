@@ -1,39 +1,15 @@
 import { useState } from 'react';
-import { stockStatuses } from '@loomtiq/contracts';
-import { Button, DisabledReason, FormDialog, Select, TextField } from '@loomtiq/ui/form';
+import { preferenceLimits, stockStatuses, type SavedStockView } from '@loomtiq/contracts';
+import { Button, FormDialog, InlineAlert, Select, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import type { StockFilterValues, StockGrouping } from './stock-filters';
+import type { StockFilterValues } from './stock-filters';
 
-/** Longest name the saved-view contract accepts. */
-const savedViewNameMax = 60;
-
-/**
- * A named set of stock filters and a grouping. The fields match the saved-view contract.
- * Inventory keeps its own copy of the shape so this screen does not wait on that contract.
- */
-export interface SavedStockView {
-  name: string;
-  filters: {
-    search?: string;
-    itemId?: string;
-    variantId?: string;
-    locationId?: string;
-    locationType?: string;
-    status?: string;
-    stateKey?: string;
-    lotId?: string;
-  };
-  grouping: 'item_lot' | 'place';
-}
+export type { SavedStockView };
 
 /** The host's saved views, and the write that stores one more. Without this the menu is not drawn. */
 export interface SavedStockViewsSetup {
   views: readonly SavedStockView[];
   save: (view: SavedStockView) => Promise<void>;
-}
-
-function isSavedGrouping(groupBy: StockGrouping): groupBy is SavedStockView['grouping'] {
-  return groupBy === 'item_lot' || groupBy === 'place';
 }
 
 function statusOf(value: string | undefined): StockFilterValues['status'] {
@@ -43,15 +19,12 @@ function statusOf(value: string | undefined): StockFilterValues['status'] {
   return stockStatuses.find((status) => status === value) ?? '';
 }
 
-/** The view to store for the filters on screen. Null when no grouping is chosen: a view always has one. */
-export function viewFromFilters(name: string, filters: StockFilterValues): SavedStockView | null {
-  if (!isSavedGrouping(filters.groupBy)) {
-    return null;
-  }
+/** The view to store for the filters on screen. A plain filtered list stores no grouping. */
+export function viewFromFilters(name: string, filters: StockFilterValues): SavedStockView {
   const search = filters.search.trim();
   return {
     name: name.trim(),
-    grouping: filters.groupBy,
+    grouping: filters.groupBy === 'none' ? null : filters.groupBy,
     filters: {
       ...(search === '' ? {} : { search }),
       ...(filters.locationId === '' ? {} : { locationId: filters.locationId }),
@@ -68,7 +41,7 @@ export function filtersFromView(view: SavedStockView): StockFilterValues {
     locationId: view.filters.locationId ?? '',
     status: statusOf(view.filters.status),
     stateKey: view.filters.stateKey ?? '',
-    groupBy: view.grouping,
+    groupBy: view.grouping ?? 'none',
   };
 }
 
@@ -113,13 +86,9 @@ function SaveViewDialog({
   const trimmed = name.trim();
 
   const confirm = async () => {
-    const view = viewFromFilters(trimmed, filters);
-    if (view === null) {
-      return;
-    }
     setBusy(true);
     try {
-      await save(view);
+      await save(viewFromFilters(trimmed, filters));
       onClose();
     } catch {
       onFailed();
@@ -134,7 +103,7 @@ function SaveViewDialog({
       open
       title={t('inventory.stock.saveView')}
       confirmLabel={t('inventory.stock.saveView')}
-      confirmDisabled={trimmed === '' || trimmed.length > savedViewNameMax}
+      confirmDisabled={trimmed === '' || trimmed.length > preferenceLimits.savedViewName}
       busy={busy}
       onConfirm={() => void confirm()}
       onCancel={onClose}
@@ -162,7 +131,6 @@ export function SavedStockViews({
   const t = useMessages();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  const canSave = isSavedGrouping(filters.groupBy);
 
   return (
     <>
@@ -173,20 +141,14 @@ export function SavedStockViews({
           onApply(filtersFromView(view));
         }}
       />
-      {canSave ? (
-        <Button
-          onClick={() => {
-            setFailed(false);
-            setDialogOpen(true);
-          }}
-        >
-          {t('inventory.stock.saveView')}
-        </Button>
-      ) : (
-        <DisabledReason reason={t('inventory.stock.view.needsGrouping')}>
-          {t('inventory.stock.saveView')}
-        </DisabledReason>
-      )}
+      <Button
+        onClick={() => {
+          setFailed(false);
+          setDialogOpen(true);
+        }}
+      >
+        {t('inventory.stock.saveView')}
+      </Button>
       {dialogOpen ? (
         <SaveViewDialog
           filters={filters}
@@ -195,7 +157,7 @@ export function SavedStockViews({
           onFailed={() => setFailed(true)}
         />
       ) : null}
-      {failed ? <p className="lq-section-note">{t('inventory.stock.view.failed')}</p> : null}
+      {failed ? <InlineAlert tone="error" title={t('inventory.stock.view.failed')} /> : null}
     </>
   );
 }

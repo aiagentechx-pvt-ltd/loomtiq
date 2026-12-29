@@ -291,9 +291,7 @@ describe('stock explorer', () => {
       expect(screen.getByText(reason)).toBeVisible();
     });
 
-    it.each([
-      ['Store', 'All stores', 'Stores are not set up yet'],
-    ])(
+    it.each([['Store', 'All stores', 'Stores are not set up yet']])(
       'INV-S1 TC3 the %s filter is turned off, labelled and names its reason',
       async (name, shown, reason) => {
         renderExplorer(new MemoryInventoryReadApi());
@@ -810,6 +808,7 @@ describe('stock explorer', () => {
       renderExplorerWithViews(async () => undefined);
       await stockTable();
 
+      expect(screen.getByRole('button', { name: 'Save view' })).toBeEnabled();
       fireEvent.change(screen.getByLabelText('Search item, handling unit or lot'), {
         target: { value: 'ITEM-100' },
       });
@@ -837,7 +836,7 @@ describe('stock explorer', () => {
       expect(await screen.findByLabelText('Search item, handling unit or lot')).toHaveValue(
         'ITEM-100',
       );
-      expect(await screen.findByRole('button', { name: 'ITEM-100 · LOT-0' })).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Open ITEM-100 · LOT-0' })).toBeVisible();
     });
 
     it('#1838 TC2 keeps the filters when saving fails', async () => {
@@ -862,7 +861,7 @@ describe('stock explorer', () => {
         await screen.findByText('The view could not be saved. The filters are unchanged.'),
       ).toBeVisible();
       expect(screen.getByLabelText('Search item, handling unit or lot')).toHaveValue('ITEM-100');
-      expect(await screen.findByRole('button', { name: 'ITEM-100 · LOT-0' })).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Open ITEM-100 · LOT-0' })).toBeVisible();
     });
 
     it('#1838 TC3 works without views', async () => {

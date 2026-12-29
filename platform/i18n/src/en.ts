@@ -2202,7 +2202,6 @@ export const en = {
   'inventory.stock.saveView.reason': 'Saved views are not built yet',
   'inventory.stock.view.menu': 'Saved views',
   'inventory.stock.view.name': 'Name',
-  'inventory.stock.view.needsGrouping': 'Choose a grouping before saving a view',
   'inventory.stock.view.failed': 'The view could not be saved. The filters are unchanged.',
   'inventory.stock.export': 'Export',
   'inventory.stock.export.reason': 'Export is not built yet',
