@@ -22,6 +22,8 @@ export interface DecisionEffectProps {
   rejectedCount: number;
   /** How many units the lot has. */
   unitTotal: number;
+  /** The further units asked for; null while the number cannot be sent. */
+  furtherUnits: number | null;
 }
 
 function wholeLotSegment(
@@ -62,40 +64,58 @@ function partialSegments(
   ];
 }
 
-/** What release and reject each do to the lot's stock, shown before the inspector decides. */
-export function DecisionEffect(props: DecisionEffectProps) {
+type EffectTextProps = Omit<DecisionEffectProps, 'row'> & { quantity: string };
+
+/** What the choice does to the lot's stock, in sentences. */
+function EffectText({ choice, quantity, unitTotal, rejectedCount, furtherUnits }: EffectTextProps) {
   const t = useMessages();
-  const { row, choice, rejectedCount, unitTotal } = props;
-  const quantity = quantityText(row.lot.quantity);
-  const isPartial = choice === 'partial';
+  if (choice === 'partial') {
+    const released = unitTotal - rejectedCount;
+    return <p>{t('quality.effect.partial', { released, rejected: rejectedCount })}</p>;
+  }
+  if (choice === 'hold') {
+    const unitsKey =
+      furtherUnits === 1 ? 'quality.effect.hold.units.one' : 'quality.effect.hold.units';
+    return (
+      <>
+        <p>{t('quality.effect.hold', { quantity })}</p>
+        {furtherUnits === null ? null : <p>{t(unitsKey, { count: furtherUnits })}</p>}
+        <p>{t('quality.effect.hold.request')}</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <p>{t('quality.effect.release', { quantity })}</p>
+      <p>{t('quality.effect.reject', { quantity })}</p>
+    </>
+  );
+}
+
+/** What release and reject each do to the lot's stock, shown before the inspector decides. */
+export function DecisionEffect({ row, ...effect }: DecisionEffectProps) {
+  const t = useMessages();
+  const { choice } = effect;
   return (
     <SectionCard title={t('quality.effect.heading')}>
-      {choice === null ? null : (
+      {choice === null || choice === 'hold' ? null : (
         <StackedMeter
-          segments={isPartial ? partialSegments(t, props) : [wholeLotSegment(t, props)]}
+          segments={
+            choice === 'partial'
+              ? partialSegments(t, effect)
+              : [wholeLotSegment(t, { row, choice })]
+          }
           legend
         />
       )}
-      {isPartial ? (
-        <p>
-          {t('quality.effect.partial', {
-            released: unitTotal - rejectedCount,
-            rejected: rejectedCount,
-          })}
-        </p>
-      ) : (
-        <>
-          <p>{t('quality.effect.release', { quantity })}</p>
-          <p>{t('quality.effect.reject', { quantity })}</p>
-        </>
-      )}
-      <p className="lq-field-hint">{t('quality.effect.stockNote')}</p>
+      <EffectText {...effect} quantity={quantityText(row.lot.quantity)} />
+      {choice === 'hold' ? null : <p className="lq-field-hint">{t('quality.effect.stockNote')}</p>}
       <SectionCard variant="inset" title={t('quality.effect.approvals')}>
         <p>{t('quality.effect.approvals.none')}</p>
       </SectionCard>
       <SectionCard variant="inset" title={t('quality.effect.after')}>
         <StatusRows
-          rows={afterDecisionRows.map((afterRow) => ({
+          rows={afterDecisionRows(choice).map((afterRow) => ({
             key: afterRow.key,
             label: t(afterRow.labelKey),
             chip:

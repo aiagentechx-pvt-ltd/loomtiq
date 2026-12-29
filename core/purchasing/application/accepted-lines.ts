@@ -1,6 +1,6 @@
 import { subtractDecimal } from '@loomtiq/decimal';
 import type { AppDatabase } from '@loomtiq/db';
-import { acceptedQuantity } from '../domain/accepted-quantity';
+import { acceptedQuantity, type DiscrepancyLine } from '../domain/accepted-quantity';
 import { needsInspectionHold } from '../domain/inspection-hold';
 import type { DiscrepancyRecord, GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
@@ -32,6 +32,15 @@ export interface AcceptedLine {
   readonly holdForInspection: boolean;
 }
 
+/** The discrepancies of a line as the rules on quantities take them. */
+export function discrepancyLinesOf(discrepancies: readonly DiscrepancyRecord[]): DiscrepancyLine[] {
+  return discrepancies.map((entry) => ({
+    kind: entry.kind,
+    quantity: entry.quantityValue,
+    disposition: entry.disposition,
+  }));
+}
+
 /** Each stored line with its discrepancies and the quantity that gets posted. */
 export function acceptedLines(
   lines: readonly GoodsReceiptLineRecord[],
@@ -39,11 +48,7 @@ export function acceptedLines(
 ): AcceptedLine[] {
   return lines.map((line) => {
     const own = discrepancies.filter((entry) => entry.goodsReceiptLineId === line.id);
-    const parts = own.map((entry) => ({
-      kind: entry.kind,
-      quantity: entry.quantityValue,
-      disposition: entry.disposition,
-    }));
+    const parts = discrepancyLinesOf(own);
     return {
       line,
       discrepancies: own,

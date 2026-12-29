@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PACKS_ROOT, resolveEdition } from './edition';
 import { loadExtraLineReasons } from './extra-line-reasons';
-import { loadQualityPack } from './pack-source';
+import { loadQualityPack } from './quality-pack';
 
 const packRoot = join(PACKS_ROOT, 'industry', 'paints');
 

@@ -5,10 +5,13 @@ import {
   inspectionPaths,
   inspectionRunSchema,
   inspectionSetupSchema,
+  removeSampleUnitResultSchema,
+  samplingPaths,
   startInspectionResultSchema,
 } from '@loomtiq/contracts';
 import { readCommandRefusal } from '@loomtiq/write/envelope';
 import type { InspectionOutcome, QualityInspectionApi } from './quality-inspection-api';
+import { uploadDefectPhoto } from './upload-defect-photo';
 
 const envelopeSchema = z.object({ ['data']: z.unknown() });
 
@@ -20,14 +23,19 @@ async function readData(response: Response): Promise<unknown> {
   return envelopeSchema.parse(await response.json()).data;
 }
 
-/** Browser client for the inspection routes. The shell proxies `/v1` to the api. */
-export function httpInspectionApi(fetchImpl: typeof fetch = fetch): QualityInspectionApi {
-  const send = (path: string, init: RequestInit = {}) =>
+/** Sends a request as the signed-in user, with a JSON body. */
+function jsonSender(fetchImpl: typeof fetch) {
+  return (path: string, init: RequestInit = {}) =>
     fetchImpl(path, {
       ...init,
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', ...init.headers },
     });
+}
+
+/** Browser client for the inspection routes. The shell proxies `/v1` to the api. */
+export function httpInspectionApi(fetchImpl: typeof fetch = fetch): QualityInspectionApi {
+  const send = jsonSender(fetchImpl);
 
   async function post<Result>(
     path: string,
@@ -49,13 +57,16 @@ export function httpInspectionApi(fetchImpl: typeof fetch = fetch): QualityInspe
     return post(withId(path, 'requestId', command.requestId), command, resultSchema);
   }
 
-  function postToUnit(path: string, command: { inspectionUnitId: string }) {
-    return post(
-      withId(path, 'inspectionUnitId', command.inspectionUnitId),
-      command,
-      captureResultSchema,
-    );
+  function postToUnit<Result>(
+    path: string,
+    command: { inspectionUnitId: string },
+    resultSchema: z.ZodType<Result>,
+  ) {
+    return post(withId(path, 'inspectionUnitId', command.inspectionUnitId), command, resultSchema);
   }
+
+  const capture = (path: string, command: { inspectionUnitId: string }) =>
+    postToUnit(path, command, captureResultSchema);
 
   return {
     async setup() {
@@ -77,10 +88,13 @@ export function httpInspectionApi(fetchImpl: typeof fetch = fetch): QualityInspe
       }
       return inspectionRunSchema.parse(await readData(response));
     },
-    recordResult: (command) => postToUnit(capturePaths.result, command),
-    recordDefect: (command) => postToUnit(capturePaths.defect, command),
-    voidLine: (command) => postToUnit(capturePaths.voidLine, command),
-    finishUnit: (command) => postToUnit(capturePaths.finishUnit, command),
+    recordResult: (command) => capture(capturePaths.result, command),
+    recordDefect: (command) => capture(capturePaths.defect, command),
+    voidLine: (command) => capture(capturePaths.voidLine, command),
+    finishUnit: (command) => capture(capturePaths.finishUnit, command),
+    removeSampleUnit: (command) =>
+      postToUnit(samplingPaths.removeUnit, command, removeSampleUnitResultSchema),
+    uploadPhoto: (file) => uploadDefectPhoto(fetchImpl, file),
     finishInspection: (command) =>
       postToRequest(capturePaths.finishInspection, command, startInspectionResultSchema),
   };

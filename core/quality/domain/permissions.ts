@@ -60,6 +60,17 @@ export const inspectionSave = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+/** Checked inside the decision that asks for more units of a failed lot; it guards no route. */
+export const inspectionApprove = {
+  module: 'quality',
+  menu: 'inspection',
+  action: 'approve',
+  label: 'Approve further inspection of a failed lot',
+  group: 'transaction',
+  menuLabel: 'Inspections',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
 /** The routes are the host's: the limits are a tenant setting, which quality only reads at Start. */
 export const standardLimitView = {
   module: 'quality',
@@ -81,6 +92,27 @@ export const standardLimitEdit = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+/** The routes are the host's: the numbers are a tenant setting, which quality only reads at Start. */
+export const samplingPlanView = {
+  module: 'quality',
+  menu: 'sampling-plan',
+  action: 'view',
+  label: 'View the sampling plans of inspection standards',
+  group: 'setup',
+  menuLabel: 'Sampling plans',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
+export const samplingPlanEdit = {
+  module: 'quality',
+  menu: 'sampling-plan',
+  action: 'edit',
+  label: 'Set the numbers of sampling plans',
+  group: 'setup',
+  menuLabel: 'Sampling plans',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   requestView,
@@ -89,6 +121,9 @@ export const permissions = [
   inspectionMoveSave,
   inspectionView,
   inspectionSave,
+  inspectionApprove,
   standardLimitView,
   standardLimitEdit,
+  samplingPlanView,
+  samplingPlanEdit,
 ];

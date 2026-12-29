@@ -2,6 +2,7 @@ import { KpiTile, KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { failedUnits, limitText, measureText, unitsInspected } from './decision-header-facts';
 import type { InspectionView } from './inspection-view';
+import { roundLine, samplePlanLine } from './sample-summary';
 
 export interface DecisionTilesProps {
   /** Null while there is no inspection: every figure then says why it has none. */
@@ -10,9 +11,21 @@ export interface DecisionTilesProps {
   unitCount: number | undefined;
 }
 
+type Translate = ReturnType<typeof useMessages>;
+
+/** Why this many units: the plan the inspection was started with, or the least the standard takes. */
+function sampleSizeReason({ run: { sample, standard } }: InspectionView, t: Translate): string {
+  if (sample === null) {
+    return t('quality.disposition.figure.unitsInspected.minimum', { count: standard.minimumUnits });
+  }
+  return sample.skipped ? t('quality.sample.skipped') : samplePlanLine(sample, standard, t);
+}
+
 function UnitsInspectedTile({ view, unitCount }: DecisionTilesProps & { view: InspectionView }) {
   const t = useMessages();
   const inspected = String(unitsInspected(view.run));
+  const reason = sampleSizeReason(view, t);
+  const round = roundLine(view.run, t);
   return (
     <KpiTile
       label={t('quality.disposition.figure.unitsInspected')}
@@ -24,9 +37,7 @@ function UnitsInspectedTile({ view, unitCount }: DecisionTilesProps & { view: In
               total: String(unitCount),
             })
       }
-      detail={t('quality.disposition.figure.unitsInspected.minimum', {
-        count: view.run.standard.minimumUnits,
-      })}
+      detail={round === null ? reason : [reason, round].join(' · ')}
     />
   );
 }

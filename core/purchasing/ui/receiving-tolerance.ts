@@ -6,7 +6,12 @@ import {
   subtractDecimal,
   toFixedString,
 } from '@loomtiq/decimal';
-import type { Quantity } from '@loomtiq/contracts';
+import {
+  keepOpenDisposition,
+  type ExpectedReceiptDetail,
+  type GoodsReceiptLine,
+  type Quantity,
+} from '@loomtiq/contracts';
 
 export const SAMPLE_OVER_PERCENT = '5';
 export const SAMPLE_UNDER_PERCENT = '5';
@@ -42,6 +47,54 @@ export function toleranceResult(
     }
     return 'within';
   } catch {
+    return 'within';
+  }
+}
+
+/** What the next part of a line is compared with: the declared quantity until a part arrived. */
+export function stillExpectedOf(
+  line: Pick<ExpectedReceiptDetail['lines'][number], 'progress' | 'quantity'>,
+): Quantity {
+  return line.progress?.stillExpected ?? line.quantity;
+}
+
+type KeptOpenRow = Pick<GoodsReceiptLine['discrepancies'][number], 'disposition' | 'quantity'>;
+
+export function keptOpenQuantities(discrepancies: readonly KeptOpenRow[]): Quantity[] {
+  return discrepancies
+    .filter(({ disposition }) => disposition === keepOpenDisposition)
+    .map(({ quantity }) => quantity);
+}
+
+export function keptOpenValue(discrepancies: readonly KeptOpenRow[]): string {
+  return keptOpenQuantities(discrepancies).reduce(
+    (total, { value }) => addDecimal(total, value),
+    '0',
+  );
+}
+
+/**
+ * Judges one part of a delivery as domain/receipt-tolerance.ts does. Too much is judged against the
+ * order line. Too little is judged against what is still expected, and a quantity kept open counts as
+ * arrived. `stillExpected` is null when no expected receipt names the order line.
+ */
+export function partToleranceResult(part: {
+  orderLineOpen: Quantity;
+  stillExpected: Quantity | null;
+  countedValue: string;
+  discrepancies: readonly KeptOpenRow[];
+}): 'within' | 'over' | 'under' {
+  const { orderLineOpen, stillExpected, countedValue, discrepancies } = part;
+  const againstOrderLine = toleranceResult(orderLineOpen, countedValue);
+  if (againstOrderLine === 'over' || stillExpected === null) {
+    return againstOrderLine;
+  }
+  const keptOpen = keptOpenValue(discrepancies);
+  try {
+    const arrivedOrKeptOpen = addDecimal(countedValue, keptOpen);
+    return toleranceResult(stillExpected, arrivedOrKeptOpen) === 'under' ? 'under' : 'within';
+  } catch {
+    // A count that is not a number yet is judged once it is one, as in toleranceResult.
     return 'within';
   }
 }

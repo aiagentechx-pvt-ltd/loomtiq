@@ -35,6 +35,18 @@ async function fullRowIn(state: WorklistRow['state']): Promise<WorklistRow> {
 }
 
 describe('worklist card lines', () => {
+  it('#2076 TC1 TC2 ends with the request a further round follows, and only then', async () => {
+    const row = await sampleRowIn('ready');
+    expect(worklistCardLines(row, 'Incoming', 'INSP-00003').at(-1)).toEqual({
+      key: 'quality.worklist.round.follows',
+      values: { number: 'INSP-00003' },
+      muted: true,
+    });
+    expect(worklistCardLines(row, 'Incoming').map((line) => line.key)).not.toContain(
+      'quality.worklist.round.follows',
+    );
+  });
+
   it('INS-U3 TC5 #1017 TC2 lists kind with lot and quantity, then item and supplier on one line, then place', async () => {
     const row: WorklistRow = {
       ...(await sampleRowIn('ready')),

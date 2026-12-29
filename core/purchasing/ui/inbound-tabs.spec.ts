@@ -84,6 +84,12 @@ describe('inbound tabs', () => {
     expect(unloading.stage).toBeUndefined();
   });
 
+  it('#2117 TC2 the Stage filter asks for the part received deliveries alone', () => {
+    expect(inboundTabOf('active').stageOptions.slice(-2)).toEqual(['in_review', 'part_received']);
+    const query = boardQuery('active', { ...noInboundFilters, stage: 'part_received' }, undefined);
+    expect(query.stages).toEqual(['part_received']);
+  });
+
   it('#748 TC1 the tabs run Active, In transit, Next 7 days, History, and only In transit is a slot', () => {
     expect(inboundTabs.map((tab) => tab.key)).toEqual([
       'active',

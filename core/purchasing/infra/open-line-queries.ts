@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, inArray, ne, notExists, sql, sum } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, ne, notExists, or, sql, sum } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
+import { expectedReceiptLineProgress } from './line-progress-schema';
 import {
   expectedReceipt,
   expectedReceiptLine,
@@ -101,8 +102,10 @@ export function confirmedReceiptsOf(tx: AppDatabase) {
 }
 
 /**
- * Quantity on live expected receipts (draft or submitted, none confirmed against) by order line, in
- * one query. `exceptReceiptId` leaves one receipt out.
+ * Quantity that live expected receipts (draft or submitted) still promise by order line, in one
+ * query: the rest of one with a confirmed part, and all that was declared by one without. A receipt
+ * confirmed before the progress of its lines was kept promises nothing more. `exceptReceiptId`
+ * leaves one receipt out.
  */
 export async function sumDeclaredByOrderLine(
   tx: AppDatabase,
@@ -112,16 +115,22 @@ export async function sumDeclaredByOrderLine(
   const rows = await tx
     .select({
       orderLineId: expectedReceiptLine.purchaseOrderLineId,
-      declared: sum(expectedReceiptLine.quantityValue),
+      declared: sum(
+        sql`coalesce(${expectedReceiptLineProgress.stillExpectedValue}, ${expectedReceiptLine.quantityValue})`,
+      ),
     })
     .from(expectedReceiptLine)
     .innerJoin(expectedReceipt, eq(expectedReceipt.id, expectedReceiptLine.expectedReceiptId))
+    .leftJoin(
+      expectedReceiptLineProgress,
+      eq(expectedReceiptLineProgress.expectedReceiptLineId, expectedReceiptLine.id),
+    )
     .where(
       and(
         inArray(expectedReceiptLine.purchaseOrderLineId, [...orderLineIds]),
         inArray(expectedReceipt.status, ['draft', 'submitted']),
         exceptReceiptId === null ? undefined : ne(expectedReceipt.id, exceptReceiptId),
-        notExists(confirmedReceiptsOf(tx)),
+        or(isNotNull(expectedReceiptLineProgress.id), notExists(confirmedReceiptsOf(tx))),
       ),
     )
     .groupBy(expectedReceiptLine.purchaseOrderLineId);

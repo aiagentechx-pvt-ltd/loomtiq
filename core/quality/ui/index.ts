@@ -7,11 +7,28 @@ export { DispositionScreen, type DispositionScreenProps } from './disposition-sc
 export { httpQualityApi } from './http-quality-api';
 export { httpInspectionApi } from './http-inspection-api';
 export { MemoryInspectionApi } from './memory-inspection-api';
-export { characteristicLimitsSample, inspectionSetupSample } from './inspection-sample';
+export {
+  characteristicLimitsSample,
+  inspectionSetupSample,
+  samplingSample,
+} from './inspection-sample';
 export {
   CharacteristicCaptureScreen,
   type CharacteristicCaptureScreenProps,
 } from './characteristic-capture-screen';
+export { joinedByWork, recounted, withoutUnit, withSample } from './memory-sample';
+export { SampleUnits, shownUnit, unitsToInspect, type SampleUnitsProps } from './sample-units';
+export { UnitStateChip, type UnitStateChipProps } from './unit-state-chip';
+export { SampleChip, type SampleChipProps } from './sample-chip';
+export { sampleProgressLine, sampleSummaryLine } from './sample-summary';
+export { TakeOutUnitButton, type TakeOutUnitButtonProps } from './take-out-unit-dialog';
+export {
+  DefectPhotos,
+  type DefectPhoto,
+  type DefectPhotosProps,
+  type PendingPhoto,
+} from './defect-photos';
+export { DefectPhotoLinks } from './defect-photo-links';
 export { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 export type {
   CaptureOutcome,
@@ -27,6 +44,7 @@ export {
   passedReceiptRequestSample,
   readyRequestFindingsSample,
   readyRequestSample,
+  sampledRunSample,
   siblingRequestSample,
 } from './quality-decision-sample';
 export type {

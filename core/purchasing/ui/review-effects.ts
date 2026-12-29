@@ -9,6 +9,7 @@ type EffectKey =
   | 'posting'
   | 'inspection'
   | 'waiting'
+  | 'stillExpected'
   | 'claim'
   | 'connectedSystem'
   | 'supplierPortal'
@@ -23,7 +24,7 @@ export type EffectState = 'onConfirm' | 'done' | 'notSetUp' | 'nothing';
 export interface Effect {
   key: EffectKey;
   state: EffectState;
-  /** What the posting row says is posted; empty for every other row and when nothing is posted. */
+  /** What the row says is posted or stays expected; empty for every other row and when nothing is posted. */
   quantities: Quantity[];
   /** The issued number, on the number row once it is issued. */
   number: string | null;
@@ -64,15 +65,24 @@ function waitingEffect(waiting: WaitingFigures): Effect | null {
 /**
  * What confirming does, read from the draft the server saved. The posting is Done only when the
  * saved receipt carries the stock movement it made; the waiting charge row shows only when the
- * delivery has a gate visit with terms.
+ * delivery has a gate visit with terms. `keptOpen` is what the decisions on the page keep expected.
  */
-export function confirmEffects(draft: EffectDraft, waiting: WaitingFigures): Effect[] {
+export function confirmEffects(
+  draft: EffectDraft,
+  waiting: WaitingFigures,
+  keptOpen: readonly Quantity[],
+): Effect[] {
   const issued = draft.status === 'confirmed' && draft.number !== null;
   const rows = [
     effect('number', issued ? 'done' : 'onConfirm', { number: draft.number }),
     postingEffect(draft),
     effect('inspection', draft.status === 'confirmed' ? 'done' : 'onConfirm'),
     waitingEffect(waiting),
+    keptOpen.length === 0
+      ? null
+      : effect('stillExpected', draft.status === 'confirmed' ? 'done' : 'onConfirm', {
+          quantities: sumByUnit(keptOpen),
+        }),
     ...slotKeys.map((key) => effect(key, 'notSetUp')),
   ];
   return rows.filter((row) => row !== null);

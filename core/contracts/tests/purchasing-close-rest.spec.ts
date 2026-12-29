@@ -50,6 +50,16 @@ describe('closing what is still expected', () => {
     ]);
   });
 
+  it('#2102 refuses a line that is repeated in other letter case', () => {
+    const repeated = { ...line, expectedReceiptLineId: id.toUpperCase() };
+    const result = closeExpectedReceiptRestSchema.safeParse({
+      ...closing,
+      lines: [line, repeated],
+    });
+
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['lines']);
+  });
+
   it('#2085 TC4 refuses a reason that is empty or longer than 40 characters', () => {
     expect(refusedFields({ reasonCode: '' })).toEqual(['lines.0.reasonCode']);
     expect(refusedFields({ reasonCode: 'a'.repeat(41) })).toEqual(['lines.0.reasonCode']);

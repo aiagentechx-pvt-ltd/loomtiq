@@ -20,8 +20,13 @@ describe('disposition options', () => {
     expect(dispositionOptions.map((option) => option.choice)).toEqual([...dispositionChoices]);
   });
 
-  it('INS-U8 TC1 lets release, partial release and reject decide', () => {
-    expect(dispositionChoices.filter(isDecidable)).toEqual(['release', 'partial', 'reject']);
+  it('INS-U8 TC1 #2075 TC1 lets every choice but a concession decide', () => {
+    expect(dispositionChoices.filter(isDecidable)).toEqual([
+      'release',
+      'partial',
+      'hold',
+      'reject',
+    ]);
   });
 
   it('#957 TC3 blocks release for a failed lot, then for a failed unit, and not otherwise', () => {
@@ -93,7 +98,7 @@ describe('disposition options', () => {
     expect(optionOutcome(release, facts).key).toBe('quality.disposition.option.release.outcome');
     expect(optionOutcome(partial, facts).values).toMatchObject({ released: 38, rejected: 2 });
     expect(optionOutcome(reject, facts).key).toBe('quality.disposition.option.reject.outcome');
-    expect(optionOutcome(hold, facts).key).toBe('quality.disposition.option.hold.reason');
+    expect(optionOutcome(hold, facts).key).toBe('quality.disposition.option.hold.effect');
   });
 
   it('#957 TC4 keeps the general sentence while the lot units are not known', () => {

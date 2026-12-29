@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { InspectionRun, InspectionStandard } from '@loomtiq/contracts';
+import type { InspectionRun, InspectionSetup, InspectionStandard } from '@loomtiq/contracts';
 import type { QualityInspectionApi } from './quality-inspection-api';
 
 export type CharacteristicRunState =
@@ -7,7 +7,13 @@ export type CharacteristicRunState =
   | { kind: 'failed' }
   | { kind: 'none' }
   /** `isStale` when the last read failed, so an older run is on screen. */
-  | { kind: 'ready'; run: InspectionRun; standard: InspectionStandard; isStale: boolean };
+  | {
+      kind: 'ready';
+      run: InspectionRun;
+      standard: InspectionStandard;
+      removalReasons: InspectionSetup['unitRemovalReasons'];
+      isStale: boolean;
+    };
 
 function afterFailedRead(current: CharacteristicRunState): CharacteristicRunState {
   return current.kind === 'ready' ? { ...current, isStale: true } : { kind: 'failed' };
@@ -35,7 +41,13 @@ export function useCharacteristicRun(api: QualityInspectionApi, requestId: strin
         setState(afterFailedRead);
         return;
       }
-      setState({ kind: 'ready', run, standard, isStale: false });
+      setState({
+        kind: 'ready',
+        run,
+        standard,
+        removalReasons: setup.unitRemovalReasons,
+        isStale: false,
+      });
     } catch {
       setState(afterFailedRead);
     }

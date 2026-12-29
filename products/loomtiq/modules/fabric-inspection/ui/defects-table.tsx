@@ -1,4 +1,5 @@
 import type { InspectionUnitView } from '@loomtiq/contracts';
+import { DefectPhotoLinks } from '@loomtiq/quality/ui';
 import { Button, quantityText, SectionCard, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { DefectCatalogue } from './use-inspection-run';
@@ -22,13 +23,14 @@ export function labelOf(
 }
 
 interface DefectRowProps {
+  inspectionUnitId: string;
   line: DefectLine;
   catalogue: DefectCatalogue;
   canVoid: boolean;
   onVoid: (lineId: string) => void;
 }
 
-function DefectRow({ line, catalogue, canVoid, onVoid }: DefectRowProps) {
+function DefectRow({ inspectionUnitId, line, catalogue, canVoid, onVoid }: DefectRowProps) {
   const t = useMessages();
   const zoneInitials = useZoneInitials();
   const defect = labelOf(catalogue.defects, line.defectCode);
@@ -39,6 +41,17 @@ function DefectRow({ line, catalogue, canVoid, onVoid }: DefectRowProps) {
       <td>{zone === undefined ? labelOf(catalogue.zones, line.zone) : zoneInitials(zone)}</td>
       <td>{defect}</td>
       <td>{labelOf(catalogue.severityClasses, line.severityClass)}</td>
+      <td>
+        {textOrDash(line.photoFileIds.length === 0 ? null : String(line.photoFileIds.length))}
+        <DefectPhotoLinks
+          inspectionUnitId={inspectionUnitId}
+          line={line}
+          defectLabel={t('inspection.capture.defect.photosOf', {
+            defect,
+            along: quantityText(line.along),
+          })}
+        />
+      </td>
       <td>
         <Button
           size="small"
@@ -82,6 +95,7 @@ export function DefectsTable({ unit, catalogue, canVoid, onVoid }: DefectsTableP
               <th scope="col">{t('inspection.capture.defect.column.zone')}</th>
               <th scope="col">{t('inspection.capture.defect.column.defect')}</th>
               <th scope="col">{t('inspection.capture.defect.column.severity')}</th>
+              <th scope="col">{t('inspection.capture.defect.column.photo')}</th>
               <th scope="col">{t('inspection.capture.defect.column.actions')}</th>
             </tr>
           </thead>
@@ -89,6 +103,7 @@ export function DefectsTable({ unit, catalogue, canVoid, onVoid }: DefectsTableP
             {unit.defects.map((line) => (
               <DefectRow
                 key={line.lineId}
+                inspectionUnitId={unit.inspectionUnitId}
                 line={line}
                 catalogue={catalogue}
                 canVoid={canVoid}

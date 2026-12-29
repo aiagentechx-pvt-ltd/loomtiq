@@ -1,11 +1,15 @@
 import type { WorklistRow } from '@loomtiq/contracts';
 import { BoardCard, Button, formatPlainDate, StackedMeter, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { furtherRound } from './follow-up-standard';
+import type { QualityReadApi } from './quality-read-api';
 import { RequestChips } from './request-chips';
+import { useFollowedNumber } from './use-followed-number';
 import { worklistCardActions, type WorklistCardAction } from './worklist-card-actions';
 import { inspectionPercent, worklistCardLines } from './worklist-card-lines';
 
 export interface WorklistCardProps {
+  api: Pick<QualityReadApi, 'request'>;
   row: WorklistRow;
   onOpenRequest: (row: WorklistRow) => void;
   /** The user holds `quality.inspection-move.save`. */
@@ -64,12 +68,16 @@ function CardActionButton({
   );
 }
 
-/** The request's flags, then its due date, in the card's title row. */
+/** The request's flags, its round, then its due date, in the card's title row. */
 function CardFlags({ row }: { row: WorklistRow }) {
   const t = useMessages();
+  const round = furtherRound(row);
   return (
     <>
       <RequestChips row={row} />
+      {round === null ? null : (
+        <StatusChip tone="info">{t('quality.worklist.round.chip', { round })}</StatusChip>
+      )}
       {row.dueDate === null ? null : (
         <StatusChip tone="neutral">
           {t('quality.card.due', { date: formatPlainDate(row.dueDate) })}
@@ -97,6 +105,7 @@ function InspectionProgressBar({ row }: { row: WorklistRow }) {
 
 /** One request, with what the inspector needs to pick the next one. A missing value is left out. */
 export function WorklistCard({
+  api,
   row,
   onOpenRequest,
   canMove,
@@ -108,7 +117,9 @@ export function WorklistCard({
 }: WorklistCardProps) {
   const t = useMessages();
   const actions = worklistCardActions(row, { canMove, canDecide, canInspect });
-  const lines = worklistCardLines(row, t(`quality.kind.${row.kind}`)).map((line) => ({
+  const followedNumber = useFollowedNumber(api, row);
+  const kindText = t(`quality.kind.${row.kind}`);
+  const lines = worklistCardLines(row, kindText, followedNumber).map((line) => ({
     text: t(line.key, line.values),
     muted: line.muted,
   }));

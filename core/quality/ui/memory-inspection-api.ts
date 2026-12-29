@@ -1,8 +1,10 @@
 import {
   captureErrors,
   inspectionErrors,
+  sampleErrors,
   type InspectionRun,
   type InspectionUnitView,
+  type RemoveSampleUnitResult,
   type StartInspectionResult,
 } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
@@ -14,6 +16,9 @@ import type {
   CaptureResult,
 } from './quality-inspection-api';
 import { NOT_FOUND, STALE_VERSION } from './memory-quality-read-api';
+import { MemoryPhotos } from './memory-photos';
+import { removalRefusal } from './sample-removal';
+import { joinedByWork, recounted, withoutUnit, withSample } from './memory-sample';
 
 const SAMPLE_INSTANT = '2026-12-01T08:00:00.000Z';
 const SAMPLE_PERSON = 'Sample Inspector';
@@ -45,6 +50,8 @@ export class MemoryInspectionApi implements QualityInspectionApi {
   private readonly started = new Replays<StartInspectionResult>();
   private readonly finished = new Replays<StartInspectionResult>();
   private readonly captured = new Replays<CaptureResult>();
+  readonly photos = new MemoryPhotos();
+  private readonly removed = new Replays<RemoveSampleUnitResult>();
 
   constructor(private readonly sample: InspectionSample = defectCountSample) {}
 
@@ -76,8 +83,12 @@ export class MemoryInspectionApi implements QualityInspectionApi {
       if (unit.state === 'finished') {
         return refused(captureErrors.unitFinished);
       }
-      const units = run.units.map((candidate) => (candidate === unit ? change(unit) : candidate));
-      this.runs.set(run.requestId, { ...run, units });
+      if (unit.removal !== null) {
+        return refused(sampleErrors.unitRemovedFromSample);
+      }
+      const changed = change(joinedByWork(run, unit));
+      const units = run.units.map((candidate) => (candidate === unit ? changed : candidate));
+      this.runs.set(run.requestId, recounted({ ...run, units }));
       return { ok: true, result: { commandId, lineId } };
     });
   }
@@ -109,7 +120,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
           requestState: 'in_progress',
           state: 'open',
           standard,
-          units: Array.from({ length: SAMPLE_UNIT_COUNT }, (_, index) => ({
+          units: Array.from({ length: this.sample.unitCount ?? SAMPLE_UNIT_COUNT }, (_, index) => ({
             inspectionUnitId: newCommandId(),
             stockKeyId: newCommandId(),
             label: `${standard.unitLabel} ${String(index + 1)}`,
@@ -131,7 +142,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
           furtherUnits: null,
           sample: null,
         };
-        this.runs.set(command.requestId, run);
+        this.runs.set(command.requestId, withSample(run, standard.sampling));
         return {
           ok: true,
           result: {
@@ -236,6 +247,40 @@ export class MemoryInspectionApi implements QualityInspectionApi {
     );
   }
 
+  uploadPhoto(file: File) {
+    return Promise.resolve(this.photos.store(file));
+  }
+
+  removeSampleUnit(command: Parameters<QualityInspectionApi['removeSampleUnit']>[0]) {
+    const { commandId, inspectionUnitId, reasonCode } = command;
+    return Promise.resolve(
+      this.removed.run(commandId, () => {
+        const run = this.unitRun(inspectionUnitId);
+        if (!run) {
+          return refused(NOT_FOUND);
+        }
+        const unit = run.units.find((candidate) => candidate.inspectionUnitId === inspectionUnitId);
+        const refusal = unit && removalRefusal(unit);
+        if (refusal) {
+          return refused(refusal);
+        }
+        const listed = this.sample.setup.unitRemovalReasons.find(({ code }) => code === reasonCode);
+        if (!listed) {
+          return refused(sampleErrors.removalReasonUnknown);
+        }
+        const taken = withoutUnit(run, inspectionUnitId, {
+          reasonCode,
+          reason: listed.label,
+          recordedBy: SAMPLE_PERSON,
+          recordedAt: SAMPLE_INSTANT,
+        });
+        this.runs.set(run.requestId, taken.run);
+        const { replacementUnitId } = taken;
+        return { ok: true, result: { commandId, inspectionUnitId, replacementUnitId } };
+      }),
+    );
+  }
+
   finishInspection(command: Parameters<QualityInspectionApi['finishInspection']>[0]) {
     return Promise.resolve(
       this.finished.run(command.commandId, () => {
@@ -246,12 +291,16 @@ export class MemoryInspectionApi implements QualityInspectionApi {
         if (run.requestVersion !== command.expectedRequestVersion) {
           return refused(STALE_VERSION);
         }
-        if (run.units.some((unit) => unit.state === 'open')) {
+        if (run.sample && run.sample.unitsFinished < run.sample.unitsInSample) {
+          return refused(sampleErrors.sampleNotFinished);
+        }
+        if (!run.sample && run.units.some((unit) => unit.state === 'open')) {
           return refused(captureErrors.unitNotFinished);
         }
+        const finishedUnits = run.units.filter((unit) => unit.state === 'finished');
         const lotResult = {
-          ...this.sample.scoreLot(run.units),
-          unitsInspected: run.units.length,
+          ...this.sample.scoreLot(finishedUnits),
+          unitsInspected: finishedUnits.length,
           rounds: 1,
         };
         const version = run.requestVersion + 1;

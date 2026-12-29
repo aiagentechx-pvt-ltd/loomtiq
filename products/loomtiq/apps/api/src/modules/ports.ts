@@ -22,7 +22,12 @@ import {
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
-import { findGateArrivals, type GatePorts, type VehicleArrival } from '@loomtiq/gate';
+import {
+  findGateArrivals,
+  findGateVisitsOfReceipts,
+  findNewestGateStops,
+  type GatePorts,
+} from '@loomtiq/gate';
 import {
   ItemChangeListeners,
   readItemsByCodes,
@@ -32,8 +37,6 @@ import {
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import { noteRequestIssued, type ProductionPorts } from '@loomtiq/production';
 import {
-  goodsReceiptSave,
-  readExpectedReceiptsByIds,
   type PackageType,
   type PackageWeightRules,
   type PurchasingPorts,
@@ -51,7 +54,8 @@ import {
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
-import { GroupRegistry, type SettingsDeps } from '@loomtiq/settings';
+import type { SettingsDeps } from '@loomtiq/settings';
+import { gatePorts } from './gate-ports';
 import { holdReasonPorts } from './hold-reasons';
 import { itemLookup, lookupVariants } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
@@ -65,12 +69,11 @@ import {
   loadPackageIssueReasons,
   loadPackageWeightRules,
   loadPlaceZones,
-  loadQualityPack,
   loadStockCountRules,
   loadTrackingDefinitions,
-  type ResolvedQualityPack,
   type ResolvedStockStates,
 } from './pack-source';
+import { loadQualityPack, type ResolvedQualityPack } from './quality-pack';
 import { loadRestClosureReasons } from './rest-closure-pack-source';
 import { loadPlaceZoneLabels } from './place-zone-labels';
 import { measuredAttributesPort } from './measured-attributes';
@@ -83,14 +86,10 @@ import { readEntryDecimals, readEntryDecimalsOrUnitList } from './unit-ports';
 import { branchTodayInTransaction } from '../business-date';
 import type { FloorPushEvent } from '../push/floor-push';
 import { pushQuietly } from '../push/push-quietly';
-import { declaredGroups } from '../settings/groups';
-import { orgHierarchy } from '../settings/org-hierarchy';
+import { declaredSettings, type DeclaredSettings } from '../settings/declared-settings';
+import { tenantSamplingPort } from '../settings/sampling-numbers';
 import { shelfLifeRulesPort } from '../settings/shelf-life';
-import {
-  selectStandardsWithLimits,
-  tenantLimitsPort,
-  type StandardWithLimits,
-} from '../settings/standard-limits';
+import { tenantLimitsPort } from '../settings/standard-limits';
 
 export interface ModulePortsInput {
   readonly db: AppDatabase;
@@ -103,7 +102,7 @@ export interface ModulePortsInput {
   readonly labelling?: Omit<LabellingHostInput, 'edition'>;
 }
 
-export interface ModulePorts {
+export interface ModulePorts extends DeclaredSettings {
   readonly inventory: InventoryHttpPorts;
   readonly purchasing: PurchasingPorts;
   readonly gate: GatePorts;
@@ -113,8 +112,6 @@ export interface ModulePorts {
   readonly labelling: LabellingPorts;
   readonly itemListeners: ItemChangeListeners;
   readonly itemDefinitions: LoadedItemDefinitions;
-  readonly settings: SettingsDeps;
-  readonly standardsWithLimits: readonly StandardWithLimits[];
   /** The method keys of the loaded standards, each once. Empty when the pack has no standards. */
   readonly scoringMethodsInUse: readonly string[];
   readonly isActiveUnit: typeof isActiveUnit;
@@ -133,11 +130,8 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const scoringMethods = editionScoringMethods(edition);
   const qualityPack = loadQualityPack(scoringMethods, packRoot);
   const standards = qualityPack?.standards ?? [];
-  const standardsWithLimits = selectStandardsWithLimits(standards, scoringMethods);
-  const settings = {
-    registry: new GroupRegistry(declaredGroups(standardsWithLimits)),
-    hierarchy: orgHierarchy,
-  };
+  const declared = declaredSettings(standards, scoringMethods);
+  const { settings } = declared;
   const inventory = inventoryPorts({
     stockStates,
     trackingDefinitions,
@@ -156,7 +150,9 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     qualityPack,
     settings,
   });
+  const gate = gatePorts({ floorPush: input.floorPush, packRoot });
   const purchasing = purchasingPorts(input, {
+    gateStopReasonLabels: gate.stopReasonLabels,
     inventory,
     quality,
     packageWeightRules,
@@ -168,15 +164,14 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   return {
     inventory,
     purchasing,
-    gate: gatePorts(input.floorPush),
+    gate,
     quality,
     shipping: shippingPorts(inventory, shelfLifeRulesPort(settings)),
     production: productionPorts({ inventory, quality }, edition),
     labelling: labellingPorts({ ...input.labelling, edition }, purchasing),
     itemListeners,
     itemDefinitions: loadItemDefinitions(packRoot),
-    settings,
-    standardsWithLimits,
+    ...declared,
     scoringMethodsInUse: selectScoringMethodKeys(standards),
     isActiveUnit,
   };
@@ -256,6 +251,7 @@ function purchasingPorts(
     readonly packageWeightRules: PackageWeightRules | undefined;
     readonly packageIssueReasons: readonly WordedReason[] | undefined;
     readonly packageTypes: readonly PackageType[];
+    readonly gateStopReasonLabels: ReadonlyMap<string, string>;
   },
 ): PurchasingPorts {
   const { inventory, quality, packageWeightRules, packageIssueReasons, packageTypes } = wired;
@@ -285,6 +281,9 @@ function purchasingPorts(
       return (await readBranch(caller, branchId)).companyId;
     },
     findGateArrivals,
+    findGateVisitsOfReceipts,
+    findNewestGateStops,
+    gateStopReasonLabels: wired.gateStopReasonLabels,
     findReceiptReleases: readReceiptReleases,
     itemsKeptInUnits: readItemsKeptInUnits,
     itemsTrackedByLot: readItemsTrackedByLot,
@@ -302,35 +301,6 @@ function purchasingPorts(
         }),
         call.command,
       ),
-  };
-}
-
-/** The people who receive goods at a branch hear when a vehicle checks in at its gate. */
-const VEHICLE_ARRIVED_PERMISSION = permissionKey(goodsReceiptSave);
-
-function gatePorts(floorPush: ModulePortsInput['floorPush']): GatePorts {
-  return {
-    ...(floorPush && {
-      vehicleArrived: (arrival: VehicleArrival) =>
-        floorPush({
-          tenantId: arrival.tenantId,
-          branchId: arrival.branchId,
-          permissionKey: VEHICLE_ARRIVED_PERMISSION,
-          eventKey: 'vehicle_arrived',
-          eventId: arrival.gateVisitId,
-          variables: { vehicle: arrival.vehicleRef },
-          screen: 'gate.arrivals',
-        }),
-    }),
-    lookupExpectedReceipts: async (tx, ids) => {
-      const rows = await readExpectedReceiptsByIds(tx, ids);
-      return new Map(
-        rows.map((row) => [
-          row.id,
-          { id: row.id, number: row.number, status: row.status, branchId: row.branchId },
-        ]),
-      );
-    },
   };
 }
 
@@ -367,6 +337,7 @@ function qualityPorts(
   return {
     scoringMethods,
     tenantLimits: tenantLimitsPort(settings),
+    tenantSampling: tenantSamplingPort(settings),
     ...(qualityPack && {
       standards: () => qualityPack.standards,
       defectCatalogue: () => qualityPack.defectCatalogue,

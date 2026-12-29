@@ -209,6 +209,7 @@ export { HeldCommandNotice, type HeldCommandNoticeProps } from '../commands/held
 export { LockedFields, type LockedFieldsProps } from '../components/locked-fields';
 export { uploadFile, type UploadFileResult, type UploadStep } from '../files/upload-file';
 export { PhotoCapture, type PhotoCaptureProps } from '../files/photo-capture';
+export type { UnstoredPhotos } from '../files/use-unstored-report';
 export { downloadFile, type DownloadFile } from '../files/download-file';
 export { Barcode, type BarcodeProps } from '../barcode/barcode';
 export { QrCode, type QrCodeProps } from '../barcode/qr-code';

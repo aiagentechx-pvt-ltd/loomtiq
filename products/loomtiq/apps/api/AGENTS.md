@@ -68,9 +68,11 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 ## Scoped settings
 
-`src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `buildModulePorts` makes the one registry, because quality's `tenantLimits` port reads it too. `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.
+`src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `buildModulePorts` makes the one registry, because quality's `tenantLimits` and `tenantSampling` ports read it too (`declared-settings.ts`). `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.
 
 `standard-limits.ts` declares the limits a tenant sets for a pack standard (ADR-0026, amendment of 24 Dec 2026): one value per standard code, for the whole tenant only. The standard's scoring method names the limits and checks them, so nothing here knows a limit's name. The group is declared only when a loaded standard has limits. `standard-limits.controller.ts` serves `quality/standard-limits` with `quality.standard-limit.view` and `.edit`. The general settings routes reach the same value, and a write there also needs `quality.standard-limit.edit`. Setting the limits, or reading them for the tenant, needs an assignment to the whole tenant: a branch user with the key gets `AUTH-006`. A user with `master-data.settings.view` reads the values that reach their own branch through the general routes.
+
+`sampling-numbers.ts` and its controller do the same for the numbers of a standard's sampling plan (`quality/sampling-numbers`, `quality.sampling-plan.view` and `.edit`). The setting holds decimal strings only, so a count is kept as text and the switch for flagged units as `1` or `0`; the routes speak the contract's typed shape. Without a plan in the pack, neither the group nor the routes exist.
 
 `shelf-life.ts` declares what a tenant requires of a lot's life (ADR-0038 D4): warn or refuse at receipt, and the least life at dispatch, where an amount of 0 means none. `shelfLifeRulesPort` answers inventory's port and shipping's `dispatchMinimumLife` from it. Inventory's `branchToday` port is `branchTodayInTransaction` (`src/business-date.ts`), which reads in the command's own transaction: never wire `businessDateAtBranch` there, because it opens a second connection.
 
@@ -81,6 +83,10 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 - Only `raiseMaterialRequest` skips inventory's check of decimals (`quantitiesAlreadyChecked`): its quantities are worked out from the recipe. A person types the others, so inventory checks them.
 - Only production may cancel the material request of an order. `cancelMaterialRequest` passes `ownDocumentType`; inventory's own route passes none and refuses it.
 - End each nested inventory command with `.catch(rethrowWithInventoryCode)`, or its refusal reaches production's routes as a plain `WRITE-001`.
+
+## Quality files of a pack
+
+`src/modules/quality-pack.ts` reads `quality/standards.json`, `defects.json` and, when the pack has one, `sampling-tables.json`. It checks each file, then the files with each other (`checkQualityPack`), then each standard's parameters. A wrong sampling plan or table stops the start, naming the file. The parameters of a standard with a table are checked with a row of the table in place, as an inspection keeps them.
 
 ## Measured values from quality to inventory
 

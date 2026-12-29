@@ -4,14 +4,15 @@ import {
   FINISHED_STATE,
   findCurrentLinesOfUnits,
   findRunOfRequest,
-  findUnitsOfInspection,
+  findUnitsOfInspections,
 } from '../infra/inspection-queries';
+import { findEarlierRounds } from '../infra/round-queries';
 import type { AttributeLink, MeasuredSubject, QualityPorts } from './ports';
 
 const MEASURED_ATTRIBUTES_PURPOSE = 'measured-attributes';
 
 type InspectedUnit = Pick<
-  Awaited<ReturnType<typeof findUnitsOfInspection>>[number],
+  Awaited<ReturnType<typeof findUnitsOfInspections>>[number],
   'id' | 'stockKeyId' | 'state'
 >;
 type CurrentMeasurement = Pick<
@@ -51,7 +52,8 @@ export function measuredSubjects(
 }
 
 /**
- * Hands the linked measurements of a request's inspection to the host, in one call. Nothing is read
+ * Hands the linked measurements of a request to the host, in one call: those of its own inspection and
+ * of the rounds before it, because a decision to inspect more hands on nothing. Nothing is read
  * when no standard links a characteristic. A standard the host no longer lists has no links: that
  * must not stop the decision.
  */
@@ -78,11 +80,15 @@ export async function recordMeasuredValues(
     return;
   }
   const run = await findRunOfRequest(tx, branchId, input.requestId);
-  const links = run && linksByStandard.get(run.standardCode);
+  const rounds = await findEarlierRounds(tx, input.requestId);
+  // Every round is judged by the standard of the first one.
+  const standardCode = run?.standardCode ?? rounds[0]?.standard.standardCode;
+  const links = standardCode === undefined ? undefined : linksByStandard.get(standardCode);
   if (!links?.length) {
     return;
   }
-  const units = await findUnitsOfInspection(tx, run.inspectionId);
+  const inspectionIds = [...(run ? [run] : []), ...rounds].map((round) => round.inspectionId);
+  const units = await findUnitsOfInspections(tx, inspectionIds);
   const { measurements } = await findCurrentLinesOfUnits(
     tx,
     units.map((unit) => unit.id),

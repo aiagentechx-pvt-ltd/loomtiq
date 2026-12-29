@@ -183,7 +183,10 @@ describe('inbound board in-review stage', () => {
       },
     );
 
-    const newer = await saveDraft(lineIds, { expectedReceiptId: done.expectedReceiptId });
+    const newer = await saveDraft(lineIds, {});
+    await linkSecondDraft(newer, done.expectedReceiptId);
+    expect(await stageOf(done.expectedReceiptId)).toBe('confirmed');
+    expect(await idsOf({ stages: ['unloading'] })).toEqual([]);
     await record(newer, 'start');
     await record(newer, 'complete');
 

@@ -44,16 +44,35 @@ export function decisionStateKey(state: WorklistRow['state']): MessageKey {
 /** Language of the digit grouping until the branch language is available to screens. */
 const DISPLAY_LOCALE = 'en';
 
-/** The units whose own result is a fail. */
-export function failedUnits(run: InspectionRun): InspectionUnitView[] {
-  return run.units.filter((unit) => unit.score?.verdict === 'fail');
+/** The verdict on a unit: of this round once the unit is finished, or of the earlier round that judged it. Null while it has none. */
+export function unitVerdict(
+  unit: Pick<InspectionUnitView, 'score' | 'scoreIsLive' | 'earlierResult'>,
+): Score['verdict'] | null {
+  const { score, scoreIsLive, earlierResult } = unit;
+  const result = scoreIsLive ? null : score;
+  return (result ?? earlierResult)?.verdict ?? null;
 }
 
-/** How many units have a finished result: the lot result's count once it exists. */
+export function isFailedUnit(unit: InspectionUnitView): boolean {
+  return unitVerdict(unit) === 'fail';
+}
+
+/** The units whose own result is a fail. */
+export function failedUnits(run: InspectionRun): InspectionUnitView[] {
+  return run.units.filter(isFailedUnit);
+}
+
+/** The units the results table lists: every unit, or under a plan only those with a result, because the rest was not asked for. */
+export function listedUnits({ sample, round, units }: InspectionRun): InspectionUnitView[] {
+  const isEveryUnitAsked = (sample === null || sample.skipped) && round === 1;
+  return isEveryUnitAsked ? units : units.filter((unit) => unitVerdict(unit) !== null);
+}
+
+/** How many units have a finished result, of this round or an earlier one: the lot result's count once it exists. */
 export function unitsInspected(run: InspectionRun): number {
-  return (
-    run.lotResult?.unitsInspected ?? run.units.filter((unit) => unit.state === 'finished').length
-  );
+  const hasResult = (unit: InspectionUnitView) =>
+    unit.state === 'finished' || unit.earlierResult !== null;
+  return run.lotResult?.unitsInspected ?? run.units.filter(hasResult).length;
 }
 
 /** A measure as the standard shows it: its decimals, then its unit when it has one. */

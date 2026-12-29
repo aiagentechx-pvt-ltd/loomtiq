@@ -1,13 +1,15 @@
 import type { PackageIssue } from '@loomtiq/contracts';
 import { describe, expect, it } from 'vitest';
 import type { DiscrepancyDraft } from './discrepancy-form';
-import { isBeyondTolerance } from './package-weight-row';
+import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
 import { createPurchasingReceivingSample } from './purchasing-receiving-sample';
 import type { ReceivingLineState } from './receiving-line';
 import {
+  confirmModeOf,
   decisionRows,
   decisionsFor,
   planBulkDecision,
+  withConfirmMode,
   withDisposition,
   type DiscrepancyDecisionRow,
 } from './review-decision-rows';
@@ -47,10 +49,21 @@ function lineOf(args: { counted: string; discrepancies?: DiscrepancyDraft[] }): 
   };
 }
 
+const received = (kind: DiscrepancyDraft['kind']) => ({ kind, hasExpectedReceipt: true });
+
+/** The rows of a goods receipt that has an expected receipt. */
+function rowsOf(
+  lines: ReceivingLineState[],
+  weighed: ReceivedPackageRow[],
+  issues: PackageIssue[],
+) {
+  return decisionRows({ lines, packages: weighed, issues, hasExpectedReceipt: true });
+}
+
 const packages = createPurchasingReceivingSample().receivedPackages;
 
 function discrepancyRowsOf(line: ReceivingLineState): DiscrepancyDecisionRow[] {
-  return decisionRows([line], [], []).filter((row) => row.type === 'discrepancy');
+  return rowsOf([line], [], []).filter((row) => row.type === 'discrepancy');
 }
 
 describe('review decision rows', () => {
@@ -60,16 +73,16 @@ describe('review decision rows', () => {
     ];
     const beyond = packages.filter(isBeyondTolerance);
 
-    const rows = decisionRows(lines, packages, []);
+    const rows = rowsOf(lines, packages, []);
 
     expect(rows.map((row) => row.type)).toEqual([
       'discrepancy',
       'discrepancy',
       ...beyond.map(() => 'weight'),
     ]);
-    const unresolved = decisionRows([lineOf({ counted: '96' })], [], []);
+    const unresolved = rowsOf([lineOf({ counted: '96' })], [], []);
     expect(unresolved).toEqual([expect.objectContaining({ type: 'count', direction: 'short' })]);
-    expect(decisionRows([lineOf({ counted: '103' })], [], [])).toEqual([
+    expect(rowsOf([lineOf({ counted: '103' })], [], [])).toEqual([
       expect.objectContaining({ type: 'count', direction: 'excess' }),
     ]);
   });
@@ -91,17 +104,17 @@ describe('review decision rows', () => {
   });
 
   it('RCV-U9 TC1 asks nothing of a count that matches or a line with the discrepancy recorded', () => {
-    expect(decisionRows([lineOf({ counted: '100.000' })], [], [])).toEqual([]);
-    expect(decisionRows([lineOf({ counted: 'abc' })], [], [])).toEqual([]);
+    expect(rowsOf([lineOf({ counted: '100.000' })], [], [])).toEqual([]);
+    expect(rowsOf([lineOf({ counted: 'abc' })], [], [])).toEqual([]);
     const recorded = lineOf({ counted: '96', discrepancies: [discrepancyOf('short', '4')] });
-    expect(decisionRows([recorded], [], []).map((row) => row.type)).toEqual(['discrepancy']);
+    expect(rowsOf([recorded], [], []).map((row) => row.type)).toEqual(['discrepancy']);
   });
 
   it('RCV-U9 TC3 offers Allow for short and excess but not for damaged or wrong item', () => {
-    expect(decisionsFor('short')).toEqual(['claim', 'accept', 'inspect', 'return']);
-    expect(decisionsFor('excess')).toContain('accept');
-    expect(decisionsFor('damaged')).toEqual(['claim', 'inspect', 'return']);
-    expect(decisionsFor('wrong_item')).not.toContain('accept');
+    expect(decisionsFor(received('short'))).toContain('accept');
+    expect(decisionsFor(received('excess'))).toContain('accept');
+    expect(decisionsFor(received('damaged'))).toEqual(['claim', 'inspect', 'return']);
+    expect(decisionsFor(received('wrong_item'))).not.toContain('accept');
   });
 
   it('RCV-U9 TC3 refuses Allow on a damaged discrepancy and takes Return', () => {
@@ -112,7 +125,7 @@ describe('review decision rows', () => {
   });
 
   it('RCV-U9 TC4 splits a bulk Allow into the rows it reaches and the damaged rows it skips', () => {
-    const rows = decisionRows(
+    const rows = rowsOf(
       [
         lineOf({
           counted: '100',
@@ -135,10 +148,81 @@ describe('review decision rows', () => {
     expect(planBulkDecision(rows, selected, 'return').skipped).toEqual([]);
   });
 
+  it('#2114 TC1 offers "Keep open" last for a short row of an expected receipt', () => {
+    expect(decisionsFor(received('short'))).toEqual([
+      'claim',
+      'accept',
+      'inspect',
+      'return',
+      'keep_open',
+    ]);
+  });
+
+  it('#2114 TC2 offers "Keep open" for no other kind, and not without an expected receipt', () => {
+    for (const kind of ['excess', 'damaged', 'wrong_item'] as const) {
+      expect(decisionsFor(received(kind))).not.toContain('keep_open');
+    }
+    expect(decisionsFor({ kind: 'short', hasExpectedReceipt: false })).toEqual([
+      'claim',
+      'accept',
+      'inspect',
+      'return',
+    ]);
+  });
+
+  it('#2114 TC4 keeps only the selected short rows open, and leaves the excess row as it was', () => {
+    const rows = rowsOf(
+      [
+        lineOf({
+          counted: '98',
+          discrepancies: [discrepancyOf('short'), discrepancyOf('excess')],
+        }),
+      ],
+      [],
+      [],
+    );
+
+    const plan = planBulkDecision(rows, new Set(rows.map(({ key }) => key)), 'keep_open');
+
+    expect(plan.apply.map(({ issue }) => issue)).toEqual(['short']);
+    expect(plan.skipped.map(({ issue }) => issue)).toEqual(['excess']);
+  });
+
+  it('#2116 TC3 TC4 changes the decision of the shortages alone', () => {
+    const line = lineOf({
+      counted: '98',
+      discrepancies: [
+        discrepancyOf('short'),
+        { ...discrepancyOf('short'), disposition: 'accept' },
+        discrepancyOf('excess'),
+        discrepancyOf('damaged'),
+        discrepancyOf('wrong_item'),
+      ],
+    });
+    const decisionsOf = (changed: ReceivingLineState) =>
+      changed.discrepancies.map(({ disposition }) => disposition);
+    const partial = withConfirmMode(line, 'partial');
+
+    expect(decisionsOf(partial)).toEqual(['keep_open', 'keep_open', 'claim', 'claim', 'claim']);
+    expect(decisionsOf(withConfirmMode(partial, 'full'))).toEqual(Array(5).fill('claim'));
+    expect(decisionsOf(withConfirmMode(line, 'full'))).toEqual(decisionsOf(line));
+  });
+
+  it('#2116 TC5 reads the way to confirm from the decisions', () => {
+    const line = lineOf({
+      counted: '96',
+      discrepancies: [discrepancyOf('short'), discrepancyOf('short')],
+    });
+
+    expect(confirmModeOf([line])).toBe('full');
+    expect(confirmModeOf([withDisposition(line, 0, 'keep_open')])).toBeNull();
+    expect(confirmModeOf([withConfirmMode(line, 'partial')])).toBe('partial');
+  });
+
   it('RCV-U9 TC9 has no rows for a delivery with no discrepancy, no unresolved count and weights in tolerance', () => {
     const withinOnly = packages.filter((row) => !isBeyondTolerance(row));
 
-    expect(decisionRows([lineOf({ counted: '100' })], withinOnly, [])).toEqual([]);
+    expect(rowsOf([lineOf({ counted: '100' })], withinOnly, [])).toEqual([]);
   });
 
   describe('with a flagged package', () => {
@@ -153,7 +237,7 @@ describe('review decision rows', () => {
       flaggedBy: { id: '0199b2a0-7c31-7abc-8def-000000000001', name: 'Receiver' },
     };
 
-    const rows = decisionRows([lineOf({ counted: '100' })], packages, [issue]);
+    const rows = rowsOf([lineOf({ counted: '100' })], packages, [issue]);
 
     it('#1752 TC1 lists it after the weights beyond tolerance', () => {
       expect(rows.at(-1)).toEqual({ type: 'packageIssue', key: `issue:${issue.issueId}`, issue });

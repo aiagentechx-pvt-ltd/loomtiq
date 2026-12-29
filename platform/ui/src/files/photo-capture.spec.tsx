@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import type { UploadFileResult } from './upload-file';
-import { PhotoCapture } from './photo-capture';
+import { PhotoCapture, type PhotoCaptureProps } from './photo-capture';
 
 afterEach(() => {
   cleanup();
@@ -21,12 +21,14 @@ function StatefulPhotoCapture({
   maxCount = 3,
   disabled = false,
   upload,
+  onUnstoredChange,
 }: {
   initial?: readonly Stored[];
   minCount?: number;
   maxCount?: number;
   disabled?: boolean;
   upload: (file: File) => Promise<UploadFileResult>;
+  onUnstoredChange?: PhotoCaptureProps<Stored>['onUnstoredChange'];
 }) {
   const [value, setValue] = useState<readonly Stored[]>(initial);
 
@@ -39,6 +41,7 @@ function StatefulPhotoCapture({
         maxCount={maxCount}
         disabled={disabled}
         upload={upload}
+        onUnstoredChange={onUnstoredChange}
         toStored={(_body, file) => ({
           id: file.name,
           name: file.name,
@@ -243,6 +246,21 @@ describe('PhotoCapture', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Did not upload');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('#2077 TC3 reports how many photos are uploading and how many failed, until none is left', async () => {
+    const onUnstoredChange = vi.fn();
+    const upload = vi.fn().mockResolvedValue({ ok: false, step: 'bytes', body: null });
+    const { container } = render(
+      <StatefulPhotoCapture upload={upload} onUnstoredChange={onUnstoredChange} />,
+    );
+    pickFile(fileInput(container), new File(['a'], 'gate.jpg', { type: 'image/jpeg' }));
+    expect(onUnstoredChange).toHaveBeenLastCalledWith({ uploading: 1, failed: 0 });
+    await waitFor(() =>
+      expect(onUnstoredChange).toHaveBeenLastCalledWith({ uploading: 0, failed: 1 }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove gate.jpg' }));
+    expect(onUnstoredChange).toHaveBeenLastCalledWith({ uploading: 0, failed: 0 });
   });
 });
 

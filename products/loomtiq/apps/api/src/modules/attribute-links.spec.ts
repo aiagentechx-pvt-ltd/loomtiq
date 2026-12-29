@@ -2,7 +2,7 @@ import { fourPointMethod } from '@loomtiq/fabric-inspection';
 import { createScoringRegistry } from '@loomtiq/quality';
 import { rmSync } from 'node:fs';
 import { editedApparelPack, widthLinkedTo, type PackEdit } from './edited-pack-support';
-import { loadQualityPack } from './pack-source';
+import { loadQualityPack } from './quality-pack';
 
 const WIDTH_DEFINITION =
   '"messageKey": "pack.apparel.attribute.actual_width", "appliesTo": ["handling_unit"], "valueType": "decimal", "unitCode": "CMT", "sources": ';

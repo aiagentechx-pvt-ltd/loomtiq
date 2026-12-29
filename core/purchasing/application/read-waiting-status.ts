@@ -5,11 +5,16 @@ import {
   type WaitingTerms,
 } from '@loomtiq/contracts';
 import { money } from '@loomtiq/money';
-import { waitingCharge, waitingPhase, waitingSeconds } from '../domain/waiting-charge';
 import {
-  findConfirmedExpectedReceiptIds,
+  firstUnloadingStart,
+  waitingCharge,
+  waitingPhase,
+  waitingSeconds,
+} from '../domain/waiting-charge';
+import {
   findExpectedReceiptParties,
-  findFirstUnloadingStarts,
+  findLastConfirmations,
+  findUnloadingStartsByExpectedReceipt,
 } from '../infra/read-waiting-queries';
 import {
   findSupplierWaitingTermsOf,
@@ -36,10 +41,15 @@ function termsOf(record: SupplierWaitingTermsRecord): WaitingTerms {
   };
 }
 
-/** The earliest first start across the receipts of a visit; null when none of them started. */
-function earliestStart(visit: GateArrival, starts: ReadonlyMap<string, Date>): Date | null {
-  const dates = visit.expectedReceiptIds.flatMap((id) => starts.get(id) ?? []);
-  return dates.length === 0 ? null : new Date(Math.min(...dates.map((date) => date.getTime())));
+/** Every expected receipt of the visit has a goods receipt confirmed since the vehicle came in. */
+function isEveryReceiptConfirmedSinceGateIn(
+  visit: GateArrival,
+  lastConfirmations: ReadonlyMap<string, Date>,
+): boolean {
+  return visit.expectedReceiptIds.every((id) => {
+    const confirmedAt = lastConfirmations.get(id);
+    return confirmedAt !== undefined && confirmedAt >= visit.gateInAt;
+  });
 }
 
 interface StatusFacts {
@@ -74,7 +84,8 @@ export function waitingStatusOf(facts: StatusFacts) {
 
 /**
  * The waiting so far of the newest gate visit of each asked expected receipt, as of the host's
- * clock. Waiting ends at the visit's first unloading start, otherwise now. An expected receipt that
+ * clock. Waiting ends at the visit's first unloading start, otherwise now. Starts and confirmations
+ * from before its gate-in belong to an earlier visit and are ignored. An expected receipt that
  * is not visible to the caller or has no visit has no row. The queries are one per page.
  */
 export async function readWaitingStatus(
@@ -94,8 +105,8 @@ export async function readWaitingStatus(
     const visitReceiptIds = [
       ...new Set([...arrivals.values()].flatMap((visit) => visit.expectedReceiptIds)),
     ];
-    const starts = await findFirstUnloadingStarts(tx, visitReceiptIds);
-    const confirmed = await findConfirmedExpectedReceiptIds(tx, visitReceiptIds);
+    const starts = await findUnloadingStartsByExpectedReceipt(tx, visitReceiptIds);
+    const lastConfirmations = await findLastConfirmations(tx, visitReceiptIds);
     const terms = new Map(
       (await findSupplierWaitingTermsOf(tx, [...parties.values()])).map((record) => [
         termsKey(record),
@@ -112,8 +123,11 @@ export async function readWaitingStatus(
         expectedReceiptId,
         visit,
         terms: terms.get(termsKey(party)) ?? null,
-        firstStartAt: earliestStart(visit, starts),
-        everyReceiptConfirmed: visit.expectedReceiptIds.every((id) => confirmed.has(id)),
+        firstStartAt: firstUnloadingStart(
+          visit.expectedReceiptIds.map((id) => starts.get(id) ?? []),
+          visit.gateInAt,
+        ),
+        everyReceiptConfirmed: isEveryReceiptConfirmedSinceGateIn(visit, lastConfirmations),
         now,
         stopReasonLabels: caller.ports.gateStopReasonLabels,
       });

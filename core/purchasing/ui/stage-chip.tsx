@@ -11,6 +11,7 @@ const stageLooks = new Map<string, StageLook>([
   ['expected', { tone: 'neutral', wordKey: 'purchasing.stage.expected' }],
   ['unloading', { tone: 'info', wordKey: 'purchasing.stage.unloading' }],
   ['in_review', { tone: 'warning', wordKey: 'purchasing.stage.in_review' }],
+  ['part_received', { tone: 'warning', wordKey: 'purchasing.stage.part_received' }],
   ['confirmed', { tone: 'success', wordKey: 'purchasing.stage.confirmed' }],
 ]);
 

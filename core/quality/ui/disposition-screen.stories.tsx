@@ -4,6 +4,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { WorklistRow } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
 import { DispositionScreen, type DispositionScreenProps } from './disposition-screen';
+import { inspectionSetupSample } from './inspection-sample';
+import type { InspectionReads } from './inspection-view';
 import { MemoryInspectionApi } from './memory-inspection-api';
 import { MemoryQualityApi } from './memory-quality-api';
 import type { InspectionOutcome } from './quality-inspection-api';
@@ -11,6 +13,7 @@ import {
   failedReceiptRequestSample,
   passedReceiptRequestSample,
   readyRequestSample,
+  sampledRunSample,
   siblingRequestSample,
 } from './quality-decision-sample';
 import { inspectionPlacesSample } from './quality-sample';
@@ -260,5 +263,33 @@ export const RejectWholeReceiptDialogOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Reject whole receipt' }));
+  },
+};
+
+const sampledReads: InspectionReads = {
+  run: () => Promise.resolve(sampledRunSample),
+  setup: () => Promise.resolve(inspectionSetupSample),
+};
+
+/** Twelve of forty units inspected under a sampling plan that a failed unit raised. */
+export const Sampled: Story = {
+  render: (args) => (
+    <ReceiptDispositionScreen
+      {...args}
+      inspectionApi={sampledReads}
+      sampleRows={[{ ...readyRequestSample, unitCount: sampledRunSample.units.length }]}
+      requestId={readyRequestSample.requestId}
+    />
+  ),
+};
+
+/** Hold and inspect more is chosen: five further units are asked for, and nothing moves. */
+export const InspectMoreChosen: Story = {
+  ...Sampled,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Units inspected');
+    await userEvent.click(canvas.getByRole('radio', { name: 'Hold and inspect more' }));
+    await userEvent.type(canvas.getByRole('spinbutton', { name: /^Further units/ }), '5');
   },
 };

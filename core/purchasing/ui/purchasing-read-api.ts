@@ -1,4 +1,6 @@
 import type {
+  CloseExpectedReceiptRestInput,
+  CloseExpectedReceiptRestResult,
   FlagPackageIssueInput,
   CommitPackingListInput,
   ConfirmGoodsReceiptInput,
@@ -35,6 +37,7 @@ import type {
   ReceivedPackages,
   RecordPackageWeightInput,
   RecordUnloadingInput,
+  RestClosureReasons,
   SaveExpectedReceiptInput,
   SaveGoodsReceiptDraftInput,
   SubmitExpectedReceiptInput,
@@ -118,6 +121,16 @@ export interface PurchasingReceivingApi {
 export type ExpectedReceiptWriteResult =
   { ok: true; result: ExpectedReceiptResult } | { ok: false; failure: WriteFailureBody };
 
+export type CloseRestWriteResult =
+  { ok: true; result: CloseExpectedReceiptRestResult } | { ok: false; failure: WriteFailureBody };
+
+/** Closing what is still expected on an expected receipt that was received in parts. */
+export interface PurchasingRestApi {
+  /** The edition's reasons for closing a rest; none when it closes no rests. */
+  restClosureReasons(): Promise<RestClosureReasons>;
+  closeExpectedReceiptRest(command: CloseExpectedReceiptRestInput): Promise<CloseRestWriteResult>;
+}
+
 /** The edition's package types, each with the attributes a package of the type carries. */
 export type PackageTypes = z.infer<typeof packageTypesSchema>;
 
@@ -184,12 +197,13 @@ export interface PurchasingOrderImportApi {
   commitOrderImport(request: OrderImportFileRequest): Promise<OrderImportCommitOutcome>;
 }
 
-/** Board reads plus package labels, the purchase-order list, receiving, expected receipt entry, packing list, and order import. */
+/** Board reads plus package labels, the purchase-order list, receiving, expected receipt entry, closing a rest, packing list, and order import. */
 export type PurchasingApi = PurchasingReadApi &
   PackageLabelsApi &
   PurchaseOrderListApi &
   PurchasingReceivingApi &
   PurchasingEntryApi &
+  PurchasingRestApi &
   PurchasingPackingListApi &
   PurchasingOrderImportApi &
   GatePassApi;

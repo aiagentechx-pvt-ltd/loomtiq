@@ -226,20 +226,79 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(holders).toEqual([]);
   });
 
-  it('DEMO-T05 TC1: the gate guard holds exactly the gate keys, the expected-receipt view and the gate-out keys, all registered', () => {
+  const gateGuardKeys = [
+    'gate.dock-door.view',
+    'gate.dock-slot.view',
+    'gate.stop.save',
+    'gate.stop.view',
+    'gate.visit.edit',
+    'gate.visit.save',
+    'gate.visit.view',
+    'inventory.ship.save',
+    'purchasing.expected-receipt.view',
+    'shipping.dispatch.view',
+    'shipping.gate-out.save',
+  ];
+  const gateInChargeKeys = ['gate.dock-door.save', 'gate.stop.edit'];
+
+  it('DEMO-T05 TC1 #2022 TC1: the gate guard holds exactly the gate keys, the expected-receipt view and the gate-out keys, all registered', () => {
     const guard = demoRoles.find((role) => role.code === 'gate-guard');
     expect(guard?.name).toBe('Gate guard');
-    expect([...(guard?.permissionKeys ?? [])].sort()).toEqual([
-      'gate.visit.edit',
-      'gate.visit.save',
-      'gate.visit.view',
-      'inventory.ship.save',
-      'purchasing.expected-receipt.view',
-      'shipping.dispatch.view',
-      'shipping.gate-out.save',
-    ]);
+    expect([...(guard?.permissionKeys ?? [])].sort()).toEqual(gateGuardKeys);
     const registered = new Set(registeredPermissions.map(permissionKey));
     expect(guard?.permissionKeys.filter((key) => !registered.has(key))).toEqual([]);
+  });
+
+  it('#2022 TC2 the gate supervisor holds the keys of the guard, turns away and keeps the doors', () => {
+    const supervisor = demoRoles.find((role) => role.code === 'gate-supervisor');
+    expect(supervisor?.name).toBe('Gate supervisor');
+    expect([...(supervisor?.permissionKeys ?? [])].sort()).toEqual(
+      [...gateGuardKeys, ...gateInChargeKeys].sort(),
+    );
+  });
+
+  it('#2022 TC3 no other role turns a vehicle away or keeps doors, and the receiving clerk sees them', () => {
+    const inCharge = demoRoles.filter((role) =>
+      role.permissionKeys.some((key) => gateInChargeKeys.includes(key)),
+    );
+    expect(inCharge.map((role) => role.code)).toEqual(['gate-supervisor']);
+    const seeDoors = demoRoles.filter((role) =>
+      role.permissionKeys.some((key) => key === 'gate.dock-door.view'),
+    );
+    expect(seeDoors.map((role) => role.code)).toEqual([
+      'receiving-clerk',
+      'gate-guard',
+      'gate-supervisor',
+    ]);
+  });
+
+  it('#2033 TC4 only the receiving clerk books slots, and the gate sees them', () => {
+    const slotRoles = demoRoles.filter((role) =>
+      role.permissionKeys.some((key) => key.startsWith('gate.dock-slot.')),
+    );
+    expect(slotRoles.map((role) => role.code)).toEqual([
+      'receiving-clerk',
+      'gate-guard',
+      'gate-supervisor',
+    ]);
+    const slotKeysOf = (code: string) =>
+      demoRoles
+        .find((role) => role.code === code)
+        ?.permissionKeys.filter((key) => key.startsWith('gate.dock-slot.'));
+    expect(slotKeysOf('receiving-clerk')).toEqual([
+      'gate.dock-slot.view',
+      'gate.dock-slot.save',
+      'gate.dock-slot.edit',
+      'gate.dock-slot.cancel',
+    ]);
+    expect(slotKeysOf('gate-guard')).toEqual(['gate.dock-slot.view']);
+    expect(slotKeysOf('gate-supervisor')).toEqual(['gate.dock-slot.view']);
+  });
+
+  it('#2022 TC6 #2033 TC7 a supplier holds no key of the stops, the doors or the slots', () => {
+    expect(
+      supplierRoleKeys.filter((key) => /^gate\.(stop|dock-door|dock-slot)\./.test(key)),
+    ).toEqual([]);
   });
 
   it('SUP-H01 TC3 the supplier role holds exactly the portal role keys, all registered', () => {
@@ -327,6 +386,22 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(inspector?.permissionKeys).toEqual(expect.arrayContaining(pointLimitKeys));
     const registered = new Set(registeredPermissions.map(permissionKey));
     expect(pointLimitKeys.filter((key) => !registered.has(key))).toEqual([]);
+  });
+
+  it('#2068 TC6 a fresh seed has a quality lead who approves, and an inspector who does not', () => {
+    const keysOf = (code: string): readonly string[] =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    expect(keysOf('quality-lead')).toEqual(
+      expect.arrayContaining([
+        'quality.inspection.approve',
+        'quality.sampling-plan.view',
+        'quality.sampling-plan.edit',
+        'quality.inspection.view',
+        'quality.disposition.save',
+      ]),
+    );
+    expect(keysOf('quality-inspector')).not.toHaveLength(0);
+    expect(keysOf('quality-inspector')).not.toContain('quality.inspection.approve');
   });
 
   it.each(['receiving-clerk', 'storekeeper'])(

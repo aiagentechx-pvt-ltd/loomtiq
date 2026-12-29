@@ -57,7 +57,6 @@ function packageCountsOf(index: number): InboundBoardRow['packageCounts'] {
   }));
 }
 
-/** No sample delivery came in parts, so none of them waits for a rest. */
 const sampleStages = ['expected', 'unloading', 'in_review', 'confirmed'] as const;
 
 function inboundRow(index: number): InboundBoardRow {
@@ -103,10 +102,28 @@ function inboundRow(index: number): InboundBoardRow {
   };
 }
 
+/** The one sample delivery that came in part: two of its lines still expect something. */
+const PART_RECEIVED_ROW = 10;
+
+function sampleRow(index: number): InboundBoardRow {
+  const row = inboundRow(index);
+  if (index !== PART_RECEIVED_ROW) {
+    return row;
+  }
+  return {
+    ...row,
+    stage: 'part_received',
+    confirmedAt: `${dayBeforeSampleBusinessDate}T11:05:00.000Z`,
+    stillExpectedLineCount: 2,
+    stillExpectedPackageCount: 3,
+    stillExpectedSince: dayBeforeSampleBusinessDate,
+  };
+}
+
 /** The data behind `MemoryPurchasingReadApi`. Neutral words only: core knows no industry. */
 export const purchasingSample: readonly InboundBoardRow[] = Array.from(
   { length: SAMPLE_ROW_COUNT },
-  (_, index) => inboundRow(index + 1),
+  (_, index) => sampleRow(index + 1),
 );
 
 /** A vehicle held at the gate, and one that was turned away. */

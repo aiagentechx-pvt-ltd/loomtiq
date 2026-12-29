@@ -32,6 +32,7 @@ import {
   receiptResultKey,
   type StoredReceiptResult,
 } from '../infra/receipt-result-repository';
+import { countEarlierRounds } from '../infra/round-queries';
 import { parseQuery } from './parse-query';
 import { lotsOf } from './request-lots';
 import type { ItemVariantRecord, QualityPorts, StockPlace } from './ports';
@@ -51,6 +52,7 @@ export interface QualityReader {
     | 'lookupStockPlaces'
     | 'standards'
     | 'scoringMethods'
+    | 'defectCatalogue'
   >;
 }
 
@@ -75,6 +77,8 @@ interface WorklistNames {
   /** The standard's code and label for each request that has an inspection. */
   readonly standards: ReadonlyMap<string, { code: string; label: string }>;
   readonly receiptResults: ReadonlyMap<string, StoredReceiptResult>;
+  /** How many rounds of its lot came before each request; a first inspection has no entry. */
+  readonly earlierRounds: ReadonlyMap<string, number>;
   /** When the lot result was stored, for each request that awaits its decision. */
   readonly waitingSince: ReadonlyMap<string, Date>;
 }
@@ -126,6 +130,8 @@ function worklistRowOf(record: RequestRecord, names: WorklistNames): WorklistRow
       : {
           place: placeOf(keys?.map((key) => key.stockKeyId) ?? [record.stockKeyId], names.places),
         }),
+    previousRequestId: record.previousRequestId,
+    round: (names.earlierRounds.get(record.id) ?? 0) + 1,
     ...(keys === undefined ? {} : { unitCount: keys.length }),
     ...(progress === undefined ? {} : { inspection: progress }),
     ...(inspectionStandard === undefined ? {} : { inspectionStandard }),
@@ -233,6 +239,10 @@ export async function worklistRows(
     records.map((record) => record.id),
   );
   const standards = await standardLabelsOfRequests(tx, reader, records);
+  const earlierRounds = await countEarlierRounds(
+    tx,
+    records.flatMap(({ id, previousRequestId }) => (previousRequestId === null ? [] : [id])),
+  );
   const receiptResults = await findReceiptResults(
     tx,
     reader.branchId,
@@ -260,6 +270,7 @@ export async function worklistRows(
       unitKeys,
       progress,
       standards,
+      earlierRounds,
       receiptResults,
       waitingSince,
     }),

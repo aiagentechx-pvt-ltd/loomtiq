@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
+import { closeExpectedReceiptRestCommand } from '../application/expected-receipt-close-rest';
 import { issueGatePassCommand } from '../application/gate-pass';
 import { closePalletCommand } from '../application/pallet-close';
 import { flagPackageIssueCommand } from '../application/flag-package-issue';
@@ -31,13 +32,19 @@ import {
   goodsReceiptSave,
   goodsReceiptView,
 } from '../domain/permissions';
-import { assertSameDocument, commandOptions, reader, writeCaller } from './controller-support';
+import {
+  assertSameDocument,
+  commandOptions,
+  datedCommandOptions,
+  reader,
+  writeCaller,
+} from './controller-support';
 import type { PurchasingDeps } from './deps';
 import { signedIn, type PurchasingRequest } from './request';
 import { PURCHASING_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
-/** Gate pass, package weight, package issue and received-package routes; the coded refusals reach the screen as 422. */
+/** Gate pass, package weight, package issue, received-package and rest-closing routes; the coded refusals reach the screen as 422. */
 @Controller('purchasing')
 @UseFilters(new WriteErrorFilter())
 export class ReceivingDepthController {
@@ -139,6 +146,24 @@ export class ReceivingDepthController {
   @RequirePermission(permissionKey(goodsReceiptSave))
   restClosureReasons() {
     return { ['data']: readRestClosureReasons(this.deps.ports) };
+  }
+
+  @Post('expected-receipts/:id/close-rest')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async closeExpectedReceiptRest(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameDocument(id, body, 'expectedReceiptId');
+    const principal = signedIn(request);
+    const options = await datedCommandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      closeExpectedReceiptRestCommand(options),
+      body,
+    );
   }
 
   private async run<TInput, TResult>(

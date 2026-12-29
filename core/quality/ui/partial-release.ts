@@ -1,14 +1,9 @@
 import { useState } from 'react';
 import type { DecideDispositionInput, InspectionRun } from '@loomtiq/contracts';
+import { isFailedUnit } from './decision-header-facts';
 
 /** Why Partial release cannot be chosen: there is no run, or a failed unit has no stock key to reject alone. */
 export type PartialBlock = 'no_results' | 'unit_without_key';
-
-type RunUnit = InspectionRun['units'][number];
-
-export function isFailedUnit(unit: RunUnit): boolean {
-  return unit.score?.verdict === 'fail';
-}
 
 /** The reason Partial release is turned off, or null. The server stays the final word. */
 export function partialBlock(run: InspectionRun | null): PartialBlock | null {
@@ -36,9 +31,9 @@ export function rejectActions(
   return stockKeyIds.map((stockKeyId) => ({ stockKeyId, action: 'reject' }));
 }
 
-/** One intent per choice and per set of rejected units, so a changed selection never reuses a command id. */
-export function decisionIntentKey(choice: string, stockKeyIds: readonly string[]): string {
-  return [choice, ...stockKeyIds].join('|');
+/** One intent per choice and what goes with it, the rejected units or the number of further units, so a changed decision never reuses a command id. */
+export function decisionIntentKey(choice: string, details: readonly string[]): string {
+  return [choice, ...details].join('|');
 }
 
 /** The units the user ticked on top of the locked failed ones, and the rejected set that results. */

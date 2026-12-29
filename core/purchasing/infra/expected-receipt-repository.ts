@@ -108,7 +108,7 @@ export async function findExpectedReceiptForUpdate(
 }
 
 /** Moves the receipt to a status, only if the stored version is still the one read. */
-async function changeExpectedReceiptRow(
+export async function changeExpectedReceiptRow(
   tx: AppDatabase,
   input: {
     current: { id: string; version: number };
@@ -147,21 +147,6 @@ export function voidExpectedReceiptRow(
   input: { current: { id: string; version: number }; stamp: WriteStamp },
 ): Promise<'conflict' | 'ok'> {
   return changeExpectedReceiptRow(tx, { ...input, change: { status: 'voided' } });
-}
-
-/** What a submitted expected receipt declared, by purchase order line. */
-export async function findExpectedQuantities(
-  tx: AppDatabase,
-  expectedReceiptId: string,
-): Promise<Map<string, string>> {
-  const rows = await tx
-    .select({
-      purchaseOrderLineId: expectedReceiptLine.purchaseOrderLineId,
-      quantityValue: expectedReceiptLine.quantityValue,
-    })
-    .from(expectedReceiptLine)
-    .where(eq(expectedReceiptLine.expectedReceiptId, expectedReceiptId));
-  return new Map(rows.map((row) => [row.purchaseOrderLineId, row.quantityValue]));
 }
 
 /** The expected receipts with these ids that the caller's scope shows, in one query. */

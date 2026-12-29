@@ -1,5 +1,6 @@
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import {
+  type closeRestErrors,
   documentNumberErrors,
   entryDecimalsErrors,
   gatePassErrors,
@@ -32,6 +33,7 @@ type PurchasingCommandError =
   | (typeof gatePassErrors)[keyof typeof gatePassErrors]
   | (typeof receivedUnitErrors)[keyof typeof receivedUnitErrors]
   | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors]
+  | (typeof closeRestErrors)[keyof typeof closeRestErrors]
   | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
   | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser']
   | (typeof trackingErrors)[
