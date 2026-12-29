@@ -1,5 +1,5 @@
 import { uuidv7 } from '@loomtiq/db';
-import { countingDatabase, type CountingDatabase, type SeededTenant } from '@loomtiq/testing';
+import { countingDatabase, type SeededTenant } from '@loomtiq/testing';
 import { readUnitLastResults } from '../../application/read-unit-last-results';
 import type { QualityReader } from '../../application/read-worklist';
 import { clerk } from './capture-fixtures';
@@ -61,16 +61,6 @@ async function finishedUnit(handlingUnitCode: string, defects: number) {
 }
 
 describe('the last inspection result of a handling unit', () => {
-  let counting: CountingDatabase;
-
-  beforeAll(() => {
-    counting = countingDatabase(database.appUrl, 2);
-  });
-
-  afterAll(async () => {
-    await counting.end();
-  });
-
   beforeEach(async () => {
     await database.reset();
     await createSeries(clerk(), branchOf(home(), 0).companyId);
@@ -94,13 +84,17 @@ describe('the last inspection result of a handling unit', () => {
   it('#1824 TC2 reads many units at once', async () => {
     await finishedUnit('ROLL-1', 0);
     const codes = Array.from({ length: 50 }, (_, index) => `ROLL-${String(index + 1)}`);
-    async function statementsFor(handlingUnitCodes: readonly string[]) {
+    const counting = countingDatabase(database.appUrl, 2);
+    const statementsFor = async (handlingUnitCodes: readonly string[]) => {
       counting.reset();
       await readUnitLastResults({ ...readerOn(), db: counting.db }, { handlingUnitCodes });
       return counting.statements();
+    };
+    try {
+      expect(await statementsFor(codes)).toBe(await statementsFor(['ROLL-1']));
+    } finally {
+      await counting.end();
     }
-
-    expect(await statementsFor(codes)).toBe(await statementsFor(['ROLL-1']));
   });
 
   it('#1824 TC3 leaves out what it cannot give', async () => {
