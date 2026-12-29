@@ -56,6 +56,36 @@ describe('movement read shapes', () => {
     }
   });
 
+  it('#1827 TC1 accepts the filters', () => {
+    expect(
+      movementListQuerySchema.parse({
+        movementType: 'transfer',
+        from: '2026-12-01',
+        to: '2026-12-18',
+      }),
+    ).toMatchObject({
+      movementType: 'transfer',
+      from: '2026-12-01',
+      to: '2026-12-18',
+    });
+  });
+
+  it('#1827 TC2 refuses dates in the wrong order', () => {
+    expect(
+      issuePaths(
+        movementListQuerySchema.safeParse({ from: '2026-12-18', to: '2026-12-01' }),
+      ),
+    ).toContain('from');
+  });
+
+  it('#1827 TC3 reads an older query', () => {
+    expect(movementListQuerySchema.parse({})).toEqual({ pageSize: 50 });
+    expect(movementListQuerySchema.parse({ pageSize: 20, pageToken: 'next' })).toEqual({
+      pageSize: 20,
+      pageToken: 'next',
+    });
+  });
+
   it('INV-MV01 TC3 a page requires the next page token and accepts null', () => {
     expect(movementPageSchema.safeParse({ rows: [summary], nextPageToken: null }).success).toBe(
       true,

@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { ledgerRowSchema, pageSize, pageToken, quantitySchema } from './inventory-read';
+import {
+  ledgerQueryDatesReversed,
+  ledgerRowSchema,
+  pageSize,
+  pageToken,
+  quantitySchema,
+} from './inventory-read';
+import { queryText } from './query-text';
 
 export const movementReadPaths = {
   movements: '/v1/inventory/movements',
@@ -43,7 +50,19 @@ export const movementViewSchema = movementSummarySchema.extend({
   nextPageToken: z.string().nullable(),
 });
 
-export const movementListQuerySchema = z.object({ pageSize, pageToken: pageToken.optional() });
+/** Optional filters of the movement list. A first date after the last is refused. */
+export const movementListQuerySchema = z
+  .object({
+    movementType: queryText('movementType').optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    pageSize,
+    pageToken: pageToken.optional(),
+  })
+  .refine((query) => query.from === undefined || query.to === undefined || query.from <= query.to, {
+    message: ledgerQueryDatesReversed,
+    path: ['from'],
+  });
 
 export const movementPageSchema = z.object({
   rows: z.array(movementSummarySchema),
