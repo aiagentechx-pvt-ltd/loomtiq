@@ -16,6 +16,7 @@ import { balance } from '../../infra/schema';
 import {
   branchId,
   clerk,
+  ports as writePorts,
   runCommand,
   seedItem,
   seedLocation,
@@ -90,7 +91,7 @@ async function receiveStock(input: {
   onHand: string;
   lotCode?: string;
 }) {
-  await runCommand(receiveStockCommand({ branchId: branchId(), ports }), {
+  await runCommand(receiveStockCommand({ branchId: branchId(), ports: writePorts }), {
     commandId: uuidv7(),
     businessDate: '2026-12-01',
     sourceDocument: null,
