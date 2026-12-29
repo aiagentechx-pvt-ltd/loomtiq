@@ -4,7 +4,7 @@ import { productionOrderDispensing } from '../../infra/floor-schema';
 import { productionOrderLine } from '../../infra/order-schema';
 import type { ProductionPorts } from '../../index';
 import { TODAY } from './inventory-fixture';
-import { releaseNewOrder, type Wired } from './order-command-fixture';
+import { planner, releaseNewOrder, type Wired } from './order-command-fixture';
 import { asPlanner } from './order-fixture';
 import { catalogue, colleague, items, requestBy } from './recipe-command-fixture';
 import { database } from './recipe-fixture';
@@ -36,6 +36,29 @@ export const storedDispensings = () =>
   asPlanner((tx) =>
     tx.select().from(productionOrderDispensing).orderBy(productionOrderDispensing.id),
   );
+
+/** Finishes every open line of an order: one person accepts that nothing more comes, and another finishes the line. */
+export async function finishLines({ ports }: Wired, orderId: string): Promise<void> {
+  const openLines = (await storedLines()).filter(
+    (line) => line.orderId === orderId && line.finishedAt === null,
+  );
+  for (const { id: orderLineId, baseUnit } of openLines) {
+    await floor(ports).acceptDeviation(planner(), {
+      commandId: uuidv7(),
+      orderLineId,
+      limit: { side: 'lower', quantity: { value: '0', unit: baseUnit } },
+      reason: 'Nothing more is weighed',
+    });
+    await floor(ports).finishLine(operator(), { commandId: uuidv7(), orderLineId });
+  }
+}
+
+/** A released order whose lines are all finished, so only its output is missing. */
+export async function releaseWithFinishedLines(wired: Wired) {
+  const released = await releaseNewOrder(wired);
+  await finishLines(wired, released.body.orderId);
+  return released;
+}
 
 /** A released order whose first line asks for 600 kg of the binder, 594 to 606, and a lot of 700 kg at its place. */
 export async function releaseWithStockAtTheLine(wired: Wired, stock: { status?: string } = {}) {

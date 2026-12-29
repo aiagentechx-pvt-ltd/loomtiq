@@ -52,7 +52,9 @@ export function findDeclaredLinesOf(
 /**
  * The parts of an expected receipt, in the order they were confirmed. A discarded goods receipt is
  * never a part. `updated_by` of a confirmed goods receipt is the person who confirmed it, because
- * the row is not updated again.
+ * the row is not updated again. A supplier session cannot read discrepancies, so this gives
+ * `keptOpenValue` `'0'` there: recompute only in the buyer's command, never in a supplier read.
+ * A supplier read uses the stored progress.
  */
 export async function findConfirmedPartsOf(
   tx: AppDatabase,
