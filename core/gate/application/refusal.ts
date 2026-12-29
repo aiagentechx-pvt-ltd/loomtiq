@@ -6,6 +6,9 @@ import {
   type WriteFailureBody,
 } from '@loomtiq/write';
 
+/** The field a refusal about an expected receipt names. */
+export const EXPECTED_RECEIPT_FIELD = 'expectedReceiptIds';
+
 type GateRefusalCode =
   | typeof gateCommandErrors.expectedReceiptNotFound
   | typeof gateCommandErrors.expectedReceiptNotSubmitted

@@ -9,7 +9,10 @@ vi.mock('../infra/gate-visit-repository', () => ({
   insertGateVisit: vi.fn(),
   findOnSiteReceiptLinksOfVehicle: vi.fn(() => Promise.resolve([])),
 }));
-vi.mock('../infra/gate-stop-repository', () => ({ decideStop: vi.fn() }));
+vi.mock('../infra/gate-stop-repository', () => ({
+  decideStop: vi.fn(),
+  findOpenStopLinks: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock('@loomtiq/files', () => ({ attachToRecord: vi.fn() }));
 vi.mock('@loomtiq/write', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/write')>()),
