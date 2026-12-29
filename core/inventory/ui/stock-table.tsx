@@ -28,9 +28,49 @@ export interface StockTableProps {
   onOpen: (stockKeyId: string) => void;
 }
 
+export function StockLineRow({
+  line,
+  labels,
+  selected,
+  onOpen,
+}: {
+  line: StockLine;
+  labels: StateLabels;
+  selected: boolean;
+  onOpen: (stockKeyId: string) => void;
+}) {
+  const { formatDateTime } = useBranchClock();
+  return (
+    <tr aria-selected={selected ? true : undefined}>
+      <td>
+        <button
+          type="button"
+          className="lq-code-link"
+          onClick={() => {
+            onOpen(line.stockKeyId);
+          }}
+        >
+          {line.item.code}
+        </button>{' '}
+        {line.item.name}
+      </td>
+      <td>
+        <LotUnitCell line={line} />
+      </td>
+      <td>{textOrDash(line.variant?.code)}</td>
+      <td className="lq-qty">{quantityText(line.onHand)}</td>
+      <td>{line.location.code}</td>
+      <td>
+        <StateChip stateKey={line.stateKey} labels={labels} />
+      </td>
+      <td className="lq-qty">{quantityText(line.reserved)}</td>
+      <td>{formatDateTime(line.lastMovementAt)}</td>
+    </tr>
+  );
+}
+
 export function StockTable({ rows, labels, selectedStockKeyId, onOpen }: StockTableProps) {
   const t = useMessages();
-  const { formatDateTime } = useBranchClock();
   return (
     <table className="lq-plan-table" aria-label={t('inventory.title')}>
       <thead>
@@ -51,34 +91,13 @@ export function StockTable({ rows, labels, selectedStockKeyId, onOpen }: StockTa
       </thead>
       <tbody>
         {rows.map((line) => (
-          <tr
+          <StockLineRow
             key={line.stockKeyId}
-            aria-selected={line.stockKeyId === selectedStockKeyId ? true : undefined}
-          >
-            <td>
-              <button
-                type="button"
-                className="lq-code-link"
-                onClick={() => {
-                  onOpen(line.stockKeyId);
-                }}
-              >
-                {line.item.code}
-              </button>{' '}
-              {line.item.name}
-            </td>
-            <td>
-              <LotUnitCell line={line} />
-            </td>
-            <td>{textOrDash(line.variant?.code)}</td>
-            <td className="lq-qty">{quantityText(line.onHand)}</td>
-            <td>{line.location.code}</td>
-            <td>
-              <StateChip stateKey={line.stateKey} labels={labels} />
-            </td>
-            <td className="lq-qty">{quantityText(line.reserved)}</td>
-            <td>{formatDateTime(line.lastMovementAt)}</td>
-          </tr>
+            line={line}
+            labels={labels}
+            selected={line.stockKeyId === selectedStockKeyId}
+            onOpen={onOpen}
+          />
         ))}
       </tbody>
     </table>

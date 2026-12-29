@@ -240,8 +240,7 @@ function useSentFilters(filters: StockFilterValues): StockFilterValues {
 }
 
 /** The pages of stock for the filters, read again whenever the values sent change. */
-function useStockPages(api: InventoryReadApi, filters: StockFilterValues) {
-  const sentFilters = useSentFilters(filters);
+function useStockPages(api: InventoryReadApi, sentFilters: StockFilterValues) {
   const fetchPage = useCallback(
     (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
     [api, sentFilters],
@@ -366,7 +365,8 @@ function StockExplorerBody({
   ...initial
 }: StockExplorerBodyProps) {
   const [filters, setFilters] = useState<StockFilterValues>(() => seedFilters(states, initial));
-  const pages = useStockPages(api, filters);
+  const sentFilters = useSentFilters(filters);
+  const pages = useStockPages(api, sentFilters);
   const { state, retry } = pages;
   const { openStockKeyId, setOpenStockKeyId, cardReads, changer } = useChosenStock(changes, retry);
   const holdReasons = useHoldReasons(api);
@@ -383,7 +383,7 @@ function StockExplorerBody({
         main={
           <StockMain
             api={api}
-            filters={filters}
+            filters={sentFilters}
             pages={pages}
             labels={labels}
             openStockKeyId={openStockKeyId}
