@@ -2,7 +2,7 @@
 
 |           |                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status    | **Accepted by the owner and the CTO office, 25 Dec 2026**: D1 to D7 as written, and the default for every question in "Decisions on open questions"; the amendment to ADR-0026 (row 7) was accepted with it                                                                                                                                                                                                         |
+| Status    | **Accepted by the owner and the CTO office, 25 Dec 2026**: D1 to D7 as written, and the default for every question in "Decisions on open questions"; the amendment to ADR-0026 (row 7) was accepted with it. **An amendment is proposed, 29 Dec 2026** (at the end): finished lines, and what a reversal does to one                                                                                                |
 | Builds on | [ADR-0002](0002-tiers-platform-core-editions.md) (`production` is a core module), [ADR-0008](0008-idempotent-commands.md) (command ids), [ADR-0019](0019-plan-entitlements.md) (modules by plan), [ADR-0026](0026-quality-and-inspection.md) (quality decides, inventory posts), [ADR-0028](0028-inventory-tracking-m2.md) D5 and D8 (units, genealogy), [paints edition plan](../paints-edition-plan.md) §6 and §7 |
 | Changes   | [Inventory design §10.2](../inventory-design.md#102-edition-modules-code-on-top-of-the-core): formulas, co-products and batch release move from the paints edition to core. Only tinting stays there. Amends ADR-0026 (its amendment of 25 Dec 2026; row 7 of "What must exist first"). Moves ADR-0028 D12's genealogy by production order to this module                                                           |
 | Unblocks  | Lane P of the paints edition plan                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -177,3 +177,46 @@ Until one is built, only the decisions beside it wait. D2 and D3 need none of th
 | Each industry builds its own order         | Tolerance, scaling, status and trace would be written and tested again each time                                      |
 | Judge the tolerance on the issue           | A whole drum would break it on every line, and what was moved is not what went into the batch                         |
 | Post consumption from the recipe at output | Nobody would know what was really used, so there would be no trace to a lot and no yield                              |
+
+## Amendment, 29 Dec 2026: an order completes on finished lines, and a reversal opens a finished line again
+
+Status: **Proposed, 29 Dec 2026.** It waits for the owner and the CTO office. It changes D4 and D5. Part A describes what is built already (#2140). Nothing of part B is built, and nothing will be until this is accepted.
+
+**Context.** A person marks a line as finished when nothing more will be dispensed against it. Its lower limit is judged at that moment, and never again. Since #2140 this decides when an order may complete, so two gaps matter:
+
+- **A finished line can end up short with nobody accepting it.** Somebody dispenses 600 of 600 kg and finishes the line. The dispensing is then reversed, for example because the wrong lot was scanned. The line stays finished with nothing dispensed, and the order completes.
+- **The right quantity cannot be recorded.** A finished line takes no dispensing and no new limit, and the recipe's item cannot be added as an extra line.
+
+**Decision, part A: what #2140 built.**
+
+- **D4, the row `completed`:** every line of the order must be finished too, extra lines included.
+- **D5, dispensing beyond the recipe:** an extra line is only for an item and variant that no line of the recipe has. More of a recipe material, also as an adjustment after a failed test, goes against the recipe's own line with an accepted deviation. A second line for the same item would get around the upper limit. This also replaces the words "as an extra line" in the ADR-0026 amendment of 25 Dec 2026.
+- The line for the bulk of a packed item is an exception in both. Packing draws the bulk and nothing is dispensed against that line, so it is finished without judging its limits, and it does not stop an extra line.
+
+**Decision, part B: a reversal opens the line again.**
+
+- **While the order is in progress, reversing a dispensing opens every finished line that it takes from,** in the same transaction. The line takes dispensing, a deviation and a finish again. The order cannot complete until the line is finished once more, and that finish is judged on the new total.
+- **It opens the line also when the rest is still within the limits.** One rule is easier to follow than two, and the person confirms the new total by finishing the line again.
+- **Accepted limits stay in force.** The person who accepted one still cannot use it (D5).
+- **Only a reversed dispensing does this.** Reversing output, an issue to the production place or a return changes no line's total, so it opens nothing.
+- **On a completed order the line stays finished.** A completed order takes no new dispensing, and no order goes back a status (D4), so an open line could never be finished. The shortage shows in the variances, and the person who closes the order reviews it.
+- **Nothing is lost from the history.** The order's status history has the reversal already, with who, when and why. The audit trail keeps who finished the line before. No posting is changed (rule 7).
+
+**Questions for the owner.**
+
+| #   | Question                                                                            | Default                                                                                                                                                                    |
+| --- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q9  | Does a reversal open a finished line again                                          | Yes, while the order is in progress                                                                                                                                        |
+| Q10 | A reversal on a completed order that leaves a finished line short                   | Allowed, as today. It shows in the variances before the close                                                                                                              |
+| Q11 | A failed test needs more of a material whose line is finished, and nothing is wrong | Not solved here: finish the lines only after the batch passed its test. An action to open a line by hand would need its own permission and reason, and is not proposed now |
+
+**Consequences.** The change is in core/production alone: the reversal command and its tests, the module README, and the text of the "Finish line" dialog, which today says that a finish is final. There is no new table, column, contract or permission, because the marks of a finished line can be empty already. It is one task, built after this is accepted.
+
+**Alternatives considered.**
+
+| Option                                              | Why not                                                                                                                |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Keep today's behaviour                              | An order can complete short with no accepted deviation, and the right quantity cannot be recorded                      |
+| Judge every line's limits again at the completion   | It finds the short line but leaves the order stuck, because a finished line takes neither a dispensing nor a new limit |
+| Refuse to reverse a dispensing of a finished line   | A wrong lot found late would stay in the genealogy for good                                                            |
+| Allow an extra line for a recipe item when finished | The shortage would be spread over two lines with two limits, and neither shows whether the recipe was kept             |
