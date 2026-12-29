@@ -5496,7 +5496,7 @@ export const en = {
   'production.order.finishLine.body.noLimits':
     '{dispensed} was dispensed. This line has no limits. Nothing more can be dispensed against it afterwards.',
   'production.order.finishLine.body.packing':
-    'Packing uses this material, so nothing is dispensed against this line. It has to be finished before the order can be completed.',
+    'Packing uses this material, so nothing is dispensed against this line. It has to be finished before the order can be completed. This cannot be undone.',
   'production.order.reverse': 'Reverse',
   'production.order.reverse.title': 'Reverse this stock movement',
   'production.order.reverse.body': 'The movement stays in the history, and a second one undoes it.',

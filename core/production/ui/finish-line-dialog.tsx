@@ -19,7 +19,7 @@ export interface FinishLineDialogProps {
   onClose: () => void;
 }
 
-/** What the server judges before it finishes the line. */
+/** Only a line with limits is judged. One without, or one that packing uses, is just marked as finished. */
 function bodyKeyOf(line: ProductionOrderLine, order: ProductionOrder): MessageKey {
   if (takesOwnOutput(line, order)) {
     return 'production.order.finishLine.body.packing';

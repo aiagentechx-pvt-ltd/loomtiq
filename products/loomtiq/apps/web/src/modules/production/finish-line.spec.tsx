@@ -20,7 +20,7 @@ const operatorGrants = [...viewOnly, ...productionGrants('dispensing', 'save')];
 interface ShownLines {
   /** What the server would give another way for the sample order in progress. */
   change?: Partial<ProductionOrder>;
-  grants?: typeof viewOnly;
+  grants?: Readonly<typeof viewOnly>;
   finishLine?: ProductionApi['finishLine'];
 }
 
@@ -89,11 +89,20 @@ describe('finishing a line of an order', () => {
     await showLines({ change: { lines: unlimited } });
     expect(linesOffered()).toEqual([false, true, true, true]);
     expect(await openDialog(2)).toHaveTextContent(
-      '84.5 kg was dispensed. This line has no limits.',
+      '84.5 kg was dispensed. This line has no limits. Nothing more can be dispensed against it afterwards.',
     );
   });
 
+  it('#2274 TC2 is not offered on a line that is finished', async () => {
+    const { lines } = await sampleOrder();
+    const finished = lines[0]?.finished ?? null;
+    expect(finished).not.toBeNull();
+    await showLines({ change: { lines: lines.map((line) => ({ ...line, finished })) } });
+    expect(linesOffered()).toEqual([false, false, false, false]);
+  });
+
   it.each([
+    ['an order that is a draft', { change: { status: 'draft', number: null } }],
     ['an order that is completed', { change: { status: 'completed' } }],
     ['an order that is closed', { change: { status: 'closed' } }],
     ['an order that is cancelled', { change: { status: 'cancelled' } }],
@@ -164,6 +173,8 @@ describe('finishing a line of an order', () => {
 
   it('#2274 TC6 says that packing uses the material of the line', async () => {
     await showLines();
-    expect(await openDialog(4)).toHaveTextContent('Packing uses this material');
+    expect(await openDialog(4)).toHaveTextContent(
+      /Packing uses this material.*This cannot be undone\./,
+    );
   });
 });
