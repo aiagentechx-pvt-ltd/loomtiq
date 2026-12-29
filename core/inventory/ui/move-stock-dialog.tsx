@@ -114,12 +114,14 @@ function MoveAgainDialog({
   open,
   name,
   text,
+  busy,
   onConfirm,
   onCancel,
 }: {
   open: boolean;
   name: string;
   text: string;
+  busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -127,6 +129,7 @@ function MoveAgainDialog({
     <ConfirmDialog
       open={open}
       danger
+      busy={busy}
       titleKey="inventory.detail.move.title"
       titleVars={{ name }}
       body={text}
@@ -160,46 +163,42 @@ export function MoveStockDialog({
     void changer.confirm(stock, { action: 'move', quantity: quantity.trim(), toLocationId });
   }
 
-  function confirmMove() {
-    if (asksAgain) {
-      setAskingAgain(true);
-      return;
-    }
-    sendMove();
-  }
-
   return (
     <>
-    <FormDialog
-      open
-      title={t('inventory.detail.move.title', { name: lineTitle(line) })}
-      confirmLabel={t('inventory.detail.move')}
-      confirmDisabled={toLocationId === '' || !warningReady}
-      busy={changer.isBusy}
-      onConfirm={confirmMove}
-      onCancel={changer.close}
-    >
-      <MoveFields
-        changer={changer}
-        stock={stock}
-        findPlaces={findPlaces}
-        warning={warning}
-        quantity={quantity}
-        toLocationId={toLocationId}
-        isLocked={isLocked}
-        onQuantity={setQuantity}
-        onPlace={setToLocationId}
-      />
-    </FormDialog>
-    {asksAgain && warning ? (
-      <MoveAgainDialog
-        open={askingAgain}
-        name={lineTitle(line)}
-        text={warning.text}
-        onConfirm={sendMove}
-        onCancel={() => setAskingAgain(false)}
-      />
-    ) : null}
+      <FormDialog
+        open
+        title={t('inventory.detail.move.title', { name: lineTitle(line) })}
+        confirmLabel={t('inventory.detail.move')}
+        confirmDisabled={toLocationId === '' || !warningReady}
+        busy={changer.isBusy}
+        onConfirm={() => (asksAgain ? setAskingAgain(true) : sendMove())}
+        onCancel={changer.close}
+      >
+        <MoveFields
+          changer={changer}
+          stock={stock}
+          findPlaces={findPlaces}
+          warning={warning}
+          quantity={quantity}
+          toLocationId={toLocationId}
+          isLocked={isLocked}
+          onQuantity={setQuantity}
+          onPlace={setToLocationId}
+        />
+      </FormDialog>
+      {asksAgain && warning ? (
+        <MoveAgainDialog
+          open={askingAgain}
+          name={lineTitle(line)}
+          text={warning.text}
+          busy={changer.isBusy}
+          onConfirm={() => {
+            setAskingAgain(false);
+            sendMove();
+          }}
+          onCancel={() => setAskingAgain(false)}
+        />
+      ) : null}
     </>
   );
 }

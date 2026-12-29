@@ -11,8 +11,11 @@ interface ChangeDialogSetup {
   moveWarning?: (stockKeyId: string) => Promise<MoveWarning | undefined>;
 }
 
-/** A warning read that has not settled by then is treated as finished, so Move is not held forever. */
-const WARNING_WAIT_MS = 5000;
+/**
+ * Later than the page's own 5-second check. The page turns a slow read into "could not check".
+ * This only stops holding Move if that read never comes back.
+ */
+const WARNING_BACKSTOP_MS = 10000;
 
 /**
  * Reads the host's warning for the line whose Move dialog is open. The dialog opens at once.
@@ -40,7 +43,7 @@ function useMoveWarning(changes: ChangeDialogSetup, changer: StockChanger) {
       setSettled({ stockKeyId, warning });
     };
     // The host turns a read that stays open into its own text. This only stops holding Move.
-    const timer = setTimeout(() => finish(undefined), WARNING_WAIT_MS);
+    const timer = setTimeout(() => finish(undefined), WARNING_BACKSTOP_MS);
     void read(stockKeyId).then(
       (next) => {
         clearTimeout(timer);

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { inventorySample } from './inventory-sample';
 import { StockChangeDialogs } from './stock-change-dialogs';
@@ -28,6 +29,7 @@ const holdReasons = {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 function changerFor(line: typeof firstLine): StockChanger {
@@ -113,17 +115,24 @@ describe('the warning before a move', () => {
     expect(screen.getByText('Second line warning')).toBeTruthy();
   });
 
-  it('#2141 TC8 lets Move on after the warning read stays open for 5 seconds', async () => {
+  it('#2141 TC8 lets Move on after the warning read stays open past the backstop', async () => {
+    vi.useFakeTimers();
     show(changerFor(firstLine), () => new Promise(() => undefined));
-    const dialog = await screen.findByRole('dialog');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const dialog = screen.getByRole('dialog');
     const place = screen.getByRole('combobox', { name: 'Move to' });
     fireEvent.mouseDown(place);
-    fireEvent.click(await screen.findByTitle('WH1/B/07'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    fireEvent.click(screen.getByTitle('WH1/B/07'));
     expect(screen.getByRole('button', { name: 'Move' })).toHaveProperty('disabled', true);
-    await waitFor(
-      () => expect(screen.getByRole('button', { name: 'Move' })).toHaveProperty('disabled', false),
-      { timeout: 7000 },
-    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(screen.getByRole('button', { name: 'Move' })).toHaveProperty('disabled', false);
     expect(dialog).toBeTruthy();
-  }, 10000);
+  });
 });

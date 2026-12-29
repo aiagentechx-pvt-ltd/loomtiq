@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlaceResult, StockLine, TransferCommand } from '@loomtiq/contracts';
@@ -94,6 +94,7 @@ const couldNotCheck = 'The ready dispatches could not be checked.';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   stock.api = undefined;
   shipping.readyDispatchesOfStock = () => Promise.resolve([]);
   commands.transfer = () => Promise.reject(new Error('The test gave no transfer.'));
@@ -220,6 +221,32 @@ describe('moving stock that may be on a ready dispatch', () => {
 
     expect(await screen.findByText(`${looseLine.lot?.code} was moved`)).toBeInTheDocument();
     expect(transfer).toHaveBeenCalledTimes(1);
+  });
+
+  it('#2141 TC9 pending after 5 s shows could not check', async () => {
+    shipping.readyDispatchesOfStock = () => new Promise(() => undefined);
+    session.grants = [stockRight, transferRight, dispatchRight];
+    stock.api = new MemoryInventoryReadApi({ ...inventorySample, lines: [looseLine] });
+    render(
+      <UiKitProvider timeZone="UTC">
+        <MemoryRouter initialEntries={['/inventory/stock']}>
+          <StockPage />
+        </MemoryRouter>
+      </UiKitProvider>,
+    );
+    const table = within(await screen.findByRole('table', { name: 'Stock' }));
+    fireEvent.click(table.getByRole('button', { name: /^ITEM-/ }));
+    const card = within(await screen.findByRole('region', { name: looseLine.lot?.code ?? '' }));
+    vi.useFakeTimers();
+    fireEvent.click(card.getByRole('button', { name: 'Move' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByText(couldNotCheck)).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.getByText(couldNotCheck)).toBeInTheDocument();
   });
 
   it('#2141 TC3 says it could not check and still lets the person move', async () => {
