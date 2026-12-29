@@ -2,7 +2,7 @@
 
 |           |                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status    | **Accepted by the owner and the CTO office, 25 Dec 2026**: D1 to D7 as written, and the default for every question in "Decisions on open questions"; the amendment to ADR-0026 (row 7) was accepted with it. **An amendment is proposed, 29 Dec 2026** (at the end): finished lines, and what a reversal does to one                                                                                                |
+| Status    | **Accepted by the owner and the CTO office, 25 Dec 2026**: D1 to D7 as written, and the default for every question in "Decisions on open questions"; the amendment to ADR-0026 (row 7) was accepted with it. **Amended 29 Dec 2026, accepted by the owner (CTO office)** (at the end): finished lines, and what a reversal does to one                                                                              |
 | Builds on | [ADR-0002](0002-tiers-platform-core-editions.md) (`production` is a core module), [ADR-0008](0008-idempotent-commands.md) (command ids), [ADR-0019](0019-plan-entitlements.md) (modules by plan), [ADR-0026](0026-quality-and-inspection.md) (quality decides, inventory posts), [ADR-0028](0028-inventory-tracking-m2.md) D5 and D8 (units, genealogy), [paints edition plan](../paints-edition-plan.md) §6 and §7 |
 | Changes   | [Inventory design §10.2](../inventory-design.md#102-edition-modules-code-on-top-of-the-core): formulas, co-products and batch release move from the paints edition to core. Only tinting stays there. Amends ADR-0026 (its amendment of 25 Dec 2026; row 7 of "What must exist first"). Moves ADR-0028 D12's genealogy by production order to this module                                                           |
 | Unblocks  | Lane P of the paints edition plan                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -180,7 +180,7 @@ Until one is built, only the decisions beside it wait. D2 and D3 need none of th
 
 ## Amendment, 29 Dec 2026: an order completes on finished lines, and a reversal opens a finished line again
 
-Status: **Proposed, 29 Dec 2026.** It waits for the owner and the CTO office. It changes D4 and D5. Part A describes what is built already (#2140). Nothing of part B is built, and nothing will be until this is accepted.
+Status: **Accepted by the owner (CTO office), 29 Dec 2026** (recorded on #2140). It changes D4 and D5. Part A was built in #2140. Part B is built in its own issue. What part B says about a completed order is a default: the owner's words do not cover that case.
 
 **Context.** A person marks a line as finished when nothing more will be dispensed against it. Its lower limit is judged at that moment, and never again. Since #2140 this decides when an order may complete, so two gaps matter:
 
@@ -195,22 +195,16 @@ Status: **Proposed, 29 Dec 2026.** It waits for the owner and the CTO office. It
 
 **Decision, part B: a reversal opens the line again.**
 
-- **While the order is in progress, reversing a dispensing opens every finished line that it takes from,** in the same transaction. The line takes dispensing, a deviation and a finish again. The order cannot complete until the line is finished once more, and that finish is judged on the new total.
+- **Reversing a dispensing opens every finished line that it takes from,** in the same transaction, while the order is in progress. The line takes dispensing, a deviation and a finish again. The order cannot complete until the line is finished once more, and that finish is judged against the limits on the new total.
 - **It opens the line also when the rest is still within the limits.** One rule is easier to follow than two, and the person confirms the new total by finishing the line again.
 - **Accepted limits stay in force.** The person who accepted one still cannot use it (D5).
 - **Only a reversed dispensing does this.** Reversing output, an issue to the production place or a return changes no line's total, so it opens nothing.
-- **On a completed order the line stays finished.** A completed order takes no new dispensing, and no order goes back a status (D4), so an open line could never be finished. The shortage shows in the variances, and the person who closes the order reviews it.
+- **On a completed order the line stays finished** (the default above). A completed order takes no new dispensing, and no order goes back a status (D4), so an open line could never be finished. The shortage shows in the variances, and the person who closes the order reviews it.
 - **Nothing is lost from the history.** The order's status history has the reversal already, with who, when and why. The audit trail keeps who finished the line before. No posting is changed (rule 7).
 
-**Questions for the owner.**
+**Not solved here.** When a failed test needs more of a material whose line is finished, and no dispensing was wrong, the line cannot be opened. So finish the lines only after the batch passed its test. An action to open a line by hand would need its own permission and reason.
 
-| #   | Question                                                                            | Default                                                                                                                                                                    |
-| --- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q9  | Does a reversal open a finished line again                                          | Yes, while the order is in progress                                                                                                                                        |
-| Q10 | A reversal on a completed order that leaves a finished line short                   | Allowed, as today. It shows in the variances before the close                                                                                                              |
-| Q11 | A failed test needs more of a material whose line is finished, and nothing is wrong | Not solved here: finish the lines only after the batch passed its test. An action to open a line by hand would need its own permission and reason, and is not proposed now |
-
-**Consequences.** The change is in core/production alone: the reversal command and its tests, the module README, and the text of the "Finish line" dialog, which today says that a finish is final. There is no new table, column, contract or permission, because the marks of a finished line can be empty already. It is one task, built after this is accepted.
+**Consequences.** The change is in core/production alone: the reversal command and its tests, the module README, and the screen that finishes a line. There is no new table, column, contract or permission, because the marks of a finished line can be empty already.
 
 **Alternatives considered.**
 
