@@ -274,6 +274,16 @@ describe('inspector worklist', () => {
     expect(tileOf('Median turnaround')).toHaveTextContent('21 h 0 min');
   });
 
+  it('INS-U5 TC7 shows a dash while the Awaiting decision count is unknown, and 0 when none awaits a decision', async () => {
+    renderWorklist(new MemoryQualityReadApi([await sampleRowIn('ready')]));
+
+    expect(tileOf('Awaiting decision')).toHaveTextContent(/^Awaiting decision—$/);
+    await boardLoaded();
+    await waitFor(() => {
+      expect(tileOf('Awaiting decision')).toHaveTextContent(/^Awaiting decision0$/);
+    });
+  });
+
   it('#1826 TC1 shows the figures and names the oldest late request', async () => {
     const late = await sampleRowIn('ready');
     const summary: WorklistSummary = {
@@ -291,6 +301,9 @@ describe('inspector worklist', () => {
     });
     expect(tileOf('Overdue')).toHaveTextContent('3');
     expect(tileOf('Overdue')).toHaveTextContent(`Oldest ${late.number}`);
+    expect(tileOf('Awaiting decision')).toHaveTextContent(
+      String((await sampleRows()).filter((row) => row.state === 'awaiting_decision').length),
+    );
     expect(tileOf('Median turnaround')).toHaveTextContent('1 h 35 min');
   });
 
