@@ -1,9 +1,10 @@
 export { moduleName, postgresSchema } from './name';
 export { acceptedQuantity, type DiscrepancyLine } from './accepted-quantity';
 export {
-  acceptsTooMuchUnexplained,
-  claimsMoreThanMissing,
+  claimableShortage,
   differenceNeedsDiscrepancy,
+  dueQuantity,
+  unexplainedExcess,
 } from './line-difference';
 export { foldLineProgress, type LineProgressEvent } from './line-progress';
 export { needsInspectionHold } from './inspection-hold';

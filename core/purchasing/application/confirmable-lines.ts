@@ -1,10 +1,12 @@
 import { permissionKey } from '@loomtiq/auth';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
-import { takesOffMoreThanCounted } from '../domain/accepted-quantity';
+import { compareDecimal } from '@loomtiq/decimal';
+import { claimedShortage, takesOffMoreThanCounted } from '../domain/accepted-quantity';
 import {
-  acceptsTooMuchUnexplained,
-  claimsMoreThanMissing,
+  claimableShortage,
   differenceNeedsDiscrepancy,
+  dueQuantity,
+  unexplainedExcess,
   type ExplainedCount,
 } from '../domain/line-difference';
 import { goodsReceiptApprove } from '../domain/permissions';
@@ -22,11 +24,12 @@ import { checkLineTolerance } from './line-tolerance';
 import type { StillExpectedByOrderLine } from './still-expected';
 
 const APPROVE = permissionKey(goodsReceiptApprove);
+const NOTHING = '0';
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
-const needsExcess =
-  'More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much.';
-const claimsTooMuch =
-  'More is claimed as short than is missing now. Accept that shortage instead of claiming it, then claim only what is still missing.';
+const needsExcess = (unrecorded: string) =>
+  `More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much: ${unrecorded} more.`;
+const claimsTooMuch = (claimed: string, claimable: string) =>
+  `More is claimed as short than is missing now: ${claimed} claimed, at most ${claimable} possible. Accept that shortage instead of claiming it, then claim only what is still missing.`;
 const takesOffTooMuch =
   'The discrepancies take off more than this lot counted. Correct the count or the discrepancies of this lot.';
 
@@ -73,17 +76,29 @@ export function assertConfirmable(
     if (differenceNeedsDiscrepancy(line.expectedValue, count)) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
-    const limits = [line.expectedValue, line.openValue];
-    if (limits.some((limit) => acceptsTooMuchUnexplained(limit, count))) {
-      throw invalid(`${field}.discrepancies`, needsExcess);
-    }
-    if (claimsMoreThanMissing(line.expectedValue, count)) {
-      throw invalid(`${field}.discrepancies`, claimsTooMuch);
-    }
+    assertExcessAndClaimFit(line, count, `${field}.discrepancies`);
     if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
       assertApproved(field, approval);
     }
   });
+}
+
+/** Refuses to accept more than is due without an excess on record, and to claim more than is missing. */
+function assertExcessAndClaimFit(
+  { expectedValue, openValue, unit }: AcceptedLine['line'],
+  count: ExplainedCount,
+  field: string,
+): void {
+  const due = dueQuantity(expectedValue, openValue);
+  const excess = unexplainedExcess(due, count);
+  if (compareDecimal(excess, NOTHING) > 0) {
+    throw invalid(field, needsExcess(`${excess} ${unit}`));
+  }
+  const claimed = claimedShortage(count.discrepancies);
+  const claimable = claimableShortage(due, count);
+  if (compareDecimal(claimed, claimable) > 0) {
+    throw invalid(field, claimsTooMuch(`${claimed} ${unit}`, `${claimable} ${unit}`));
+  }
 }
 
 /** The count of an order line over all its lots: each alone would look short of the whole line. */

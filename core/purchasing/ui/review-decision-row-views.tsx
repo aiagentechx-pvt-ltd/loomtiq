@@ -152,13 +152,12 @@ function CountRowView(props: RowProps & { row: UnresolvedCountRow }) {
   const { row, session } = props;
   // The difference is the whole order line's, so no lot is named.
   const orderLine = { ...row.line, lotPosition: null };
+  // One order line can have both a short and an excess row, so the button names the issue too.
   const issue = t(
     row.direction === 'short'
       ? 'purchasing.review.issue.countShort'
       : 'purchasing.review.issue.countExcess',
   );
-  // One order line can have both a short and an excess row, so the issue is part of the name.
-  const name = `${rowName(orderLine, t)}, ${issue}`;
   const addDiscrepancy = () => {
     session.setDiscrepancyRowKey(rowKeyOf(row.line));
     session.closeReview();
@@ -180,7 +179,10 @@ function CountRowView(props: RowProps & { row: UnresolvedCountRow }) {
         <Button
           size="small"
           disabled={props.locked}
-          aria-label={t('purchasing.review.decisions.addFor', { line: name })}
+          aria-label={t('purchasing.review.decisions.addFor', {
+            line: rowName(orderLine, t),
+            issue,
+          })}
           onClick={addDiscrepancy}
         >
           {t('purchasing.receiving.addDiscrepancy')}

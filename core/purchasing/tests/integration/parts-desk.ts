@@ -51,6 +51,8 @@ export interface CountedLine {
   wrong?: string;
   /** Damaged goods, all sent back. */
   damaged?: string;
+  /** Damaged goods that the supplier is asked for. */
+  damagedAndClaimed?: string;
 }
 
 export interface Declared {
@@ -109,18 +111,25 @@ export function declareMore(orderLineId: string, declared: string): Promise<stri
   });
 }
 
-function discrepanciesOf({ shorts = [], excess, returned, wrong, damaged }: CountedLine) {
+function discrepanciesOf(line: CountedLine) {
+  const { shorts = [], excess, returned, wrong, damaged, damagedAndClaimed } = line;
   const found = shorts.map((short) => ({ kind: 'short', ...short }));
   const accepted = { kind: 'excess', quantity: excess ?? '', disposition: 'accept' as const };
   const sentBack = { kind: 'excess', quantity: returned ?? '', disposition: 'return' as const };
   const wrongItem = { kind: 'wrong_item', quantity: wrong ?? '', disposition: 'return' as const };
   const broken = { kind: 'damaged', quantity: damaged ?? '', disposition: 'return' as const };
+  const claimed = {
+    kind: 'damaged',
+    quantity: damagedAndClaimed ?? '',
+    disposition: 'claim' as const,
+  };
   return [
     ...found,
     ...(excess === undefined ? [] : [accepted]),
     ...(returned === undefined ? [] : [sentBack]),
     ...(wrong === undefined ? [] : [wrongItem]),
     ...(damaged === undefined ? [] : [broken]),
+    ...(damagedAndClaimed === undefined ? [] : [claimed]),
   ].map((entry) => ({
     ...entry,
     quantity: { value: entry.quantity, unit: 'EA' },
