@@ -1,8 +1,10 @@
 import type { WaitingTerms } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import type { AuditedRow, WriteStamp } from '@loomtiq/write';
+import { visitOfReceipt } from '../domain/visit-of-receipt';
 import { firstUnloadingStart, waitingCharge, waitingSeconds } from '../domain/waiting-charge';
 import type { GoodsReceiptRecord } from '../infra/goods-receipt-repository';
+import { findFirstUnloadingStartsOfReceipts } from '../infra/measure-queries';
 import { findSupplierWaitingTerms } from '../infra/supplier-waiting-terms-repository';
 import { findVisitUnloadingEvents, insertWaitingCharge } from '../infra/waiting-charge-repository';
 import type { GateArrival } from './ports';
@@ -16,17 +18,34 @@ interface ChargeInputs {
   readonly unloadingStartedAt: Date;
 }
 
+/** The visit this goods receipt belongs to: its own visit when the host wires every visit, else the newest. */
+async function findChargeVisit(
+  options: PurchasingCommandOptions,
+  tx: AppDatabase,
+  confirming: { receipt: GoodsReceiptRecord; confirmedAt: Date },
+): Promise<GateArrival | null> {
+  const expectedReceiptId = confirming.receipt.expectedReceiptId;
+  if (!expectedReceiptId) {
+    return null;
+  }
+  const findVisits = options.ports.findGateVisitsOfReceipts;
+  if (!findVisits) {
+    const arrivals = await options.ports.findGateArrivals(tx, [expectedReceiptId]);
+    return arrivals.get(expectedReceiptId) ?? null;
+  }
+  const visits = (await findVisits(tx, [expectedReceiptId])).get(expectedReceiptId) ?? [];
+  const starts = await findFirstUnloadingStartsOfReceipts(tx, [confirming.receipt.id]);
+  return visitOfReceipt(visits, starts.get(confirming.receipt.id) ?? confirming.confirmedAt);
+}
+
 /** The visit, the supplier's terms and the first unloading start; null when any of them is missing. */
 async function findChargeInputs(
   options: PurchasingCommandOptions,
   tx: AppDatabase,
-  receipt: GoodsReceiptRecord,
+  confirming: { receipt: GoodsReceiptRecord; stamp: WriteStamp },
 ): Promise<ChargeInputs | null> {
-  if (!receipt.expectedReceiptId) {
-    return null;
-  }
-  const arrivals = await options.ports.findGateArrivals(tx, [receipt.expectedReceiptId]);
-  const visit = arrivals.get(receipt.expectedReceiptId);
+  const { receipt, stamp } = confirming;
+  const visit = await findChargeVisit(options, tx, { receipt, confirmedAt: stamp.at });
   if (!visit) {
     return null;
   }
@@ -37,8 +56,10 @@ async function findChargeInputs(
   if (!stored) {
     return null;
   }
+  const notBefore = options.ports.findGateVisitsOfReceipts ? visit.gateInAt : undefined;
   const unloadingStartedAt = firstUnloadingStart(
-    await findVisitUnloadingEvents(tx, visit.expectedReceiptIds),
+    await findVisitUnloadingEvents(tx, visit.expectedReceiptIds, notBefore),
+    notBefore,
   );
   if (!unloadingStartedAt) {
     return null;
@@ -62,7 +83,7 @@ export async function recordWaitingCharge(
   confirming: { receipt: GoodsReceiptRecord; stamp: WriteStamp },
 ): Promise<AuditedRow[]> {
   const { receipt, stamp } = confirming;
-  const inputs = await findChargeInputs(options, tx, receipt);
+  const inputs = await findChargeInputs(options, tx, confirming);
   if (!inputs) {
     return [];
   }

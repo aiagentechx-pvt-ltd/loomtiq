@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -49,12 +49,15 @@ export interface InspectionToScore {
   readonly methodVersion: number;
   readonly minimumUnits: number;
   readonly paramsSnapshot: string;
+  readonly samplingSnapshot: string | null;
 }
 
 export interface UnitOfInspection {
   readonly id: string;
   readonly label: string;
   readonly state: string;
+  /** Null until the unit is finished, and always unless the plan counts pieces. */
+  readonly piecesChecked: number | null;
   readonly hasCurrentLines: boolean;
 }
 
@@ -74,6 +77,7 @@ const inspectionToScoreColumns = {
   methodVersion: inspection.methodVersion,
   minimumUnits: inspection.minimumUnits,
   paramsSnapshot: inspection.paramsSnapshot,
+  samplingSnapshot: inspection.samplingSnapshot,
 };
 
 export async function findInspectionToScore(
@@ -127,18 +131,24 @@ export async function findCurrentLines(tx: AppDatabase, unitId: string) {
 
 /**
  * Locks every unit of the inspection, in position order, so no capture lands on a unit while the
- * lot is finished; then says which units hold a current line.
+ * lot is finished; then says which units hold a current line. The lock lets a finishing unit add
+ * sample rows for other units, so it never waits for this transaction.
  */
 export async function lockUnitsOfInspection(
   tx: AppDatabase,
   inspectionId: string,
 ): Promise<readonly UnitOfInspection[]> {
   const units = await tx
-    .select({ id: inspectionUnit.id, label: inspectionUnit.label, state: inspectionUnit.state })
+    .select({
+      id: inspectionUnit.id,
+      label: inspectionUnit.label,
+      state: inspectionUnit.state,
+      piecesChecked: inspectionUnit.piecesChecked,
+    })
     .from(inspectionUnit)
     .where(eq(inspectionUnit.inspectionId, inspectionId))
     .orderBy(asc(inspectionUnit.position))
-    .for('update');
+    .for('no key update');
   const unitIds = units.map((unit) => unit.id);
   if (unitIds.length === 0) {
     return [];
@@ -157,10 +167,23 @@ export async function lockUnitsOfInspection(
   return units.map((unit) => ({ ...unit, hasCurrentLines: withLines.has(unit.id) }));
 }
 
-/** The stored scores of the finished units of an inspection, figures as the method returned them. */
+/** How many units of the inspection failed, as this transaction sees them. */
+export async function countFailedUnits(tx: AppDatabase, inspectionId: string): Promise<number> {
+  const [failed] = await tx
+    .select({ units: count() })
+    .from(unitResult)
+    .innerJoin(inspectionUnit, eq(inspectionUnit.id, unitResult.unitId))
+    .where(and(eq(inspectionUnit.inspectionId, inspectionId), eq(unitResult.verdict, 'fail')));
+  return failed?.units ?? 0;
+}
+
+/**
+ * The stored scores of the finished units of these inspections, figures as the method returned them.
+ * By stock key, so that the order does not depend on the round a unit was inspected in.
+ */
 export async function findStoredUnitScores(
   tx: AppDatabase,
-  inspectionId: string,
+  inspectionIds: readonly string[],
 ): Promise<readonly StoredUnitScore[]> {
   const results = await tx
     .select({
@@ -170,8 +193,8 @@ export async function findStoredUnitScores(
     })
     .from(unitResult)
     .innerJoin(inspectionUnit, eq(inspectionUnit.id, unitResult.unitId))
-    .where(eq(inspectionUnit.inspectionId, inspectionId))
-    .orderBy(asc(inspectionUnit.position));
+    .where(inArray(inspectionUnit.inspectionId, [...inspectionIds]))
+    .orderBy(asc(inspectionUnit.stockKeyId));
   if (results.length === 0) {
     return [];
   }
@@ -247,12 +270,12 @@ async function insertMeasures(
 /** Marks the unit finished. The stamp carries the new version. False when the stored version moved on. */
 export async function markUnitFinished(
   tx: AppDatabase,
-  unit: { id: string; version: number },
+  unit: { id: string; version: number; piecesChecked: number | null },
   stamp: WriteStamp,
 ): Promise<boolean> {
   const changed = await tx
     .update(inspectionUnit)
-    .set({ state: 'finished', ...stampUpdate(stamp) })
+    .set({ state: 'finished', piecesChecked: unit.piecesChecked, ...stampUpdate(stamp) })
     .where(and(eq(inspectionUnit.id, unit.id), eq(inspectionUnit.version, unit.version)))
     .returning({ id: inspectionUnit.id });
   return changed.length === 1;

@@ -6,7 +6,11 @@ import { standardsPackSchema } from './standards-pack';
 
 export { defectsPackSchema, type DefectsPack } from './defects-pack';
 export type { QualityPackProblem } from './pack-problem';
-export { samplingTablesPackSchema, type SamplingTablesPack } from './sampling-pack';
+export {
+  samplingTablesPackSchema,
+  tableClassCodes,
+  type SamplingTablesPack,
+} from './sampling-pack';
 export { standardsPackSchema, type StandardsPack } from './standards-pack';
 
 /** Every pack topic this module reads, by the topic's file name in a pack. */

@@ -57,7 +57,7 @@ describe('gate ports', () => {
     expect(() => portsOf(edition)).toThrow(join(packRoot, file));
   });
 
-  it('#2009 TC4 gives purchasing the reads of gate and the same words', () => {
+  it('#2009 TC4 #2109 TC1 gives purchasing the reads of gate and the same words', () => {
     const { gate, purchasing } = portsOf(DEFAULT_EDITION);
 
     expect(purchasing.findNewestGateStops).toBe(findNewestGateStops);

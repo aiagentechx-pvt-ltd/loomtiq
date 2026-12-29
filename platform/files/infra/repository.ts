@@ -51,14 +51,23 @@ export async function findUnattachedOf(
 }
 
 export async function listForRecord(tx: AppDatabase, ref: RecordRef): Promise<AttachmentRow[]> {
+  return listForRecords(tx, ref, [ref.id]);
+}
+
+/** The attachments of several records of one entity, in the order they were created. */
+export async function listForRecords(
+  tx: AppDatabase,
+  { module, entity }: Omit<RecordRef, 'id'>,
+  ids: readonly string[],
+): Promise<AttachmentRow[]> {
   return tx
     .select()
     .from(attachment)
     .where(
       and(
-        eq(attachment.recordModule, ref.module),
-        eq(attachment.recordEntity, ref.entity),
-        eq(attachment.recordId, ref.id),
+        eq(attachment.recordModule, module),
+        eq(attachment.recordEntity, entity),
+        inArray(attachment.recordId, [...ids]),
       ),
     )
     .orderBy(attachment.createdAt, attachment.id);

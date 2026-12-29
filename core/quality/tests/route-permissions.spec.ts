@@ -51,6 +51,10 @@ describe('quality routes check their own action', () => {
     expect(permissionOf('inspectionRun')).toBe('quality.inspection.view');
   });
 
+  it('#2065 TC5 defectPhoto requires quality.inspection.view', () => {
+    expect(permissionOf('defectPhoto')).toBe('quality.inspection.view');
+  });
+
   it('#1274 TC6 the measures are read behind the request view permission', () => {
     expect(Object.getOwnPropertyNames(MeasuresController.prototype)).toEqual([
       'constructor',
@@ -61,12 +65,28 @@ describe('quality routes check their own action', () => {
     );
   });
 
+  it('#2052 TC10 removeSampleUnit requires quality.inspection.save', () => {
+    expect(permissionOf('removeSampleUnit')).toBe('quality.inspection.save');
+  });
+
+  it('#2063 TC6 the approval of a further inspection is no permission of the decision route', () => {
+    expect(permissionOf('decide')).toBe('quality.disposition.save');
+    expect(permissions.map(permissionKey)).toContain('quality.inspection.approve');
+  });
+
+  it('#2045 TC7 the sampling plan permissions are registered for the routes of the host', () => {
+    expect(permissions.map(permissionKey)).toEqual(
+      expect.arrayContaining(['quality.sampling-plan.view', 'quality.sampling-plan.edit']),
+    );
+  });
+
   it('QA-T03 TC9 every handler has a permission', () => {
     const handlers = Object.getOwnPropertyNames(QualityController.prototype).filter(
       (name) => name !== 'constructor' && name !== 'reader' && name !== 'callerOf',
     );
     expect(handlers.sort()).toEqual([
       'decide',
+      'defectPhoto',
       'findings',
       'finishInspection',
       'finishUnit',
@@ -77,6 +97,7 @@ describe('quality routes check their own action', () => {
       'recordReceiptResult',
       'recordResult',
       'rejectReceipt',
+      'removeSampleUnit',
       'request',
       'startInspection',
       'voidResultLine',

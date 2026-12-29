@@ -2,7 +2,16 @@ import { uuidv7 } from '@loomtiq/db';
 import { deriveCommandId } from '@loomtiq/write';
 import { finalFiguresSchema } from '../../domain/final-figures';
 import type { ProductionPorts } from '../../index';
-import { floor, kilograms, reportBody, storedLines } from './floor-command-fixture';
+import {
+  finishLines,
+  floor,
+  kilograms,
+  operator,
+  releaseWithFinishedLines,
+  releaseWithStockAtTheLine,
+  reportBody,
+  storedLines,
+} from './floor-command-fixture';
 import { INVENTORY_KEYS, storedRequests, TODAY } from './inventory-fixture';
 import { releaseHoldDuring } from './lock-fixture';
 import {
@@ -61,7 +70,7 @@ const report = (orderId: string, change: object = {}) =>
 
 /** A completed order, and the body that closes it. */
 async function completeNewOrder() {
-  const { body } = await releaseNewOrder(wired);
+  const { body } = await releaseWithFinishedLines(wired);
   await report(body.orderId);
   await complete(nextStep(body.orderId, 3));
   return nextStep(body.orderId, 4);
@@ -87,6 +96,7 @@ describe('completing an order', () => {
 
   it('#1513 TC1 closes its request as done and frees the stock held for it', async () => {
     const { body } = await releaseWithHeldStock(wired);
+    await finishLines(wired, body.orderId);
     await report(body.orderId);
     const step = nextStep(body.orderId, 3);
     const { data: completed } = await complete(step);
@@ -113,7 +123,7 @@ describe('completing an order', () => {
   });
 
   it('#1513 completes an order whose request is closed already', async () => {
-    const { body, request } = await releaseNewOrder(wired);
+    const { body, request } = await releaseWithFinishedLines(wired);
     const { materialRequestId, version } = request;
     await report(body.orderId);
     await closeRequest({ materialRequestId, version });
@@ -142,7 +152,7 @@ describe('completing an order', () => {
   });
 
   it('#1513 TC3 changes nothing without the right to end the material request', async () => {
-    const { body } = await releaseNewOrder(wired);
+    const { body } = await releaseWithFinishedLines(wired);
     await report(body.orderId);
     const withoutInventory = requestBy(author(), ALL_KEYS);
     const attempt = orders(wired.ports).complete(withoutInventory, nextStep(body.orderId, 3));
@@ -152,14 +162,14 @@ describe('completing an order', () => {
   });
 
   it('#1513 TC5 completes an order with a low yield', async () => {
-    const { body } = await releaseNewOrder(wired);
+    const { body } = await releaseWithFinishedLines(wired);
     await report(body.orderId, { quantity: kilograms('1') });
     await complete(nextStep(body.orderId, 3));
     expect(await statusNow()).toEqual(['completed']);
   });
 
   it('#1513 TC6 closes the request once when the completion is sent again', async () => {
-    const { body } = await releaseNewOrder(wired);
+    const { body } = await releaseWithFinishedLines(wired);
     await report(body.orderId);
     const step = nextStep(body.orderId, 3);
     const sent: string[] = [];
@@ -177,6 +187,7 @@ describe('completing an order', () => {
 
   it('#1513 asks to try again when a store lets a hold go at that moment', async () => {
     const { body, toIssue } = await releaseWithHeldStock(wired);
+    await finishLines(wired, body.orderId);
     await report(body.orderId);
     const step = nextStep(body.orderId, 3);
     const attempt = releaseHoldDuring(toIssue.reservationId, () => refusalOf(complete(step)));
@@ -188,7 +199,7 @@ describe('completing an order', () => {
   });
 
   it('#1513 refuses an order that changed since the person read it', async () => {
-    const { body } = await releaseNewOrder(wired);
+    const { body } = await releaseWithFinishedLines(wired);
     await report(body.orderId);
     expect(await refusalOf(complete(nextStep(body.orderId, 2)))).toMatchObject({
       conflict: { version: 3 },
@@ -196,12 +207,88 @@ describe('completing an order', () => {
   });
 });
 
+describe('completing an order with open lines', () => {
+  beforeEach(() => setUp());
+
+  const finish = (orderLineId: string | undefined) =>
+    floor(wired.ports).finishLine(operator(), { commandId: uuidv7(), orderLineId });
+
+  it('#2140 TC1 is refused while a line of the recipe is not finished, and names the line', async () => {
+    const { body } = await releaseNewOrder(wired);
+    await report(body.orderId);
+    expect(await refusalOf(complete(nextStep(body.orderId, 3)))).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'orderId', message: expect.stringContaining('not finished: 1, 2.') }],
+    });
+    expect(await statusNow()).toEqual(['in_progress']);
+    expect(await storedRequests()).toMatchObject([{ state: 'open' }]);
+  });
+
+  it('#2140 TC1 is refused while an extra line is not finished', async () => {
+    const { body } = await releaseWithFinishedLines(wired);
+    const { orderId } = body;
+    const { data: added } = await floor(wired.ports).addExtraLine(operator(), {
+      commandId: uuidv7(),
+      orderId,
+      itemId: items.liquid.id,
+      quantity: { value: '1', unit: 'LTR' },
+      reasonCode: 'reason_a',
+    });
+    await report(orderId);
+    expect(await refusalOf(complete(nextStep(orderId, 3)))).toMatchObject({
+      fields: [{ field: 'orderId', message: expect.stringContaining('not finished: 3.') }],
+    });
+    await finish(added.orderLineId);
+    await complete(nextStep(orderId, 3));
+    expect(await statusNow()).toEqual(['completed']);
+  });
+
+  it('#2140 TC2 completes once a line within its limits and one below them are finished', async () => {
+    const { orderId, take, binderLine } = await releaseWithStockAtTheLine(wired);
+    await floor(wired.ports).dispense(operator(), take('600'));
+    await finish(binderLine.id);
+    await finishLines(wired, orderId);
+    await report(orderId);
+    await complete(nextStep(orderId, 3));
+    expect(await statusNow()).toEqual(['completed']);
+  });
+
+  it.each([
+    [
+      'linked to the density of its lot',
+      {
+        quantity: { value: '0.4', unit: 'LTR' },
+        linkAttributeKey: 'density',
+        linkRule: 'multiply',
+      },
+    ],
+    ['with a fixed weight for each piece', {}],
+  ])(
+    '#2140 TC3 asks only that the line for the bulk of a packed item is finished, %s',
+    async (_case, bulkLine) => {
+      const orderId = await releasePackedOrder(wired, { bulkLine });
+      const bulkLineId = (await storedLines()).find(({ itemId }) => itemId === items.made.id)?.id;
+      await report(orderId);
+      expect(await refusalOf(complete(nextStep(orderId, 3)))).toMatchObject({
+        fields: [
+          { field: 'orderId', message: expect.stringContaining('not finished: 1, 2, 3, 4.') },
+        ],
+      });
+      // Nothing is dispensed against it, and nobody accepted that.
+      await finish(bulkLineId);
+      await finishLines(wired, orderId);
+      await complete(nextStep(orderId, 3));
+      expect(await statusNow()).toEqual(['completed']);
+    },
+  );
+});
+
 describe('completing an order whose output is inspected', () => {
   beforeEach(() => setUp([items.made.id]));
 
   /** Reports the main output on hold, and gives its inspection request. */
   async function reportHeld() {
-    const { body } = await releaseNewOrder(wired);
+    const { body } = await releaseWithFinishedLines(wired);
     const { data: reported } = await report(body.orderId, { toLocationId: wired.qualityId });
     const [requestId = ''] = reported.inspectionRequestIds;
     return { step: nextStep(body.orderId, 3), requestId };
@@ -266,6 +353,7 @@ describe('closing an order', () => {
       materials: [],
       pieces: [{ toLocationId: wired.storeId, quantity: pieces('800') }],
     });
+    await finishLines(wired, orderId);
     await complete(nextStep(orderId, 3));
     await close(nextStep(orderId, 4));
     expect(await figuresOf('closed')).toMatchObject({
@@ -284,8 +372,8 @@ describe('closing an order', () => {
     });
   });
 
-  it('#1989 TC4 refuses an order whose main output was all reversed after the completion', async () => {
-    const { body } = await releaseNewOrder(wired);
+  it('#2140 TC4 closes an order whose main output was all reversed, on a yield of zero', async () => {
+    const { body } = await releaseWithFinishedLines(wired);
     const { orderId } = body;
     const { data: reported } = await report(orderId);
     await complete(nextStep(orderId, 3));
@@ -296,16 +384,18 @@ describe('closing an order', () => {
       movementId: reported.movementIds[0],
       reasonCode: 'wrong_quantity',
     });
-    const before = await storedEvents();
-    expect(await refusalOf(close(nextStep(orderId, 5)))).toMatchObject({
-      fields: [{ field: 'orderId', message: expect.stringContaining('has no output left') }],
+    const { data: closed } = await close(nextStep(orderId, 5));
+    expect(closed).toMatchObject({ status: 'closed', version: 6 });
+    expect(await figuresOf('closed')).toMatchObject({
+      outputs: [
+        { outputNumber: 1, reported: kilograms('0'), yield: { value: '0.000000', unit: 'P1' } },
+      ],
+      packingUse: [],
     });
-    expect(await storedEvents()).toEqual(before);
-    expect(await statusNow()).toEqual(['completed']);
   });
 
   it('#1513 closes only an order that is completed', async () => {
-    const { body } = await releaseNewOrder(wired);
+    const { body } = await releaseWithFinishedLines(wired);
     await report(body.orderId);
     expect(await refusalOf(close(nextStep(body.orderId, 3)))).toMatchObject({
       code: 'order_step_not_allowed',
@@ -346,7 +436,7 @@ describe('closing an order', () => {
 
   it('#1513 TC4 takes leftovers back while completed, and nothing once closed', async () => {
     const inStore = await putDown(items.binder.id, wired.storeId, { value: '10' });
-    const { body: released } = await releaseNewOrder(wired);
+    const { body: released } = await releaseWithFinishedLines(wired);
     const { orderId } = released;
     await report(orderId);
     const [order] = await storedOrders();
@@ -373,7 +463,7 @@ describe('closing an order', () => {
     ['production.order.edit', 'complete', 3],
     ['production.order.approve', 'close', 4],
   ] as const)('#1513 TC3 needs %s to %s an order', async (key, step, version) => {
-    const { body } = await releaseNewOrder(wired);
+    const { body } = await releaseWithFinishedLines(wired);
     await report(body.orderId);
     if (step === 'close') {
       await complete(nextStep(body.orderId, 3));
