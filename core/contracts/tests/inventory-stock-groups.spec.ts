@@ -29,6 +29,15 @@ describe('stock groups and the lot filter', () => {
     expect(
       stockGroupPageSchema.parse({ rows: [itemLotGroup], nextPageToken: null }).rows,
     ).toHaveLength(1);
+    expect(
+      stockGroupSchema.safeParse({
+        ...itemLotGroup,
+        quantities: [
+          { value: '12.5', unit: 'MTR' },
+          { value: '1', unit: 'MTR' },
+        ],
+      }).success,
+    ).toBe(false);
   });
 
   it('#1831 TC2 filters by lot', () => {

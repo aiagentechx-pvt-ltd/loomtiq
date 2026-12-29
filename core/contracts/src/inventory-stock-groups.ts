@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageToken, quantitySchema, stockQuerySchema } from './inventory-read';
+import { quantitySchema, stockQuerySchema } from './inventory-read';
 
 const id = z.uuid();
 
@@ -14,9 +14,14 @@ export type StockGroupQuery = z.infer<typeof stockGroupQuerySchema>;
 
 const itemRef = z.object({ id, code: z.string(), name: z.string() });
 
+const quantities = z.array(quantitySchema).refine(
+  (entries) => new Set(entries.map((entry) => entry.unit)).size === entries.length,
+  'A group holds one quantity for each unit.',
+);
+
 const groupTotals = {
   /** One quantity for each unit of measure. Units are never added together. */
-  quantities: z.array(quantitySchema),
+  quantities,
   stockLineCount: z.number().int().min(0),
 };
 
@@ -38,7 +43,7 @@ export type StockGroup = z.infer<typeof stockGroupSchema>;
 
 export const stockGroupPageSchema = z.object({
   rows: z.array(stockGroupSchema),
-  nextPageToken: pageToken.nullable(),
+  nextPageToken: z.string().nullable(),
 });
 
 export type StockGroupPage = z.infer<typeof stockGroupPageSchema>;
