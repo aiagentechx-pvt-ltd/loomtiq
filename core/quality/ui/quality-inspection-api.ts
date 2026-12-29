@@ -23,6 +23,12 @@ export type StartOutcome = InspectionOutcome<StartInspectionResult>;
 export type CaptureOutcome = InspectionOutcome<CaptureResult>;
 export type RemovalOutcome = InspectionOutcome<RemoveSampleUnitResult>;
 
+/** A stored photo, before a defect names it. */
+export interface StoredPhoto {
+  id: string;
+  name: string;
+}
+
 /**
  * The inspection screens talk to this port. A refusal comes back as a failure with the server's
  * message. A read that fails, and a send that was not judged, throw.
@@ -37,6 +43,8 @@ export interface QualityInspectionApi {
   recordDefect(command: RecordDefectInput): Promise<CaptureOutcome>;
   voidLine(command: VoidResultLineInput): Promise<CaptureOutcome>;
   finishUnit(command: FinishUnitInput): Promise<CaptureOutcome>;
+  /** Stores one photo, which a defect then names by its id. Absent where photos cannot be stored. */
+  uploadPhoto?(file: File): Promise<InspectionOutcome<StoredPhoto>>;
   /** Takes a unit out of the sample, and answers with the unit that joined in its place. */
   removeSampleUnit(command: RemoveSampleUnitInput): Promise<RemovalOutcome>;
   /** Answers with the request's new version and state, like a start. */

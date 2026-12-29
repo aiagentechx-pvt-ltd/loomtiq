@@ -16,6 +16,7 @@ import type {
   CaptureResult,
 } from './quality-inspection-api';
 import { NOT_FOUND, STALE_VERSION } from './memory-quality-read-api';
+import { MemoryPhotos } from './memory-photos';
 import { removalRefusal } from './sample-removal';
 import { joinedByWork, recounted, withoutUnit, withSample } from './memory-sample';
 
@@ -49,6 +50,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
   private readonly started = new Replays<StartInspectionResult>();
   private readonly finished = new Replays<StartInspectionResult>();
   private readonly captured = new Replays<CaptureResult>();
+  readonly photos = new MemoryPhotos();
   private readonly removed = new Replays<RemoveSampleUnitResult>();
 
   constructor(private readonly sample: InspectionSample = defectCountSample) {}
@@ -243,6 +245,10 @@ export class MemoryInspectionApi implements QualityInspectionApi {
         null,
       ),
     );
+  }
+
+  uploadPhoto(file: File) {
+    return Promise.resolve(this.photos.store(file));
   }
 
   removeSampleUnit(command: Parameters<QualityInspectionApi['removeSampleUnit']>[0]) {
