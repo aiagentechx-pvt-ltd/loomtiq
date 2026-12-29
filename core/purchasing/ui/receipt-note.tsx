@@ -12,6 +12,11 @@ export interface ReceiptNote {
   error: string | null;
 }
 
+/** True for a note longer than the server takes. */
+export function isNoteTooLong(note: string): boolean {
+  return note.trim().length > inventoryCommandLimits.noteLength;
+}
+
 /** Starts from the note of the open draft, once a load brings one. */
 export function useReceiptNote(draft: GoodsReceiptDetail | null): ReceiptNote {
   const t = useMessages();
@@ -19,9 +24,10 @@ export function useReceiptNote(draft: GoodsReceiptDetail | null): ReceiptNote {
   useEffect(() => {
     if (draft) setText(draft.note ?? '');
   }, [draft]);
-  const max = inventoryCommandLimits.noteLength;
-  const isTooLong = text.trim().length > max;
-  return { text, setText, error: isTooLong ? t('purchasing.review.noteTooLong', { max }) : null };
+  const error = isNoteTooLong(text)
+    ? t('purchasing.review.noteTooLong', { max: inventoryCommandLimits.noteLength })
+    : null;
+  return { text, setText, error };
 }
 
 export function ReceiptNoteField({ note, readOnly }: { note: ReceiptNote; readOnly: boolean }) {
