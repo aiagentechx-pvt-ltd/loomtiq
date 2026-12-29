@@ -8,6 +8,7 @@ import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenanc
 import { orgScopeResolver } from '@loomtiq/org';
 import { branchTodayInTransaction } from '../business-date';
 import { buildModulePorts } from '../modules/ports';
+import { turnaroundWindowPort } from '../settings/quality-worklist';
 import { settingsPermissions } from '../settings/permissions';
 import { SettingsController } from '../settings/settings.controller';
 import type { SettingsHost } from '../settings/signed-in';
@@ -108,6 +109,7 @@ describe('settings API over the real organisation', () => {
       'negative_stock',
       'inspection_standard_limits',
       'shelf_life',
+      'quality_worklist',
     ]);
     expect(data[0]?.attributes[0]).toMatchObject({ key: 'allowed', default: false });
   });
@@ -273,6 +275,43 @@ describe('settings API over the real organisation', () => {
       } finally {
         await pool.end();
       }
+    });
+  });
+
+  describe('#1825 the turnaround window of the worklist summary', () => {
+    const windowOf = () =>
+      turnaroundWindowPort(
+        { db: database.app, resolver: orgScopeResolver(database.app), settings },
+        () => request(corporate).accessPrincipal.auth,
+      )(branchId);
+
+    it('#1825 TC1 has a default', async () => {
+      expect(await windowOf()).toBe(30);
+    });
+
+    const setWindow = (days: number) =>
+      controller.set(request(corporate), 'quality_worklist', 'turnaround_window_days', 'tenant', {
+        commandId: uuidv7(),
+        value: days,
+        version: null,
+      });
+
+    it("#1825 TC2 uses the tenant's days", async () => {
+      await setWindow(60);
+
+      expect(await windowOf()).toBe(60);
+    });
+
+    it.each([0, 366])('#1825 TC3 refuses a window of %i days, naming the setting', async (days) => {
+      await expect(setWindow(days)).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [
+          {
+            field: 'turnaround_window_days',
+            message: `The median turnaround covers 1 to 365 days, not ${String(days)}.`,
+          },
+        ],
+      });
     });
   });
 });

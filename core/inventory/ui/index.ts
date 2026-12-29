@@ -1,4 +1,5 @@
 export { StockExplorer, type StockExplorerProps, type StockChangeSetup } from './stock-explorer';
+export type { SavedStockView, SavedStockViewsSetup } from './saved-stock-views';
 export type { StockLabelPrintAction, StockLabelPrintJob } from './stock-label-print-job';
 export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
 export type { PlaceFinder } from './use-place-search';
@@ -33,7 +34,12 @@ export {
   type RaiseMaterialRequestScreenProps,
 } from './raise-material-request-screen';
 export { MovementScreen, type MovementScreenProps } from './movement-screen';
-export { MovementList, type MovementListProps } from './movement-list';
+export {
+  MovementList,
+  type MovementListActions,
+  type MovementListFilter,
+  type MovementListProps,
+} from './movement-list';
 export { StockCountList, type StockCountListProps } from './stock-count-list';
 export { OpenCountDialog, type OpenCountDialogProps } from './open-count-dialog';
 export { StockCountScreen, type StockCountScreenProps } from './stock-count-screen';

@@ -1,13 +1,13 @@
 import { Button, HeldCommandNotice, InlineAlert } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { HoldStockDialog } from './hold-stock-dialog';
-import { MoveStockDialog } from './move-stock-dialog';
+import { MoveStockDialog, type MoveWarning } from './move-stock-dialog';
 import type { HoldReasonRead } from './use-hold-reasons';
 import type { PlaceFinder } from './use-place-search';
 import type { StockChanger } from './use-stock-change';
 
 /** What the last change left to say once its dialog is closed: done, refused, or without an answer. */
-function ChangeNotices({ changer }: { changer: StockChanger }) {
+export function ChangeNotices({ changer }: { changer: StockChanger }) {
   const t = useMessages();
   const { unanswered, offer, outcome, isBusy } = changer;
   // A change found after a reload is offered by its own notice, which draws Send again. One that lost
@@ -19,7 +19,7 @@ function ChangeNotices({ changer }: { changer: StockChanger }) {
       {outcome?.kind === 'done' ? (
         <InlineAlert
           tone="success"
-          title={t(`inventory.detail.${outcome.action}.done`, { name: outcome.name })}
+          title={t(`inventory.detail.${outcome.about.action}.done`, { name: outcome.about.name })}
           onDismiss={changer.dismissOutcome}
         />
       ) : null}
@@ -27,7 +27,9 @@ function ChangeNotices({ changer }: { changer: StockChanger }) {
         <InlineAlert
           tone="error"
           title={outcome.words}
-          description={t(`inventory.detail.${outcome.action}.title`, { name: outcome.name })}
+          description={t(`inventory.detail.${outcome.about.action}.title`, {
+            name: outcome.about.name,
+          })}
           end={
             isUnansweredHere ? (
               <Button size="small" busy={isBusy} onClick={() => void changer.sendAgain()}>
@@ -57,14 +59,29 @@ export interface StockChangesProps {
   changer: StockChanger;
   findPlaces: PlaceFinder;
   holdReasons: HoldReasonRead;
+  warning?: MoveWarning;
+  /** False while the host is still reading the warning for the line being moved. */
+  warningReady?: boolean;
 }
 
 /** Changing stock on the page: the open dialog, or what the last change left to say. */
-export function StockChanges({ changer, findPlaces, holdReasons }: StockChangesProps) {
+export function StockChanges({
+  changer,
+  findPlaces,
+  holdReasons,
+  warning,
+  warningReady = true,
+}: StockChangesProps) {
   if (changer.opened === null) return <ChangeNotices changer={changer} />;
   const { action, stock } = changer.opened;
   return action === 'move' ? (
-    <MoveStockDialog changer={changer} stock={stock} findPlaces={findPlaces} />
+    <MoveStockDialog
+      changer={changer}
+      stock={stock}
+      findPlaces={findPlaces}
+      warning={warning}
+      warningReady={warningReady}
+    />
   ) : (
     <HoldStockDialog changer={changer} action={action} stock={stock} holdReasons={holdReasons} />
   );

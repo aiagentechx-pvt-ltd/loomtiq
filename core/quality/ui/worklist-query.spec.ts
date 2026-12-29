@@ -20,6 +20,13 @@ describe('worklist query', () => {
     ).toMatchObject({ standardCode: 'standard_a' });
   });
 
+  it('#1821 TC3 sends mine for My work, and leaves it out for Team', () => {
+    expect(columnQuery('ready', noWorklistFilters, undefined)).not.toHaveProperty('mine');
+    expect(columnQuery('ready', { ...noWorklistFilters, mine: true }, undefined)).toMatchObject({
+      mine: true,
+    });
+  });
+
   it('counts a chosen kind as a filter, and the cleared values as none', () => {
     expect(hasFilter({ ...noWorklistFilters, kind: 'retest' })).toBe(true);
     expect(hasFilter({ ...noWorklistFilters, standardCode: 'standard_a' })).toBe(true);

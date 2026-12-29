@@ -126,7 +126,7 @@ describe('removing a discrepancy on the receiving page', () => {
     expect(screen.getByRole('group', { name: 'line 1, ITEM-001' })).toHaveFocus();
   });
 
-  it('#2373 TC2 removes one discrepancy when the answer is given twice', async () => {
+  it('#2373 TC1 removes one discrepancy when the answer is given twice', async () => {
     render(receivingPage(newApi()));
     await countWithExcess();
     await addReturned('Damaged', '1');
@@ -139,7 +139,7 @@ describe('removing a discrepancy on the receiving page', () => {
     expect(screen.getByRole('button', { name: /^Remove Damaged/ })).toBeInTheDocument();
   });
 
-  it('#2373 TC3 keeps the photos of a removed discrepancy with the goods receipt', async () => {
+  it('#2388 TC4 keeps the photos of a removed discrepancy with the goods receipt', async () => {
     const api = newApi();
     render(receivingPage(api));
     await countWithExcess(new File(['x'], 'box.jpg', { type: 'image/jpeg' }));
@@ -155,7 +155,7 @@ describe('removing a discrepancy on the receiving page', () => {
     expect(await screen.findByRole('link', { name: 'Photo 1' })).toBeInTheDocument();
   });
 
-  it('#2373 TC4 lets nothing be removed while the draft is being saved', async () => {
+  it('#2373 lets nothing be removed while the draft is being saved', async () => {
     const api = newApi();
     render(receivingPage(api));
     await countWithExcess();

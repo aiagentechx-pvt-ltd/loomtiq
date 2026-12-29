@@ -19,7 +19,12 @@ const commandId = '0199b2a0-7c31-7abc-8def-990000000001';
 function renderBoard(api: MaterialRequestApi, canAllocate = false) {
   return render(
     <UiKitProvider>
-      <AllocationBoard api={api} issueHref={(id) => `/issue/${id}`} canAllocate={canAllocate} />
+      <AllocationBoard
+        api={api}
+        issueHref={(id) => `/issue/${id}`}
+        canAllocate={canAllocate}
+        canRelease={canAllocate}
+      />
     </UiKitProvider>,
   );
 }

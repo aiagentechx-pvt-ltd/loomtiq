@@ -16,6 +16,7 @@ export default function AllocationBoardPage() {
       api={api}
       issueHref={(materialRequestId) => `/inventory/issue/${encodeURIComponent(materialRequestId)}`}
       canAllocate={allows(menu, 'inventory.allocation.save')}
+      canRelease={allows(menu, 'inventory.allocation.cancel')}
     />
   );
 }

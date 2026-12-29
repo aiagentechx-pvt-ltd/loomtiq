@@ -94,6 +94,7 @@ export class AllocationController {
     return {
       ['data']: await readAllocationHolds(readerOf(principal, this.deps), readPortsOf(this.deps), {
         query,
+        branchId: principal.branchId,
       }),
     };
   }

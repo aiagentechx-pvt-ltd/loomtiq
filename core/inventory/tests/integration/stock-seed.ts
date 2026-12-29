@@ -4,6 +4,7 @@ import type { WriteStamp } from '@loomtiq/write';
 import { applyItemChange, locationPath } from '../../index';
 import type { StockKeyDimensions } from '../../domain/stock-key';
 import { insertLocation } from '../../infra/location-repository';
+import { findOrCreateLots } from '../../infra/lot-repository';
 import { internStockKey } from '../../infra/stock-key-repository';
 import { sampleItem, sampleVariant } from './item-copy-fixtures';
 
@@ -56,6 +57,33 @@ export async function seedBin(
     }),
   );
   return id;
+}
+
+/** Stores a lot with this code and nothing else, and gives its id. */
+export async function storeLot(
+  database: TestDatabase,
+  user: SeededUser,
+  { itemId, code }: { itemId: string; code: string },
+): Promise<string> {
+  const stored = await asUser(database, user, (tx) =>
+    findOrCreateLots(tx, writeStamp(user), [
+      {
+        itemId,
+        code,
+        originPartyId: null,
+        originLotCode: null,
+        manufactureDate: null,
+        expiryDate: null,
+        expirySource: null,
+        retestDate: null,
+      },
+    ]),
+  );
+  const lotId = stored.get(itemId)?.get(code)?.id;
+  if (lotId === undefined) {
+    throw new Error(`lot ${code} was not stored`);
+  }
+  return lotId;
 }
 
 export function availableOwnKey(input: {

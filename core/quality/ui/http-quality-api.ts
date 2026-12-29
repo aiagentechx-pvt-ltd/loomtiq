@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
   dispositionResultSchema,
+  inspectionAssigneesSchema,
   inspectionMovePaths,
+  inspectionRequestResultSchema,
   moveToInspectionResultSchema,
   qualityCommandPaths,
   qualityMeasurePaths,
@@ -12,6 +14,9 @@ import {
   receivingFindingsSchema,
   worklistPageSchema,
   worklistRowSchema,
+  worklistSummaryPaths,
+  worklistSummarySchema,
+  type AssignInspectionRequestInput,
   type RecordReceiptResultInput,
   type RejectReceiptInput,
   type ReportPeriodQuery,
@@ -69,6 +74,14 @@ async function readWorklist(send: QualitySend, query: WorklistQuery) {
   return worklistPageSchema.parse(await readData(response));
 }
 
+async function readWorklistSummary(send: QualitySend) {
+  const response = await send(worklistSummaryPaths.summary);
+  if (!response.ok) {
+    throw new Error('The worklist figures could not be loaded.');
+  }
+  return worklistSummarySchema.parse(await readData(response));
+}
+
 async function readMeasures(send: QualitySend, query: ReportPeriodQuery) {
   const response = await send(`${qualityMeasurePaths.measures}?${queryString(query)}`);
   if (!response.ok) {
@@ -86,6 +99,14 @@ async function readRequest(send: QualitySend, requestId: string) {
     throw new Error('The inspection request could not be loaded.');
   }
   return worklistRowSchema.parse(await readData(response));
+}
+
+async function readAssignees(send: QualitySend) {
+  const response = await send(qualityReadPaths.assignees);
+  if (!response.ok) {
+    throw new Error('The people who can take a request could not be loaded.');
+  }
+  return inspectionAssigneesSchema.parse(await readData(response));
 }
 
 async function readFindings(send: QualitySend, requestId: string) {
@@ -107,6 +128,7 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
 
   return {
     worklist: (query) => readWorklist(send, query),
+    worklistSummary: () => readWorklistSummary(send),
     measures: (query) => readMeasures(send, query),
     request: (requestId) => readRequest(send, requestId),
     findings: (requestId) => readFindings(send, requestId),
@@ -123,6 +145,14 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
         path: withId(inspectionMovePaths.move, command.requestId),
         command,
         resultSchema: moveToInspectionResultSchema,
+      }),
+    assignees: () => readAssignees(send),
+    assign: (command: AssignInspectionRequestInput) =>
+      postCommand({
+        send,
+        path: withId(qualityCommandPaths.assignment, command.requestId),
+        command,
+        resultSchema: inspectionRequestResultSchema,
       }),
     recordReceiptResult: (command: RecordReceiptResultInput) =>
       postCommand({

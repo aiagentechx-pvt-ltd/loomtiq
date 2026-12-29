@@ -8,6 +8,7 @@ export {
   unexplainedExcess,
 } from './line-difference';
 export { foldLineProgress, type LineProgressEvent } from './line-progress';
+export { removedDiscrepancies, type RecordedLine } from './removed-discrepancies';
 export { needsInspectionHold } from './inspection-hold';
 export {
   checkReceiptTolerance,

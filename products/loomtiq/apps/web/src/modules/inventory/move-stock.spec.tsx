@@ -80,6 +80,24 @@ describe('moving stock from the stock page', () => {
     expect(await within(history).findAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('#1834 TC10 reads the groups again after a move', async () => {
+    const store = new StoreStock([looseLine]);
+    render(page(store, changesOf(store)));
+    await stockTable();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Group by' }));
+    fireEvent.click(await screen.findByTitle('Place'));
+    fireEvent.click(await screen.findByRole('button', { name: `Open ${looseLine.location.code}` }));
+
+    await openMoveDialog(looseName);
+    await choosePlace();
+    await pressMove();
+
+    expect(
+      await screen.findByRole('button', { name: `Open ${targetPlace.code}` }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Open ${looseLine.location.code}` })).toBeNull();
+  });
+
   it('#1765 TC1 fills in the available quantity the server gives, not one worked out here', async () => {
     const line = {
       ...looseLine,

@@ -36,7 +36,9 @@ import { rejectReceiptCommand } from '../application/reject-receipt';
 import { recordResultCommand } from '../application/record-result';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
+import { readAssignees } from '../application/read-assignees';
 import { readWorklist, type QualityReader } from '../application/read-worklist';
+import { readWorklistSummary } from '../application/read-worklist-summary';
 import { removeSampleUnitCommand } from '../application/remove-sample-unit';
 import { startInspectionCommand } from '../application/start-inspection';
 import { voidResultLineCommand } from '../application/void-result-line';
@@ -65,6 +67,31 @@ export class QualityController {
   @RequirePermission(permissionKey(requestView))
   async worklist(@Req() request: QualityRequest, @Query() query: unknown) {
     return { ['data']: await readWorklist(this.reader(request), query) };
+  }
+
+  @Get('assignees')
+  @RequirePermission(permissionKey(requestAssign))
+  async assignees(@Req() request: QualityRequest) {
+    return { ['data']: await readAssignees(this.reader(request)) };
+  }
+
+  @Get('worklist-summary')
+  @RequirePermission(permissionKey(requestView))
+  async worklistSummary(@Req() request: QualityRequest) {
+    const principal = signedInWithBranch(request);
+    const { businessDateOf, ports } = this.deps;
+    if (businessDateOf === undefined) {
+      throw new Error('The worklist summary needs the host to wire businessDateOf.');
+    }
+    if (ports.turnaroundWindowDays === undefined) {
+      throw new Error('The worklist summary needs the host to wire turnaroundWindowDays.');
+    }
+    // Read before the read's own transaction opens, so that one request never holds two connections.
+    const businessDate = await businessDateOf(principal.branchId);
+    const windowDays = await ports.turnaroundWindowDays(principal.branchId);
+    return {
+      ['data']: await readWorklistSummary(this.reader(request), businessDate, windowDays),
+    };
   }
 
   @Get('requests/:requestId')

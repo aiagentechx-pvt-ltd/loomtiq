@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import type { StockPage } from '@loomtiq/contracts';
 import { MemoryInventoryReadApi } from './memory-inventory-read-api';
+import type { SavedStockView } from './saved-stock-views';
 import { StockExplorer } from './stock-explorer';
 
 /** Answers every stock search with the given result, so a story can show a state the sample has not. */
@@ -30,7 +32,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Stock lines with lot / unit, quantity, place, state and reserved; the caption counts the lines shown and Load more fetches the next page. */
+/** Stock lines with lot / unit, quantity, place, state and reserved; the caption counts the lines shown and Load more fetches the next page. Export writes every matching line. */
 export const Ready: Story = {};
 
 /** A line is chosen: the card beside the table shows its fields, attributes, its actions and its History, and the footnote names what is available to promise. */
@@ -43,6 +45,35 @@ export const LineOpened: Story = {
       throw new Error('The explorer shows no ITEM-100 line to open.');
     }
     await userEvent.click(firstLine);
+  },
+};
+
+/** The host gives saved views. Save view stores the filters and the grouping under a name. */
+export const SavedViews: Story = {
+  render: function SavedViewsStory(args) {
+    const [views, setViews] = useState<SavedStockView[]>([]);
+    return (
+      <StockExplorer
+        {...args}
+        savedViews={{
+          views,
+          save: (view) => {
+            setViews((current) => [...current.filter((saved) => saved.name !== view.name), view]);
+            return Promise.resolve();
+          },
+        }}
+      />
+    );
+  },
+};
+
+/** Stock grouped by item and lot. Opening a group shows its lines. */
+export const GroupedByItemAndLot: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const groupBy = await canvas.findByRole('combobox', { name: 'Group by' });
+    await userEvent.click(groupBy);
+    await userEvent.click(await canvas.findByTitle('Item and lot'));
   },
 };
 
@@ -67,8 +98,16 @@ const unanswered = () => Promise.reject(new Error('The story sends nothing.'));
 export const MoveOpened: Story = {
   args: {
     changes: {
-      commands: { transfer: unanswered, changeStatus: unanswered },
-      unitCommands: { transferUnits: unanswered, changeUnitStatus: unanswered },
+      commands: {
+        transfer: unanswered,
+        changeStatus: unanswered,
+        returnFromProduction: unanswered,
+      },
+      unitCommands: {
+        transferUnits: unanswered,
+        changeUnitStatus: unanswered,
+        returnUnitsFromProduction: unanswered,
+      },
       canMove: true,
       canChangeStatus: true,
       findPlaces: () =>

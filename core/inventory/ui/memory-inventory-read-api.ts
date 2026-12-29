@@ -24,6 +24,9 @@ import {
   type PutAwayQueueRow,
   type ScanReference,
   type ScanResult,
+  type StockGroup,
+  type StockGroupPage,
+  type StockGroupQuery,
   type StockLine,
   type StockPage,
   type StockQuery,
@@ -47,7 +50,9 @@ function matches(line: StockLine, query: StockQuery): boolean {
     (query.locationId === undefined || line.location.id === query.locationId) &&
     (query.locationType === undefined || line.location.type === query.locationType) &&
     (query.status === undefined || line.status === query.status) &&
-    (query.stateKey === undefined || line.stateKey === query.stateKey)
+    (query.stateKey === undefined || line.stateKey === query.stateKey) &&
+    (query.itemId === undefined || line.item.id === query.itemId) &&
+    (query.lotId === undefined || line.lot?.id === query.lotId)
   );
 }
 
@@ -70,6 +75,58 @@ function summarize(lines: readonly StockLine[], query: StockSummaryQuery): Stock
     });
   }
   return { rows: [...rowsByStateAndUnit.values()] };
+}
+
+function groupKeyOf(line: StockLine, groupBy: StockGroupQuery['groupBy']): string {
+  if (groupBy === 'place') {
+    return line.location.id;
+  }
+  return `${line.item.id}:${line.lot?.id ?? ''}`;
+}
+
+function addGroupQuantity(group: StockGroup, line: StockLine): void {
+  const sameUnit = group.quantities.find((quantity) => quantity.unit === line.onHand.unit);
+  if (sameUnit === undefined) {
+    group.quantities.push({ ...line.onHand });
+  } else {
+    sameUnit.value = addDecimal(sameUnit.value, line.onHand.value);
+  }
+  group.stockLineCount += 1;
+}
+
+function groupOfLine(line: StockLine, groupBy: StockGroupQuery['groupBy']): StockGroup {
+  if (groupBy === 'place') {
+    return {
+      groupBy: 'place',
+      location: { id: line.location.id, code: line.location.code, path: line.location.path },
+      quantities: [{ ...line.onHand }],
+      stockLineCount: 1,
+    };
+  }
+  return {
+    groupBy: 'item_lot',
+    item: line.item,
+    lot: line.lot === null ? null : { id: line.lot.id, code: line.lot.code },
+    quantities: [{ ...line.onHand }],
+    stockLineCount: 1,
+  };
+}
+
+function groupedStock(lines: readonly StockLine[], query: StockGroupQuery): StockGroup[] {
+  const groups = new Map<string, StockGroup>();
+  for (const line of lines) {
+    if (!matches(line, query)) {
+      continue;
+    }
+    const key = groupKeyOf(line, query.groupBy);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, groupOfLine(line, query.groupBy));
+    } else {
+      addGroupQuantity(group, line);
+    }
+  }
+  return [...groups.values()];
 }
 
 function containsText(row: PutAwayQueueRow, search: string): boolean {
@@ -139,6 +196,11 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
     return Promise.resolve(memoryPage(found, query.pageToken, query.pageSize));
   }
 
+  stockGroups(query: StockGroupQuery): Promise<StockGroupPage> {
+    const groups = groupedStock(this.sample.lines, query);
+    return Promise.resolve(memoryPage(groups, query.pageToken, query.pageSize));
+  }
+
   stockLine(stockKeyId: string): Promise<StockLine | null> {
     const found = this.sample.lines.find((line) => line.stockKeyId === stockKeyId);
     return Promise.resolve(found ?? null);
@@ -205,10 +267,12 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
   }
 
   movements(query: MovementListQuery): Promise<MovementPage> {
-    const { pageSize, pageToken } = movementListQuerySchema.parse(query);
-    const summaries = this.sample.movements.map((movement) =>
-      movementSummarySchema.parse(movement),
-    );
+    const { pageSize, pageToken, movementType, from, to } = movementListQuerySchema.parse(query);
+    const summaries = this.sample.movements
+      .filter((movement) => movementType === undefined || movement.movementType === movementType)
+      .filter((movement) => from === undefined || movement.businessDate >= from)
+      .filter((movement) => to === undefined || movement.businessDate <= to)
+      .map((movement) => movementSummarySchema.parse(movement));
     return Promise.resolve(memoryPage(summaries, pageToken, pageSize));
   }
 

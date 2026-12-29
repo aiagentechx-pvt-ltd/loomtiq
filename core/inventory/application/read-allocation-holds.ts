@@ -7,7 +7,12 @@ import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { refusePageToken } from '../domain/page-cursor';
 import { loadOpenHolds } from '../infra/allocation-board-queries';
-import { parseQuery, readInScope, type InventoryReadPorts, type InventoryReader } from './read-deps';
+import {
+  parseQuery,
+  readInScope,
+  type InventoryReadPorts,
+  type InventoryReader,
+} from './read-deps';
 
 const holdCursorSchema = z.object({
   reservedAt: z.iso.datetime(),
@@ -19,11 +24,16 @@ function decodeHoldCursor(token: string | undefined) {
     return undefined;
   }
   try {
-    const parsed = holdCursorSchema.safeParse(JSON.parse(Buffer.from(token, 'base64url').toString()));
+    const parsed = holdCursorSchema.safeParse(
+      JSON.parse(Buffer.from(token, 'base64url').toString()),
+    );
     if (!parsed.success) {
       return refusePageToken();
     }
-    return { reservedAt: new Date(parsed.data.reservedAt), reservationId: parsed.data.reservationId };
+    return {
+      reservedAt: new Date(parsed.data.reservedAt),
+      reservationId: parsed.data.reservationId,
+    };
   } catch {
     return refusePageToken();
   }
@@ -47,12 +57,13 @@ function quantityIn(codes: ReadonlyMap<string, string>, baseUnitId: string, valu
 export async function readAllocationHolds(
   reader: InventoryReader,
   ports: Pick<InventoryReadPorts, 'unitCodes'>,
-  request: { query: unknown },
+  request: { query: unknown; branchId: string },
 ): Promise<AllocationHoldPage> {
   const parsed = parseQuery(allocationHoldQuerySchema, request.query);
   const after = decodeHoldCursor(parsed.pageToken);
   return readInScope(reader, async (tx) => {
     const found = await loadOpenHolds(tx, {
+      branchId: request.branchId,
       itemId: parsed.itemId,
       after,
       limit: parsed.pageSize + 1,
