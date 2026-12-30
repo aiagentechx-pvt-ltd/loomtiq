@@ -27,6 +27,39 @@ export interface VehicleArrival {
   readonly vehicleRef: string;
 }
 
+/** Which passes of a branch the register asks a source for, newest issued first. */
+export interface GatePassPage {
+  readonly branchId: string;
+  /** Only passes after this one in newest-first order; the larger id is the newer in one instant. */
+  readonly after?: { readonly issuedAt: Date; readonly gatePassId: string } | undefined;
+  /** Any part of the pass, vehicle, document or paper number. */
+  readonly search?: string | undefined;
+  readonly limit: number;
+}
+
+/** What the module that issued a gate pass tells the register about it. */
+export interface GatePassRecord {
+  readonly gatePassId: string;
+  readonly number: string;
+  readonly vehicleRef: string;
+  readonly driverName: string;
+  readonly sealRef: string | null;
+  /** The supplier or the customer. */
+  readonly partyName: string;
+  /** The expected receipt or the dispatch the pass was issued for. */
+  readonly document: { readonly id: string; readonly number: string | null };
+  readonly paperRef: string | null;
+  readonly issuedAt: Date;
+  readonly isCancelled: boolean;
+}
+
+/** An outbound pass also knows when its vehicle left: a dispatch has no gate visit. */
+export interface OutboundGatePassRecord extends GatePassRecord {
+  readonly leftAt: Date | null;
+}
+
+type GatePassSource<TRecord> = (tx: AppDatabase, page: GatePassPage) => Promise<readonly TRecord[]>;
+
 /** The host wires each port to the module that owns the data. Gate imports no peer module. */
 export interface GatePorts {
   /** Runs under the caller's row-level security; an id the caller cannot see is left out. */
@@ -41,4 +74,8 @@ export interface GatePorts {
   readonly stopReasons?: () => readonly GateStopReasonEntry[];
   /** The words of each reason code. A screen shows the code of one that has none. */
   readonly stopReasonLabels?: ReadonlyMap<string, string>;
+  /** The inbound passes of the register. Optional, so that a host can run the gate without purchasing. */
+  readonly inboundGatePasses?: GatePassSource<GatePassRecord>;
+  /** The outbound passes of the register. An edition without shipping gives none. */
+  readonly outboundGatePasses?: GatePassSource<OutboundGatePassRecord>;
 }

@@ -2,6 +2,7 @@ export { ShippingModule, type ShippingModuleOptions } from './api';
 export { cancelDispatchCommand } from './application/cancel-dispatch';
 export { createDispatchCommand, type CreateDispatchOptions } from './application/create-dispatch';
 export { recordDispatchGateOutCommand } from './application/dispatch-gate-out';
+export { listGatePasses, type OutboundGatePassEntry } from './application/list-gate-passes';
 export {
   lookupDispatch,
   readDispatch,

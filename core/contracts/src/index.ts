@@ -1423,6 +1423,21 @@ export {
 } from './gate-visit-commands';
 
 export {
+  gatePassDirections,
+  gatePassRegisterMessages,
+  gatePassRegisterPaths,
+  gatePassRegisterQuerySchema,
+  gatePassRegisterRowSchema,
+  gatePassRegisterSchema,
+  gatePassStates,
+  type GatePassDirection,
+  type GatePassRegister,
+  type GatePassRegisterQuery,
+  type GatePassRegisterRow,
+  type GatePassState,
+} from './gate-pass-register';
+
+export {
   gateStopLimits,
   gateStopMessages,
   gateStopReadPaths,
