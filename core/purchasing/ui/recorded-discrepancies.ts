@@ -174,6 +174,14 @@ export function needsSecondPerson(count: JudgedCount): boolean {
   return isUsableTooLittle(count) || isLossTooMuch(count);
 }
 
+/** Mirrors `unclaimedDue` in domain/line-difference.ts. */
+export function unclaimedDueValue(
+  due: string,
+  order: { open: string; openClaims: string },
+): string {
+  return smallerOf(due, neverNegative(subtractDecimal(order.open, order.openClaims)));
+}
+
 /** Mirrors `claimableShortage` in domain/line-difference.ts. */
 export function claimableShortageValue(due: string, count: CountOfLots): string {
   const { discrepancies } = count;

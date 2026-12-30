@@ -1,10 +1,16 @@
 import { useEffect, useImperativeHandle } from 'react';
-import type { PhotoCameraProps, TakenPhoto } from '@loomtiq/mobile-kit/device';
+import type { BarcodeCameraProps, PhotoCameraProps, TakenPhoto } from '@loomtiq/mobile-kit/device';
 
 /** Stands in for `@loomtiq/mobile-kit/device` in the screen specs: a camera that a spec sets, and command ids that count up. */
 let idCount = 0;
 
-export const BarcodeCamera = () => null;
+/** The camera on show: a spec gives it a code, as if a label were held before it. */
+export const barcodeCamera: Pick<BarcodeCameraProps, 'onCode'> = { onCode: () => undefined };
+
+export function BarcodeCamera({ onCode }: BarcodeCameraProps) {
+  barcodeCamera.onCode = onCode;
+  return null;
+}
 
 const PHOTO: TakenPhoto = {
   uri: 'file:///cache/photo.jpg',

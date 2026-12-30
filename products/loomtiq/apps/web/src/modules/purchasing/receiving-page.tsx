@@ -7,6 +7,7 @@ import { listLocations } from '@loomtiq/inventory/ui';
 import {
   httpDocumentHistoryApi,
   httpPurchasingApi,
+  httpSupplierClaimsApi,
   ReceivingScreen,
   type ReceivingScreenProps,
 } from '@loomtiq/purchasing/ui';
@@ -92,6 +93,7 @@ export default function ReceivingPage() {
   const [searchParams] = useSearchParams();
   const [api] = useState(() => httpPurchasingApi());
   const [historyApi] = useState(() => httpDocumentHistoryApi());
+  const [claimsApi] = useState(() => httpSupplierClaimsApi());
   const [confirmedExpectedReceiptId, setConfirmedExpectedReceiptId] = useState<string | null>(null);
   const { locations, defaultLocationId, ready } = useReceivingLocations();
   const menu = session.menu;
@@ -120,6 +122,7 @@ export default function ReceivingPage() {
       <ReceivingScreen
         api={api}
         expectedReceiptId={expectedReceiptId}
+        claimsApi={allows(menu, 'purchasing.goods-receipt.view') ? claimsApi : undefined}
         historyApi={historyApi}
         historyGoodsReceiptId={searchParams.get('goodsReceipt') ?? undefined}
         defaultLocationId={defaultLocationId}

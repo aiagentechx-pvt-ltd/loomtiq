@@ -1,4 +1,4 @@
-import type { PackageIssue } from '@loomtiq/contracts';
+import type { PackageIssue, SupplierClaim } from '@loomtiq/contracts';
 import { describe, expect, it } from 'vitest';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
@@ -29,11 +29,34 @@ function discrepancyOf(
   };
 }
 
+function openClaim(value: string): SupplierClaim {
+  return {
+    id: 'claim-1',
+    version: 1,
+    status: 'open',
+    supplier: { id: 'supplier-1', code: 'SUP-1', name: 'North Mills' },
+    purchaseOrder: { id: 'order-1', number: 'PO-1' },
+    purchaseOrderLineId: 'line-1',
+    purchaseOrderLineNumber: 1,
+    item: { id: 'item-1', code: 'FAB-1', name: 'Poplin' },
+    goodsReceipt: { id: 'receipt-1', number: 'GRN-1' },
+    closedExpectedReceiptId: null,
+    kind: 'short',
+    quantity: { value, unit: 'ROLL' },
+    openQuantity: { value, unit: 'ROLL' },
+    reasonCode: 'short_delivery',
+    note: null,
+    claimedOn: '2026-12-28',
+  };
+}
+
 function lineOf(args: {
   counted: string;
   discrepancies?: DiscrepancyDraft[];
   lotPosition?: number;
   open?: string;
+  /** What earlier claims of the order line still ask for. */
+  claimedEarlier?: string;
 }): ReceivingLineState {
   const quantity = { value: '100', unit: 'ROLL' };
   return {
@@ -55,6 +78,8 @@ function lineOf(args: {
     expiryDate: null,
     toLocationId: 'loc-1',
     declaredUnits: [],
+    openClaims: args.claimedEarlier === undefined ? [] : [openClaim(args.claimedEarlier)],
+    replacesClaims: [],
     discrepancies: args.discrepancies ?? [],
     toleranceResult: 'within',
     needsApproval: false,
@@ -370,5 +395,33 @@ describe('review decision rows', () => {
       const allKeys = new Set(rows.map((row) => row.key));
       expect(planBulkDecision(rows, allKeys, 'claim')).toEqual({ apply: [], skipped: [] });
     });
+  });
+});
+
+describe('claiming a shortage that an earlier claim asks for', () => {
+  /** What the review offers for 10 missing of 100, allowed so far; the order line has 110 open. */
+  const offered = (claimedEarlier?: string) => {
+    const discrepancies = [discrepancyOf('short', '10', 'accept')];
+    const [row] = rowsOf(
+      [lineOf({ counted: '90', open: '110', discrepancies, claimedEarlier })],
+      [],
+      [],
+    );
+    return row?.type === 'discrepancy' ? row.choices : null;
+  };
+
+  it('#2417 TC7 offers no claim for more than is missing less the open claims', () => {
+    expect(offered('11')).toEqual(['accept', 'inspect', 'return', 'keep_open']);
+  });
+
+  it('#2417 TC7 offers a claim for what no earlier claim asks for', () => {
+    expect(offered('10')).toContain('claim');
+    expect(offered()).toContain('claim');
+  });
+
+  it('#2417 TC7 keeps a claim that was chosen before', () => {
+    const discrepancies = [discrepancyOf('short', '10')];
+    const line = lineOf({ counted: '90', discrepancies, claimedEarlier: '100' });
+    expect(rowsOf([line], [], [])).toMatchObject([{ choices: expect.arrayContaining(['claim']) }]);
   });
 });

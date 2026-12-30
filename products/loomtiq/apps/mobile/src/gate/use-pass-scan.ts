@@ -4,10 +4,8 @@ import {
   dispatchPaths,
   dispatchLookupSchema,
   gatePassCode,
-  gatePassPaths,
   gatePassRegisterPaths,
   gatePassRegisterSchema,
-  gatePassSheetSchema,
   type GatePassRegisterRow,
 } from '@loomtiq/contracts';
 import {
@@ -21,6 +19,7 @@ import { useFieldApi } from '../api/field-api-context';
 import { wordsNotice, type Notice } from '../commands/send-failure';
 import type { AppRoute } from '../navigation/routes';
 import { gateFailureKey } from './gate-failure';
+import { readPassSheet } from './read-pass-sheet';
 import { isSameText } from './pass-words';
 
 export type GatePassRoute = Extract<AppRoute, { name: 'gatePass' }>;
@@ -39,8 +38,8 @@ export const passRoute = ({
 const codeQuery = (path: string, code: string) => `${path}?code=${encodeURIComponent(code)}`;
 
 async function inboundPassOf(api: FieldApi, code: string): Promise<GatePassRoute[]> {
-  const sheet = await api.read(codeQuery(gatePassPaths.lookup, code), gatePassSheetSchema);
-  if (sheet.gatePass === null) return [];
+  const sheet = await readPassSheet(api, code);
+  if (!sheet?.gatePass) return [];
   const { expectedReceipt, gatePass } = sheet;
   return [passRoute({ direction: 'inbound', number: gatePass.number, document: expectedReceipt })];
 }

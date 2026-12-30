@@ -3,10 +3,15 @@ import type { MessageKey, MessageValues } from '@loomtiq/i18n';
 import { FieldApiError, FieldApiErrorKind } from '@loomtiq/mobile-kit';
 
 /** What the screen tells the worker after a scan or a send: a catalogue line, or the server's refusal. */
-export type Notice =
-  { kind: 'words'; key: MessageKey; values?: MessageValues } | { kind: 'refusal'; message: string };
+export type Notice = WordsNotice | { kind: 'refusal'; message: string };
 
-export function wordsNotice(key: MessageKey, values?: MessageValues): Notice {
+export interface WordsNotice {
+  kind: 'words';
+  key: MessageKey;
+  values?: MessageValues;
+}
+
+export function wordsNotice(key: MessageKey, values?: MessageValues): WordsNotice {
   return { kind: 'words', key, values };
 }
 
@@ -18,7 +23,7 @@ export function wordsNotice(key: MessageKey, values?: MessageValues): Notice {
  *   send of the same command may still have been applied;
  * - `unknown`: this send may have been applied.
  */
-type SendOutcome = 'alreadySaved' | 'refused' | 'notJudged' | 'unknown';
+export type SendOutcome = 'alreadySaved' | 'refused' | 'notJudged' | 'unknown';
 
 /** What a failed send tells the worker, and what it says about the command. */
 export interface SendFailure {

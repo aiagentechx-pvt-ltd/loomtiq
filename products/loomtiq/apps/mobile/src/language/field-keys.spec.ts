@@ -21,7 +21,7 @@ function fieldAppKeys(): string[] {
   );
   for (const file of sourceFolders.flatMap(sourceFiles)) {
     for (const match of readFileSync(file, 'utf8').matchAll(
-      /['"]([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)['"]/g,
+      /['"]([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9_]+)+)['"]/g,
     )) {
       if (match[1] !== undefined && match[1] in en) {
         keys.add(match[1]);

@@ -1,8 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { MemoryInspectionApi } from './memory-inspection-api';
 import { characteristicLimitsSample } from './inspection-sample';
+import { MemorySamplingNumbersApi } from './memory-sampling-numbers-api';
 import { memoryStandardLimitsReads } from './standard-limits-reads';
-import { standardLimitsSample, standardsSample } from './standards-sample';
+import {
+  sampledStandardsSample,
+  samplingNumbersSample,
+  standardLimitsSample,
+  standardsSample,
+} from './standards-sample';
 import { StandardsScreen } from './standards-screen';
 
 const apiWith = (setup: typeof standardsSample) =>
@@ -31,4 +37,34 @@ export const WithoutLimits: Story = {
 /** No standard is set up. */
 export const Empty: Story = {
   args: { api: apiWith({ ...standardsSample, standards: [] }) },
+};
+
+/** Three sampling rules. The first is open: the tenant set its percentage. */
+export const Sampling: Story = {
+  args: {
+    api: apiWith(sampledStandardsSample),
+    samplingNumbers: new MemorySamplingNumbersApi(samplingNumbersSample),
+  },
+};
+
+/** The person may change the numbers of the first standard. */
+export const EditSampling: Story = {
+  args: { ...Sampling.args, canEditSamplingNumbers: true },
+};
+
+/** A change of the numbers starts later. */
+export const PlannedSampling: Story = {
+  args: {
+    ...Sampling.args,
+    canEditSamplingNumbers: true,
+    samplingNumbers: new MemorySamplingNumbersApi({
+      ...samplingNumbersSample,
+      planned: {
+        numbers: { percentage: '20', minimum: 5 },
+        validFrom: '2027-01-04',
+        validTo: null,
+        version: 3,
+      },
+    }),
+  },
 };
