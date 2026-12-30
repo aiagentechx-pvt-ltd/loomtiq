@@ -16,7 +16,12 @@ import { useFieldApi } from '../api/field-api-context';
 import { useMinuteClock } from '../clock/use-minute-clock';
 import { isBuilt } from '../navigation/built-routes';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
-import { FieldScanDock, ScanNoticeCard, useScanHandling } from '../scan/scan-handling';
+import {
+  FieldScanDock,
+  routeForAnyCode,
+  ScanNoticeCard,
+  useScanHandling,
+} from '../scan/scan-handling';
 import { GrantedScreens } from './granted-screens';
 import { greetingKey } from './greeting-key';
 import { NO_FIGURE, useQueueFigures } from './use-queue-figures';
@@ -119,7 +124,11 @@ export function Home({ person, device, connection, push, onSignOut }: ScreenProp
   const workingContext = useWorkingContext();
   const name = workingContext?.employee.name ?? person.employeeCode;
   const [menuOpen, setMenuOpen] = useState(false);
-  const { notice, lastCode, setNotice, handleScan, pickMatch } = useScanHandling(connection, push);
+  const { notice, lastCode, setNotice, handleScan, pickMatch } = useScanHandling(
+    connection,
+    push,
+    routeForAnyCode,
+  );
 
   return (
     <FloorFrame

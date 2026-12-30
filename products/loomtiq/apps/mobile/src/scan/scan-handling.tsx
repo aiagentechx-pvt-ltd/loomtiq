@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { inventoryReadPaths, scanResultSchema } from '@loomtiq/contracts';
+import { gatePassCode, inventoryReadPaths, scanResultSchema } from '@loomtiq/contracts';
 import type { MessageKey, MessageValues } from '@loomtiq/i18n';
-import { FieldApiError, FieldApiErrorKind, type Reachability } from '@loomtiq/mobile-kit';
+import {
+  FieldApiError,
+  FieldApiErrorKind,
+  type FieldApi,
+  type Reachability,
+} from '@loomtiq/mobile-kit';
 import { BarcodeCamera } from '@loomtiq/mobile-kit/device';
 import {
   FieldCard,
@@ -15,11 +20,13 @@ import {
 import { useFieldApi } from '../api/field-api-context';
 import type { AppRoute } from '../navigation/routes';
 import { useSessionActivity } from '../sign-in/session-activity';
-import { routeForScan, type ScanMatch } from './scan-route';
+import { routeForGatePass } from './delivery-scan';
+import { routeForScan, type ScanMatch, type ScanOutcome } from './scan-route';
 
 export type ScanNotice =
   | { kind: 'nothing'; code: string }
   | { kind: 'several'; code: string; matches: readonly ScanMatch[] }
+  | Extract<ScanOutcome, { kind: 'refused' }>
   | { kind: 'unavailable' }
   | { kind: 'forbidden' }
   | { kind: 'failed' }
@@ -34,8 +41,27 @@ export function noticeForFailure(error: unknown): ScanNotice {
   return { kind: 'failed' };
 }
 
+/** How a screen reads a scanned code. */
+export type CodeReader = (api: FieldApi, code: string) => Promise<ScanOutcome>;
+
+/** Looks the code up in the stock. */
+async function routeForStockCode(api: FieldApi, code: string): Promise<ScanOutcome> {
+  const path = `${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`;
+  return routeForScan(await api.read(path, scanResultSchema));
+}
+
+/** As the home reads it: the gate pass of a delivery leads to its receiving, any other code to the stock. */
+export const routeForAnyCode: CodeReader = (api, code) => {
+  const pass = gatePassCode.safeParse(code);
+  return pass.success ? routeForGatePass(api, pass.data) : routeForStockCode(api, code);
+};
+
 /** The scan route, then the vibration, then the screen or the refusal. A newer scan or leaving the screen drops an older answer. */
-export function useScanHandling(connection: Reachability, openRoute: (route: AppRoute) => void) {
+export function useScanHandling(
+  connection: Reachability,
+  openRoute: (route: AppRoute) => void,
+  readCode: CodeReader = routeForStockCode,
+) {
   const api = useFieldApi();
   const [notice, setNotice] = useState<ScanNotice>();
   const [lastCode, setLastCode] = useState<string>();
@@ -62,11 +88,14 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
       return;
     }
     try {
-      const path = `${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`;
-      const outcome = routeForScan(await api.read(path, scanResultSchema));
+      const outcome = await readCode(api, code);
       if (mine !== latest.current) return;
       if (outcome.kind === 'none') {
         refuse({ kind: 'nothing', code });
+        return;
+      }
+      if (outcome.kind === 'refused') {
+        refuse(outcome);
         return;
       }
       if (outcome.kind === 'open') {
@@ -105,6 +134,8 @@ function noticeWords(notice: ScanNotice): { key: MessageKey; values?: MessageVal
       return { key: 'floor.off.needsNetwork' };
     case 'forbidden':
       return { key: 'floor.home.scanForbidden' };
+    case 'refused':
+      return { key: notice.messageKey, values: notice.values };
     case 'failed':
       return { key: 'floor.home.scanFailed' };
     case 'stockFailed':

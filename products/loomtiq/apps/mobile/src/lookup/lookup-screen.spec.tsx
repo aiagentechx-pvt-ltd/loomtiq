@@ -5,11 +5,13 @@ import {
   type LedgerPage,
   type ScanResult,
   type StockLine,
+  type UnitLastResult,
   type StockPage,
 } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import type { SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
+import { PASS_CODE } from '../testing/scanned-delivery';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { LookupScreen } from './lookup-screen';
@@ -173,6 +175,8 @@ interface Server {
   ledgerAnswer?: () => Promise<Response>;
   /** Replaces the answer to a stock read, by the query it carries. */
   stockAnswer?: (query: URLSearchParams) => Promise<Response>;
+  /** Replaces the answer to the read of the last inspection results. */
+  resultAnswer?: () => Promise<Response>;
   /** Replaces the answer to a scan, to hold it back. */
   scanAnswer?: () => Promise<Response>;
 }
@@ -185,12 +189,16 @@ function serverAnswers({
   unitAnswer,
   ledgerAnswer,
   stockAnswer,
+  resultAnswer,
   scanAnswer,
 }: Server = {}) {
   return jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
     const address = String(url);
     if (address.includes('/inventory/ledger')) {
       return ledgerAnswer?.() ?? Promise.resolve(reply(ledgerStatus, ledger));
+    }
+    if (address.includes('/quality/unit-last-results')) {
+      return resultAnswer?.() ?? Promise.resolve(reply(200, { units: [] }));
     }
     if (address.includes('/inventory/stock')) {
       const query = new URLSearchParams(address.split('?')[1]);
@@ -272,8 +280,64 @@ it('APP-FA05 TC1 a roll with a lot and a length shows its code, item, lot, attri
   expect(screen.getByText('length')).toBeTruthy();
   expect(screen.getByText('90.8 m')).toBeTruthy();
   expect(screen.getByText('F-B07-03')).toBeTruthy();
-  expect(screen.getByText(translate('floor.lookup.off.inspection'))).toBeTruthy();
 });
+
+const lastResultOf = (overrides: Partial<UnitLastResult> = {}) => {
+  const result: UnitLastResult = {
+    handlingUnitCode: 'R-0054',
+    measures: [
+      { code: 'points_total', label: 'Total points', decimals: 0, value: '20.000000' },
+      { code: 'points_per_area', label: 'Points per 100 sq yd', decimals: 1, value: '18.700000' },
+    ],
+    grade: 'b',
+    verdict: 'pass',
+    finishedAt: '2026-11-19T08:00:00.000Z',
+    ...overrides,
+  };
+  return () => Promise.resolve(reply(200, { units: [result] }));
+};
+
+it('#1844 TC1 a unit shows the figures and the grade of its last inspection in the words of the standard', async () => {
+  const fetchSpy = serverAnswers({ units: [roll], resultAnswer: lastResultOf() });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText('Pass · B')).toBeTruthy();
+  expect(screen.getByText('Total points')).toBeTruthy();
+  expect(screen.getByText('Points per 100 sq yd')).toBeTruthy();
+  expect(screen.getByText('20')).toBeTruthy();
+  expect(screen.getByText('18.7')).toBeTruthy();
+  const [url] = callsTo(fetchSpy, '/unit-last-results')[0] ?? [];
+  expect(String(url)).toContain('/v1/quality/unit-last-results?handlingUnitCodes=R-0054');
+});
+
+it('#1844 TC1 a unit that failed without a grade says so', async () => {
+  const resultAnswer = lastResultOf({ grade: null, verdict: 'fail' });
+  serverAnswers({ units: [roll], resultAnswer });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText('Fail')).toBeTruthy();
+});
+
+it('#1844 TC2 a unit without a result says that it was not inspected', async () => {
+  serverAnswers({ units: [roll] });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText('Not inspected')).toBeTruthy();
+});
+
+it.each([
+  [403, 'floor.lookup.result.forbidden'],
+  [500, 'floor.lookup.result.failed'],
+] as const)(
+  '#1844 TC3 results that answer %i are said to be missing, and the rest shows',
+  async (status, key) => {
+    serverAnswers({
+      units: [roll],
+      resultAnswer: () => Promise.resolve(reply(status, {})),
+    });
+    await renderLookup(lookupOf(roll));
+    expect(await screen.findByText(translate(key))).toBeTruthy();
+    expect(screen.getByText('F-B07-03')).toBeTruthy();
+    expect(screen.queryByText('Not inspected')).toBeNull();
+  },
+);
 
 it('APP-FA05 TC1 a unit that is blocked shows the blocked status', async () => {
   const blocked = {
@@ -697,13 +761,56 @@ it('APP-FA06 TC2 a variant whose stock read is refused still shows its code and 
   expect(screen.getByText('TW-2/1-140 Twill')).toBeTruthy();
 });
 
-it('APP-FA06 TC3 a lot shows its code and item and turns the stock list off with its reason', async () => {
-  const fetchSpy = serverAnswers();
+it('#1843 TC1 a lot shows its stock in each place with its state, and a total per unit of measure', async () => {
+  const inBin = (code: string) => ({ ...stockLine(STOCK_KEY_ID).location, code });
+  const lines = [
+    stockLine(STOCK_KEY_ID, { onHand: { value: '90.8', unit: 'MTR' } }),
+    stockLine(SECOND_KEY_ID, {
+      location: inBin('F-B08-01'),
+      status: 'blocked',
+      onHand: { value: '0.35', unit: 'MTR' },
+    }),
+    stockLine('0190a3c4-0000-7000-8000-000000000033', { onHand: { value: '2', unit: 'ROLL' } }),
+  ];
+  const fetchSpy = serverAnswers({
+    stockAnswer: () => Promise.resolve(reply(200, stockPage(lines))),
+  });
   await renderLookup(lotRoute);
-  expect(await screen.findByText('L-2291')).toBeTruthy();
+  expect(await screen.findByText('F-B07-03 · Navy · 90.8 m')).toBeTruthy();
+  expect(screen.getByText('F-B08-01 · Navy · 0.35 m')).toBeTruthy();
+  expect(screen.getByText(translate('floor.lookup.status.blocked'))).toBeTruthy();
+  expect(screen.getByText('91.15 m')).toBeTruthy();
+  expect(screen.getByText('2 ROLL')).toBeTruthy();
   expect(screen.getByText('TW-2/1-140 Twill')).toBeTruthy();
-  expect(screen.getByText(translate('floor.lookup.off.lotStock'))).toBeTruthy();
-  expect(stockCalls(fetchSpy)).toHaveLength(0);
+  const [url] = stockCalls(fetchSpy)[0] ?? [];
+  expect(String(url)).toContain(`/v1/inventory/stock?lotId=${LOT_ID}&pageSize=50`);
+});
+
+it('#1843 TC1 a lot with more stock than the first page shows no total', async () => {
+  const paged = stockPage([stockLine(STOCK_KEY_ID)], 'next');
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, paged)) });
+  await renderLookup(lotRoute);
+  expect(await screen.findByText(translate('floor.lookup.stockMore', { count: 1 }))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.lookup.stockTotal'))).toBeNull();
+});
+
+it('#1843 TC2 a lot without stock says so', async () => {
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, stockPage([]))) });
+  await renderLookup(lotRoute);
+  expect(await screen.findByText('No stock of this lot')).toBeTruthy();
+});
+
+it('#1843 TC3 a stock read of a lot that fails can be tried again', async () => {
+  let isDown = true;
+  serverAnswers({
+    stockAnswer: () => (isDown ? networkDown() : Promise.resolve(reply(200, stockPage()))),
+  });
+  await renderLookup(lotRoute);
+  const retry = await screen.findByText(translate('floor.receive.tryAgain'));
+  isDown = false;
+  await fireEvent.press(retry);
+  expect(await screen.findByText(translate('floor.lookup.stock'))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.receive.tryAgain'))).toBeNull();
 });
 
 it('APP-FA06 TC4 several references are listed to pick from and a tap opens the one tapped', async () => {
@@ -714,7 +821,7 @@ it('APP-FA06 TC4 several references are listed to pick from and a tap opens the 
     await screen.findByText(translate('floor.home.severalMatches', { code: 'X' })),
   ).toBeTruthy();
   await fireEvent.press(screen.getByText('L-2291'));
-  expect(screen.getByText(translate('floor.lookup.off.lotStock'))).toBeTruthy();
+  expect(await screen.findByText('F-B07-03 · Navy · 90.8 m')).toBeTruthy();
   expect(screen.queryByText(translate('floor.home.severalMatches', { code: 'X' }))).toBeNull();
 });
 
@@ -858,4 +965,13 @@ it('APP-FA06 a unit scanned after a unit shows loading, not the first unit, unti
   expect(await screen.findByText(translate('floor.lookup.loading'))).toBeTruthy();
   expect(unitCardRenders).not.toHaveBeenCalled();
   expect(screen.queryByText('R-0054')).toBeNull();
+});
+
+it('#1848 TC3 the lookup keeps to stock: a gate pass is not read and the card stays', async () => {
+  const fetchSpy = serverAnswers({ units: [roll] });
+  await renderLookup(lookupOf(roll));
+  await scanCode(PASS_CODE);
+  expect(await screen.findByText(`Nothing matches ${PASS_CODE}`)).toBeTruthy();
+  expect(callsTo(fetchSpy, '/gate-passes/')).toHaveLength(0);
+  expect(screen.getByText('F-B07-03')).toBeTruthy();
 });

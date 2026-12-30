@@ -1,15 +1,20 @@
 import { useState } from 'react';
 import type { PalletInHand } from './receive-pallets';
 
-/** The pallet being filled, a new pallet waiting for its type, and the question before it is closed. */
+/** The pallet being filled, also by a batch, a new pallet waiting for its type, and the question before it is closed. */
 export function usePalletInHand() {
   const [inHand, setInHand] = useState<PalletInHand>();
   const [choosingFor, setChoosingFor] = useState<string>();
   const [closing, setClosing] = useState(false);
+  const [batchPallet, setBatchPallet] = useState<PalletInHand>();
   return {
     inHand,
     choosingFor,
     closing,
+    /** The pallet that the camera scans many packages onto; it stays while the batch is open, also when the server closed it. */
+    batchPallet,
+    startBatch: () => setBatchPallet(inHand),
+    endBatch: () => setBatchPallet(undefined),
     setInHand,
     setChoosingFor,
     setClosing,

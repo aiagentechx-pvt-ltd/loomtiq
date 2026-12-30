@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import type { MessageKey } from '@loomtiq/i18n';
+import type { MessageKey, MessageValues } from '@loomtiq/i18n';
 import { useMobileUi } from '../provider/mobile-ui-provider';
 import { KitText } from '../kit-text/kit-text';
 
@@ -7,6 +7,8 @@ export type FieldButtonTone = 'primary' | 'plain';
 
 export interface FieldButtonProps {
   labelKey: MessageKey;
+  /** The values the label names, such as the vehicle it acts on. */
+  labelValues?: MessageValues;
   /** Left out for a button the app has not wired yet: it is then turned off as "Not built yet". */
   onPress?: () => void;
   tone?: FieldButtonTone;
@@ -25,7 +27,13 @@ const REASON_GAP = 6;
 const NO_ACTION_REASON: MessageKey = 'floor.off.notBuilt';
 
 /** The mockups' 56px button, primary or plain; turned off, it is drawn muted with its reason. */
-export function FieldButton({ labelKey, onPress, tone = 'plain', offReasonKey }: FieldButtonProps) {
+export function FieldButton({
+  labelKey,
+  labelValues,
+  onPress,
+  tone = 'plain',
+  offReasonKey,
+}: FieldButtonProps) {
   const { colours, density, t } = useMobileUi();
   const reasonKey = offReasonKey ?? (onPress === undefined ? NO_ACTION_REASON : undefined);
   const turnedOff = reasonKey !== undefined;
@@ -62,7 +70,7 @@ export function FieldButton({ labelKey, onPress, tone = 'plain', offReasonKey }:
             color: turnedOff ? colours.disabled : text,
           }}
         >
-          {t(labelKey)}
+          {t(labelKey, labelValues)}
         </KitText>
       </Pressable>
       {turnedOff && (

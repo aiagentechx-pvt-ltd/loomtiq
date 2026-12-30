@@ -102,8 +102,7 @@ export const ta: Catalogue = {
   'floor.home.scanForbidden': 'இருப்பைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
   'floor.home.scanFailed': 'ஸ்கேனைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும்.',
   'floor.home.queueWaiting': '{count} காத்திருப்பு > {minutes} நிமிடம்',
-  'floor.home.scanAnything.off':
-    'நுழைவுச் சீட்டுகள், வாகனங்கள், பேக்கிங் பட்டியல்கள் இன்னும் உருவாக்கப்படவில்லை',
+  'floor.home.scanAnything.off': 'வாகன எண்கள், பேக்கிங் பட்டியல்கள் இன்னும் உருவாக்கப்படவில்லை',
   'floor.signIn.off.badgeCard': 'இந்தச் சாதனத்தில் இப்போது பேட்ஜ் மூலம் உள்நுழைய முடியாது',
   'floor.signIn.off.tapRow': 'கார்டைத் தொட்டு உள்நுழைவு இன்னும் இயக்கப்படவில்லை',
   'floor.signIn.off.recent': 'இந்தச் சாதனத்தில் இப்போது சமீபத்தியவர்களைக் காட்ட முடியாது',
@@ -221,7 +220,6 @@ export const ta: Catalogue = {
   'floor.lookup.loading': 'அலகைத் தேடுகிறது',
   'floor.lookup.historyEmpty': 'இன்னும் இயக்கங்கள் இல்லை',
   'floor.lookup.historyFailed': 'வரலாற்றை ஏற்ற முடியவில்லை',
-  'floor.lookup.off.inspection': 'ஆய்வு மதிப்பெண் இங்கே இன்னும் காட்டப்படுவதில்லை',
   'floor.lookup.off.historyKeys': 'ஒரே வகை இருப்பு உள்ள அலகின் வரலாறு காட்டப்படும்',
   'floor.lookup.off.historyForbidden': 'இருப்பு வரலாற்றைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
   'floor.lookup.stock': 'இருப்பு',
@@ -231,7 +229,6 @@ export const ta: Catalogue = {
   'floor.lookup.stockFailed': 'இருப்பை ஏற்ற முடியவில்லை',
   'floor.lookup.stockMore':
     'முதல் {count} வரிகள் காட்டப்படுகின்றன. மீதமுள்ள இருப்பு இங்கே காட்டப்படவில்லை',
-  'floor.lookup.off.lotStock': 'லாட் வாரியான இருப்பு இன்னும் காட்டப்படவில்லை',
   'floor.putaway.title': 'வைத்தல் · {total} இல் {position}',
   'floor.putaway.take': 'எடுக்கவும்',
   'floor.putaway.putIn': 'இதில் வைக்கவும்',

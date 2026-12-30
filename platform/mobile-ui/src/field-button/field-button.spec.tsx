@@ -50,3 +50,18 @@ it('MUI-FA03 TC2 a button with no action is turned off as not built yet, and the
   expect(reason.props.importantForAccessibility).toBe('no-hide-descendants');
   expect(reason.props.accessibilityElementsHidden).toBe(true);
 });
+
+it('#2039 TC10 a button can name what it acts on', async () => {
+  await render(
+    <MobileUiProvider>
+      <FieldButton
+        labelKey="floor.home.noMatch"
+        labelValues={{ code: 'R-0054' }}
+        onPress={() => undefined}
+      />
+    </MobileUiProvider>,
+  );
+  expect(
+    screen.getByRole('button', { name: translate('floor.home.noMatch', { code: 'R-0054' }) }),
+  ).toBeTruthy();
+});

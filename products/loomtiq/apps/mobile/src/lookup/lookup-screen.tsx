@@ -17,6 +17,7 @@ import {
 } from '../scan/scan-handling';
 import { heldForText, type HoldReasonsLoad } from './hold-reasons';
 import { HoldUnit } from './hold-unit';
+import { useLastResult } from './last-result';
 import { MoveUnit } from './move-unit';
 import { ReferenceView } from './place-card';
 import { UnitCard, type UnitActions } from './unit-card';
@@ -57,6 +58,7 @@ function UnitView({
 }) {
   const path = inventoryReadPaths.handlingUnit.replace('{handlingUnitId}', route.handlingUnitId);
   const unit = useRead(path, round, handlingUnitViewSchema);
+  const lastResult = useLastResult(route.code, round);
   useEffect(() => {
     if (unit.kind === 'ready') onRead(unit.value);
   }, [unit, onRead]);
@@ -69,6 +71,7 @@ function UnitView({
       view={unit.value}
       actions={actionsFor(unit.value)}
       heldFor={heldForText(unit.value, holdReasons)}
+      lastResult={lastResult}
     />
   );
 }

@@ -171,15 +171,13 @@ it('#1850 TC3 a person who may not record a gate-in is told so', async () => {
   expect(await screen.findByText(translate('floor.gate.check.forbidden'))).toBeTruthy();
 });
 
-it('#1850 TC5 says what waits: hold, reject, the plate photo, RFID and the weighbridge', async () => {
+it('#1850 TC5 #2038 TC9 says what waits: the plate photo, RFID and the weighbridge', async () => {
   await openedPass([]);
-  const offReasonOf = (key: MessageKey, role: 'button' | 'checkbox') =>
-    screen.getByRole(role, { name: translate(key), disabled: true }).props.accessibilityHint;
+  const offReasonOf = (key: MessageKey) =>
+    screen.getByRole('checkbox', { name: translate(key), disabled: true }).props.accessibilityHint;
   const notBuilt = translate('floor.off.notBuilt');
   const noHardware = translate('floor.off.noHardware');
-  expect(offReasonOf('floor.gate.check.hold', 'button')).toBe(notBuilt);
-  expect(offReasonOf('floor.gate.check.reject', 'button')).toBe(notBuilt);
-  expect(offReasonOf('floor.gate.check.platePhoto', 'checkbox')).toBe(notBuilt);
-  expect(offReasonOf('floor.gate.check.rfid', 'checkbox')).toBe(noHardware);
-  expect(offReasonOf('floor.gate.check.weighbridge', 'checkbox')).toBe(noHardware);
+  expect(offReasonOf('floor.gate.check.platePhoto')).toBe(notBuilt);
+  expect(offReasonOf('floor.gate.check.rfid')).toBe(noHardware);
+  expect(offReasonOf('floor.gate.check.weighbridge')).toBe(noHardware);
 });
