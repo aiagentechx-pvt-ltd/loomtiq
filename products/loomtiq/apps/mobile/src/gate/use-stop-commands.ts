@@ -29,6 +29,7 @@ const STOP_WORDS: SendWords = {
   refusals: {
     [gateStopErrors.expectedReceiptHeld.code]: 'floor.gate.stop.alreadyHeld',
     [gateStopErrors.gateStopNotHeld.code]: 'floor.gate.held.decided',
+    [gateStopErrors.gateStopNotFound.code]: 'floor.gate.held.otherBranch',
   },
 };
 

@@ -18,8 +18,8 @@ import { gateFailureKey } from './gate-failure';
 import { HELD_FAILURE } from './held-list';
 import { StopSheet } from './stop-sheet';
 import { useGateIn, type GateArrival } from './use-gate-in';
-import { heldTime, reasonWords, useHeldStop } from './use-held-stops';
-import { useStopChoices } from './use-stop-choices';
+import { heldTime, reasonWords, receiptNumbers, useHeldStop } from './use-held-stops';
+import { useStopChoices, type StopChoices } from './use-stop-choices';
 import { turnHeldVehicleAway } from './use-stop-commands';
 
 const NO_VALUE = '—';
@@ -62,9 +62,7 @@ function HeldFrame({
 
 function StopFacts({ stop, reasons }: { stop: GateStop; reasons: readonly GateStopReason[] }) {
   const { t } = useMobileUi();
-  const receipts = stop.expectedReceipts.map(
-    ({ number }) => number ?? t('floor.gate.held.receiptHidden'),
-  );
+  const receipts = receiptNumbers(stop, t);
   return (
     <FieldCard>
       <LabelValueGrid
@@ -97,17 +95,18 @@ interface HeldVehicleProps {
 
 interface HeldDecisionProps extends HeldVehicleProps {
   keptUnder: string;
+  choices: StopChoices;
   /** Opens the sheet that asks why the vehicle is turned away. */
-  askWhy: (reasons: readonly GateStopReason[]) => void;
+  askWhy: () => void;
 }
 
 /** The held vehicle's page: why it is held, and for the person who may decide, let in or turn away. */
-function HeldDecision({ screen, stop, readAgain, keptUnder, askWhy }: HeldDecisionProps) {
+function HeldDecision(props: HeldDecisionProps) {
+  const { screen, stop, choices, readAgain, keptUnder, askWhy } = props;
   const { connection, backTo } = screen;
   const vehicle = stop.vehicleRef;
   const arrival = arrivalOf(stop);
   const date = useStepDate(connection);
-  const choices = useStopChoices(connection);
   const gateIn = useGateIn(arrival, { keptUnder, isOpen: true, onJudged: readAgain });
   const { isSaved } = gateIn;
   useEffect(() => {
@@ -116,7 +115,10 @@ function HeldDecision({ screen, stop, readAgain, keptUnder, askWhy }: HeldDecisi
     }
   }, [isSaved, backTo, vehicle]);
 
-  const canLetIn = choices.canDecide && arrival.expectedReceiptIds.length > 0;
+  const hasReceipt = arrival.expectedReceiptIds.length > 0;
+  // A let-in with no answer can go again also while the rights cannot be read.
+  const isRightKnown = choices.canDecide && (!choices.areRightsUnread || gateIn.resend);
+  const canLetIn = isRightKnown && hasReceipt;
   const letIn = canLetIn ? (
     <>
       <GateInChecks arrival={arrival} gateIn={gateIn} />
@@ -134,7 +136,7 @@ function HeldDecision({ screen, stop, readAgain, keptUnder, askWhy }: HeldDecisi
     <FieldButton
       labelKey="floor.gate.held.letIn"
       labelValues={{ vehicle }}
-      offReasonKey="floor.gate.held.letInOnWeb"
+      offReasonKey={hasReceipt ? choices.offReasonKey : 'floor.gate.held.letInOnWeb'}
     />
   );
   return (
@@ -146,7 +148,7 @@ function HeldDecision({ screen, stop, readAgain, keptUnder, askWhy }: HeldDecisi
         <FieldButton
           labelKey="floor.gate.held.turnAway"
           labelValues={{ vehicle }}
-          onPress={() => askWhy(choices.reasons)}
+          onPress={askWhy}
           offReasonKey={stopOffReason(connection, gateIn) ?? choices.offReasonKey}
         />
       )}
@@ -162,12 +164,18 @@ function HeldVehicle(props: HeldVehicleProps) {
   const { screen, stop, readAgain } = props;
   const keptUnder = `${screen.person.employeeCode} ${stop.id}`;
   const turnAway = turnHeldVehicleAway(stop.id);
-  // The reasons as they were when the sheet opened. A turn-away with no answer opens it by itself.
-  const [sheetReasons, setSheetReasons] = useState<readonly GateStopReason[] | undefined>(() =>
-    turnAway.kept.has(keptUnder) ? [] : undefined,
-  );
-  if (sheetReasons === undefined) {
-    return <HeldDecision {...props} keptUnder={keptUnder} askWhy={setSheetReasons} />;
+  const choices = useStopChoices(screen.connection);
+  // A turn-away with no answer opens its sheet by itself.
+  const [isAsking, setIsAsking] = useState(() => turnAway.kept.has(keptUnder));
+  if (!isAsking) {
+    return (
+      <HeldDecision
+        {...props}
+        keptUnder={keptUnder}
+        choices={choices}
+        askWhy={() => setIsAsking(true)}
+      />
+    );
   }
   return (
     <StopSheet
@@ -175,12 +183,12 @@ function HeldVehicle(props: HeldVehicleProps) {
       titleKey="floor.gate.stop.title.turnAway"
       savedKey="floor.gate.stop.turnedAway"
       vehicle={stop.vehicleRef}
-      reasons={sheetReasons}
+      reasons={choices.reasons}
       target={turnAway}
       keptUnder={keptUnder}
       commandOf={(fields) => ({ ...fields, gateStopId: stop.id })}
       onRefused={readAgain}
-      close={() => setSheetReasons(undefined)}
+      close={() => setIsAsking(false)}
     />
   );
 }

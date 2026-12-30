@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GatePassRegisterRow, GateStopReason } from '@loomtiq/contracts';
+import type { GatePassRegisterRow } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { ButtonRow, FieldButton } from '@loomtiq/mobile-ui';
@@ -10,29 +10,23 @@ import { useStopChoices } from './use-stop-choices';
 
 type StopKind = 'hold' | 'turnAway';
 
-/** The sheet that is open, with the reasons as they were when it opened. */
-interface OpenStop {
-  kind: StopKind;
-  reasons: readonly GateStopReason[];
-}
-
 /** A stop of this pass that was sent and has no answer: its sheet opens by itself. */
-function unansweredStop(keptUnder: string): OpenStop | undefined {
-  if (holdVehicle.kept.has(keptUnder)) return { kind: 'hold', reasons: [] };
-  if (turnVehicleAway.kept.has(keptUnder)) return { kind: 'turnAway', reasons: [] };
+function unansweredStop(keptUnder: string): StopKind | undefined {
+  if (holdVehicle.kept.has(keptUnder)) return 'hold';
+  if (turnVehicleAway.kept.has(keptUnder)) return 'turnAway';
   return undefined;
 }
 
 /** Holding or turning away the vehicle of a pass: what the person may do, why not now, and the open sheet. */
 export function usePassStop(keptUnder: string, connection: Reachability) {
-  const { canDecide, reasons, ...choices } = useStopChoices(connection);
+  const { canDecide, ...choices } = useStopChoices(connection);
   const [openStop, setOpenStop] = useState(() => unansweredStop(keptUnder));
   return {
     ...choices,
     keptUnder,
     canTurnAway: canDecide,
     openStop,
-    open: (kind: StopKind) => setOpenStop({ kind, reasons }),
+    open: (kind: StopKind) => setOpenStop(kind),
     close: () => setOpenStop(undefined),
   };
 }
@@ -83,17 +77,17 @@ interface PassStopSheetProps {
   screen: ScreenProps;
   pass: GatePassRegisterRow;
   stop: PassStop;
-  openStop: OpenStop;
+  openStop: StopKind;
 }
 
 /** The sheet of one pass's stop. */
 export function PassStopSheet({ screen, pass, stop, openStop }: PassStopSheetProps) {
   return (
     <StopSheet
-      {...sheets[openStop.kind]}
+      {...sheets[openStop]}
       screen={screen}
       vehicle={pass.vehicleRef}
-      reasons={openStop.reasons}
+      reasons={stop.reasons}
       keptUnder={stop.keptUnder}
       commandOf={(fields) => stopOfPass(pass, fields)}
       close={stop.close}

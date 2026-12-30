@@ -304,6 +304,9 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Gate-out            | The guard lets a dispatch leave. The server ships it from stock in the same command.                                                                                           |
 | Seal                | The numbered lock on a vehicle. Another number than the pass names fails the seal check.                                                                                       |
 | Pass sheet          | The packing list or dispatch note behind a gate pass (`PassSheet`).                                                                                                            |
+| Stop                | A vehicle that the guard did not let in: held or turned away, with a reason of the pack.                                                                                       |
+| Held vehicle        | A stop that waits for somebody to let it in or turn it away. It is not stock on hold.                                                                                          |
+| Turn away           | The vehicle leaves without a gate-in. The button on a pass says Reject.                                                                                                        |
 
 ## Troubleshooting
 

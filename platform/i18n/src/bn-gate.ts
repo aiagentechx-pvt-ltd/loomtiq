@@ -104,4 +104,7 @@ export const bnGate: Catalogue = {
   'floor.gate.held.mayNotLetIn': 'আপনি আটকে রাখা গাড়িকে ঢুকতে দিতে পারবেন না',
   'floor.gate.held.sealScanned': 'সিল {scanned} স্ক্যান হয়েছে। পাসের সঙ্গে মিলিয়ে দেখুন।',
   'floor.gate.held.toList': 'তালিকায় ফিরুন',
+  'floor.gate.stop.off.forbidden': 'আপনি কারণগুলি দেখতে পারবেন না',
+  'floor.gate.stop.off.rights': 'আপনার অধিকারগুলি পড়া যায়নি',
+  'floor.gate.held.otherBranch': 'এই গাড়িটি আপনার শাখায় আটকে নেই। এর নিজের শাখায় সিদ্ধান্ত নিন।',
 };

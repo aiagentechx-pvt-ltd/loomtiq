@@ -3,7 +3,7 @@ import { FieldCard, MessageText, PickRow, useMobileUi } from '@loomtiq/mobile-ui
 import type { ReadResult } from '../lookup/use-read';
 import type { ScreenProps } from '../navigation/routes';
 import { gateFailureKey } from './gate-failure';
-import { heldTime, reasonWords } from './use-held-stops';
+import { heldTime, reasonWords, receiptNumbers } from './use-held-stops';
 import { useStopReasons } from './use-stop-reasons';
 
 export const HELD_FAILURE = {
@@ -19,10 +19,8 @@ interface HeldRowProps {
 
 function HeldRow({ stop, reasons, open }: HeldRowProps) {
   const { t } = useMobileUi();
-  const { id, vehicleRef, expectedReceipts, reasonCode, heldSeconds } = stop;
-  const receipts = expectedReceipts.map(
-    ({ number }) => number ?? t('floor.gate.held.receiptHidden'),
-  );
+  const { id, vehicleRef, reasonCode, heldSeconds } = stop;
+  const receipts = receiptNumbers(stop, t);
   return (
     <PickRow
       text={t('floor.gate.held.row', { vehicle: vehicleRef, time: heldTime(heldSeconds, t) })}

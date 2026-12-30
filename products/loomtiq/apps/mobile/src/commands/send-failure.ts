@@ -64,7 +64,9 @@ export function sendFailureWith(error: unknown, words: SendWords): SendFailure {
     if (error.code === ALREADY_SAVED_CODE) {
       return { notice: wordsNotice('floor.send.alreadySaved'), outcome: 'alreadySaved' };
     }
-    if (error.kind === FieldApiErrorKind.refused) {
+    // A 404 with a code is a judgement too: what the command names is not there, so nothing was saved.
+    const isJudgedMissing = error.kind === FieldApiErrorKind.notFound && error.code !== undefined;
+    if (error.kind === FieldApiErrorKind.refused || isJudgedMissing) {
       return { notice: refusalNotice(error, words), outcome: 'refused' };
     }
     if (error.kind === FieldApiErrorKind.forbidden) {

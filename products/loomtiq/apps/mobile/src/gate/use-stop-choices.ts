@@ -18,9 +18,12 @@ export function useStopChoices(connection: Reachability) {
   return {
     canHold: isAllowed('canHold'),
     canDecide: isAllowed('canDecide'),
+    areRightsUnread,
     reasons,
     isFailed: areRightsUnread || isFailed,
-    offReasonKey: areRightsUnread ? ('floor.gate.stop.off.failed' as const) : offReasonKey,
+    offReasonKey: areRightsUnread ? ('floor.gate.stop.off.rights' as const) : offReasonKey,
     readAgain,
   };
 }
+
+export type StopChoices = ReturnType<typeof useStopChoices>;

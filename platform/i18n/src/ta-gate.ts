@@ -112,4 +112,8 @@ export const taGate: Catalogue = {
   'floor.gate.held.mayNotLetIn': 'நிறுத்தப்பட்ட வாகனத்தை உள்ளே அனுமதிக்க உங்களுக்கு அனுமதி இல்லை',
   'floor.gate.held.sealScanned': 'முத்திரை {scanned} ஸ்கேன் செய்யப்பட்டது. அதை பாஸுடன் ஒப்பிடவும்.',
   'floor.gate.held.toList': 'பட்டியலுக்குத் திரும்பு',
+  'floor.gate.stop.off.forbidden': 'காரணங்களைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
+  'floor.gate.stop.off.rights': 'உங்கள் அனுமதிகளைப் படிக்க முடியவில்லை',
+  'floor.gate.held.otherBranch':
+    'இந்த வாகனம் உங்கள் கிளையில் நிறுத்தப்படவில்லை. அதன் சொந்தக் கிளையில் முடிவு செய்யவும்.',
 };

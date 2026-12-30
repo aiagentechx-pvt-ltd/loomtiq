@@ -104,4 +104,8 @@ export const hiGate: Catalogue = {
   'floor.gate.held.mayNotLetIn': 'आप रोके गए वाहन को अंदर नहीं आने दे सकते',
   'floor.gate.held.sealScanned': 'सील {scanned} स्कैन हुई। इसे पास से मिलाएँ।',
   'floor.gate.held.toList': 'सूची पर वापस जाएँ',
+  'floor.gate.stop.off.forbidden': 'आप कारण नहीं देख सकते',
+  'floor.gate.stop.off.rights': 'आपके अधिकार पढ़े नहीं जा सके',
+  'floor.gate.held.otherBranch':
+    'यह वाहन आपकी शाखा में नहीं रोका गया है। इसका निर्णय इसकी अपनी शाखा में लें।',
 };

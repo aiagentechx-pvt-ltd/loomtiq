@@ -175,3 +175,40 @@ it('#2039 TC9 a stop with no expected receipt is let in on the web', async () =>
   await fireEvent.press(off);
   expect(postsTo(calls)).toHaveLength(0);
 });
+
+it.each([
+  ['let in', letIn],
+  ['turned away', turnAway],
+] as const)(
+  '#2039 TC5 a vehicle of another branch cannot be %s, and nothing stays locked',
+  async (_, action) => {
+    const { code, message } = gateStopErrors.gateStopNotFound;
+    await openedStop({ posts: [() => answer(404, { code, message })] });
+    await waitFor(() => expect(action()).toBeEnabled());
+    await fireEvent.press(action());
+    if (action === turnAway) {
+      await fireEvent.press(screen.getByRole('button', { name: 'Not expected' }));
+      await waitFor(() => expect(button('floor.gate.stop.send')).toBeEnabled());
+      await fireEvent.press(button('floor.gate.stop.send'));
+    }
+    expect(await screen.findByText(translate('floor.gate.held.otherBranch'))).toBeTruthy();
+    if (action === turnAway) {
+      await fireEvent.press(screen.getByLabelText(translate('floor.frame.back')));
+    }
+    expect(turnAway()).toBeEnabled();
+  },
+);
+
+it('#2039 TC6 rights that could not be read turn both actions off and say so', async () => {
+  await openedStop({ menu: () => answer(500, {}) });
+  await screen.findByRole('button', { name: translate('floor.receive.tryAgain') });
+  expect(letIn()).toBeDisabled();
+  expect(turnAway()).toBeDisabled();
+});
+
+it('#2039 TC8 rights that could not be read do not hide the tab', async () => {
+  gateServer({ menu: () => answer(500, {}) });
+  await renderPassList();
+  await fireEvent.press(await screen.findByText('Held —'));
+  expect(await screen.findByText(translate('floor.gate.held.failed'))).toBeTruthy();
+});
