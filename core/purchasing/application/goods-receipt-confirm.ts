@@ -39,6 +39,7 @@ import { findPalletsOfReceipt, findReceivedUnitsOfReceipt } from '../infra/recei
 import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
 import { acceptedLines } from './accepted-lines';
+import { settleReplacedClaims } from './claim-replacement';
 import { findClosedShortages } from './closed-shortages';
 import { assertConfirmable } from './confirmable-lines';
 import { heldLinesOf, type HeldLine } from './held-lines';
@@ -154,7 +155,11 @@ async function assertWeightReasonsGiven(
 async function confirmableDraft(
   tx: AppDatabase,
   input: ConfirmGoodsReceiptInput,
-  at: { branchId: string; confirmer: { granted: ReadonlySet<string>; actorId: string } },
+  at: {
+    branchId: string;
+    confirmer: { granted: ReadonlySet<string>; actorId: string; name: string };
+    stamp: WriteStamp;
+  },
 ) {
   const receipt = await loadDraft(tx, { ...input, branchId: at.branchId });
   await assertUnloadingClosed(tx, receipt.id);
@@ -174,6 +179,8 @@ async function confirmableDraft(
   const { orderLines } = locked;
   const lines = acceptedLines(locked.lines, discrepancies);
   const closedShortages = await findClosedShortages(tx, receipt, lines);
+  // Before what can be claimed is judged, so a replacement that falls short can be claimed again.
+  const settledAudit = await settleReplacedClaims(tx, { ...at, goodsReceiptId: receipt.id, lines });
   const openClaims = await sumOpenClaims(
     tx,
     orderLines.map(({ id }) => id),
@@ -189,8 +196,27 @@ async function confirmableDraft(
     lines,
     orderLines,
     units,
+    settledAudit,
     judged: { before: storedLines, lines: locked.lines },
   };
+}
+
+async function linesToPost(
+  options: PurchasingCommandOptions,
+  tx: AppDatabase,
+  draft: Pick<Awaited<ReturnType<typeof confirmableDraft>>, 'lines' | 'orderLines' | 'units'> & {
+    input: ConfirmGoodsReceiptInput;
+  },
+): Promise<ReceiveLinesToPost> {
+  const { lines, orderLines, units, input } = draft;
+  const items = new Map(orderLines.map((line) => [line.id, line.itemId]));
+  return receiveLinesOf({
+    lines,
+    items,
+    trackedByLot: await options.ports.itemsTrackedByLot(tx, [...new Set(items.values())]),
+    units,
+    shortLifeConfirmedLineIds: new Set(input.shortLifeConfirmedLineIds),
+  });
 }
 
 type PostedStock = Pick<GoodsReceiptResult, 'movementId' | 'shortLifeWarnings'>;
@@ -341,20 +367,13 @@ export function confirmGoodsReceiptCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
       assertBranchInScope(scope, options.branchId);
-      const { receipt, lines, orderLines, units, judged } = await confirmableDraft(tx, input, {
+      const draft = await confirmableDraft(tx, input, {
         branchId: options.branchId,
-        confirmer: { granted: options.granted, actorId: actor.id },
+        confirmer: { granted: options.granted, actorId: actor.id, name: actor.label },
+        stamp,
       });
-      const itemIdByOrderLine = new Map(orderLines.map((line) => [line.id, line.itemId]));
-      const toPost = receiveLinesOf({
-        lines,
-        items: itemIdByOrderLine,
-        trackedByLot: await options.ports.itemsTrackedByLot(tx, [
-          ...new Set(itemIdByOrderLine.values()),
-        ]),
-        units,
-        shortLifeConfirmedLineIds: new Set(input.shortLifeConfirmedLineIds),
-      });
+      const { receipt, lines, judged, settledAudit } = draft;
+      const toPost = await linesToPost(options, tx, { ...draft, input });
       const { number } = await allocate(tx, {
         companyId: options.companyId,
         documentType: GOODS_RECEIPT_NUMBER,
@@ -379,7 +398,12 @@ export function confirmGoodsReceiptCommand(
           movementId,
           shortLifeWarnings,
         },
-        auditedRows: [confirmedAudit(receipt, confirmation), ...judgedAudit, ...confirmedAuditRows],
+        auditedRows: [
+          confirmedAudit(receipt, confirmation),
+          ...settledAudit,
+          ...judgedAudit,
+          ...confirmedAuditRows,
+        ],
       };
     },
   };

@@ -132,7 +132,7 @@ function changeFirstLine(
 describe('a draft for the next part', () => {
   const linesOf = (sample: PurchasingReceivingSample, draft: GoodsReceiptDetail | null) => {
     const orders = new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]);
-    const opened = { expected: sample.expectedReceipt, orders, draft };
+    const opened = { expected: sample.expectedReceipt, orders, draft, openClaims: [] };
     return startingLines(opened, receivingSampleIds.location);
   };
 
@@ -196,6 +196,7 @@ describe('a draft for the next part', () => {
         lot: { code: 'LOT-SUP-1', attributes: [], manufactureDate: null, expiryDate: null },
         units: [],
         discrepancies: [],
+        replacesClaims: [],
       },
     ]);
   });
@@ -226,7 +227,10 @@ describe('a draft line that the expected receipt does not name', () => {
       needsApproval: true,
     });
     const orders = new Map([[purchaseOrder.id, purchaseOrder]]);
-    const lines = startingLines({ expected, orders, draft: saved }, receivingSampleIds.location);
+    const lines = startingLines(
+      { expected, orders, draft: saved, openClaims: [] },
+      receivingSampleIds.location,
+    );
     return { saved, lines, expected };
   }
 

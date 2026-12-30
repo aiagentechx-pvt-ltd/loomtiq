@@ -35,6 +35,8 @@ export interface DiscrepancyFormProps {
   uploadPhoto: (file: File) => Promise<PhotoUploadResult>;
   /** How many photos this discrepancy may still take, after the receipt's other photos. */
   photoLimit: number;
+  /** Why this entry cannot be added to the line, or null. */
+  refusalOf: (discrepancy: DiscrepancyDraft) => string | null;
   onAdd: (discrepancy: DiscrepancyDraft) => void;
   onCancel: () => void;
 }
@@ -183,6 +185,7 @@ export function DiscrepancyForm({
   reasonOptions,
   uploadPhoto,
   photoLimit,
+  refusalOf,
   onAdd,
   onCancel,
 }: DiscrepancyFormProps) {
@@ -201,8 +204,9 @@ export function DiscrepancyForm({
           draft.setError(result.error);
           return;
         }
-        draft.setError(null);
-        onAdd(result);
+        const refusal = refusalOf(result);
+        draft.setError(refusal);
+        if (refusal === null) onAdd(result);
       }}
       confirmDisabled={photos.uploading}
       onCancel={onCancel}
