@@ -7,15 +7,20 @@ import {
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
+import { unclaimedDue } from '../domain/line-difference';
 import { goodsReceiptApprove } from '../domain/permissions';
 import { checkLossTolerance } from '../domain/receipt-tolerance';
+import { sumOpenClaims } from '../infra/claim-repository';
 import {
   findConfirmedPartsOf,
   findDeclaredLinesOf,
   type ConfirmedPart,
 } from '../infra/line-progress-facts';
+import { findOrderLines, lockOrderLines } from '../infra/purchase-order-repository';
+import { openQuantities } from './accepted-lines';
+import { claimsTooMuch } from './claimed-shortage';
 import { damagedOrWrongOfParts } from './closed-shortages';
-import { refuseWith } from './errors';
+import { invalid, refuseWith } from './errors';
 import { readStillExpected, type StillExpectedLine } from './line-progress';
 
 const APPROVE = permissionKey(goodsReceiptApprove);
@@ -32,6 +37,7 @@ interface Closer {
 /** A line of the closing with what is stored about its rest. */
 interface MatchedLine {
   readonly field: string;
+  readonly decision: ClosedLine['decision'];
   readonly rest: StillExpectedLine;
 }
 
@@ -72,7 +78,7 @@ function matchRests(
       );
     }
     rests.delete(lineId);
-    return { field, rest };
+    return { field, decision: line.decision, rest };
   });
   const [leftOut] = rests.values();
   if (leftOut) {
@@ -142,6 +148,33 @@ async function orderLinesOf(
 }
 
 /**
+ * Refuses to claim a rest that earlier claims of the order line ask for already (ADR-0025, C5). Holds
+ * the order lines, as the confirm does, so two claims for the same goods are judged one after the other.
+ */
+async function assertRestsClaimable(
+  tx: AppDatabase,
+  lines: readonly JudgedLine[],
+  branchId: string,
+): Promise<void> {
+  const orderLineIds = lines.map(({ orderLineId }) => orderLineId);
+  await lockOrderLines(tx, orderLineIds);
+  const open = await openQuantities(tx, await findOrderLines(tx, branchId, orderLineIds));
+  const openClaims = await sumOpenClaims(tx, orderLineIds);
+  for (const { field, orderLineId, rest } of lines) {
+    const { stillExpected: claimed, unit } = rest;
+    const openClaimed = openClaims.get(orderLineId) ?? '0';
+    const claimable = unclaimedDue(claimed, {
+      open: open.get(orderLineId) ?? '0',
+      openClaims: openClaimed,
+    });
+    if (compareDecimal(claimed, claimable) > 0) {
+      const refusal = claimsTooMuch({ claimed, claimable, openClaimed, unit });
+      throw invalid(`${field}.decision`, refusal);
+    }
+  }
+}
+
+/**
  * Checks that a closing takes all that is still expected, for reasons of the edition, and that the
  * right person closes. Beyond the tolerance that is a second person: otherwise keeping a shortage
  * open and closing it later would be a way round the approval of the confirm. The caller holds the
@@ -149,7 +182,7 @@ async function orderLinesOf(
  */
 export async function assertRestClosable(
   tx: AppDatabase,
-  closing: Closing & { reasons: RestClosureReasons['rows'] },
+  closing: Closing & { branchId: string; reasons: RestClosureReasons['rows'] },
   closer: Closer,
 ): Promise<{ neededApproval: boolean }> {
   const { lines } = await readStillExpected(tx, closing.expectedReceiptId);
@@ -166,6 +199,11 @@ export async function assertRestClosable(
     const alreadyDamagedOrWrong = damagedOrWrongOfParts(parts, orderLineId);
     return { ...line, orderLineId, alreadyDamagedOrWrong };
   });
+  await assertRestsClaimable(
+    tx,
+    judged.filter(({ decision }) => decision === 'claim'),
+    closing.branchId,
+  );
   const beyond = judged.filter(isBeyondTolerance);
   for (const line of beyond) {
     assertSecondPerson(line, peopleWhoLeftOpen(line.orderLineId, parts), closer);

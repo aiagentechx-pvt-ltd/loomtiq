@@ -5,6 +5,7 @@ export {
   differenceNeedsDiscrepancy,
   dueQuantity,
   recordableExcess,
+  unclaimedDue,
   unexplainedExcess,
 } from './line-difference';
 export { foldLineProgress, type LineProgressEvent } from './line-progress';

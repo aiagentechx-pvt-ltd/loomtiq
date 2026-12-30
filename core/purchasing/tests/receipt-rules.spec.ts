@@ -10,6 +10,7 @@ import {
   dueQuantity,
   recordableExcess,
   recordedExcess,
+  unclaimedDue,
   unexplainedExcess,
   type DiscrepancyLine,
   type ReceiptToleranceInput,
@@ -282,6 +283,18 @@ describe('line difference', () => {
     const discrepancies = [discrepancy('short', '4', 'keep_open')];
     expect(claimableShortage('86', { counted: '80', discrepancies })).toBe('2');
   });
+
+  it.each([
+    { openClaims: '0', unclaimed: '50' },
+    { openClaims: '10', unclaimed: '50' },
+    { openClaims: '15', unclaimed: '45' },
+    { openClaims: '70', unclaimed: '0' },
+  ])(
+    '#2414 TC3 leaves $unclaimed of 50 due when 60 are open and $openClaims of them claimed',
+    ({ openClaims, unclaimed }) => {
+      expect(unclaimedDue('50', { open: '60', openClaims })).toBe(unclaimed);
+    },
+  );
 
   /** What can be claimed as short of 86 due. */
   const claimableOf = (counted: string, ...discrepancies: DiscrepancyLine[]) =>

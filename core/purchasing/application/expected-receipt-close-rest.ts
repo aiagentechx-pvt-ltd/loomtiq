@@ -17,6 +17,7 @@ import {
 import { findOpenDraftId } from '../infra/goods-receipt-repository';
 import { insertClosures, type ClosureRecord } from '../infra/line-closure-repository';
 import { findProgressOf } from '../infra/line-progress-repository';
+import { recordClaimsOfClosures } from './claim-record';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import { recomputeExpectedReceiptProgress } from './line-progress';
 import type { DatedCommandOptions } from './options';
@@ -103,7 +104,7 @@ export function closeExpectedReceiptRestCommand(
       const { rows: reasons } = readRestClosureReasons(options.ports);
       const { neededApproval } = await assertRestClosable(
         tx,
-        { ...input, reasons },
+        { ...input, branchId: options.branchId, reasons },
         { granted: options.granted, actorId: stamp.actorId },
       );
       const closures = await insertClosures(tx, {
@@ -115,6 +116,12 @@ export function closeExpectedReceiptRestCommand(
         })),
         neededApproval,
         closedOn: options.businessDate,
+        stamp,
+      });
+      const claimAudit = await recordClaimsOfClosures(tx, {
+        expectedReceipt: receipt,
+        closures,
+        claimedOn: options.businessDate,
         stamp,
       });
       const progress = await recomputeExpectedReceiptProgress(tx, {
@@ -134,7 +141,7 @@ export function closeExpectedReceiptRestCommand(
           version: receipt.version + 1,
           status: progress.status,
         },
-        auditedRows: [...closures.map(closureAudit), ...progress.auditedRows],
+        auditedRows: [...closures.map(closureAudit), ...progress.auditedRows, ...claimAudit],
       };
     },
   };

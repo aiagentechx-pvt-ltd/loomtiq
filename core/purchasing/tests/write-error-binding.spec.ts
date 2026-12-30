@@ -5,6 +5,7 @@ import { MeasuresController } from '../api/measures.controller';
 import { PurchaseOrderController } from '../api/purchase-order.controller';
 import { PurchasingController } from '../api/purchasing.controller';
 import { ReceivingDepthController } from '../api/receiving-depth.controller';
+import { SupplierClaimController } from '../api/supplier-claim.controller';
 import { SupplierPortalController } from '../api/supplier-portal.controller';
 import { WriteErrorFilter } from '../api/write-error.filter';
 
@@ -13,6 +14,7 @@ const controllers = [
   PurchaseOrderController,
   PurchasingController,
   ReceivingDepthController,
+  SupplierClaimController,
   SupplierPortalController,
 ];
 

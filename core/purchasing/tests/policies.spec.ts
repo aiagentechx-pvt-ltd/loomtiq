@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { is } from 'drizzle-orm';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { rowLevelSecuritySql } from '@loomtiq/tenancy';
+import * as claimSchema from '../infra/claim-schema';
 import * as declaredPackageSchema from '../infra/declared-package-schema';
 import * as gatePassSchema from '../infra/gate-pass-schema';
 import * as lineProgressSchema from '../infra/line-progress-schema';
@@ -30,6 +31,9 @@ const branchTables = [
   'goods_receipt_package_issue',
   'expected_receipt_line_closure',
   'expected_receipt_line_progress',
+  'supplier_claim',
+  'supplier_claim_entry',
+  'goods_receipt_claim_replacement',
 ];
 
 describe('purchasing row level security', () => {
@@ -50,6 +54,7 @@ describe('purchasing row level security', () => {
 const BREAKPOINT = '\n--> statement-breakpoint\n';
 const schemaModules = [
   schema,
+  claimSchema,
   declaredPackageSchema,
   gatePassSchema,
   lineProgressSchema,

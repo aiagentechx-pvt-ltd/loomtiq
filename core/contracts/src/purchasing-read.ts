@@ -17,6 +17,7 @@ export const purchasingLimits = {
   photosPerDiscrepancyMax: 10,
   photosPerReceiptMax: 20,
   discrepanciesPerLineMax: 20,
+  claimsPerLineMax: 20,
   searchLengthMax: 100,
   packageAttributesMax: 30,
   labelsPerReceiptMax: 2000,
@@ -48,6 +49,7 @@ export const purchasingMessages = {
   keepOpenOnlyForShort: 'Only a missing quantity can be kept open.',
   keepOpenNeedsExpectedReceipt:
     'A quantity can be kept open only when the goods receipt has an expected receipt.',
+  claimRepeated: 'A claim appears twice on one line.',
   datesReversed: 'The "from" date must not be after the "to" date.',
   stageAndStages: 'Give one stage or a list of stages, not both.',
   stagesRepeated: 'A stage appears twice.',

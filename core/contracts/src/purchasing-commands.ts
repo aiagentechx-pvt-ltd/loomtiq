@@ -21,6 +21,7 @@ import {
   version,
 } from './purchasing-read';
 import {
+  claimReplacementSchema,
   discrepancyShape,
   goodsReceiptLot,
   keepOpenDisposition,
@@ -297,6 +298,16 @@ const goodsReceiptLine = z.object({
   lot: goodsReceiptLot.nullable(),
   units: z.array(z.object(receivedUnitShape)),
   discrepancies: z.array(discrepancyInput).max(purchasingLimits.discrepanciesPerLineMax),
+  /** The claims these goods replace. No default: it would change the payload hash of a draft sent again (ADR-0008 §3). */
+  replacesClaims: z
+    .array(claimReplacementSchema)
+    .max(purchasingLimits.claimsPerLineMax)
+    .refine(
+      (replaced) =>
+        new Set(replaced.map(({ claimId }) => claimId.toLowerCase())).size === replaced.length,
+      { message: purchasingMessages.claimRepeated },
+    )
+    .optional(),
 });
 
 /** The server stamps the business date from the active branch; the body carries none. */

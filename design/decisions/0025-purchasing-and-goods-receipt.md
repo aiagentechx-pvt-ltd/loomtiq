@@ -415,7 +415,7 @@ Status: **Accepted by the owner and the CTO office, 26 Dec 2026**, as written (#
 - **The open quantity is the one at the confirm** (29 Dec 2026, #2301; a clarification of the line above, no rule change). The confirm locks the order line, works out what is open on it then, and judges the upper limit against that, not against the quantity of the last save. It stores the quantity on the goods receipt line, so its open quantity reads the same later. Two drafts of one order line can no longer both take the same open quantity.
 - **Accepting more than the upper limit needs an excess discrepancy** (29 Dec 2026, #2308, #2359): it covers all that is accepted above what is expected or open. The limit is judged against what is expected and against what is open on the order line, both at the confirm. Damaged, wrong and returned goods are taken off first.
 - **An excess entry is at most what is above what is due** (30 Dec 2026, #2371, #2386). What is due is the smaller of what is expected and what is open on the order line, both at the confirm. The most that can be on record as excess is the count, less the damaged and wrong goods, less what is due, over all lots of the order line and whatever is decided about the excess.
-- **A short claim covers only goods that are missing, damaged or wrong** (29 Dec 2026, #2364). At most what is due can be claimed, less the good pieces that came, less what is kept open, less what is claimed as damaged or wrong already. An excess entry never makes goods missing.
+- **A short claim covers only goods that are missing, damaged or wrong** (29 Dec 2026, #2364; limited further by C5 of the amendment of 30 Dec 2026). At most what is due can be claimed, less the good pieces that came, less what is kept open, less what is claimed as damaged or wrong already. An excess entry never makes goods missing.
 - **Taking off much as damaged or wrong needs the second person** (30 Dec 2026, #2386, D31). When more than the under-tolerance of what is due is on record as damaged or wrong, over all lots of the order line and whatever is decided about it, someone else with `purchasing.goods-receipt.approve` must confirm, even when the count is within the tolerance.
 - **What is short, damaged or wrong is added up** (30 Dec 2026, #2390, D31), so a loss cannot be split between them or over several parts. On one goods receipt the sum is judged against the under-tolerance of what is due. Over all parts of the delivery it is judged against the under-tolerance of the declared quantity, at the confirm and when a rest is closed. A part that loses nothing more is not asked for a second person. Examples: 4 short and 4 damaged of 86 need the second person, 2 and 2 do not; of 100 in parts, 4 damaged on the first and 3 on the second need the second person at the second.
 - **The shortages of a line are added up over all its parts** (29 Dec 2026, #2182). What a part leaves short and does not keep open is added to the shortages already closed on the line, at confirm or by closing the rest, and the sum is judged against the declared quantity. Beyond the tolerance a second person must confirm, even when each part alone is within it. Example, for a line of 100: two parts that each leave 3 short need the second person at the second part; one part that leaves 4 short does not. The second person is the one of every confirm: anyone with `purchasing.goods-receipt.approve` who did not last save this part. A part that leaves nothing more short is not asked for one. Without this rule, many parts could each close up to 5 % and nobody would approve.
@@ -468,3 +468,66 @@ Status: **a correction of fact, not a new decision** (#1726). Each line says whi
 - **The stop reaches purchasing through a read of its own.** G4 says purchasing gets the newest stop "through the port that already tells it about visits". That port answers with a visit, and a vehicle that was turned away has none, so the stop comes through a second read beside it.
 - **Two schema turns, and one changed check.** The amendment on parts names one migration. Purchasing needs two turns: the decision check on a discrepancy gains `keep_open`, the supplier document index widens and the table that closes a rest is added in the first; the projection table in the second.
 - **A posted goods receipt is read again under R6.** A goods receipt line stores no tolerance result, so a line is judged by today's rule when it is read. A part of an order line that was confirmed with approval before R6 now reads as within the tolerance. The reverse happens too (29 Dec 2026, #2182): a later part that one person confirmed under the old rule, and that itself left something short, reads as needing approval when it and the shortages closed before it are beyond the tolerance. Nothing stored changes.
+
+## Amendment, 30 Dec 2026: a claim has its own record
+
+Status: **Accepted by the owner, 30 Dec 2026** (#2365). It adds a record for each claim against a supplier. It changes R6 of the amendment "a delivery received in parts" in one point: what can be claimed as short (C5). Its decisions are numbered C1 to C8.
+
+**Context.** `claim` is a decision on a discrepancy, and on a rest that is closed. It is stored on a posted record, so nothing says later whether the supplier replaced the goods. An order of 100 shows what is missing:
+
+- The first delivery of 50 counts 40 and claims 10. A delivery of 10 replaces them. The last delivery of 50 counts 45, and its 5 missing goods must be claimable.
+- Without the delivery of 10, the last delivery of 60 counts 50 and could claim the same 10 again.
+
+On the figures alone, the two cannot be told apart.
+
+**C1. What gets a record.**
+- Each discrepancy decided as `claim` gets one claim when its goods receipt is confirmed. Its kinds are short, damaged, wrong and excess.
+- Each line of a rest that is closed with the decision `claim` gets one claim too, of the kind short. Otherwise a shortage kept open and claimed later could be claimed twice.
+- A claim names the supplier, the order line, its source (the discrepancy of a goods receipt, or the line closure), the kind, the quantity with its unit, the reason code and the branch's business date.
+- It holds quantities only, no money. A credit note stays outside.
+- Claims made before this change get no record.
+
+**C2. The states.** A claim is `open`, `partly_settled`, `settled` or `withdrawn`. What is still open of it is stored beside its quantity. The state follows from the two:
+
+| State | Still open | How it is reached |
+| --- | --- | --- |
+| `open` | all of it | made at the confirm or the closing |
+| `partly_settled` | some of it | settled for less than its quantity |
+| `settled` | nothing | settled for all of it |
+| `withdrawn` | nothing | a person withdrew what was still open |
+
+**C3. The history.** Every settlement and withdrawal adds an entry to an append-only table: what was done, the quantity, the goods receipt or the reason, who and when. An entry is never changed. A posted goods receipt never changes either (rule 7).
+
+**C4. Settling is a person's act.** Nothing is settled by guessing: a delivery that is large enough settles nothing by itself.
+- **With goods:** the person names the confirmed goods receipt that brought the replacement. It has goods of the same order line, it was confirmed after the claim was made, and it settles no more than it accepted of that order line, over all the claims it settles. An excess claim is not settled with goods: nothing is owed for goods that were too many.
+- **Without goods,** such as an agreement with the supplier: a written reason is required.
+- **Withdrawing** takes all that is still open, with a written reason.
+- All three need `purchasing.goods-receipt.approve`. There is no new permission.
+
+**C5. What can be claimed as short.**
+- The rule of R6 stays: at most what is due and missing on this goods receipt.
+- In addition, no more than what is missing of the order line: its open quantity, less the good pieces that came, less what is kept open, less what is claimed as damaged or wrong on this goods receipt, less what is still open of its earlier claims. Earlier claims of the kinds short, damaged and wrong count. An excess claim does not.
+- The same limit holds for a rest that is closed with the decision `claim`.
+- The refusal names how much is still open in earlier claims.
+- Damaged, wrong and excess claims are not limited by it: those goods were counted.
+
+**C6. "These goods replace claim …" on the receiving page.**
+- A line of a draft can name the claims that its goods replace, with a quantity for each. The page lists the open claims of the order line.
+- The claims are settled when the goods receipt is confirmed, in the same transaction, under the rules of C4. This happens before C5 is judged, so a replacement that falls short can be claimed again.
+- A confirm that settles a claim needs `purchasing.goods-receipt.approve`, also within the tolerance. Anyone who may save the draft may name the claims.
+
+**C7. The list of open claims.** A person with `purchasing.goods-receipt.view` reads the claims of the branch by supplier, state and order line, and the history of each. Settling and withdrawing start there.
+
+**C8. The supplier does not see claims in this version.** The three tables are closed to a supplier session (ADR-0031 D4), as discrepancies are.
+
+**Consequences.**
+- Purchasing tables: `supplier_claim`, `supplier_claim_entry` (append-only, listed in `core/purchasing/infra/migration.json`) and `goods_receipt_claim_replacement` (what a draft line names). One turn in purchasing's migration queue. Each has `tenant_id`, forced row-level security and the two-tenant suite. No raw SQL file and no new dependency.
+- Contracts: the reads of claims, the commands that settle and withdraw, and the field `replacesClaims` on a draft line. The field is optional, so an old retry keeps its fingerprint (rule 11).
+- Locks: the confirm and the closing take the order lines first and the claims last, in the order of their ids. A settlement with goods holds the goods receipt, then the claim.
+- An open claim that nobody settles lowers what can be claimed later. The refusal says so, and the list is where it is put right.
+- Inventory, quality and gate do not change.
+
+**Alternatives considered.**
+- **Let every earlier claim count, without a record.** Rejected: a replaced claim would still count, and the true claim of the first example would be refused.
+- **Settle a claim with the next goods that arrive.** Rejected: the goods may be the rest of the order, and the claim would be lost without anyone deciding it.
+- **A state on the discrepancy.** Rejected: it belongs to a posted goods receipt, which never changes.

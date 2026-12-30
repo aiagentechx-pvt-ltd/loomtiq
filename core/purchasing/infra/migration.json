@@ -10,6 +10,7 @@
     "goods_receipt_received_unit_attribute",
     "goods_receipt_pallet_closure",
     "goods_receipt_package_issue",
-    "expected_receipt_line_closure"
+    "expected_receipt_line_closure",
+    "supplier_claim_entry"
   ]
 }

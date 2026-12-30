@@ -78,6 +78,9 @@ export const discrepancyShape = {
   photoFileIds: z.array(id).max(purchasingLimits.photosPerDiscrepancyMax),
 };
 
+/** "These goods replace claim …": how much of a line's goods replaces what was claimed earlier. */
+export const claimReplacementSchema = z.object({ claimId: id, quantity: positiveQuantity });
+
 const toleranceCheckSchema = z.object({
   openQuantity: quantitySchema,
   overPercent: percent,
@@ -155,6 +158,7 @@ export const goodsReceiptResultSchema = z.object({
   shortLifeWarnings: z.array(shortLifeWarningSchema).default([]),
 });
 
+export type ClaimReplacement = z.infer<typeof claimReplacementSchema>;
 export type GoodsReceiptResult = z.infer<typeof goodsReceiptResultSchema>;
 export type GoodsReceiptLine = z.infer<typeof goodsReceiptLineSchema>;
 export type GoodsReceiptDetail = z.infer<typeof goodsReceiptDetailSchema>;

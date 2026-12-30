@@ -267,6 +267,27 @@
       "when": 1798258691838,
       "tag": "0037_line_progress_party_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798606597631,
+      "tag": "0038_claim_records",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798606600061,
+      "tag": "0039_claim_records_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798606602224,
+      "tag": "0040_claim_records_party_scope",
+      "breakpoints": true
     }
   ]
 }
