@@ -5127,6 +5127,17 @@ export const en = {
   'inspection.capture.error.sendCommand': 'Not saved. Check the connection and try again.',
   'inspection.capture.error.invalidCommand':
     'This could not be sent. Check the values and try again.',
+  'inspection.capture.along.title': 'Defects along the {unitLabel}',
+  'inspection.capture.along.range': '0 to {length}',
+  'inspection.capture.along.strip': 'Places of the defects',
+  'inspection.capture.along.onePoint': '1 pt',
+  'inspection.capture.along.points': '{points} pts',
+  'inspection.capture.along.noLength':
+    'The length of the {unitLabel} is missing. Record it to see where the defects lie.',
+  'inspection.capture.along.unplaced': 'Defects that are not on the drawing',
+  'inspection.capture.along.unplacedDefect': '{defect}, {points}: {reason}',
+  'inspection.capture.along.noPlace': 'No place given',
+  'inspection.capture.along.pastEnd': '{along} is past the end',
   'inspection.capture.defect.voidReason': 'Entered by mistake',
   'inspection.capture.defect.addTitle': 'Add defect',
   'inspection.capture.defect.along': 'At position',
