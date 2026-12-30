@@ -112,7 +112,7 @@ describe('how the receiving screen judges a part', () => {
     expect(
       receivingStepStates({
         hasGateVisit: true,
-        confirmedNumber: null,
+        confirmed: false,
         lines: [line],
         unloadingState: 'completed',
       }),

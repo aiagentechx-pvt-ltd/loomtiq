@@ -138,7 +138,7 @@ export function ReviewDecisionsCard({ session, draft, packages }: ReviewDecision
     hasExpectedReceipt,
   });
   const bulk = useBulkDecision(session, rows);
-  const locked = session.confirmedNumber !== null || session.busy;
+  const locked = session.confirmed || session.busy;
   const title = t('purchasing.review.decisions.title');
   const failedAlert =
     packages.kind === 'failed' ? (

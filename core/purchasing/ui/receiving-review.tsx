@@ -33,19 +33,39 @@ export function ReceivingApprovalHint(props: { session: ReceivingSession; canApp
   );
 }
 
-/** The confirmed receipt's number, on both pages. A ref lets the review move focus to it. */
-export function ReceivingConfirmedAlert(props: {
-  session: ReceivingSession;
-  ref?: Ref<HTMLDivElement>;
-}) {
+/**
+ * Says on both pages that the receipt is confirmed, with its number once that is read. It takes the
+ * focus when that changes, because the button that was pressed is gone.
+ */
+export function ReceivingConfirmedAlert({ session }: { session: ReceivingSession }) {
   const t = useMessages();
-  const { confirmedNumber } = props.session;
-  if (confirmedNumber === null) return null;
+  const alertRef = useRef<HTMLDivElement>(null);
+  const { confirmed, confirmedNumber } = session;
+  const numberText =
+    confirmedNumber === null
+      ? null
+      : t('purchasing.receiving.confirmed', { number: confirmedNumber });
+  const title = confirmed ? (numberText ?? t('purchasing.receiving.confirmedUnread')) : null;
+  const titleBefore = useRef(title);
+  useEffect(() => {
+    if (titleBefore.current === title) return;
+    titleBefore.current = title;
+    alertRef.current?.focus();
+  }, [title]);
+  if (title === null) return null;
   return (
-    <div ref={props.ref} tabIndex={-1}>
+    <div ref={alertRef} tabIndex={-1}>
       <InlineAlert
         tone="success"
-        title={t('purchasing.receiving.confirmed', { number: confirmedNumber })}
+        title={title}
+        action={
+          numberText === null
+            ? {
+                label: t('list.error.retry'),
+                onClick: () => void session.readConfirmedNumberAgain(),
+              }
+            : undefined
+        }
       />
     </div>
   );
@@ -90,12 +110,6 @@ export function ReceivingReview(props: {
   headingRef: Ref<HTMLHeadingElement>;
 }) {
   const { session } = props;
-  const confirmedRef = useRef<HTMLDivElement>(null);
-  const confirmed = session.confirmedNumber !== null;
-  // The card's buttons go when the receipt is confirmed, so focus moves to what was said.
-  useEffect(() => {
-    if (confirmed) confirmedRef.current?.focus();
-  }, [confirmed]);
   return (
     <PageFrame
       titleKey="purchasing.receiving.review.heading"
@@ -105,7 +119,7 @@ export function ReceivingReview(props: {
       actions={<ReviewHeaderActions session={session} startedAt={props.startedAt} />}
     >
       <Stack>
-        <ReceivingConfirmedAlert session={session} ref={confirmedRef} />
+        <ReceivingConfirmedAlert session={session} />
         <ReceivingActionError session={session} />
         <ShortLifeStep session={session} />
         <ReceivingApprovalHint session={session} canApprove={props.canApprove} />

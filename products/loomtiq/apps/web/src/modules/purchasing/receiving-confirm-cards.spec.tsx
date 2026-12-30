@@ -424,7 +424,7 @@ describe('review confirm cards', () => {
     expect(effectRow(claimed)).toHaveTextContent('Done');
   });
 
-  it('#2471 TC2 does not call a claim recorded that was added after the confirm', async () => {
+  it('#2471 TC2 #2478 TC1 lets no claim be added to a receipt that was confirmed without one', async () => {
     const api = newApi();
     const receiving = (view: ReceivingScreenProps['view']) => (
       <UiKitProvider colorScheme="light" timeZone="UTC">
@@ -438,12 +438,7 @@ describe('review confirm cards', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
     await screen.findByText(/^Confirmed as GRN-/);
     page.rerender(receiving('work'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add discrepancy' }));
-    fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: '1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
+    expect(await screen.findByRole('button', { name: 'Add discrepancy' })).toBeDisabled();
 
     page.rerender(receiving('review'));
 

@@ -3452,6 +3452,10 @@ export const en = {
   'purchasing.receiving.discardBody': 'The counted quantities will be lost.',
   'purchasing.receiving.discardReason': 'Reason',
   'purchasing.receiving.confirmed': 'Confirmed as {number}',
+  'purchasing.receiving.confirmedUnread':
+    'The goods receipt is confirmed. Its number could not be read.',
+  'purchasing.receiving.confirmUnanswered':
+    'The server did not answer, so it is not known whether the goods receipt is confirmed. Press the button again: it is confirmed only once.',
   'purchasing.receiving.nextSteps.title': 'Next steps',
   'purchasing.receiving.nextSteps.confirmed': 'The receipt is confirmed.',
   'purchasing.receiving.nextSteps.heldItems':

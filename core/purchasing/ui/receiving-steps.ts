@@ -22,11 +22,11 @@ const workedSteps = ['receive', 'resolve', 'confirm'] as const;
 type WorkedStepKey = (typeof workedSteps)[number];
 
 function currentStep(args: {
-  confirmedNumber: string | null;
+  confirmed: boolean;
   lines: readonly ReceivingLineState[];
   unloadingState: Unloading['state'];
 }): WorkedStepKey | null {
-  if (args.confirmedNumber !== null) return null;
+  if (args.confirmed) return null;
   const waitsForDiscrepancy = args.lines.some(
     (line) =>
       line.toleranceResult !== 'within' &&
@@ -53,13 +53,13 @@ function stateOf(key: WorkedStepKey, currentIndex: number): ReceivingStepState {
 export function receivingStepStates(args: {
   page?: 'work' | 'review';
   hasGateVisit: boolean;
-  confirmedNumber: string | null;
+  confirmed: boolean;
   lines: readonly ReceivingLineState[];
   unloadingState: Unloading['state'];
 }): Record<ReceivingStepKey, ReceivingStepState> {
   const current = currentStep(args);
   const currentIndex = current === null ? workedSteps.length : workedSteps.indexOf(current);
-  const onReview = args.page === 'review' && args.confirmedNumber === null;
+  const onReview = args.page === 'review' && !args.confirmed;
   const shown = (key: WorkedStepKey): ReceivingStepState => {
     const state = stateOf(key, currentIndex);
     if (!onReview) return state;

@@ -9,7 +9,7 @@ import type { ReceivingSession } from './receiving-session';
  */
 export function ReviewActionButtons({ session }: { session: ReceivingSession }) {
   const t = useMessages();
-  if (session.confirmedNumber !== null) return null;
+  if (session.confirmed) return null;
   return (
     <div className="lq-page-actions">
       <Button onClick={() => void session.saveDraft()} disabled={session.busy}>
