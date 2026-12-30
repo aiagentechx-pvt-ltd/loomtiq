@@ -14,11 +14,15 @@ module.exports = {
       target: 'node',
       compiler: 'tsc',
       main: './src/main.ts',
-      // The deploy-time command that counts existing users and branches against the plan.
+      // The commands that an operator starts on the server.
       additionalEntryPoints: [
         {
           entryName: 'backfill-plan-allocations',
           entryPath: './src/system/backfill-plan-allocations.ts',
+        },
+        {
+          entryName: 'rebuild-supplier-figures',
+          entryPath: './src/system/rebuild-supplier-figures.ts',
         },
         {
           entryName: 'demo-seed',

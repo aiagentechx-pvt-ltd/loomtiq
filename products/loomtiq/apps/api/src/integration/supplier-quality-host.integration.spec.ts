@@ -8,10 +8,12 @@ import { orgScopeResolver } from '@loomtiq/org';
 import { useTestDatabase } from '@loomtiq/testing';
 import { demoReceivedRollOrder } from '../demo/seed-roll-data';
 import { registeredPermissions } from '../permissions';
+import { rebuildSupplierFiguresCommand } from '../system/rebuild-supplier-figures';
 import {
   SUPPLIER_PERIOD_ACTOR_ID,
   supplierPeriodProjector,
 } from '../system/supplier-period-providers';
+import { runTenantCommand, type TenantCommandDeps } from '../system/tenant-command';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
 import { FOURTEEN_POINTS, rollInspectionSteps } from './roll-inspection-support';
 
@@ -40,13 +42,38 @@ describe('the supplier quality figures through the host', () => {
   const readFigures = async (shift: InspectionShift) =>
     supplierQualitySchema.parse(await read(shift, '/v1/quality/supplier-quality?months=1'));
 
+  const systemEnv = () => ({
+    db: database.app,
+    catalogue,
+    resolver: orgScopeResolver(database.app),
+  });
+
   /** The next pass of the job, for this tenant. */
   const projectNew = (shift: InspectionShift) =>
-    supplierPeriodProjector({
-      db: database.app,
-      catalogue,
-      resolver: orgScopeResolver(database.app),
-    })(shift.seeded.tenantId, new AbortController().signal);
+    supplierPeriodProjector(systemEnv())(shift.seeded.tenantId, new AbortController().signal);
+
+  /** Starts the rebuild command as an operator does, without a terminal. */
+  async function startRebuild({ seeded: { tenantId } }: InspectionShift, options: string[]) {
+    const printed: string[] = [];
+    const deps: TenantCommandDeps = {
+      io: {
+        isTTY: false,
+        log: (line) => void printed.push(line),
+        ask: () => Promise.reject(new Error('there is no terminal')),
+      },
+      withDatabase: (_url, run) => run(systemEnv()),
+      allTenants: () => Promise.resolve([tenantId]),
+    };
+    const outcome = await runTenantCommand(
+      rebuildSupplierFiguresCommand,
+      {
+        argv: ['--tenant', tenantId, ...options],
+        env: { DATABASE_URL: 'postgresql://app:secret@db.example:5432/loomtiq' },
+      },
+      deps,
+    ).catch((error: unknown) => error);
+    return { outcome, printed: printed.join('\n') };
+  }
 
   /** Who the audit names for the changes of the figures. */
   const projectionActors = ({ seeded: { tenantId } }: InspectionShift) =>
@@ -106,5 +133,52 @@ describe('the supplier quality figures through the host', () => {
         { code: 'slub', defects: 3 },
       ],
     });
+  });
+
+  /** Judges and releases one lot. Its result and its decision are the tenant's two events. */
+  async function releaseLot(shift: InspectionShift) {
+    const held = await rollRequest(shift, SEEDED_FABRIC);
+    const run = await inspectLot(
+      shift,
+      held,
+      Array.from({ length: ROLL_COUNT }, () => FOURTEEN_POINTS),
+    );
+    await inspectorWrite(shift, `/v1/quality/requests/${held.requestId}/disposition`, {
+      requestId: held.requestId,
+      expectedRequestVersion: run.requestVersion,
+      action: 'release',
+    });
+  }
+
+  it('#2477 TC2 the command makes the figures of a tenant again, as the system actor', async () => {
+    const shift = await host.startShift();
+    await releaseLot(shift);
+    await projectNew(shift);
+
+    const { outcome, printed } = await startRebuild(shift, ['--yes']);
+
+    expect(outcome).toEqual([2]);
+    expect(printed).toContain(
+      `${shift.seeded.tenantId}: made again, 2 events added by this command`,
+    );
+    expect((await readFigures(shift)).suppliers[0]?.figures.current.lots).toEqual({
+      inspected: 1,
+      rejected: 0,
+    });
+    expect(await projectionActors(shift)).toEqual([
+      { type: 'system', id: SUPPLIER_PERIOD_ACTOR_ID, label: 'system: supplier figures' },
+    ]);
+  });
+
+  it('#2477 TC3 the command changes nothing until it is confirmed', async () => {
+    const shift = await host.startShift();
+    await releaseLot(shift);
+
+    const { outcome, printed } = await startRebuild(shift, []);
+
+    expect(String(outcome)).toContain('no terminal to confirm on');
+    expect(printed).toContain('host db.example:5432, database loomtiq, user app:****');
+    expect((await readFigures(shift)).suppliers).toEqual([]);
+    expect(await projectionActors(shift)).toEqual([]);
   });
 });

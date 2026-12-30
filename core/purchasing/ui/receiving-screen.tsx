@@ -94,7 +94,7 @@ function ReceivingLines(props: {
         onChange={props.session.updateLine}
         onAddDiscrepancy={props.session.setDiscrepancyRowKey}
         onRemoveDiscrepancy={props.session.removeDiscrepancy}
-        removalDisabled={props.session.busy || props.session.confirmedNumber !== null}
+        discrepanciesLocked={props.session.busy || props.session.confirmed}
       />
     </SectionCard>
   );
@@ -112,7 +112,7 @@ function ReceivingCounts(props: {
       <PackageWeightsSection
         packages={props.packages}
         goodsReceiptId={session.goodsReceiptId}
-        confirmed={session.confirmedNumber !== null}
+        confirmed={session.confirmed}
       />
     </>
   );
@@ -141,7 +141,7 @@ function ReceivingPhotos(props: { session: ReceivingSession }) {
         limitMessage={t('purchasing.receiving.photos.receiptLimit', {
           max: purchasingLimits.photosPerReceiptMax,
         })}
-        disabled={session.busy || session.confirmedNumber !== null}
+        disabled={session.busy || session.confirmed}
         pathFor={(fileId) =>
           goodsReceiptId === null
             ? null
@@ -176,7 +176,7 @@ function ReceivingColumns(props: {
             packages={packages}
             vehicleRef={props.expected.vehicleRef}
             goodsReceiptId={session.goodsReceiptId}
-            confirmed={session.confirmedNumber !== null}
+            confirmed={session.confirmed}
           />
           <ReceivingCounts packages={packages} session={session} locations={props.locations} />
           <ReceivingPhotos session={session} />
@@ -267,12 +267,13 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
   const waiting = useWaitingFigures({
     api: props.api,
     expectedReceiptId: expected.id,
+    // The charge is on the confirmed receipt, so it is read once that receipt could be.
     confirmedReceiptId: session.confirmedNumber === null ? null : session.goodsReceiptId,
   });
   const packages = useReceivedPackages({
     api: props.api,
     goodsReceiptId: session.goodsReceiptId,
-    confirmed: session.confirmedNumber !== null,
+    confirmed: session.confirmed,
     issues: session.packageIssues,
   });
   const headingRef = useHeadingFocusOnViewChange(session.reviewShown);

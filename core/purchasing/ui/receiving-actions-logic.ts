@@ -5,9 +5,9 @@ import {
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
-import type { WriteFailureBody } from '@loomtiq/write/envelope';
+import { CommandNotJudgedError, type WriteFailureBody } from '@loomtiq/write/envelope';
 import { isBeyondTolerance } from './package-weight-row';
-import type { PurchasingReceivingApi } from './purchasing-read-api';
+import type { PurchasingReceivingApi, PurchasingWriteResult } from './purchasing-read-api';
 import type { ReceiptNote } from './receipt-note';
 import { applyDraft, buildDraftCommand, hasUnsavedChanges } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
@@ -25,12 +25,17 @@ export interface DraftHandles {
   expiryBeforeManufacture: string;
   /** The plain words for a confirm refused for missing weight reasons, naming the packages. */
   reasonsMissingText: (packageCodes: string) => string;
+  /** Says that the answer to a confirm was lost, and that it can be sent again. */
+  confirmUnanswered: string;
   photoFileIds: string[];
   note: ReceiptNote;
   markPhotosSaved: (fileIds: readonly string[]) => void;
   /** Called with the instant of each save that went through, and with null when the draft is discarded. */
   setSavedAt: (instant: string | null) => void;
-  /** Called with each draft read after a save or a refused confirm, and with null when the draft is discarded. */
+  /**
+   * Called with each draft read after a save or a confirm, and with null when the draft is discarded.
+   * After a confirm whose read failed: the draft with what the confirm's answer says.
+   */
   setSavedDraft: (draft: GoodsReceiptDetail | null) => void;
   setDraftDiscarded: (discarded: boolean) => void;
   setBusy: (busy: boolean) => void;
@@ -43,9 +48,8 @@ export interface DraftHandles {
   setConfirmedNumber: (number: string | null) => void;
 }
 
-async function reloadDraft(handles: DraftHandles, id: string) {
-  const draft = await handles.api.goodsReceipt(id);
-  if (!draft) return draft;
+/** Puts the draft on the page as the server stored it. */
+function showStoredDraft(handles: DraftHandles, draft: GoodsReceiptDetail): void {
   handles.setSavedDraft(draft);
   handles.setGoodsReceiptId(draft.id);
   handles.setVersion(draft.version);
@@ -55,6 +59,11 @@ async function reloadDraft(handles: DraftHandles, id: string) {
   if (draft.status === 'confirmed' && draft.number) {
     handles.setConfirmedNumber(draft.number);
   }
+}
+
+async function reloadDraft(handles: DraftHandles, id: string): Promise<GoodsReceiptDetail | null> {
+  const draft = await handles.api.goodsReceipt(id);
+  if (draft !== null) showStoredDraft(handles, draft);
   return draft;
 }
 
@@ -147,17 +156,11 @@ export async function saveDraftForReview(handles: DraftHandles): Promise<string 
   return saveDraftIfChanged(handles);
 }
 
-interface ReceiptToConfirm {
-  goodsReceiptId: string;
-  version: number;
-  businessDate: string;
-}
-
-/** The receipt to confirm after saving what the screen holds; null, with the reason shown, when it was not saved. */
+/** The stored draft to confirm after saving what the screen holds; null, with the reason shown, when it was not saved. */
 async function saveForConfirm(
   handles: DraftHandles,
   command: SaveGoodsReceiptDraftInput,
-): Promise<ReceiptToConfirm | null> {
+): Promise<GoodsReceiptDetail | null> {
   const saved = await handles.api.saveGoodsReceiptDraft(command);
   if (!saved.ok) {
     handles.setActionError(refusalReason(saved.failure));
@@ -172,26 +175,18 @@ async function saveForConfirm(
       `Goods receipt ${saved.receipt.goodsReceiptId} was not found after it was saved.`,
     );
   }
-  return {
-    goodsReceiptId: saved.receipt.goodsReceiptId,
-    version: saved.receipt.version,
-    businessDate: stored.businessDate,
-  };
+  // The version of this save, so that a change somebody made since is refused and not confirmed.
+  return { ...stored, version: saved.receipt.version };
 }
 
 /** The saved draft as it is, or the draft after a save when the screen holds unsaved changes. */
-async function receiptToConfirm(
+async function draftToConfirm(
   handles: DraftHandles,
   command: SaveGoodsReceiptDraftInput,
-): Promise<ReceiptToConfirm | null> {
+): Promise<GoodsReceiptDetail | null> {
   const { savedDraft } = handles;
   const unsaved = unsavedOn(handles);
-  if (unsaved || savedDraft === null) return saveForConfirm(handles, command);
-  return {
-    goodsReceiptId: savedDraft.id,
-    version: savedDraft.version,
-    businessDate: savedDraft.businessDate,
-  };
+  return unsaved || savedDraft === null ? saveForConfirm(handles, command) : savedDraft;
 }
 
 /** Shows why the confirm was refused, on the draft as the server holds it now. */
@@ -213,7 +208,16 @@ async function showConfirmRefusal(
   }
 }
 
-export async function confirmReceipt(args: {
+/** Reads the confirmed receipt once more, for the number that a failed read left out. */
+export async function readConfirmedNumberAgain(handles: DraftHandles): Promise<void> {
+  if (handles.goodsReceiptId === null) return;
+  handles.setBusy(true);
+  // A failed read leaves the page as it is, with its way to try again.
+  await reloadDraft(handles, handles.goodsReceiptId).catch(() => null);
+  handles.setBusy(false);
+}
+
+interface ConfirmArgs {
   handles: DraftHandles;
   confirmCommandId: string;
   /** The lines a person accepts although their lot has little life left; none on the first confirm. */
@@ -222,54 +226,94 @@ export async function confirmReceipt(args: {
   confirmedOnce: boolean;
   onConfirmed: (goodsReceiptId: string) => void;
   setConfirmedOnce: (value: boolean) => void;
-}): Promise<void> {
-  const { handles, confirmLock, acceptedLineIds } = args;
+}
+
+/** Shows the receipt as confirmed, and tells the host. */
+function settleConfirmed(args: ConfirmArgs, receipt: GoodsReceiptDetail): void {
+  showStoredDraft(args.handles, receipt);
+  args.handles.setShortLifeRefusal(null);
+  args.setConfirmedOnce(true);
+  args.onConfirmed(receipt.id);
+}
+
+/**
+ * Settles the page when the server holds the receipt as confirmed although this press was not
+ * answered so, such as after an earlier confirm whose answer was lost. False when it does not, or
+ * when it could not be read.
+ */
+async function settleIfStoredAsConfirmed(
+  args: ConfirmArgs,
+  goodsReceiptId: string,
+): Promise<boolean> {
+  const stored = await args.handles.api.goodsReceipt(goodsReceiptId).catch(() => null);
+  if (stored?.status !== 'confirmed') return false;
+  settleConfirmed(args, stored);
+  return true;
+}
+
+/** The server's own words when it turned the confirm away, such as for a missing right. */
+function unansweredText(handles: DraftHandles, error: unknown): string {
+  return error instanceof CommandNotJudgedError && error.outcome === 'notJudged'
+    ? error.message
+    : handles.confirmUnanswered;
+}
+
+/** Confirms the stored draft and shows the outcome. True when the receipt is confirmed. */
+async function confirmDraft(args: ConfirmArgs, draft: GoodsReceiptDetail): Promise<boolean> {
+  const { handles, acceptedLineIds } = args;
+  let answer: PurchasingWriteResult;
+  try {
+    answer = await handles.api.confirmGoodsReceipt({
+      commandId: args.confirmCommandId,
+      businessDate: draft.businessDate,
+      goodsReceiptId: draft.id,
+      expectedVersion: draft.version,
+      ...(acceptedLineIds.length === 0 ? {} : { shortLifeConfirmedLineIds: [...acceptedLineIds] }),
+    });
+  } catch (error) {
+    if (await settleIfStoredAsConfirmed(args, draft.id)) return true;
+    // The same button then finds nothing to save, and sends this same command again.
+    showStoredDraft(handles, draft);
+    handles.setActionError(unansweredText(handles, error));
+    return false;
+  }
+  if (!answer.ok) {
+    if (await settleIfStoredAsConfirmed(args, draft.id)) return true;
+    const confirm = { goodsReceiptId: draft.id, acceptedLineIds };
+    await showConfirmRefusal(handles, confirm, answer.failure);
+    return false;
+  }
+  const { status, version, movementId } = answer.receipt;
+  const isSettled = await settleIfStoredAsConfirmed(args, draft.id);
+  // What the answer says is known without the read; only the number is not.
+  if (!isSettled) settleConfirmed(args, { ...draft, status, version, movementId });
+  return true;
+}
+
+export async function confirmReceipt(args: ConfirmArgs): Promise<void> {
+  const { handles, confirmLock } = args;
   if (confirmLock.current || args.confirmedOnce) return;
-  confirmLock.current = true;
   const command = draftCommandOf(handles);
   if ('error' in command) {
     handles.setActionError(command.error);
-    confirmLock.current = false;
     return;
   }
+  confirmLock.current = true;
   handles.setBusy(true);
   handles.setActionError(null);
-  let target: ReceiptToConfirm | null;
+  let confirmed = false;
   try {
-    target = await receiptToConfirm(handles, command);
-  } catch (error) {
-    handles.setBusy(false);
-    confirmLock.current = false;
-    throw error;
-  }
-  if (!target) {
-    handles.setBusy(false);
-    confirmLock.current = false;
-    return;
-  }
-  const confirmResult = await handles.api.confirmGoodsReceipt({
-    commandId: args.confirmCommandId,
-    businessDate: target.businessDate,
-    goodsReceiptId: target.goodsReceiptId,
-    expectedVersion: target.version,
-    ...(acceptedLineIds.length === 0 ? {} : { shortLifeConfirmedLineIds: [...acceptedLineIds] }),
-  });
-  if (!confirmResult.ok) {
-    const { goodsReceiptId } = target;
-    try {
-      await showConfirmRefusal(handles, { goodsReceiptId, acceptedLineIds }, confirmResult.failure);
-    } finally {
-      handles.setBusy(false);
-      confirmLock.current = false;
+    const draft = await draftToConfirm(handles, command);
+    if (draft !== null) {
+      confirmed = await confirmDraft(args, draft);
+    } else if (handles.goodsReceiptId !== null) {
+      // An edit after a lost answer is refused, because that confirm went through. The refusal stays.
+      confirmed = await settleIfStoredAsConfirmed(args, handles.goodsReceiptId);
     }
-    return;
+  } finally {
+    handles.setBusy(false);
+    confirmLock.current = confirmed;
   }
-  handles.setShortLifeRefusal(null);
-  const confirmed = await reloadDraft(handles, confirmResult.receipt.goodsReceiptId);
-  handles.setBusy(false);
-  if (confirmed?.number) handles.setConfirmedNumber(confirmed.number);
-  args.setConfirmedOnce(true);
-  args.onConfirmed(confirmResult.receipt.goodsReceiptId);
 }
 
 export async function discardDraft(args: {

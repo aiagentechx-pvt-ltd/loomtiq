@@ -66,7 +66,7 @@ describe('receivingStepStates', () => {
     expect(
       receivingStepStates({
         hasGateVisit: true,
-        confirmedNumber: null,
+        confirmed: false,
         lines: [line],
         unloadingState: 'not_started',
       }),
@@ -77,7 +77,7 @@ describe('receivingStepStates', () => {
     expect(
       receivingStepStates({
         hasGateVisit: true,
-        confirmedNumber: null,
+        confirmed: false,
         lines: [outsideTolerance],
         unloadingState: 'running',
       }),
@@ -91,7 +91,7 @@ describe('receivingStepStates', () => {
     ];
     const steps = receivingStepStates({
       hasGateVisit: true,
-      confirmedNumber: null,
+      confirmed: false,
       lines: lots,
       unloadingState: 'running',
     });
@@ -109,7 +109,7 @@ describe('receivingStepStates', () => {
     expect(
       receivingStepStates({
         hasGateVisit: true,
-        confirmedNumber: null,
+        confirmed: false,
         lines: [resolved],
         unloadingState: 'running',
       }),
@@ -120,7 +120,7 @@ describe('receivingStepStates', () => {
     expect(
       receivingStepStates({
         hasGateVisit: true,
-        confirmedNumber: 'GRN-1',
+        confirmed: true,
         lines: [outsideTolerance],
         unloadingState: 'not_started',
       }),
@@ -131,7 +131,7 @@ describe('receivingStepStates', () => {
     expect(
       receivingStepStates({
         hasGateVisit: true,
-        confirmedNumber: null,
+        confirmed: false,
         lines: [line],
         unloadingState: 'completed',
       }),
@@ -141,7 +141,7 @@ describe('receivingStepStates', () => {
   it('RCV-U1 TC3 shows Gate in as waiting when the delivery has no gate visit', () => {
     const states = receivingStepStates({
       hasGateVisit: false,
-      confirmedNumber: null,
+      confirmed: false,
       lines: [line],
       unloadingState: 'not_started',
     });
@@ -152,7 +152,7 @@ describe('receivingStepStates', () => {
   it('RCV-U1 TC5 keeps Dimensions and Putaway waiting even after confirm', () => {
     const states = receivingStepStates({
       hasGateVisit: true,
-      confirmedNumber: 'GRN-1',
+      confirmed: true,
       lines: [line],
       unloadingState: 'completed',
     });
@@ -165,7 +165,7 @@ describe('receivingStepStates', () => {
       receivingStepStates({
         page: 'review',
         hasGateVisit: true,
-        confirmedNumber: null,
+        confirmed: false,
         lines: [line],
         unloadingState: 'completed',
       }),
@@ -177,7 +177,7 @@ describe('receivingStepStates', () => {
       receivingStepStates({
         page: 'review',
         hasGateVisit: true,
-        confirmedNumber: null,
+        confirmed: false,
         lines: [line],
         unloadingState: 'running',
       }),
@@ -187,7 +187,7 @@ describe('receivingStepStates', () => {
   it('#868 TC3 leaves the work page unchanged', () => {
     const args = {
       hasGateVisit: true,
-      confirmedNumber: null,
+      confirmed: false,
       lines: [line],
       unloadingState: 'running',
     } as const;

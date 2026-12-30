@@ -3452,6 +3452,10 @@ export const en = {
   'purchasing.receiving.discardBody': 'The counted quantities will be lost.',
   'purchasing.receiving.discardReason': 'Reason',
   'purchasing.receiving.confirmed': 'Confirmed as {number}',
+  'purchasing.receiving.confirmedUnread':
+    'The goods receipt is confirmed. Its number could not be read.',
+  'purchasing.receiving.confirmUnanswered':
+    'The server did not answer, so it is not known whether the goods receipt is confirmed. Press the button again: it is confirmed only once.',
   'purchasing.receiving.nextSteps.title': 'Next steps',
   'purchasing.receiving.nextSteps.confirmed': 'The receipt is confirmed.',
   'purchasing.receiving.nextSteps.heldItems':
@@ -4639,6 +4643,8 @@ export const en = {
   'floor.home.scanPass.arrived': '{number} has arrived. Unloading has not started.',
   'floor.home.scanPass.inReview': '{number} is unloaded and in review',
   'floor.home.scanPass.partReceived': 'Part of {number} is received. The rest is still expected.',
+  'floor.home.scanPass.restArrived':
+    'Part of {number} is received. The next vehicle has arrived. Unloading has not started.',
   'floor.home.scanPass.confirmed': '{number} is already received',
   'floor.home.scanPass.notListed': '{number} is not among the deliveries of your branch',
   'floor.home.scanPass.cancelled': '{number} was cancelled',

@@ -237,3 +237,24 @@ describe('a weighing whose answer is lost', () => {
     expect(weightBox('PKG-000002')).toBeEnabled();
   });
 });
+
+describe('a confirm whose answer is lost', () => {
+  it('#2478 TC4 a press after a gateway timeout sends the same body', async () => {
+    const fetchImpl = lostAnswers();
+    const { confirmGoodsReceipt } = httpPurchasingApi(fetchImpl);
+    const api = Object.assign(
+      new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
+      { confirmGoodsReceipt },
+    );
+    await openReceiving(api);
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+    const notKnown = /^The server did not answer, so it is not known/;
+    expect(await screen.findByText(notKnown)).toBeInTheDocument();
+
+    vi.setSystemTime(afterMidnight);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    await expectSentTwiceAlike(fetchImpl);
+  });
+});

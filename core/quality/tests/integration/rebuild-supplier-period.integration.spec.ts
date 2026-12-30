@@ -1,6 +1,8 @@
-import { uuidv7 } from '@loomtiq/db';
+import { eq } from 'drizzle-orm';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, type SeededTenant } from '@loomtiq/testing';
 import { rebuildSupplierPeriods } from '../../application/rebuild-supplier-period';
+import { supplierPeriodStat } from '../../infra/supplier-period-schema';
 import { insertDecisionEvent, insertLotResultEvent, seedRequest } from './outbox-fixture';
 import { callerOf, database, home } from './request-fixtures';
 import { neverStop, project, PROJECTOR_GRANTED, storedFigures } from './supplier-period-fixture';
@@ -9,6 +11,7 @@ const LOTS = 110;
 const SUPPLIERS = [uuidv7(), uuidv7(), uuidv7()];
 const ACTIONS = ['release', 'reject', 'partial_release', 'inspect_more'] as const;
 const MONTHS = ['2026-11-30', '2026-12-01', '2026-12-31'];
+const LOCKED_WITHIN = { timeout: 10_000, interval: 25 };
 
 describe('making the supplier figures again', () => {
   beforeEach(async () => {
@@ -76,6 +79,53 @@ describe('making the supplier figures again', () => {
 
     await project(home());
     expect(await storedFigures(home())).toEqual(before);
+  });
+
+  const storeLotOf = (itemClass: string) =>
+    asUser(database, home().users.corporate, async (tx) => {
+      const requestId = await seedRequest(tx, home());
+      await insertLotResultEvent(tx, home(), { requestId, supplierId: SUPPLIERS[0], itemClass });
+    });
+
+  /** The row of an item class when no other transaction holds it, locked by `tx`; else nothing. */
+  const lockIfFree = (tx: AppDatabase, itemClass: string) =>
+    tx
+      .select({ itemClass: supplierPeriodStat.itemClass })
+      .from(supplierPeriodStat)
+      .where(eq(supplierPeriodStat.itemClass, itemClass))
+      .for('update', { skipLocked: true });
+
+  const freeRowsOf = (itemClass: string) =>
+    asUser(database, home().users.corporate, (tx) => lockIfFree(tx, itemClass));
+
+  it.each([
+    { name: 'the regular projection', run: () => project(home()) },
+    { name: 'a rebuild', run: () => rebuild(home()) },
+  ])('#2477 TC1 $name locks "knit" before "knit rib"', async ({ run }) => {
+    const [first, held, last] = ['cotton', 'knit', 'knit rib'] as const;
+    for (const itemClass of [last, held, first]) {
+      await storeLotOf(itemClass);
+    }
+    await project(home());
+    for (const itemClass of [last, held, first]) {
+      await storeLotOf(itemClass);
+    }
+
+    let waiting: Promise<unknown> = Promise.resolve();
+    await asUser(database, home().users.corporate, async (tx) => {
+      expect(await lockIfFree(tx, held)).toHaveLength(1);
+      waiting = run();
+      await vi.waitFor(async () => {
+        expect(await freeRowsOf(first)).toEqual([]);
+      }, LOCKED_WITHIN);
+      // It waits for "knit" now, and holds nothing that comes after it.
+      expect(await freeRowsOf(last)).toHaveLength(1);
+    });
+    await waiting;
+
+    await project(home());
+    const figures = await storedFigures(home());
+    expect(figures.map(({ lotsInspected }) => lotsInspected)).toEqual([2, 2, 2]);
   });
 
   it('#1804 TC3 rebuilds one tenant', async () => {

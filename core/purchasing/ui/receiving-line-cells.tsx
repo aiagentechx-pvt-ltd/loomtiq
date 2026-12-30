@@ -180,6 +180,8 @@ export function LineActions(props: {
   line: ReceivingLineState;
   expanded: boolean;
   onExpand: () => void;
+  /** True while the draft is being saved, and once the goods receipt is confirmed. */
+  discrepanciesLocked: boolean;
   onAddDiscrepancy: () => void;
   /** Takes the focus when the control that had it is gone. */
   groupRef: Ref<HTMLDivElement>;
@@ -196,7 +198,12 @@ export function LineActions(props: {
       <Button kind="link" size="small" onClick={props.onExpand}>
         {props.expanded ? t('purchasing.receiving.hideUnits') : t('purchasing.receiving.showUnits')}
       </Button>
-      <Button kind="link" size="small" onClick={props.onAddDiscrepancy}>
+      <Button
+        kind="link"
+        size="small"
+        disabled={props.discrepanciesLocked}
+        onClick={props.onAddDiscrepancy}
+      >
         {t('purchasing.receiving.addDiscrepancy')}
       </Button>
     </div>
