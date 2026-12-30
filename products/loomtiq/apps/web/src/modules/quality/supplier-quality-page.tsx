@@ -31,7 +31,10 @@ function useFilterParams() {
   // An address can hold anything. What the server would refuse counts as not chosen.
   const months =
     monthsSchema.safeParse(searchParams.get(params.months)).data ?? monthsSchema.parse(undefined);
-  const supplierId = supplierIdSchema.safeParse(searchParams.get(params.supplier)).data;
+  // The server writes ids in small letters, and a typed address may not.
+  const supplierId = supplierIdSchema
+    .safeParse(searchParams.get(params.supplier))
+    .data?.toLowerCase();
 
   const changeParam = (name: string, value: string | undefined) => {
     const nextParams = new URLSearchParams(searchParams);

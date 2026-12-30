@@ -62,6 +62,15 @@ describe('supplier quality page', () => {
     expect(qualityTrend).toHaveBeenCalledExactlyOnceWith({ months: 6, supplierId: LAUREL_ID });
   });
 
+  it('#1806 TC1 a supplier typed in capitals is the same supplier', async () => {
+    const qualityTrend = vi.spyOn(api, 'qualityTrend');
+
+    renderAt(`?supplier=${LAUREL_ID.toUpperCase()}`);
+
+    expect(await screen.findByText('25 of 31 decided lots')).toBeInTheDocument();
+    expect(qualityTrend).toHaveBeenCalledExactlyOnceWith({ months: 3, supplierId: LAUREL_ID });
+  });
+
   it('#1806 TC1 the filters that are chosen go into the address, beside what it holds', async () => {
     renderAt('?from=home');
 
