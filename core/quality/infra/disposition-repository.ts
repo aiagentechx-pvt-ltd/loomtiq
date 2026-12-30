@@ -40,6 +40,8 @@ export interface RequestToDecide {
   readonly branchId: string;
   readonly version: number;
   readonly state: string;
+  readonly kind: string;
+  readonly supplierId: string | null;
   readonly itemId: string;
   readonly variantId: string | null;
   readonly stockKeyId: string | null;
@@ -73,6 +75,8 @@ const REQUEST_TO_DECIDE_COLUMNS = {
   branchId: inspectionRequest.branchId,
   version: inspectionRequest.version,
   state: inspectionRequest.state,
+  kind: inspectionRequest.kind,
+  supplierId: inspectionRequest.supplierId,
   itemId: inspectionRequest.itemId,
   variantId: inspectionRequest.variantId,
   stockKeyId: inspectionRequest.stockKeyId,

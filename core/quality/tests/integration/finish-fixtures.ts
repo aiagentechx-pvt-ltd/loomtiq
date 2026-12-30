@@ -64,6 +64,7 @@ export function finishPorts(
     methodVersion?: number;
     lotVerdict?: 'pass' | 'fail';
     limit?: string;
+    headlineMeasureCode?: string;
   } = {},
 ): Required<Pick<QualityPorts, 'standards' | 'defectCatalogue' | 'scoringMethods'>> {
   const scoringMethods = createScoringRegistry();
@@ -71,6 +72,7 @@ export function finishPorts(
   const standard = {
     ...standardA,
     minimumUnits: options.minimumUnits ?? 2,
+    ...(options.headlineMeasureCode && { headlineMeasureCode: options.headlineMeasureCode }),
     characteristics: [
       { code: 'length', label: 'Length', unit: 'MTR', required: true },
       { code: 'pieces', label: 'Pieces', unit: 'H87', required: false },

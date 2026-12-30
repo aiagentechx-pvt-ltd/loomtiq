@@ -48,6 +48,7 @@ export type {
   InspectionRequested,
   MeasuredAttributesCall,
   MeasuredSubject,
+  ItemRecord,
   ItemVariantRecord,
   NamedRecord,
   NestedCall,

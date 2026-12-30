@@ -7,6 +7,7 @@ import { disposition, inspection, inspectionRequest, inspectionUnit } from './sc
 
 /** An inspection of the same stock that was decided `inspect_more`, and what it was judged by. */
 export interface EarlierRound {
+  readonly requestId: string;
   readonly inspectionId: string;
   /** How many more units its decision asked for. */
   readonly furtherUnits: number;
@@ -121,7 +122,7 @@ export async function findEarlierRounds(
     if (furtherUnits === null) {
       throw new Error(`The decision on request ${roundRequestId} asks for no number of units.`);
     }
-    rounds.push({ ...round, furtherUnits });
+    rounds.push({ ...round, requestId: roundRequestId, furtherUnits });
     before = await findRoundBefore(tx, roundRequestId);
   }
   return rounds;

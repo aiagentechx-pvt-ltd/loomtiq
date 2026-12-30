@@ -33,10 +33,12 @@ import {
   lockRequestsOfReceipt,
   type RequestOfReceipt,
 } from '../infra/receipt-result-repository';
+import { findEarlierRounds } from '../infra/round-queries';
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
 import { recordMeasuredValues } from './measured-attributes';
 import type { QualityPorts } from './ports';
+import { appendDecisionEvent, readItemClasses, type ItemClassPorts } from './quality-events';
 import { refuseUncoveredStock } from './uncovered-stock';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
@@ -59,7 +61,8 @@ export interface RejectReceiptFactoryInput {
     | 'lockStockToReject'
     | 'standards'
     | 'recordMeasuredAttributes'
-  >;
+  > &
+    ItemClassPorts;
 }
 
 interface RejectedRequest {
@@ -186,10 +189,15 @@ function refuseNotReady(toDecide: readonly RequestOfReceipt[]): void {
   }
 }
 
+interface RequestToReject {
+  readonly request: RequestToDecide;
+  readonly itemClass: string | null;
+}
+
 async function rejectOne(
   session: CommandSession<RejectReceiptInput>,
   factory: RejectReceiptFactoryInput,
-  request: RequestToDecide,
+  { request, itemClass }: RequestToReject,
 ): Promise<{ rejected: RejectedRequest; auditedRows: readonly AuditedRow[] }> {
   const planned = heldStock(request);
   const dispositionId = uuidv7();
@@ -215,6 +223,18 @@ async function rejectOne(
     branchId: factory.branchId,
     lines: planned.map(dispositionLineOf),
   });
+  // Only a request that follows another has earlier rounds to look for.
+  const earlierRounds =
+    request.previousRequestId === null ? [] : await findEarlierRounds(session.tx, request.id);
+  await appendDecisionEvent(
+    session,
+    { request, earlierRounds, itemClass, businessDate: factory.businessDate },
+    {
+      dispositionId,
+      action: REJECT_ACTION,
+      parts: planned.map(({ quantity }) => ({ action: REJECT_ACTION, quantity })),
+    },
+  );
   const decided = await markRequestDecided(session.tx, request, {
     ...session.stamp,
     version: request.version + 1,
@@ -268,8 +288,14 @@ async function rejectUndecided(
   if (requestsWithStock.length > 1) {
     await factory.ports.lockStockToReject(session, factory.branchId, statusLinesOf(stockToReject));
   }
+  const itemClasses = await readItemClasses(
+    session.tx,
+    factory.ports,
+    requestsToReject.map(({ itemId }) => itemId),
+  );
   for (const request of requestsToReject) {
-    const outcome = await rejectOne(session, factory, request);
+    const itemClass = itemClasses.get(request.itemId) ?? null;
+    const outcome = await rejectOne(session, factory, { request, itemClass });
     rejected.push(outcome.rejected);
     auditedRows.push(...outcome.auditedRows);
   }

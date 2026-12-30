@@ -39,6 +39,7 @@ import { auditedDecision, heldStock, type HeldStock } from './disposition-suppor
 import { inspectMore } from './inspect-more';
 import { recordMeasuredValues } from './measured-attributes';
 import type { QualityPorts } from './ports';
+import { appendDecisionEvent, readItemClass, type ItemClassPorts } from './quality-events';
 import { conflict, earlierRoundsToDecide, loadRequest, refuseField } from './request-to-decide';
 import { refuseReleaseOfSharedStock } from './shared-stock';
 import { refuseShortStock, refuseUncoveredStock } from './uncovered-stock';
@@ -68,7 +69,8 @@ export interface DecideDispositionFactoryInput {
       | 'findShortStock'
       | 'standards'
       | 'recordMeasuredAttributes'
-    >;
+    > &
+    ItemClassPorts;
 }
 
 const decisionSchema = z.discriminatedUnion('action', [
@@ -347,6 +349,16 @@ async function decideStock(
     branchId: factory.branchId,
     lines: planned.map(dispositionLineOf),
   });
+  await appendDecisionEvent(
+    session,
+    {
+      request,
+      earlierRounds,
+      itemClass: await readItemClass(tx, factory.ports, request.itemId),
+      businessDate: factory.businessDate,
+    },
+    { dispositionId, action, parts: planned },
+  );
   await markDecidedAndCheckStock(session, factory, { request, moved });
   return {
     result: {

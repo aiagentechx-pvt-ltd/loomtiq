@@ -50,6 +50,8 @@ const standardSchema = z.object({
   minimumUnits: z.number().int().min(1, 'Minimum units is at least 1.'),
   characteristics: z.array(characteristicSchema).min(1),
   measures: z.array(measureSchema),
+  /** The measure of a lot that suppliers are compared by. Without it they are compared by lots alone. */
+  headlineMeasureCode: packCodeSchema.exactOptional(),
   scoringMethodKey: packCodeSchema,
   parameters: z.record(z.string(), jsonValueSchema),
   /** How many units of a lot are inspected, and which. Without it an inspector may inspect all. */
@@ -118,6 +120,23 @@ function unfitLimitProblems(
   });
 }
 
+function addHeadlineMeasureIssue(
+  { code, measures, headlineMeasureCode }: PackStandard,
+  index: number,
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    headlineMeasureCode !== undefined &&
+    !measures.some((measure) => measure.code === headlineMeasureCode)
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['standards', index, 'headlineMeasureCode'],
+      message: `Standard "${code}" names "${headlineMeasureCode}" as its headline measure, which it does not list.`,
+    });
+  }
+}
+
 function missingMeasureProblems(
   standard: PackStandard,
   returnedCodes: readonly string[],
@@ -184,6 +203,7 @@ export const standardsPackSchema = z
         ctx,
       );
       addRepeatedAttributeIssues(standard, index, ctx);
+      addHeadlineMeasureIssue(standard, index, ctx);
       addParameterIssue(standard, index, ctx);
       addCharacteristicLimitsIssues(standard, index, ctx);
     });

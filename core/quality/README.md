@@ -25,6 +25,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Limit set:** the limits of one characteristic: their `unit`, `min` and `max` (at least one) and a `tolerance` ("0" when left out).
 - **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
+- **Headline measure:** the one measure of a standard that suppliers are compared by (`headlineMeasureCode` in the pack). A standard may name none.
 - **Minimum units:** how many units must be finished before the lot result can be made (at least 1).
 - **Sampling plan:** how many units of a lot are inspected, and which. The plan an inspection started with is kept in `inspection.sampling_snapshot`; it is null in a first round with no plan.
 - **Target size:** how many units or pieces of a lot the plan asks for, raised after a failed unit when the plan raises.
@@ -305,6 +306,15 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 **Finish a unit.** The unit row is locked first and must be open (`inspection_unit_finished`, `inspection_not_open`). Every required characteristic of the standard needs a current measurement, or the finish is `unit_measurements_missing` and the field message lists the codes; a method that reports missing characteristics gets the same refusal. The unit is scored from its current lines (voided lines left out). One `unit_result` row holds the verdict and grade, one `result_measure` row each figure, stored exactly as the method returned it and read back with six decimals; `decimals` comes from the standard's measure of that code (a code the standard does not list is an `Error`), `limit_value` is the limit the method says it judged the figure against (null when it names none), and `unit` stays null because a score carries none. The unit becomes `finished`. The answer's `lineId` is the unit result's id. Audit: the `unit_result` insert, with each figure as a `measure_<code>` field, and the unit's state.
 
 **Finish the inspection.** The request row is locked, its version checked (conflict), then the inspection row, which must be open (`inspection_not_open`). A unit that has current lines and is not finished stops it with `inspection_unit_not_finished`, the field message naming each label. The finished units must number at least the stored `minimum_units` (`too_few_units_inspected`). The lot is scored from the finished units' stored figures, not from their lines. One `lot_result` row holds the verdict, grade and `units_inspected`, with its measures; the inspection becomes `finished` and the request `awaiting_decision` at its version plus one. Units never started stay open and have no result. The answer has the request's new version. Audit: the `lot_result` insert, the inspection's state and the request's state.
+
+## Events for other readers
+
+Quality keeps an outbox (`outbox_event`, ADR-0026 decision 9). Two events are written, each in the transaction of the command that makes it, so a refused command leaves none and a repeated one adds none:
+
+- `quality.lot_result_recorded.v1`: finishing an inspection stored a lot result. It holds the verdict and the headline measure.
+- `quality.disposition_posted.v1`: a request was decided, by a decision, by the rejection of its receipt or by `inspect_more`. It holds the action and one part for each stock key.
+
+Both name the request, the first request of the lot's rounds, the supplier, the item and its class at that moment, and the business date. A receipt result writes no event of its own: it decides nothing. The contracts are in `quality-events.ts` of `@loomtiq/contracts`. Events are never changed and never deleted, because the supplier figures are rebuilt from them.
 
 ## Measures for the dashboard
 
