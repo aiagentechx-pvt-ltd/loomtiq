@@ -12,7 +12,7 @@ export interface KeptSend<Command, Work> {
 }
 
 /**
- * The commands without an answer, by employee code. A screen keeps them outside itself, because Back
+ * The commands without an answer, by the key their screen gives. A screen keeps them outside itself, because Back
  * or an idle sign-out can take it away before the answer comes. Entered afresh, the same work would
  * get a new `commandId` and post twice (rule 11). They last as long as the app runs.
  */
@@ -27,7 +27,8 @@ export interface SendTarget<Command, Work, Result> {
 }
 
 interface SendOutcomes<Command, Work, Result> {
-  employeeCode: string;
+  /** Whose command it is: the employee code, with the record where one person can have several on their way. */
+  keptUnder: string;
   /** Without a result the server said only that an earlier send was saved. */
   onSaved: (sent: KeptSend<Command, Work>, result: Result | undefined) => void;
   onRefused: () => void;
@@ -60,17 +61,17 @@ function useOneAtATime() {
 /** Sends one command, and keeps it to send again as it was while its outcome is not known. */
 export function useKeptSend<Command, Work, Result>(
   { path, resultSchema, words, kept }: SendTarget<Command, Work, Result>,
-  { employeeCode, onSaved, onRefused, setNotice }: SendOutcomes<Command, Work, Result>,
+  { keptUnder, onSaved, onRefused, setNotice }: SendOutcomes<Command, Work, Result>,
 ) {
   const api = useFieldApi();
   const { isSending, sending, run } = useOneAtATime();
-  const [unanswered, setUnanswered] = useState(() => kept.get(employeeCode));
+  const [unanswered, setUnanswered] = useState(() => kept.get(keptUnder));
 
   /** A late answer to an older send leaves the command of a newer one as it is kept. */
   const settle = (sent: KeptSend<Command, Work>, isAnswered: boolean) => {
     setUnanswered(isAnswered ? undefined : sent);
-    if (isAnswered && kept.get(employeeCode) === sent) {
-      kept.delete(employeeCode);
+    if (isAnswered && kept.get(keptUnder) === sent) {
+      kept.delete(keptUnder);
     }
   };
 
@@ -91,7 +92,7 @@ export function useKeptSend<Command, Work, Result>(
 
   const post = async (sent: KeptSend<Command, Work>) => {
     // Kept before it goes out: the screen may be gone when the answer comes.
-    kept.set(employeeCode, sent);
+    kept.set(keptUnder, sent);
     try {
       const result = await api.send(path, sent.command, resultSchema);
       settle(sent, true);

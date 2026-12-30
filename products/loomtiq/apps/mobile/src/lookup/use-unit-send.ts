@@ -37,7 +37,7 @@ function isSettled(outcome: SendFailure['outcome'], sentBefore: boolean): boolea
   }
 }
 
-const isForbidden = (error: unknown) =>
+export const isForbidden = (error: unknown) =>
   error instanceof FieldApiError && error.kind === FieldApiErrorKind.forbidden;
 
 /** Sends one command for one unit from a step of the lookup, and posts it once (rule 11). */

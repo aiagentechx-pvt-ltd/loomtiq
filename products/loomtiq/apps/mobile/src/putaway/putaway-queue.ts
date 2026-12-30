@@ -10,7 +10,7 @@ import type { FieldApi } from '@loomtiq/mobile-kit';
 import { useFieldApi } from '../api/field-api-context';
 
 /** The auth routes are the only ones served without the `/v1` prefix. */
-const AUTH_CONTEXT_PATH = '/auth/context';
+export const AUTH_CONTEXT_PATH = '/auth/context';
 
 export type QueueLoad =
   { kind: 'loading' } | { kind: 'ready'; rows: readonly PutAwayQueueRow[] } | { kind: 'failed' };
