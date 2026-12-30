@@ -47,8 +47,11 @@ const fieldSentence = (error: FieldApiError): string => error.fieldMessage ?? er
 const refusalSentence = (error: FieldApiError): string =>
   error.status === HTTP_BAD_REQUEST ? fieldSentence(error) : error.message;
 
+const knownRefusal = (error: FieldApiError, words: SendWords): MessageKey | undefined =>
+  error.code === undefined ? undefined : words.refusals?.[error.code];
+
 function refusalNotice(error: FieldApiError, words: SendWords): Notice {
-  const known = error.code === undefined ? undefined : words.refusals?.[error.code];
+  const known = knownRefusal(error, words);
   if (known !== undefined) return wordsNotice(known);
   const message = words.showsRefusedValue ? fieldSentence(error) : refusalSentence(error);
   return { kind: 'refusal', message };
@@ -64,9 +67,10 @@ export function sendFailureWith(error: unknown, words: SendWords): SendFailure {
     if (error.code === ALREADY_SAVED_CODE) {
       return { notice: wordsNotice('floor.send.alreadySaved'), outcome: 'alreadySaved' };
     }
-    // A 404 with a code is a judgement too: what the command names is not there, so nothing was saved.
-    const isJudgedMissing = error.kind === FieldApiErrorKind.notFound && error.code !== undefined;
-    if (error.kind === FieldApiErrorKind.refused || isJudgedMissing) {
+    // A 404 is a judgement only with a code this screen knows: a wrong address answers 404 too.
+    const isKnownMissing =
+      error.kind === FieldApiErrorKind.notFound && knownRefusal(error, words) !== undefined;
+    if (error.kind === FieldApiErrorKind.refused || isKnownMissing) {
       return { notice: refusalNotice(error, words), outcome: 'refused' };
     }
     if (error.kind === FieldApiErrorKind.forbidden) {
