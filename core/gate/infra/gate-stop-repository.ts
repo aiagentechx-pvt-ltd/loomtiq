@@ -102,12 +102,12 @@ export function findStopsByIds(
     .where(inArray(gateStop.id, [...gateStopIds]));
 }
 
-interface StopsOfBranch {
+interface StopFilter {
   readonly branchId: string;
   readonly status: GateStopStatus;
 }
 
-const hasStatusAtBranch = ({ branchId, status }: StopsOfBranch) =>
+const hasStatusAtBranch = ({ branchId, status }: StopFilter) =>
   and(eq(gateStop.branchId, branchId), eq(gateStop.status, status));
 
 /** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
@@ -126,10 +126,10 @@ function startsAfter(cursor: StopCursor | undefined) {
   );
 }
 
-/** The stops of one status, newest first; the id breaks a tie (UUIDv7 grows with time). */
+/** The stops of one status at a branch, newest first; the id breaks a tie (UUIDv7 grows with time). */
 export function findStops(
   tx: AppDatabase,
-  page: StopsOfBranch & { after: StopCursor | undefined; limit: number },
+  page: StopFilter & { after: StopCursor | undefined; limit: number },
 ): Promise<StopRow[]> {
   return tx
     .select()
@@ -140,7 +140,7 @@ export function findStops(
 }
 
 /** How many stops of one status the branch has, whatever page is being read. One query. */
-export async function countStops(tx: AppDatabase, wanted: StopsOfBranch): Promise<number> {
+export async function countStops(tx: AppDatabase, wanted: StopFilter): Promise<number> {
   const [row] = await tx.select({ stops: count() }).from(gateStop).where(hasStatusAtBranch(wanted));
   if (!row) {
     throw new Error(

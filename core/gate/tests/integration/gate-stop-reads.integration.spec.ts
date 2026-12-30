@@ -1,7 +1,9 @@
+import { PermissionCatalogue } from '@loomtiq/auth';
 import { gateStopErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import type { SeededUser } from '@loomtiq/testing';
 import { WriteError } from '@loomtiq/write';
+import { GateController } from '../../api/gate.controller';
 import { readGateStop, readGateStops } from '../../application/read-gate-stops';
 import type { GateReadCaller } from '../../application/read-gate-visit';
 import { database, ExpectedReceipts, home, storeStop } from './gate-fixture';
@@ -101,15 +103,26 @@ describe('the reads of the stops', () => {
     }
   });
 
-  it('#2466 TC1 lists and counts the held vehicles of the branch asked for only', async () => {
+  it('#2466 TC1 lists and counts the held vehicles of the active branch only', async () => {
     const here = await stopAt(minutesAgo(20));
     const elsewhere = await stopAt(minutesAgo(10), { branchId: home().otherBranch.id });
 
-    const atHome = await readGateStops(readerFor(), home().branch.id, {});
-    const atOther = await readGateStops(readerFor(), home().otherBranch.id, {});
+    const listAt = (activeBranchId: string) => {
+      const reader = readerFor();
+      const controller = new GateController({ ...reader, catalogue: new PermissionCatalogue() });
+      const permissions = new Set(['gate.stop.view']);
+      const { auth } = reader;
+      return controller.stops(
+        { accessPrincipal: { loginId: 'guard', permissions, auth, activeBranchId } },
+        {},
+      );
+    };
 
-    expect(atHome).toMatchObject({ rows: [{ id: here }], total: 1 });
-    expect(atOther).toMatchObject({ rows: [{ id: elsewhere }], total: 1 });
+    expect((await listAt(home().branch.id)).data).toMatchObject({ rows: [{ id: here }], total: 1 });
+    expect((await listAt(home().otherBranch.id)).data).toMatchObject({
+      rows: [{ id: elsewhere }],
+      total: 1,
+    });
   });
 
   it('#2466 TC2 leaves the vehicles of another branch out of every page', async () => {
