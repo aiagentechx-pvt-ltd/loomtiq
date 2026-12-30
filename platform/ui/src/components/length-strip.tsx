@@ -23,8 +23,11 @@ interface PlacedMark {
 }
 
 const FULL_PERCENT = 100;
-/** Marks closer than this share a place on the strip, so each goes to a row of its own. */
-const MARK_WIDTH_PERCENT = 12;
+/**
+ * Marks closer than this are stacked. It leaves room for a word of about 60 px, such as "4 points",
+ * on a strip of 380 px or more; raise it for longer words.
+ */
+const MARK_WIDTH_PERCENT = 20;
 const ROW_HEIGHT = 26;
 const PADDING = 8;
 
