@@ -1,10 +1,13 @@
+import { AuthErrorCode, PermissionCatalogue } from '@loomtiq/auth';
 import { gateStopErrors } from '@loomtiq/contracts';
+import { GateController } from '../api/gate.controller';
 import { readGateStop, readGateStops } from '../application/read-gate-stops';
 import type { GateReadCaller } from '../application/read-gate-visit';
 import { readStopReasons } from '../application/read-stop-reasons';
 
 const tenantId = '0199b2a0-7c31-7abc-8def-0000000000a1';
 const userId = '0199b2a0-7c31-7abc-8def-0000000000a2';
+const branchId = '0199b2a0-7c31-7abc-8def-0000000000b1';
 
 const caller: GateReadCaller = {
   // A query that is refused never reaches the database.
@@ -24,9 +27,23 @@ describe('the reads of the stops, before the database', () => {
     { field: 'pageToken', query: { pageToken: 'not-a-token' } },
     { field: 'status', query: { status: 'lost' } },
   ])('#2004 TC7 refuses a bad $field, naming it', async ({ field, query }) => {
-    await expect(readGateStops(caller, query)).rejects.toMatchObject({
+    await expect(readGateStops(caller, branchId, query)).rejects.toMatchObject({
       code: 'WRITE-001',
       fields: [expect.objectContaining({ field })],
+    });
+  });
+
+  it('#2466 TC3 refuses the list to a person with no active branch', async () => {
+    const controller = new GateController({ ...caller, catalogue: new PermissionCatalogue() });
+    const accessPrincipal = {
+      loginId: 'guard',
+      permissions: new Set(['gate.stop.view']),
+      auth: caller.auth,
+      activeBranchId: null,
+    };
+
+    await expect(controller.stops({ accessPrincipal }, {})).rejects.toMatchObject({
+      code: AuthErrorCode.outsideScope,
     });
   });
 

@@ -194,7 +194,8 @@ export class GateController {
   @Get('stops')
   @RequirePermission(permissionKey(gateStopView))
   async stops(@Req() request: GateRequest, @Query() query: unknown) {
-    return { ['data']: await readGateStops(this.reader(request), query) };
+    const branchId = activeBranch(signedIn(request));
+    return { ['data']: await readGateStops(this.reader(request), branchId, query) };
   }
 
   @Get('stops/:id')
