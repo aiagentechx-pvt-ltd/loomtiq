@@ -328,6 +328,8 @@ Both name the request, the first request of the lot's rounds, the supplier, the 
 - **`lots_scored`, `score_total`:** the headline figures of the first results. A row holds one headline measure, so a total never mixes two.
 - **Left out:** lots received (purchasing writes no event for them yet), concessions (not recorded yet) and rejected quantities (nothing reads them; the events keep them). A lot released without an inspection counts nowhere.
 
+`rebuildSupplierPeriods(caller, stop)` throws the figures of one tenant away and makes them again from every event, for when the rule of a figure changes. It gives the same figures as the live projection. While it runs the figures are partly filled; one that stopped is run again. Lots judged before the outbox existed left no event, so no rebuild finds them.
+
 ## Measures for the dashboard
 
 `GET quality/measures?period=` (`quality.request.view`, `readMeasures`) returns the first-pass yield of the active branch: how many lots were decided and how many passed, in the period asked for and in the one before (`reportWindowsOf` of `@loomtiq/periods`). A decision counts by its `decided_on`; one without a stored date counts nowhere. The host must wire `businessDateOf`; the route throws without it.

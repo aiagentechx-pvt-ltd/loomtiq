@@ -26,6 +26,7 @@ export {
   projectSupplierPeriods,
   type SupplierPeriodProjection,
 } from './application/project-supplier-period';
+export { rebuildSupplierPeriods } from './application/rebuild-supplier-period';
 export { readWorklistSummary } from './application/read-worklist-summary';
 export { readInspectionRun } from './application/read-inspection-run';
 export { readInspectionSetup } from './application/read-inspection-setup';

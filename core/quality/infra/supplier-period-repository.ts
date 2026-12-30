@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, max, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, max, notExists, or, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import type {
@@ -160,4 +160,28 @@ export async function markEventsProjected(
     .onConflictDoNothing({ target: supplierPeriodEvent.id })
     .returning({ id: supplierPeriodEvent.id });
   return new Set(added.map(({ id }) => id));
+}
+
+/**
+ * Deletes every figure the caller sees, with the notes of the events that they hold, and returns
+ * how many rows of figures went. The rows are locked first, so a projection at the same time waits
+ * for the end of this transaction and then makes its row again.
+ */
+export async function deleteSupplierPeriods(tx: AppDatabase): Promise<number> {
+  const rows = await tx
+    .select({ id: supplierPeriodStat.id })
+    .from(supplierPeriodStat)
+    .orderBy(asc(supplierPeriodStat.id))
+    .for('update');
+  const ids = rows.map(({ id }) => id);
+  await tx
+    .delete(supplierPeriodEvent)
+    .where(
+      or(
+        isNull(supplierPeriodEvent.supplierPeriodStatId),
+        inArray(supplierPeriodEvent.supplierPeriodStatId, ids),
+      ),
+    );
+  await tx.delete(supplierPeriodStat).where(inArray(supplierPeriodStat.id, ids));
+  return ids.length;
 }
