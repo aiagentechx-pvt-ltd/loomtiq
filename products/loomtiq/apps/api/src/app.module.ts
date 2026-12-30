@@ -78,6 +78,7 @@ import { integrationProviders, type IntegrationIntervals } from './system/integr
 import { outboxPruneProviders } from './system/outbox-prune-providers';
 import { receiptPruneProviders } from './system/receipt-prune-providers';
 import { sessionEndProviders } from './system/session-end-providers';
+import { supplierPeriodProviders } from './system/supplier-period-providers';
 import { signInEventProviders } from './system/sign-in-event-providers';
 import { SIGN_IN_EVENT_POLL_MS } from './system/sign-in-events';
 
@@ -344,6 +345,10 @@ export class AppModule implements NestModule {
           : []),
         ...(workersOn && tenants ? receiptPruneProviders(env, tenants, WORKER_POOL_MAX) : []),
         ...(workersOn && tenants ? outboxPruneProviders(env, { catalogue, tenants }) : []),
+        // An edition whose pack has no standards inspects nothing, so it has no such figures.
+        ...(workersOn && tenants && modulePorts.quality.standards
+          ? supplierPeriodProviders(env, { catalogue, tenants })
+          : []),
         ...(workersOn && tenants
           ? sessionEndProviders(env, { catalogue, identity: iam.directory, tenants })
           : []),

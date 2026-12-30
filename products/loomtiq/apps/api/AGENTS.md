@@ -34,6 +34,9 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 `src/system/outbox-prune-providers.ts` deletes every tenant's outbox events that are older than `OUTBOX_RETENTION_DAYS`, with `pruneOutboxEvents` (`@loomtiq/inventory`) and the purpose `outbox pruning` (internal key `inventory.outbox-event.save`). `readNeededEventIds` (`@loomtiq/integration`) says which events a connection still needs. If it fails, that page of events and the tenant's later ones stay until the next pass. `OutboxPruner` goes through the tenants on its own pool, every `OUTBOX_PRUNE_INTERVAL_MINUTES`, while `BACKGROUND_WORKERS` is not `off`; it needs no adapter.
 
 - A second reader of outbox events must add the ids it still needs to `neededEventIds` in `outboxTenantPruner`, beside those of `readNeededEventIds`, or they are deleted before it reads them.
+
+`src/system/supplier-period-providers.ts` brings every tenant's supplier figures up to date each minute, with `projectSupplierPeriods` (`@loomtiq/quality`) and the purpose `supplier figures` (internal key `quality.supplier-period.save`), while `BACKGROUND_WORKERS` is not `off`. It is there only when the edition's pack has quality standards. A tenant that fails is logged and tried again a minute later. It reads quality's own outbox, which is never pruned.
+
 - Each batch writes one audit row, so never change the actor id.
 
 ## Session pass
