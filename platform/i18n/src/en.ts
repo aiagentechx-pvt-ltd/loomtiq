@@ -4236,7 +4236,7 @@ export const en = {
   'quality.standards.sampling.number.flaggedUnitsJoin': 'Flagged units join the sample',
   'quality.standards.sampling.on': 'On',
   'quality.standards.sampling.off': 'Off',
-  'quality.standards.sampling.notSet': 'none',
+  'quality.standards.sampling.notSet': 'None',
   'quality.standards.sampling.source.pack': '{number} (standard value)',
   'quality.standards.sampling.source.own':
     '{number} · Set for your company (standard value {packNumber})',
