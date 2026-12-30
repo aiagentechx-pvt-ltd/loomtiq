@@ -26,6 +26,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
 - **Headline measure:** the one measure of a standard that suppliers are compared by (`headlineMeasureCode` in the pack). A standard may name none.
+- **Supplier score:** points out of 100 for a supplier over a period, worked out by the pack's scorecard. Not the score a scoring method gives a unit or a lot.
+- **Supplier grade:** the words of the scorecard band that the supplier score falls in. Not the grade of a unit or a lot.
+- **Supplier trend:** whether the supplier score moved by the scorecard's `trendMargin` or more since the period before.
 - **Minimum units:** how many units must be finished before the lot result can be made (at least 1).
 - **Sampling plan:** how many units of a lot are inspected, and which. The plan an inspection started with is kept in `inspection.sampling_snapshot`; it is null in a first round with no plan.
 - **Target size:** how many units or pieces of a lot the plan asks for, raised after a failed unit when the plan raises.
@@ -336,9 +339,9 @@ Both name the request, the first request of the lot's rounds, the supplier, the 
 
 The pack topic `scorecard` turns the figures of a supplier into a score out of 100, a grade and a trend (`domain/scorecard/supplier-score.ts`). Nothing is stored: `readSupplierQuality` works it out from the figures it has read. Without the topic every score and trend is null.
 
-- **Parts:** `first_pass` (lots passed at their first decision), `accepted_lots` (lots not rejected) and `headline` (the average of the headline measure, on a line from `worst`, which earns nothing, to `best`, which earns all). Their weights add up to 100.
+- **Parts:** `first_pass` (lots passed at their first decision), `accepted_lots` (lots not rejected; one still waiting for its decision counts as not rejected) and `headline` (the average of the headline measure, on a line from `worst`, which earns nothing, to `best`, which earns all). Their weights add up to 100.
 - **A part without data** is left out and the other weights are scaled. With no part there is no score.
-- **The score** is rounded half up to whole points, once, at the end. The grade comes from that rounded score, and an edge belongs to the better band.
+- **The score** is rounded half up to whole points, once, at the end. The headline is taken from its total and count, not from the rounded average that is shown. The grade comes from that rounded score, and an edge belongs to the better band.
 - **The trend** is `improving` or `worsening` when the score moved by `trendMargin` points or more since the period before.
 - **Left out:** concessions and shade, because neither is recorded yet, and weights of a tenant's own. `best` and `worst` are in the unit of the default standard's headline measure: change them together.
 
