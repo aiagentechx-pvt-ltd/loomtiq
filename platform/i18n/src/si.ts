@@ -1,5 +1,6 @@
 import type { Catalogue } from './catalogue';
 import { siProduction } from './si-production';
+import { siGate } from './si-gate';
 
 /** Sinhala, machine-drafted. Needs native review before go-live. */
 export const si: Catalogue = {
@@ -73,7 +74,7 @@ export const si: Catalogue = {
   'floor.textField.count': 'අකුරු {limit} න් {count}',
   'floor.off.notBuilt': 'තවම සාදා නැත',
   'floor.off.needsNetwork': 'ජාලය අවශ්‍යයි: ඔෆ්ලයින් පෝලිම තවම සාදා නැත',
-  'floor.off.withInbox': 'ගේට් පාස් ඉන්බොක්සය සමඟ පැමිණේ',
+  'floor.off.withApprovals': 'ගේට් පාස් අනුමැතිය තවම ගොඩනගා නැත',
   'floor.off.noHardware': 'තවම දෘඩාංග තෝරා නැත',
   'floor.idle.signedOut': 'විනාඩි {minutes} ක් අක්‍රිය වූ නිසා පිටවිය',
   'floor.home.queue.title': 'ඔබේ පෝලිම',
@@ -381,4 +382,5 @@ export const si: Catalogue = {
   'floor.step.current': 'දැන්',
   'floor.step.waiting': 'රැඳී සිටී',
   ...siProduction,
+  ...siGate,
 };

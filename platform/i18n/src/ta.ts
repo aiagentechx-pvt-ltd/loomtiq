@@ -1,6 +1,7 @@
 import type { Catalogue } from './catalogue';
 import { taPackageFlag } from './ta-package-flag';
 import { taProduction } from './ta-production';
+import { taGate } from './ta-gate';
 
 /** Tamil, machine-drafted. Needs native review before go-live. */
 export const ta: Catalogue = {
@@ -78,7 +79,7 @@ export const ta: Catalogue = {
   'floor.textField.count': '{limit} இல் {count} எழுத்துகள்',
   'floor.off.notBuilt': 'இன்னும் உருவாக்கப்படவில்லை',
   'floor.off.needsNetwork': 'நெட்வொர்க் தேவை: ஆஃப்லைன் வரிசை இன்னும் உருவாக்கப்படவில்லை',
-  'floor.off.withInbox': 'கேட் பாஸ் இன்பாக்ஸுடன் வரும்',
+  'floor.off.withApprovals': 'கேட் பாஸ் ஒப்புதல் இன்னும் உருவாக்கப்படவில்லை',
   'floor.off.noHardware': 'இன்னும் வன்பொருள் தேர்ந்தெடுக்கப்படவில்லை',
   'floor.idle.signedOut': '{minutes} நிமிடம் செயலற்று இருந்ததால் வெளியேறப்பட்டது',
   'floor.home.queue.title': 'உங்கள் வரிசை',
@@ -381,4 +382,5 @@ export const ta: Catalogue = {
   'floor.step.current': 'இப்போது',
   'floor.step.waiting': 'காத்திருக்கிறது',
   ...taProduction,
+  ...taGate,
 };

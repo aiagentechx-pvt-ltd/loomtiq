@@ -196,16 +196,13 @@ it('APP-FA04 TC2 every mockup element is drawn, the gate under the greeting', as
   expect(screen.getByLabelText(translate('floor.frame.notifications'))).toBeTruthy();
 });
 
-it('APP-FA04 TC2 the queue card, inbox, notifications and RFID sweep show their reasons', async () => {
+it('APP-FA04 TC2 the queue card, notifications and RFID sweep show their reasons', async () => {
   serverAnswers();
   await renderHome();
-  // The queue card and the inbox button both say it; notifications carry it as their hint.
-  expect(
-    screen.getAllByText(translate('floor.off.withInbox'), { includeHiddenElements: true }).length,
-  ).toBeGreaterThanOrEqual(2);
+  expect(screen.getByText(translate('floor.off.withApprovals'))).toBeTruthy();
   expect(
     screen.getByLabelText(translate('floor.frame.notifications')).props.accessibilityHint,
-  ).toBe(translate('floor.off.withInbox'));
+  ).toBe(translate('floor.off.withApprovals'));
   const rfidButton = screen.getByText(translate('floor.home.rfidSweep')).parent;
   expect(rfidButton?.props.accessibilityHint).toBe(translate('floor.off.noHardware'));
   expect(
@@ -485,5 +482,21 @@ describe('#1847 what waits', () => {
 
     await findFigure('vehicles', '4');
     await findFigure('expectedToday', noFigure);
+  });
+
+  it('#1849 TC4 opens the gate pass inbox for a person who may see the gate', async () => {
+    serverWith();
+    const { push } = await renderHome();
+
+    await fireEvent.press(await screen.findByText(translate('floor.home.openInbox')));
+    expect(push).toHaveBeenCalledWith({ name: 'gatePasses' });
+  });
+
+  it('#1849 TC4 needs the gate permission: without it the inbox is not there', async () => {
+    serverWith({ '/v1/gate/visits/on-site': () => statusAnswer(403, {}) });
+    await renderHome();
+
+    await findFigure('putAway', '12');
+    expect(screen.queryByText(translate('floor.home.openInbox'))).toBeNull();
   });
 });

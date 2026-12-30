@@ -46,12 +46,9 @@ function useWorkingContext(): WorkingContext | undefined {
   return workingContext;
 }
 
-/** What waits at the branch. The passes to approve come with the gate pass inbox, so they are turned off. */
-function QueueCard({ connection }: Pick<ScreenProps, 'connection'>) {
-  const items = [
-    { labelKey: 'floor.home.queue.gatePasses', text: NO_FIGURE },
-    ...useQueueFigures(connection),
-  ] as const;
+/** What waits at the branch. No pass is approved yet, so the passes to approve are turned off. */
+function QueueCard({ figures }: Pick<ReturnType<typeof useQueueFigures>, 'figures'>) {
+  const items = [{ labelKey: 'floor.home.queue.gatePasses', text: NO_FIGURE }, ...figures] as const;
   return (
     <FieldCard labelKey="floor.home.queue.title">
       <StatusTag
@@ -60,7 +57,7 @@ function QueueCard({ connection }: Pick<ScreenProps, 'connection'>) {
         values={{ count: NO_FIGURE, minutes: NO_FIGURE }}
       />
       <LabelValueGrid items={items} />
-      <MessageText messageKey="floor.off.withInbox" variant="support" />
+      <MessageText messageKey="floor.off.withApprovals" variant="support" />
     </FieldCard>
   );
 }
@@ -88,14 +85,17 @@ function HomeShortcuts({
   connection,
   open,
 }: Pick<ScreenProps, 'connection'> & { open: (route: AppRoute) => void }) {
+  const { figures, seesGate } = useQueueFigures(connection);
   return (
     <>
-      <QueueCard connection={connection} />
-      <FieldButton
-        labelKey="floor.home.openInbox"
-        tone="primary"
-        offReasonKey="floor.off.withInbox"
-      />
+      <QueueCard figures={figures} />
+      {seesGate && (
+        <FieldButton
+          labelKey="floor.home.openInbox"
+          tone="primary"
+          onPress={() => open({ name: 'gatePasses' })}
+        />
+      )}
       <ButtonRow>
         <ShortcutButton labelKey="floor.home.receive" route={{ name: 'receive' }} open={open} />
         <ShortcutButton labelKey="floor.home.putaway" route={{ name: 'putaway' }} open={open} />
@@ -131,7 +131,7 @@ export function Home({ person, device, connection, push, onSignOut }: ScreenProp
       placeText={t('floor.frame.status', { time, unit: device.deviceUnitCode })}
       connection={connection}
       leading={{ kind: 'menu', onPress: () => setMenuOpen((open) => !open) }}
-      trailing={{ labelKey: 'floor.frame.notifications', offReasonKey: 'floor.off.withInbox' }}
+      trailing={{ labelKey: 'floor.frame.notifications', offReasonKey: 'floor.off.withApprovals' }}
       dock={
         <FieldScanDock
           onScan={(code) => void handleScan(code)}

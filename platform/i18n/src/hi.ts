@@ -1,5 +1,6 @@
 import type { Catalogue } from './catalogue';
 import { hiProduction } from './hi-production';
+import { hiGate } from './hi-gate';
 
 /** Hindi, machine-drafted. Needs native review before go-live. */
 export const hi: Catalogue = {
@@ -73,7 +74,7 @@ export const hi: Catalogue = {
   'floor.textField.count': '{limit} में से {count} अक्षर',
   'floor.off.notBuilt': 'अभी बना नहीं है',
   'floor.off.needsNetwork': 'नेटवर्क चाहिए: ऑफ़लाइन कतार अभी बनी नहीं है',
-  'floor.off.withInbox': 'गेट पास इनबॉक्स के साथ आएगा',
+  'floor.off.withApprovals': 'गेट पास स्वीकृति अभी बनी नहीं है',
   'floor.off.noHardware': 'अभी कोई हार्डवेयर चुना नहीं गया',
   'floor.idle.signedOut': '{minutes} मिनट निष्क्रिय रहने पर साइन आउट हुए',
   'floor.home.queue.title': 'आपकी कतार',
@@ -390,4 +391,5 @@ export const hi: Catalogue = {
   'floor.step.current': 'अभी',
   'floor.step.waiting': 'प्रतीक्षा में',
   ...hiProduction,
+  ...hiGate,
 };

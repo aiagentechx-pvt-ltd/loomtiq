@@ -83,9 +83,17 @@ These are timers in the app, not a security control: the sign-in service has its
 
 `src/home/home.tsx` draws `MOB-Home`: the greeting with the person's name (`GET /auth/context`, `employee.name`; until it answers, or if it fails, the employee code from the access token's `login_id` claim), the gate under it, the queue card, the gate pass inbox button, Receive, Putaway, Stock lookup, RFID sweep, the "Scan anything" card and the scan dock. The menu button (first in the header) opens a sheet over the screen with the employee code and Sign out; sign-out still stops push before it clears the session. Role and shift are not drawn: nothing provides them. A failed scan says "Needs the network" only when the server was unreachable, "You may not look up stock" on a refusal of rights, and "The scan could not be checked" otherwise. The status strip clock changes on the minute. The greeting is morning before 12:00, afternoon before 17:00 and evening after, as on the web home (`src/home/greeting-key.ts`), by the branch's `timeZone` from the same answer; until it arrives, or without a zone this device knows, by the device's clock, which the strip always shows.
 
-Turned off, each with its reason: the queue card and the inbox button ("Comes with the gate pass inbox"), the notifications button (no inbox), RFID sweep ("No hardware chosen yet"), and any shortcut whose screen is not built ("Not built yet"; it turns on by itself when the route gets a screen in `src/navigation/routes.ts`).
+Turned off, each with its reason: the passes to approve and the notifications button ("Gate pass approvals are not built yet"), RFID sweep ("No hardware chosen yet"), and any shortcut whose screen is not built ("Not built yet"; it turns on by itself when the route gets a screen in `src/navigation/routes.ts`).
 
 A scan calls `GET /v1/inventory/scan?scanned=...`, then vibrates, then acts (`src/scan/scan-route.ts`): one match opens the lookup route with that reference (a unit, place, variant or lot, each with the code and item the scan found); none shows "Nothing matches {code}"; several are listed to pick from. Offline, the scan is refused with "Needs the network" and no call is made.
+
+The queue card counts the vehicles on site, the deliveries expected today and the units to put away (`src/home/use-queue-figures.ts`), each read on its own when the home opens and when the connection returns. A figure whose read is refused for rights is not drawn; one that is loading or failed shows a dash. The gate pass inbox button shows only to a person who may see the gate.
+
+## Gate passes
+
+`src/gate/pass-list-screen.tsx` draws `MOB-GatePassList` from the gate pass register (`GET /v1/gate/pass-register`): Inbound (vehicles on site first, the longest waiting at the top, then the expected ones), Outbound (not yet left) and Done today (left on the branch's day). One page of the newest passes is read; when the branch has older ones the counts carry a "+" and a line says so. A scan opens any pass: the QR of an inbound pass (`gp-`) or of a dispatch (`dp-`), a pass number, or the vehicle of a pass that is still open. "To approve" and its tags wait for gate pass approvals.
+
+`src/gate/pass-check-screen.tsx` draws `MOB-GatePass` for one pass: what stands on it, its packing list and its history. The register gives its state each time it opens; the papers come from the expected receipt or the dispatch, and a person who may not see those still sees the pass.
 
 ## Stock lookup
 
