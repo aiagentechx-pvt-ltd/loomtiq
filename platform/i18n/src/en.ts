@@ -3401,7 +3401,9 @@ export const en = {
   'purchasing.review.effect.waiting': 'The waiting charge is recorded, if unloading was started',
   'purchasing.review.effect.stillExpected':
     '{quantities} stays expected on the expected receipt, and the inbound board shows it as part received',
-  'purchasing.review.effect.claim': 'Claim to the supplier',
+  'purchasing.review.effect.claim': 'What is claimed from the supplier is recorded as a claim',
+  'purchasing.review.effect.claimDone': 'What is claimed from the supplier was recorded as a claim',
+  'purchasing.review.effect.noClaim': 'Nothing is claimed from the supplier',
   'purchasing.review.effect.connectedSystem': 'Posting to the connected system',
   'purchasing.review.effect.supplierPortal': 'Supplier portal update',
   'purchasing.review.effect.putAway': 'Put-away tasks',
@@ -3409,6 +3411,7 @@ export const en = {
   'purchasing.review.state.done': 'Done',
   'purchasing.review.state.notSetUp': 'Not set up',
   'purchasing.review.state.nothing': 'Nothing to post',
+  'purchasing.review.state.noClaim': 'No claim',
   'purchasing.review.decisions.title': 'Discrepancies — decide each one',
   'purchasing.review.decisions.region': 'Decision table',
   'purchasing.review.decisions.table': 'Discrepancies to decide',

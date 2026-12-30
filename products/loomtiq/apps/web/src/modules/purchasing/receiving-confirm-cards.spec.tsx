@@ -10,6 +10,7 @@ import {
   receivingSamplePeople,
   receivingSampleReasons,
   type PostingState,
+  type ReceivingScreenProps,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
@@ -92,7 +93,7 @@ describe('review confirm cards', () => {
     expect(effects.getByText('The goods receipt number is issued')).toBeInTheDocument();
     expect(effects.getByText(/^Accepted quantities post to stock: 100/)).toBeInTheDocument();
     expect(effects.getAllByText('On confirm').length).toBeGreaterThanOrEqual(3);
-    expect(effects.getAllByText('Not set up')).toHaveLength(4);
+    expect(effects.getAllByText('Not set up')).toHaveLength(3);
     expect(effects.getByText('Put-away tasks')).toBeInTheDocument();
   });
 
@@ -106,14 +107,14 @@ describe('review confirm cards', () => {
     const effects = card('What happens on confirm');
     expect(effects.getByText(text)).toBeInTheDocument();
     expect(effects.getByText(chip)).toBeInTheDocument();
-    expect(effects.getAllByText('Not set up')).toHaveLength(3);
+    expect(effects.getAllByText('Not set up')).toHaveLength(2);
   });
 
   it('#1753 TC2 says Not set up on the review when nothing is connected', async () => {
     renderReceiving(newApi(), 'light', { kind: 'not_connected' });
     await openReview();
 
-    expect(card('What happens on confirm').getAllByText('Not set up')).toHaveLength(4);
+    expect(card('What happens on confirm').getAllByText('Not set up')).toHaveLength(3);
   });
 
   it('#1753 TC3 says no access on the review and shows no figure', async () => {
@@ -321,9 +322,9 @@ describe('review confirm cards', () => {
     });
   });
 
-  async function openReviewWithShortages(quantities: string[], api = newApi()) {
+  async function openReviewWithShortages(quantities: string[], api = newApi(), counted = '90.000') {
     renderReceiving(api);
-    fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: '90.000' } });
+    fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: counted } });
     for (const quantity of quantities) {
       fireEvent.click(screen.getByRole('button', { name: 'Add discrepancy' }));
       fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: quantity } });
@@ -334,6 +335,8 @@ describe('review confirm cards', () => {
     }
     await openReview();
   }
+  const effectRow = (label: string) =>
+    card('What happens on confirm').getByText(label).closest('li');
   const decisions = () => screen.getAllByRole('combobox', { name: /^Decision, / });
   const shownDecisions = () => decisions().map((select) => select.closest('td')?.textContent);
   const KEEP_OPEN = 'Keep open (still expected)';
@@ -406,6 +409,53 @@ describe('review confirm cards', () => {
     expect(shownDecisions()).toEqual([CLAIM, CLAIM]);
     expect(screen.getByRole('radio', { name: 'Full GRN' })).toBeChecked();
     expect(card('What happens on confirm').queryByText(stillExpected)).toBeNull();
+  });
+
+  it('#2471 TC1 TC2 says that a claim is recorded on confirm, and afterwards that it was', async () => {
+    // Within tolerance, so the confirm needs no second person.
+    await openReviewWithShortages(['1'], newApi(), '99.000');
+    const claim = 'What is claimed from the supplier is recorded as a claim';
+    expect(effectRow(claim)).toHaveTextContent('On confirm');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    await screen.findByText(/^Confirmed as GRN-/);
+    const claimed = 'What is claimed from the supplier was recorded as a claim';
+    expect(effectRow(claimed)).toHaveTextContent('Done');
+  });
+
+  it('#2471 TC2 does not call a claim recorded that was added after the confirm', async () => {
+    const api = newApi();
+    const receiving = (view: ReceivingScreenProps['view']) => (
+      <UiKitProvider colorScheme="light" timeZone="UTC">
+        <ReceivingScreen api={api} onConfirmed={vi.fn()} view={view} {...screenProps} />
+      </UiKitProvider>
+    );
+    const page = render(receiving('work'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review & confirm GRN' }));
+    await screen.findByText(/^Saved /);
+    page.rerender(receiving('review'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+    await screen.findByText(/^Confirmed as GRN-/);
+    page.rerender(receiving('work'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add discrepancy' }));
+    fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    page.rerender(receiving('review'));
+
+    expect(effectRow('Nothing is claimed from the supplier')).toHaveTextContent('No claim');
+  });
+
+  it('#2471 TC3 says that nothing is claimed once the shortage is kept open', async () => {
+    await openReviewWithShortages(['10']);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Partial GRN' }));
+
+    expect(effectRow('Nothing is claimed from the supplier')).toHaveTextContent('No claim');
   });
 
   it('#2116 TC5 selects neither way when only some of what is missing is kept open', async () => {
