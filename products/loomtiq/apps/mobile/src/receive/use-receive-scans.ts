@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { ReceivedPackages, ReceivedUnits } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
+import { wordsNotice } from '../commands/send-failure';
 import type { BusinessDateLoad, ReadDateNow } from '../putaway/putaway-queue';
 import { palletTypeChoices, recordingOffReason, sameLabel, unitsOnPallet } from './receive-pallets';
 import type { PackageTypesLoad } from './receive-read';
@@ -42,9 +43,11 @@ function unitsInHand(
 
 /** The batch that is open: what it may take, and what its answers change on the unloading screen. */
 function openBatch(
-  { goodsReceiptId, packages, units, packageTypes, typeLabels, readDateNow, readAgain }: ScanInput,
+  input: ScanInput,
   { batchPallet, takeAnother, endBatch }: ReturnType<typeof usePalletInHand>,
+  display: ReturnType<typeof useScanDisplay>,
 ) {
+  const { goodsReceiptId, packages, units, packageTypes, typeLabels, unanswered } = input;
   if (batchPallet === undefined) return undefined;
   return {
     goodsReceiptId,
@@ -53,10 +56,17 @@ function openBatch(
     packageTypes: packageTypes.kind === 'ready' ? packageTypes.rows : [],
     typeLabels,
     pallet: batchPallet,
-    readDateNow,
+    readDateNow: input.readDateNow,
+    unanswered,
     palletWasClosed: takeAnother,
-    judged: () => readAgain('applied'),
-    close: endBatch,
+    judged: () => input.readAgain('applied'),
+    close: () => {
+      // The delivery then asks for this command to be sent again, as after a single scan.
+      if (unanswered.has(goodsReceiptId)) {
+        display.setNotice(wordsNotice('floor.receive.record.unknown'));
+      }
+      endBatch();
+    },
   };
 }
 
@@ -128,7 +138,7 @@ export function useReceiveScans(input: ScanInput) {
     /** Why many packages cannot be scanned in one go now. */
     batchOffKey: batchOffReason(offReasonKey, commands.busy()),
     /** The batch that the camera scans, while it is open. */
-    batch: openBatch(input, pallet),
+    batch: openBatch(input, pallet, display),
     askToClose: () => pallet.setClosing(true),
     keepOpen: () => pallet.setClosing(false),
     closePallet: () => {

@@ -50,7 +50,6 @@ const refusedWith =
   ({ code, message }: { code: string; message: string }) =>
   () =>
     answer(422, { code, message, fields: [{ field: 'packageId', message }] });
-const alreadyReceived = refusedWith(receivedUnitErrors.packageAlreadyReceived);
 
 /** Opens the camera for many packages, with pallet PAL-1 in hand. */
 async function renderBatch(server: Partial<Server> = {}) {
@@ -178,7 +177,8 @@ it('#1846 TC3 a pallet that was closed meanwhile holds the rest back and is put 
   await pressDone(2);
   expect(await screen.findByText(closed.message)).toBeTruthy();
   expect(postsTo(calls)).toHaveLength(1);
-  await pressBack();
+  expect(screen.queryByText('Send 2 again')).toBeNull();
+  await press('floor.receive.batch.close');
   await press('floor.receive.batch.leave');
   expect(await screen.findByText(translate('floor.receive.scanPallet'))).toBeTruthy();
 });
@@ -198,11 +198,49 @@ it('#1846 TC4 asks before codes that were not sent are lost, and staying keeps t
   expect(postsTo(calls)).toHaveLength(0);
 });
 
-it('#1846 TC4 asks for a package that failed, and not when every one is recorded', async () => {
-  await renderBatch({ posts: [alreadyReceived] });
+it('#1846 TC3 a package that someone recorded first is not sent again', async () => {
+  const received = refusedWith(receivedUnitErrors.packageAlreadyReceived);
+  await renderBatch({ posts: [received] });
   await readCodes('R-0001');
   await pressDone(1);
-  await screen.findByText(receivedUnitErrors.packageAlreadyReceived.message);
+  expect(await screen.findByText('Already recorded on this delivery')).toBeTruthy();
+  await press('floor.receive.batch.close');
+  expect(screen.getByText(translate('floor.receive.batch.open'))).toBeTruthy();
+});
+
+it('#1846 TC3 the package with no answer goes again before one that was refused', async () => {
+  const limit = refusedWith(receivedUnitErrors.receivedUnitsLimitReached);
+  const calls = await renderBatch({ posts: [limit, networkFailure, recorded] });
+  await readCodes('R-0001', 'R-0002');
+  await pressDone(2);
+  await screen.findByText(translate('floor.receive.record.unknown'));
+  await pressNamed('Send 2 again');
+  await screen.findByText(progress(2, 2));
+  const posts = postsTo(calls);
+  expect(posts[2]?.body).toBe(posts[1]?.body);
+  expect(bodyOf(posts[3])['packageId']).toBe(packageIdAt(0));
+});
+
+it('#1846 TC4 a send with no answer stays with the delivery when the person leaves', async () => {
+  const calls = await renderBatch({ posts: [networkFailure, recorded] });
+  await readCodes('R-0001', 'R-0002');
+  await pressDone(2);
+  await screen.findByText(translate('floor.receive.record.unknown'));
+  await pressBack();
+  await press('floor.receive.batch.leave');
+  expect(screen.getByText(translate('floor.receive.record.unknown'))).toBeTruthy();
+  expect(stateOf('floor.receive.batch.open')).toEqual({ disabled: true });
+  await press('floor.receive.sendAgain');
+  await waitFor(() => expect(stateOf('floor.receive.batch.open')).toEqual({ disabled: false }));
+  const [first, again] = postsTo(calls);
+  expect(again?.body).toBe(first?.body);
+});
+
+it('#1846 TC4 asks before a package that failed is lost', async () => {
+  await renderBatch({ posts: [refusedWith(receivedUnitErrors.receivedUnitsLimitReached)] });
+  await readCodes('R-0001');
+  await pressDone(1);
+  await screen.findByText(receivedUnitErrors.receivedUnitsLimitReached.message);
   await pressBack();
   expect(screen.getByText(translate('floor.receive.batch.leaveAsk', { count: 1 }))).toBeTruthy();
 });

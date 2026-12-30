@@ -23,7 +23,7 @@ export function wordsNotice(key: MessageKey, values?: MessageValues): WordsNotic
  *   send of the same command may still have been applied;
  * - `unknown`: this send may have been applied.
  */
-type SendOutcome = 'alreadySaved' | 'refused' | 'notJudged' | 'unknown';
+export type SendOutcome = 'alreadySaved' | 'refused' | 'notJudged' | 'unknown';
 
 /** What a failed send tells the worker, and what it says about the command. */
 export interface SendFailure {

@@ -1,6 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { FieldButton, FieldCard, FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
-import { useMinuteClock } from '../clock/use-minute-clock';
+import { FieldButton, FieldCard, FloorFrame, MessageText } from '@loomtiq/mobile-ui';
 import { NoticeCard } from '../commands/notice-card';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import type { ScreenProps } from '../navigation/routes';
@@ -32,6 +31,7 @@ import { useDelivery, type DeliveryLoad } from './receive-read';
 import { useFlagControl, type FlagControl } from './use-flag-control';
 import type { UnansweredFlags } from './use-flag-package';
 import { useReceiveScans } from './use-receive-scans';
+import { usePlaceText } from './use-place-text';
 import { useReceivedUnits } from './use-received-units';
 import type { UnansweredScans } from './use-scan-sends';
 import { useUnloadingAction, type Judgement, type UnansweredSends } from './use-unloading-action';
@@ -43,15 +43,9 @@ type Action = ReturnType<typeof useUnloadingAction>;
 
 const NO_VALUE = '—';
 
-/** The clock and the unit of the status strip. */
-function usePlaceText({ device }: Frame): string {
-  const { t } = useMobileUi();
-  return t('floor.frame.status', { time: useMinuteClock(), unit: device.deviceUnitCode });
-}
-
 /** The frame the screen has before the delivery is read, and when it cannot be. */
 function ReceiveFrame({ frame, children }: { frame: Frame; children: ReactNode }) {
-  const placeText = usePlaceText(frame);
+  const placeText = usePlaceText(frame.device);
   return (
     <FloorFrame
       titleKey="floor.home.receive"
@@ -287,7 +281,7 @@ function DeliveryView({
   readReceiptAgain,
 }: DeliveryProps) {
   const { receipt, freshness } = delivery;
-  const placeText = usePlaceText(frame);
+  const placeText = usePlaceText(frame.device);
   const clock = useWorkedClock(receipt);
   const control = useUnloadingControl({
     state: receipt.unloading.state,
