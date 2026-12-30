@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import type { MessageKey } from '@loomtiq/i18n';
+import type { MessageKey, MessageValues } from '@loomtiq/i18n';
 import type { ToneName } from '@loomtiq/tokens';
 import { DataText } from '../data-text/data-text';
 import { FieldButton } from '../field-button/field-button';
@@ -41,7 +41,7 @@ const READ_LOOK = {
 function ReadTag({ read }: { read: BatchRead }) {
   const { colours, t } = useMobileUi();
   const { tone, messageKey } = READ_LOOK[read.kind];
-  const values =
+  const values: MessageValues =
     read.kind === 'refused'
       ? { code: read.code, reason: t(read.reasonKey, read.reasonValues) }
       : { code: read.name };
