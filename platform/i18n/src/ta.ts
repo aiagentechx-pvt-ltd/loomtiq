@@ -221,7 +221,6 @@ export const ta: Catalogue = {
   'floor.lookup.loading': 'அலகைத் தேடுகிறது',
   'floor.lookup.historyEmpty': 'இன்னும் இயக்கங்கள் இல்லை',
   'floor.lookup.historyFailed': 'வரலாற்றை ஏற்ற முடியவில்லை',
-  'floor.lookup.off.inspection': 'ஆய்வு மதிப்பெண் இங்கே இன்னும் காட்டப்படுவதில்லை',
   'floor.lookup.off.historyKeys': 'ஒரே வகை இருப்பு உள்ள அலகின் வரலாறு காட்டப்படும்',
   'floor.lookup.off.historyForbidden': 'இருப்பு வரலாற்றைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
   'floor.lookup.stock': 'இருப்பு',

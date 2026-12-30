@@ -111,4 +111,7 @@ export const hiGate: Catalogue = {
   'floor.gate.check.otherBranch': 'अपेक्षित रसीद आपकी शाखा की नहीं है',
   'floor.lookup.stockEmptyLot': 'इस लॉट का कोई स्टॉक नहीं है',
   'floor.lookup.stockTotal': 'कुल',
+  'floor.lookup.result.none': 'निरीक्षण नहीं हुआ',
+  'floor.lookup.result.forbidden': 'आप निरीक्षण के परिणाम नहीं देख सकते',
+  'floor.lookup.result.failed': 'निरीक्षण का परिणाम लोड नहीं हो सका',
 };

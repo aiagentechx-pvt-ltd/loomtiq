@@ -5,6 +5,7 @@ import {
   type LedgerPage,
   type ScanResult,
   type StockLine,
+  type UnitLastResult,
   type StockPage,
 } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
@@ -173,6 +174,8 @@ interface Server {
   ledgerAnswer?: () => Promise<Response>;
   /** Replaces the answer to a stock read, by the query it carries. */
   stockAnswer?: (query: URLSearchParams) => Promise<Response>;
+  /** Replaces the answer to the read of the last inspection results. */
+  resultAnswer?: () => Promise<Response>;
   /** Replaces the answer to a scan, to hold it back. */
   scanAnswer?: () => Promise<Response>;
 }
@@ -185,12 +188,16 @@ function serverAnswers({
   unitAnswer,
   ledgerAnswer,
   stockAnswer,
+  resultAnswer,
   scanAnswer,
 }: Server = {}) {
   return jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
     const address = String(url);
     if (address.includes('/inventory/ledger')) {
       return ledgerAnswer?.() ?? Promise.resolve(reply(ledgerStatus, ledger));
+    }
+    if (address.includes('/quality/unit-last-results')) {
+      return resultAnswer?.() ?? Promise.resolve(reply(200, { units: [] }));
     }
     if (address.includes('/inventory/stock')) {
       const query = new URLSearchParams(address.split('?')[1]);
@@ -272,8 +279,63 @@ it('APP-FA05 TC1 a roll with a lot and a length shows its code, item, lot, attri
   expect(screen.getByText('length')).toBeTruthy();
   expect(screen.getByText('90.8 m')).toBeTruthy();
   expect(screen.getByText('F-B07-03')).toBeTruthy();
-  expect(screen.getByText(translate('floor.lookup.off.inspection'))).toBeTruthy();
 });
+
+const lastResultOf = (overrides: Partial<UnitLastResult> = {}) => {
+  const result: UnitLastResult = {
+    handlingUnitCode: 'R-0054',
+    measures: [
+      { code: 'points', label: '4-point', decimals: 1, value: '18.700000' },
+      { code: 'width', label: 'Width', decimals: 0, value: '148.000000' },
+    ],
+    grade: 'B',
+    verdict: 'pass',
+    finishedAt: '2026-11-19T08:00:00.000Z',
+    ...overrides,
+  };
+  return () => Promise.resolve(reply(200, { units: [result] }));
+};
+
+it('#1844 TC1 a unit shows the figures and the grade of its last inspection in the words of the standard', async () => {
+  const fetchSpy = serverAnswers({ units: [roll], resultAnswer: lastResultOf() });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText('18.7 · B')).toBeTruthy();
+  expect(screen.getByText('4-point')).toBeTruthy();
+  expect(screen.getByText('Width')).toBeTruthy();
+  expect(screen.getByText('148')).toBeTruthy();
+  const [url] = callsTo(fetchSpy, '/unit-last-results')[0] ?? [];
+  expect(String(url)).toContain('/v1/quality/unit-last-results?handlingUnitCodes=R-0054');
+});
+
+it('#1844 TC1 a result with no figure and no grade shows its verdict', async () => {
+  const resultAnswer = lastResultOf({ measures: [], grade: null, verdict: 'within_tolerance' });
+  serverAnswers({ units: [roll], resultAnswer });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText('Within tolerance')).toBeTruthy();
+});
+
+it('#1844 TC2 a unit without a result says that it was not inspected', async () => {
+  serverAnswers({ units: [roll] });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText('Not inspected')).toBeTruthy();
+});
+
+it.each([
+  [403, 'floor.lookup.result.forbidden'],
+  [500, 'floor.lookup.result.failed'],
+] as const)(
+  '#1844 TC3 results that answer %i are said to be missing, and the rest shows',
+  async (status, key) => {
+    serverAnswers({
+      units: [roll],
+      resultAnswer: () => Promise.resolve(reply(status, {})),
+    });
+    await renderLookup(lookupOf(roll));
+    expect(await screen.findByText(translate(key))).toBeTruthy();
+    expect(screen.getByText('F-B07-03')).toBeTruthy();
+    expect(screen.queryByText('Not inspected')).toBeNull();
+  },
+);
 
 it('APP-FA05 TC1 a unit that is blocked shows the blocked status', async () => {
   const blocked = {

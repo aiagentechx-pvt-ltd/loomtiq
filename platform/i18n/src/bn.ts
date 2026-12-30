@@ -203,7 +203,6 @@ export const bn: Catalogue = {
   'floor.lookup.loading': 'ইউনিট খোঁজা হচ্ছে',
   'floor.lookup.historyEmpty': 'এখনও কোনো চলাচল নেই',
   'floor.lookup.historyFailed': 'ইতিহাস লোড করা যায়নি',
-  'floor.lookup.off.inspection': 'পরিদর্শন স্কোর এখানে এখনও দেখানো হয় না',
   'floor.lookup.off.historyKeys': 'যে ইউনিটে এক ধরনের স্টক আছে তার ইতিহাস দেখানো হয়',
   'floor.lookup.off.historyForbidden': 'আপনি স্টকের ইতিহাস দেখতে পারেন না',
   'floor.lookup.stock': 'স্টক',

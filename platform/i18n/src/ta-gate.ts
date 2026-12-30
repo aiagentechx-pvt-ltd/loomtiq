@@ -119,4 +119,7 @@ export const taGate: Catalogue = {
   'floor.gate.check.otherBranch': 'எதிர்பார்க்கப்படும் ரசீது உங்கள் கிளையில் இல்லை',
   'floor.lookup.stockEmptyLot': 'இந்த லாட்டின் இருப்பு இல்லை',
   'floor.lookup.stockTotal': 'மொத்தம்',
+  'floor.lookup.result.none': 'ஆய்வு செய்யப்படவில்லை',
+  'floor.lookup.result.forbidden': 'ஆய்வு முடிவுகளைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
+  'floor.lookup.result.failed': 'ஆய்வு முடிவை ஏற்ற முடியவில்லை',
 };

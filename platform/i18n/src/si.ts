@@ -207,7 +207,6 @@ export const si: Catalogue = {
   'floor.lookup.loading': 'ඒකකය සොයමින්',
   'floor.lookup.historyEmpty': 'තවම චලනයක් නැත',
   'floor.lookup.historyFailed': 'ඉතිහාසය පූරණය කළ නොහැකි විය',
-  'floor.lookup.off.inspection': 'පරීක්ෂණ ලකුණු මෙහි තවම පෙන්වන්නේ නැත',
   'floor.lookup.off.historyKeys': 'එක් වර්ගයක තොගයක් ඇති ඒකකයක ඉතිහාසය පෙන්වයි',
   'floor.lookup.off.historyForbidden': 'ඔබට තොග ඉතිහාසය බැලිය නොහැක',
   'floor.lookup.stock': 'තොග',

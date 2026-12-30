@@ -20,9 +20,11 @@ import {
   LabelValueGrid,
   MessageText,
   SplitRow,
+  useMobileUi,
   type LabelValue,
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
+import { lastResultCells, lastResultProblem, type LastResultRead } from './last-result';
 import { amountWithUnit, quantityText } from './quantity-text';
 import { StockStatusTag } from './stock-status-tag';
 import { allStockOf, itemText, sharedLine, unitStatus } from './unit-lines';
@@ -55,7 +57,7 @@ function lineText(line: StockLine): string {
   return [itemText(line.item, line.variant), ...lot, quantityText(line.onHand)].join(' · ');
 }
 
-/** The mockup's grid: the lot and its attributes, the unit's attributes, the place, and the score that is off. */
+/** The mockup's grid: the lot and its attributes, the unit's attributes, and the place. */
 function unitCells(view: HandlingUnitView, shared: StockLine | undefined): LabelValue[] {
   const lotCells: LabelValue[] =
     shared === undefined
@@ -64,13 +66,10 @@ function unitCells(view: HandlingUnitView, shared: StockLine | undefined): Label
           { labelKey: 'floor.lookup.lot', text: shared.lot?.code ?? NO_VALUE },
           ...attributeCells(shared.lot?.attributes ?? []),
         ];
-  const scoreCells: LabelValue[] =
-    view.contents.length === 0 ? [] : [{ labelKey: 'floor.lookup.inspection', text: NO_VALUE }];
   return [
     ...lotCells,
     ...attributeCells(view.attributes),
     { labelKey: 'floor.lookup.place', text: view.location?.code ?? NO_VALUE },
-    ...scoreCells,
   ];
 }
 
@@ -198,13 +197,19 @@ interface UnitCardProps {
   actions: UnitActions;
   /** Why a person put stock of the unit on hold; left out when nobody did. */
   heldFor: string | undefined;
+  lastResult: LastResultRead;
 }
 
 /** What a scanned handling unit shows as in MOB-Lookup: the card, the actions and the history. */
-export function UnitCard({ view, actions, heldFor }: UnitCardProps) {
+export function UnitCard({ view, actions, heldFor, lastResult }: UnitCardProps) {
+  const { t } = useMobileUi();
   const { contents, children } = view;
   const stock = allStockOf(view);
   const shared = sharedLine(contents);
+  // Only stock is inspected: a unit that holds nothing itself has no result.
+  const holdsStock = contents.length > 0;
+  const scoreCells = holdsStock ? lastResultCells(lastResult, t) : [];
+  const problemKey = holdsStock ? lastResultProblem(lastResult) : undefined;
   const empty = contents.length === 0 && children.length === 0;
   return (
     <>
@@ -221,10 +226,8 @@ export function UnitCard({ view, actions, heldFor }: UnitCardProps) {
         {heldFor !== undefined && (
           <LabelValueGrid items={[{ labelKey: 'floor.lookup.hold.heldFor', text: heldFor }]} />
         )}
-        <LabelValueGrid items={unitCells(view, shared)} />
-        {contents.length > 0 && (
-          <MessageText messageKey="floor.lookup.off.inspection" variant="support" />
-        )}
+        <LabelValueGrid items={[...unitCells(view, shared), ...scoreCells]} />
+        {problemKey !== undefined && <MessageText messageKey={problemKey} variant="support" />}
       </FieldCard>
       <ActionButtons {...actions} />
       <HistoryCard contents={contents} />

@@ -110,4 +110,7 @@ export const siGate: Catalogue = {
   'floor.gate.check.otherBranch': 'අපේක්ෂිත ලැබීම ඔබගේ ශාඛාවේ නොවේ',
   'floor.lookup.stockEmptyLot': 'මෙම තොගයේ ගබඩා තොග නැත',
   'floor.lookup.stockTotal': 'එකතුව',
+  'floor.lookup.result.none': 'පරීක්ෂා කර නැත',
+  'floor.lookup.result.forbidden': 'ඔබට පරීක්ෂණ ප්‍රතිඵල බැලීමට අවසර නැත',
+  'floor.lookup.result.failed': 'පරීක්ෂණ ප්‍රතිඵලය පූරණය කළ නොහැකි විය',
 };

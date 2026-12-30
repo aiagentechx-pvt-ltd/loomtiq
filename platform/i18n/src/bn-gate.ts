@@ -110,4 +110,7 @@ export const bnGate: Catalogue = {
   'floor.gate.check.otherBranch': 'প্রত্যাশিত রসিদটি আপনার শাখার নয়',
   'floor.lookup.stockEmptyLot': 'এই লটের কোনো মজুত নেই',
   'floor.lookup.stockTotal': 'মোট',
+  'floor.lookup.result.none': 'পরিদর্শন করা হয়নি',
+  'floor.lookup.result.forbidden': 'আপনি পরিদর্শনের ফলাফল দেখতে পারবেন না',
+  'floor.lookup.result.failed': 'পরিদর্শনের ফলাফল লোড করা যায়নি',
 };

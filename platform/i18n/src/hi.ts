@@ -209,7 +209,6 @@ export const hi: Catalogue = {
   'floor.lookup.loading': 'यूनिट खोजी जा रही है',
   'floor.lookup.historyEmpty': 'अभी तक कोई आवाजाही नहीं',
   'floor.lookup.historyFailed': 'इतिहास लोड नहीं हो सका',
-  'floor.lookup.off.inspection': 'निरीक्षण स्कोर यहाँ अभी नहीं दिखाया जाता',
   'floor.lookup.off.historyKeys': 'इतिहास उस यूनिट का दिखता है जिसमें एक ही तरह का स्टॉक हो',
   'floor.lookup.off.historyForbidden': 'आप स्टॉक का इतिहास नहीं देख सकते',
   'floor.lookup.stock': 'स्टॉक',

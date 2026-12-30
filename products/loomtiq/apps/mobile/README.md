@@ -115,7 +115,9 @@ Put on hold opens a step of the same kind (`src/lookup/hold-unit.tsx`): choose o
 
 Both steps share the rules of sending: `use-unit-step.ts` (which unit, what was sent without an answer) and `use-unit-send.ts` (one command, sent again as it was).
 
-Turned off, each with its reason: Print label, Report issue, and the inspection score ("Inspection score is not shown here yet"). The scan handling and the dock are shared with Home (`src/scan/scan-handling.tsx`).
+The card also shows how the unit scored in its newest finished inspection (`src/lookup/last-result.ts`, `GET /v1/quality/unit-last-results`): the figures and labels of the standard, the grade beside the first one, or "Not inspected". A person who may not see inspections is told so, and the rest of the card shows.
+
+Turned off, each with its reason: Print label and Report issue. The scan handling and the dock are shared with Home (`src/scan/scan-handling.tsx`).
 
 ## Business date of a command
 
