@@ -39,6 +39,17 @@ export const qualityRoutes: readonly WebRoute[] = [
     lazy: () => import('./quality/standards-page'),
   },
   {
+    path: 'quality/suppliers',
+    permission: 'quality.request.view',
+    nav: { group: 'quality', link: 'suppliers' },
+    title: {
+      moduleKey: 'nav.quality',
+      screenKey: 'nav.quality.suppliers',
+    },
+    ownsFrame: true,
+    lazy: () => import('./quality/supplier-quality-page'),
+  },
+  {
     path: 'quality/point-limits',
     permission: 'quality.standard-limit.view',
     nav: { group: 'quality', link: 'point-limits' },

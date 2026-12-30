@@ -417,6 +417,7 @@ export const en = {
   'nav.quality.disposition': 'Result & disposition',
   'nav.quality.capture': 'Capture results',
   'nav.quality.pointLimits': 'Point limits',
+  'nav.quality.suppliers': 'Supplier quality',
   'nav.processing': 'Processing',
   'nav.processing.lots': 'Processing lots',
   'nav.inventory': 'Inventory',
