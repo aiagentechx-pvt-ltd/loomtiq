@@ -13,6 +13,16 @@ afterEach(cleanup);
 const metres = (value: string): Quantity => ({ value, unit: 'MTR' });
 const recorded = { recordedBy: 'Asha Rao', recordedAt: '2026-12-01T08:00:00.000Z' };
 
+/** The severity classes in the words of the apparel pack. */
+const packCatalogue = {
+  ...sampleSetup,
+  severityClasses: ['1 point', '2 points', '3 points', '4 points'].map((label, index) => ({
+    code: `points_${index + 1}`,
+    label,
+    hint: null,
+  })),
+};
+
 /** A roll of 80 m by its own quantity, with a defect of `points` at each place. */
 async function rollWith(
   defects: readonly { along: Quantity | null; points: number }[],
@@ -39,7 +49,7 @@ async function rollWith(
 function draw(unit: InspectionUnitView) {
   render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
-      <DefectsAlongRoll unit={unit} catalogue={sampleSetup} unitLabel="Roll" />
+      <DefectsAlongRoll unit={unit} catalogue={packCatalogue} unitLabel="Roll" />
     </UiKitProvider>,
   );
 }
@@ -56,7 +66,7 @@ describe('the defects along the roll', () => {
         { along: metres('60'), points: 1 },
       ]),
     );
-    expect(markTexts()).toEqual(['At 12 m: 2 pts Slub', 'At 60 m: 1 pt Slub']);
+    expect(markTexts()).toEqual(['At 12 m: 2 points Slub', 'At 60 m: 1 point Slub']);
     const [first, second] = marks();
     expect(first).toHaveStyle({ left: '15%' });
     expect(second).toHaveStyle({ left: '75%' });
@@ -115,7 +125,7 @@ describe('the defects along the roll', () => {
       </UiKitProvider>,
     );
     await screen.findByRole('list', { name: 'Places of the defects' });
-    expect(markTexts()).toEqual(['At 12 m: 2 pts Slub']);
+    expect(markTexts()).toEqual(['At 12 m: 2 Slub']);
 
     await userEvent.click(screen.getByRole('button', { name: 'Void Slub at 12 m' }));
     await screen.findByText('No defects recorded yet.');
@@ -125,7 +135,7 @@ describe('the defects along the roll', () => {
 
   it('#2070 TC4 places a defect given in yards by the exact factor', async () => {
     draw(await rollWith([{ along: { value: '50', unit: 'YRD' }, points: 3 }]));
-    expect(markTexts()).toEqual(['At 45.72 m: 3 pts Slub']);
+    expect(markTexts()).toEqual(['At 45.72 m: 3 points Slub']);
     expect(marks()[0]).toHaveStyle({ left: '57.15%' });
   });
 
@@ -141,6 +151,6 @@ describe('the defects along the roll', () => {
       within(list)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Slub, 4 pts: No place given', 'Slub, 1 pt: 85 m is past the end']);
+    ).toEqual(['Slub, 4 points: No place given', 'Slub, 1 point: 85 m is past the end']);
   });
 });

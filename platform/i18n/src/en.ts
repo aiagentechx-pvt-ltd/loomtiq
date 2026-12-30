@@ -5130,8 +5130,6 @@ export const en = {
   'inspection.capture.along.title': 'Defects along the {unitLabel}',
   'inspection.capture.along.range': '0 to {length}',
   'inspection.capture.along.strip': 'Places of the defects',
-  'inspection.capture.along.onePoint': '1 pt',
-  'inspection.capture.along.points': '{points} pts',
   'inspection.capture.along.noLength':
     'The length of the {unitLabel} is missing. Record it to see where the defects lie.',
   'inspection.capture.along.unplaced': 'Defects that are not on the drawing',

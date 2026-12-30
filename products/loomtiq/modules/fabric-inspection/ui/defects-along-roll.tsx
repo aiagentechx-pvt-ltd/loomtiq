@@ -8,19 +8,21 @@ import {
   type LengthStripMark,
   type SwatchTone,
 } from '@loomtiq/ui/form';
-import { useMessages, type translate } from '@loomtiq/ui/shell';
+import { useMessages } from '@loomtiq/ui/shell';
 import { labelOf } from './defects-table';
 import type { DefectCatalogue } from './use-inspection-run';
 
 type DefectLine = InspectionUnitView['defects'][number];
 
 /** The characteristic that holds the measured length of a unit. */
-const LENGTH_CHARACTERISTIC = 'actual_length';
+export const LENGTH_CHARACTERISTIC = 'actual_length';
 
-/** The tones of the severity classes, from the lightest class on; any further class is as heavy as the last. */
+/**
+ * The tones of the severity classes. The pack lists them from the lightest on; a class beyond these, or one
+ * the pack no longer has, is drawn as the heaviest, so that it is not overlooked.
+ */
 const classTones: readonly SwatchTone[] = ['neutral', 'amber', 'rose'];
 const HEAVIEST_TONE: SwatchTone = 'rose';
-const ONE_POINT = '1';
 
 /** The unit a position along the unit is given in: the standard's. */
 export function lengthUnitOf(standard: InspectionStandard | null): string | null {
@@ -41,7 +43,7 @@ function lengthOf({ measurements, quantity }: InspectionUnitView): Quantity | nu
 
 /** Where a defect lies, in the unit of the roll's length; null when it has no place there. */
 function placeOn(length: Quantity, { along }: DefectLine): string | null {
-  if (along === null || !isLength(along)) return null;
+  if (along === null) return null;
   const place = convertQuantity(along, length.unit, 'half-even').value;
   return compareDecimal(place, length.value) > 0 ? null : place;
 }
@@ -49,13 +51,6 @@ function placeOn(length: Quantity, { along }: DefectLine): string | null {
 function toneOf({ severityClass }: DefectLine, catalogue: DefectCatalogue): SwatchTone {
   const rank = catalogue.severityClasses.findIndex(({ code }) => code === severityClass);
   return classTones[rank] ?? HEAVIEST_TONE;
-}
-
-function pointsText(line: DefectLine, catalogue: DefectCatalogue, t: typeof translate): string {
-  const points = labelOf(catalogue.severityClasses, line.severityClass);
-  return points === ONE_POINT
-    ? t('inspection.capture.along.onePoint')
-    : t('inspection.capture.along.points', { points });
 }
 
 interface DefectsOfUnit {
@@ -75,7 +70,7 @@ function UnplacedDefects({
         <li key={line.lineId}>
           {t('inspection.capture.along.unplacedDefect', {
             defect: labelOf(catalogue.defects, line.defectCode),
-            points: pointsText(line, catalogue, t),
+            points: labelOf(catalogue.severityClasses, line.severityClass),
             reason:
               line.along === null
                 ? t('inspection.capture.along.noPlace')
@@ -97,7 +92,7 @@ function PlacedDefects({ unit, catalogue, length }: DefectsOfUnit & { length: Qu
           {
             place,
             tone: toneOf(line, catalogue),
-            label: pointsText(line, catalogue, t),
+            label: labelOf(catalogue.severityClasses, line.severityClass),
             description: labelOf(catalogue.defects, line.defectCode),
           },
         ],
