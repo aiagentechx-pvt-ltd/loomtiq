@@ -36,11 +36,11 @@ describe('standards screen', () => {
     renderStandards();
 
     const first = await rowOf('Standard A');
-    expect(first).toHaveTextContent('Width (MTR)');
+    expect(first).toHaveTextContent('Width (m)');
     expect(first).toHaveTextContent('The lot passes when defects stay within the accept number.');
     expect(first).toHaveTextContent('v2');
     const second = await rowOf('Standard B');
-    expect(second).toHaveTextContent('Length (MTR), Mass (KGM)');
+    expect(second).toHaveTextContent('Length (m), Mass (kg)');
     expect(second).toHaveTextContent('Each characteristic is judged against its limits.');
     expect(second).toHaveTextContent('v1');
   });
