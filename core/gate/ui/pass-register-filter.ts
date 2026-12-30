@@ -12,12 +12,13 @@ export interface PassRegisterFilter {
   search: string;
 }
 
-export const passTabKeys = {
+export const passTabLabelKeys = {
   inbound: 'gate.register.tab.inbound',
   outbound: 'gate.register.tab.outbound',
   all: 'gate.register.tab.all',
 } as const satisfies Record<PassTabKey, MessageKey>;
 
+/** Whether a value from outside, such as the page address, names a tab of the register. */
 export function isPassTabKey(value: string | null): value is PassTabKey {
   return passTabs.some((tab) => tab === value);
 }

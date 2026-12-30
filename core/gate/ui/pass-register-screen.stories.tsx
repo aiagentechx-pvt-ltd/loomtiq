@@ -19,7 +19,7 @@ const meta = {
     api: { passRegister: memoryPassRegister() },
     filter: { tab: 'all', search: '' },
     onFilterChange: openNothing,
-    documentActionsOf: () => ({ onOpenDocument: openNothing, onPrint: openNothing }),
+    openDocumentOf: () => openNothing,
     postings: { kind: 'ready', backlog: { failed: 0, pending: 0 } },
   },
 } satisfies Meta<typeof PassRegisterScreen>;
