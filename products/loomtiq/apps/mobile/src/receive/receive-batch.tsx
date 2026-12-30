@@ -158,15 +158,14 @@ export function ReceiveBatch(props: ReceiveBatchProps) {
   const batchSends = useBatchSends(props);
   const [asking, setAsking] = useState(false);
   const isReviewing = batchSends.sends.length > 0;
-  const unsentCount = isReviewing ? batchSends.unsentCount : batch.taken.length;
+  const lostCount = isReviewing ? batchSends.lostCount : batch.taken.length;
   const start = (names: readonly string[]) => {
-    setAsking(false);
     batchSends.start(names.map((name) => packageNamed(packages, name)));
   };
   /** Back waits for the answer to a send, and asks before codes are lost. */
   const leave = () => {
     if (batchSends.sending) return;
-    if (unsentCount > 0) setAsking(true);
+    if (lostCount > 0) setAsking(true);
     else close();
   };
   useBackPress(leave);
@@ -179,14 +178,9 @@ export function ReceiveBatch(props: ReceiveBatchProps) {
       connection={frame.connection}
       leading={{ kind: 'back', onPress: leave }}
     >
-      {asking && !batchSends.sending && unsentCount > 0 && (
-        <LeaveAskCard count={unsentCount} leave={close} stay={() => setAsking(false)} />
-      )}
-      {isReviewing ? (
-        <BatchReview batchSends={batchSends} close={leave} />
-      ) : (
-        <BatchCamera batch={batch} start={start} />
-      )}
+      {asking && <LeaveAskCard count={lostCount} leave={close} stay={() => setAsking(false)} />}
+      {!asking && isReviewing && <BatchReview batchSends={batchSends} close={leave} />}
+      {!asking && !isReviewing && <BatchCamera batch={batch} start={start} />}
     </FloorFrame>
   );
 }

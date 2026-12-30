@@ -236,6 +236,15 @@ it('#1846 TC4 a send with no answer stays with the delivery when the person leav
   expect(again?.body).toBe(first?.body);
 });
 
+it('#1846 TC4 leaves without asking when only a send with no answer is left', async () => {
+  await renderBatch({ posts: [networkFailure] });
+  await readCodes('R-0001');
+  await pressDone(1);
+  await screen.findByText(translate('floor.receive.record.unknown'));
+  await pressBack();
+  expect(screen.getByText(translate('floor.receive.sendAgain'))).toBeTruthy();
+});
+
 it('#1846 TC4 asks before a package that failed is lost', async () => {
   await renderBatch({ posts: [refusedWith(receivedUnitErrors.receivedUnitsLimitReached)] });
   await readCodes('R-0001');

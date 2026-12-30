@@ -189,10 +189,13 @@ export function useBatchSends(input: BatchSendsInput) {
     });
 
   const unsent = sends.filter(({ state }) => !isRecorded(state));
+  const keptId = keptCommand(input.unanswered, input.goodsReceiptId)?.packageId;
   return {
     sends,
     sending,
     unsentCount: unsent.length,
+    /** What is lost when the batch is left: a command with no answer stays with the delivery. */
+    lostCount: unsent.filter(({ declared }) => declared.packageId !== keptId).length,
     palletClosed,
     start: (packages: readonly Declared[]) => {
       setSends(packages.map((declared) => ({ declared, state: { kind: 'waiting' } })));
@@ -200,7 +203,6 @@ export function useBatchSends(input: BatchSendsInput) {
     },
     /** The package whose command has no answer goes first: nothing else may be sent before it is judged. */
     sendAgain: () => {
-      const keptId = keptCommand(input.unanswered, input.goodsReceiptId)?.packageId;
       void sendAll(
         withFirst(
           unsent.map(({ declared }) => declared),
