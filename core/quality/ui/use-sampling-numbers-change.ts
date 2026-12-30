@@ -17,7 +17,7 @@ type NumbersChange =
   | { kind: 'clear'; command: ClearSamplingNumbersInput };
 
 /** Why a change was not made, for the form as a whole and by the field the server names. */
-export interface ChangeRefusal {
+interface ChangeRefusal {
   words: string | null;
   fields: Readonly<Record<string, string>>;
 }
@@ -50,7 +50,7 @@ function isFromOldNumbers(
   return startFits && isAbout('validFrom');
 }
 
-export interface SamplingNumbersChangeOptions {
+interface SamplingNumbersChangeOptions {
   api: SamplingNumbersApi;
   numbers: StandardSamplingNumbers;
   onSaved: () => void;

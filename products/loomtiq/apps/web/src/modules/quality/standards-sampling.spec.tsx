@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MemorySamplingNumbersApi,
   sampledStandardsSample,
@@ -121,9 +121,9 @@ describe('sampling part of the standards screen', () => {
   });
 
   it("#2079 TC8 keeps the plan and says so when the company's numbers cannot be read", async () => {
-    const panel = await openSampling('Standard A', {
-      read: () => Promise.reject(new Error('The server is away.')),
-    });
+    const samplingNumbers = new MemorySamplingNumbersApi(samplingNumbersSample);
+    vi.spyOn(samplingNumbers, 'read').mockRejectedValue(new Error('The server is away.'));
+    const panel = await openSampling('Standard A', samplingNumbers);
 
     expect(panel).toHaveTextContent(
       'The numbers your company set could not be loaded. These are the standard values.',
