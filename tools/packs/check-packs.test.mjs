@@ -88,6 +88,11 @@ const holdReasonPacks = [
   { issue: '#1761', pack: 'apparel', key: 'pack.apparel.holdReason.damage_suspected' },
   { issue: '#1762', pack: 'paints', key: 'pack.paints.holdReason.leaking' },
 ];
+/** The packs of this repository that score suppliers. */
+const scorecardPacks = [
+  { issue: '#1800', pack: 'apparel' },
+  { issue: '#1801', pack: 'paints' },
+];
 
 let declarations;
 let repoRoot;
@@ -494,7 +499,10 @@ describe('pack check', () => {
   });
 
   it('#1995 TC1 accepts the stop reasons of a pack', () => {
-    freshPack({ topics: { 'gate/stop-reasons.json': { reasons: [stopReason] } }, i18n: stopReasonWords });
+    freshPack({
+      topics: { 'gate/stop-reasons.json': { reasons: [stopReason] } },
+      i18n: stopReasonWords,
+    });
     assert.deepEqual(problems(), []);
   });
 
@@ -535,6 +543,25 @@ describe('pack check', () => {
     });
   });
 
+  scorecardPacks.forEach(({ issue, pack }) => {
+    const bestGradeKey = `pack.${pack}.supplierGrade.a`;
+
+    it(`${issue} TC1 the ${pack} pack passes the check with its supplier scorecard`, () => {
+      copyRepositoryPack(pack);
+      const { bands } = readCopiedJson('quality/scorecard.json');
+      assert.equal(bands[0].labelKey, bestGradeKey);
+      assert.deepEqual(problems(), []);
+    });
+
+    it(`${issue} TC2 names a grade of the ${pack} pack that has no words`, () => {
+      copyRepositoryPack(pack);
+      const words = readCopiedJson('i18n/en.json');
+      // JSON leaves out a key whose value is undefined.
+      writeJson('i18n/en.json', { ...words, [bestGradeKey]: undefined });
+      assertProblem(['i18n/en.json', `"${bestGradeKey}"`]);
+    });
+  });
+
   function stopReasonsOf(pack) {
     copyRepositoryPack(pack);
     return readCopiedJson('gate/stop-reasons.json').reasons;
@@ -547,14 +574,20 @@ describe('pack check', () => {
     it(`#1997 ${testCase} TC3 the ${pack} pack passes the check, with words for every stop reason`, () => {
       const messageKeys = stopReasonsOf(pack).map(({ messageKey }) => messageKey);
       const words = readCopiedJson('i18n/en.json');
-      assert.deepEqual(messageKeys.filter((key) => !words[key]), []);
+      assert.deepEqual(
+        messageKeys.filter((key) => !words[key]),
+        [],
+      );
       assert.deepEqual(problems(), []);
     });
   });
 
   it('#1997 TC4 only the reason "other" needs a note', () => {
     const withNote = stopReasonsOf('apparel').filter(({ noteRequired }) => noteRequired);
-    assert.deepEqual(withNote.map(({ code }) => code), ['other']);
+    assert.deepEqual(
+      withNote.map(({ code }) => code),
+      ['other'],
+    );
   });
 
   it('#1997 TC5 both packs list the same stop reasons in the same order', () => {

@@ -12,7 +12,9 @@ import {
   type SamplingTablesPack,
   type ScoringParameters,
   type ScoringRegistry,
+  type ScorecardPack,
   type StandardsPack,
+  type SupplierScorecard,
 } from '@loomtiq/quality';
 import { z } from 'zod';
 import { attributeLinkProblems } from './attribute-links';
@@ -29,6 +31,7 @@ const QUALITY_FOLDER = 'quality';
 const STANDARDS_FILE = 'standards.json';
 const DEFECTS_FILE = 'defects.json';
 const SAMPLING_TABLES_FILE = 'sampling-tables.json';
+const SCORECARD_FILE = 'scorecard.json';
 
 type PackStandard = StandardsPack['standards'][number];
 type PackTable = SamplingTablesPack['tables'][number];
@@ -46,6 +49,8 @@ export interface ResolvedQualityPack {
     InspectionSetup,
     'severityClasses' | 'zones' | 'defects' | 'unitRemovalReasons'
   >;
+  /** Undefined when the pack does not score suppliers. */
+  readonly scorecard: SupplierScorecard | undefined;
 }
 
 const packVersionSchema = z.object({ version: z.string().min(1) });
@@ -55,6 +60,7 @@ interface QualityFiles {
   readonly standards: StandardsPack;
   readonly defects: DefectsPack;
   readonly samplingTables: SamplingTablesPack;
+  readonly scorecard: ScorecardPack | undefined;
 }
 
 function readQualityFiles(packRoot: string): QualityFiles | undefined {
@@ -66,7 +72,8 @@ function readQualityFiles(packRoot: string): QualityFiles | undefined {
     return undefined;
   }
   const samplingTables = readTopic(SAMPLING_TABLES_FILE, qualityPackTopics['sampling-tables']);
-  return { standards, defects, samplingTables: samplingTables ?? { tables: [] } };
+  const scorecard = readTopic(SCORECARD_FILE, qualityPackTopics.scorecard);
+  return { standards, defects, samplingTables: samplingTables ?? { tables: [] }, scorecard };
 }
 
 function refuseFilesThatDisagree(
@@ -210,12 +217,16 @@ function resolveDefectCatalogue(
   };
 }
 
+function resolveScorecard({ bands, ...kept }: ScorecardPack, words: Words): SupplierScorecard {
+  return { ...kept, bands: bands.map(({ from, labelKey }) => ({ from, label: words(labelKey) })) };
+}
+
 /**
- * Reads the pack's inspection standards, sampling tables and defect catalogue, and resolves their
- * words to English. It checks the files with each other, each standard's parameters with the schema
+ * Reads the pack's inspection standards, sampling tables, defect catalogue and supplier scorecard,
+ * and resolves their words to English. It checks the files with each other, each standard's parameters with the schema
  * of the method it names, and its attribute links with the pack's attribute definitions. Quality
  * never opens pack files; the host does. A pack without standards or defects has nothing to inspect
- * with; one without sampling tables has none.
+ * with; one without sampling tables or a scorecard has none.
  */
 export function loadQualityPack(
   scoringMethods: ScoringRegistry,
@@ -245,5 +256,9 @@ export function loadQualityPack(
     }
     return resolveStandard(entry, table, { packVersion, words });
   });
-  return { standards, defectCatalogue: resolveDefectCatalogue(files.defects, words) };
+  return {
+    standards,
+    defectCatalogue: resolveDefectCatalogue(files.defects, words),
+    scorecard: files.scorecard && resolveScorecard(files.scorecard, words),
+  };
 }

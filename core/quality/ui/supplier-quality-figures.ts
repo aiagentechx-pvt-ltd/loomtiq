@@ -9,20 +9,23 @@ import {
   formatDecimal,
   parseDecimal,
   plainString,
+  roundDecimal,
+  roundExact,
   subtractDecimal,
 } from '@loomtiq/decimal';
 import { formatPlainDate } from '@loomtiq/ui/form';
-import type { useMessages } from '@loomtiq/ui/shell';
+import type { MessageKey, useMessages } from '@loomtiq/ui/shell';
 
 /** The figures of the supplier quality page as text, so that the page and its file show the same ones. */
 
 export type Messages = ReturnType<typeof useMessages>;
 
-const PERCENT = '100';
+const WHOLE_PERCENTAGE = '100';
 const PERCENT_DECIMALS = 1;
 /** The mean of whole numbers, such as failed samples, still needs one decimal. */
 const FEWEST_AVERAGE_DECIMALS = 1;
-const NAME_SEPARATOR = ' ';
+/** The kit has no format without the day or the year. Its plain date reads "5 Oct 2026", so a part is dropped. */
+const DATE_PART_SEPARATOR = ' ';
 const FIGURE_LOCALE = 'en-US';
 
 /** As many as the text shows: "12.0" has one. */
@@ -30,15 +33,15 @@ function decimalPlaces(text: string): number {
   return text.split('.')[1]?.length ?? 0;
 }
 
-function rounded(value: string, decimals: number): string {
-  return parseDecimal(value).toFixed(decimals);
-}
-
 /** The part as a percentage of the whole, such as "91.2". Null when there is no whole to measure. */
 export function percentText(part: number, whole: number): string | null {
   return whole === 0
     ? null
-    : parseDecimal(String(part)).times(PERCENT).dividedBy(whole).toFixed(PERCENT_DECIMALS);
+    : roundExact(
+        parseDecimal(String(part)).times(WHOLE_PERCENTAGE).dividedBy(whole),
+        PERCENT_DECIMALS,
+        'half-up',
+      );
 }
 
 /** The average as the page shows it, such as "12.6". Null when no lot was scored. */
@@ -48,7 +51,7 @@ export function averageText(
 ): string | null {
   return average === null
     ? null
-    : rounded(average, Math.max(measure?.decimals ?? 0, FEWEST_AVERAGE_DECIMALS));
+    : roundDecimal(average, Math.max(measure?.decimals ?? 0, FEWEST_AVERAGE_DECIMALS), 'half-up');
 }
 
 /** The limit without the zeros behind it, such as "20". */
@@ -61,12 +64,18 @@ export function countText(count: number): string {
 
 /** "5 Oct" for the week that starts on that Monday. Twelve weeks never hold one day twice. */
 export function weekText(weekStartsOn: string): string {
-  return formatPlainDate(weekStartsOn).split(NAME_SEPARATOR).slice(0, 2).join(NAME_SEPARATOR);
+  return formatPlainDate(weekStartsOn)
+    .split(DATE_PART_SEPARATOR)
+    .slice(0, 2)
+    .join(DATE_PART_SEPARATOR);
 }
 
 /** "Oct 2026" for the first day of that month. */
 function monthText(monthStartsOn: string): string {
-  return formatPlainDate(monthStartsOn).split(NAME_SEPARATOR).slice(1).join(NAME_SEPARATOR);
+  return formatPlainDate(monthStartsOn)
+    .split(DATE_PART_SEPARATOR)
+    .slice(1)
+    .join(DATE_PART_SEPARATOR);
 }
 
 interface TileChange {
@@ -99,9 +108,10 @@ function changeOf(
   const direction = isUp ? 'up' : 'down';
   return {
     direction,
-    size: rounded(
+    size: roundDecimal(
       isUp ? subtractDecimal(current, previous) : subtractDecimal(previous, current),
       Math.max(decimalPlaces(current), decimalPlaces(previous)),
+      'half-up',
     ),
     isBetter: direction === better,
   };
@@ -109,17 +119,24 @@ function changeOf(
 
 interface ComparedFigures {
   readonly current: LotFigures;
-  readonly previous: LotFigures;
+  /** Null when the branch kept no figures yet in all of these months: they are not months without lots. */
+  readonly previous: LotFigures | null;
 }
 
 /** The figures of the chosen supplier, or of all. Null when that supplier has no lot in the periods. */
 function chosenFigures(
-  { total, suppliers }: SupplierQuality,
+  { total, suppliers, figuresStartOn, period }: SupplierQuality,
   supplierId: string | undefined,
 ): ComparedFigures | null {
-  return supplierId === undefined
-    ? total
-    : (suppliers.find(({ supplier }) => supplier.id === supplierId)?.figures ?? null);
+  const figures =
+    supplierId === undefined
+      ? total
+      : suppliers.find(({ supplier }) => supplier.id === supplierId)?.figures;
+  if (figures === undefined) {
+    return null;
+  }
+  const isComparable = figuresStartOn !== null && figuresStartOn <= period.previousStartsOn;
+  return isComparable ? figures : { current: figures.current, previous: null };
 }
 
 function firstPassTile(t: Messages, { current, previous }: ComparedFigures): QualityTile {
@@ -129,7 +146,7 @@ function firstPassTile(t: Messages, { current, previous }: ComparedFigures): Qua
     label: t('quality.mis.tile.firstPass'),
     figure: share(current),
     unit: 'percent',
-    change: changeOf(share(current), share(previous), 'up'),
+    change: changeOf(share(current), previous && share(previous), 'up'),
     detail: t('quality.mis.tile.ofDecided', {
       passed: countText(passed),
       decided: countText(decided),
@@ -148,7 +165,7 @@ function averageTile(
     figure: average(current),
     unit: 'none',
     // A headline measure counts what is wrong with a lot, so less of it is better.
-    change: changeOf(average(current), average(previous), 'down'),
+    change: changeOf(average(current), previous && average(previous), 'down'),
     detail:
       measure === null
         ? t('quality.mis.tile.noMeasure')
@@ -164,7 +181,10 @@ function lotTiles(t: Messages, { current, previous }: ComparedFigures) {
     figure: String(inspected),
     unit: 'lots',
     change: null,
-    detail: t('quality.mis.tile.before', { count: countText(previous.lots.inspected) }),
+    detail:
+      previous === null
+        ? t('quality.mis.tile.noneBefore')
+        : t('quality.mis.tile.before', { count: countText(previous.lots.inspected) }),
   };
   const lotsRejected: QualityTile = {
     label: t('quality.mis.tile.rejected'),
@@ -184,34 +204,62 @@ function emptyTile(label: string, reason: string): QualityTile {
   return { label, figure: null, unit: 'none', change: null, detail: reason };
 }
 
-/** The six figures of the mockup, for the chosen supplier or for all. Two of them wait. */
-export function qualityTiles(
+/** The figures without a value, such as while they load, each with the same reason. */
+export function measuredTilesWithout(
+  t: Messages,
+  measure: HeadlineMeasure | null,
+  reason: string,
+): QualityTile[] {
+  return [
+    t('quality.mis.tile.inspected'),
+    t('quality.mis.tile.firstPass'),
+    measure?.label ?? t('quality.mis.average'),
+    t('quality.mis.tile.rejected'),
+  ].map((label) => emptyTile(label, reason));
+}
+
+/** The two figures of the mockup that nothing measures yet. */
+export function waitingTiles(t: Messages): QualityTile[] {
+  return [
+    emptyTile(t('quality.mis.tile.concessions'), t('quality.mis.tile.concessions.reason')),
+    emptyTile(t('quality.mis.tile.turnaround'), t('quality.mis.tile.turnaround.reason')),
+  ];
+}
+
+/** The four measured figures of the mockup, for the chosen supplier or for all. */
+export function measuredTiles(
   t: Messages,
   quality: SupplierQuality,
   supplierId: string | undefined,
 ): QualityTile[] {
-  const waiting = [
-    emptyTile(t('quality.mis.tile.concessions'), t('quality.mis.tile.concessions.reason')),
-    emptyTile(t('quality.mis.tile.turnaround'), t('quality.mis.tile.turnaround.reason')),
-  ];
+  const { headlineMeasure } = quality;
   const figures = chosenFigures(quality, supplierId);
   if (figures === null) {
-    const labels = [
-      t('quality.mis.tile.inspected'),
-      t('quality.mis.tile.firstPass'),
-      quality.headlineMeasure?.label ?? t('quality.mis.average'),
-      t('quality.mis.tile.rejected'),
-    ];
-    return [...labels.map((label) => emptyTile(label, t('quality.mis.noLots'))), ...waiting];
+    return measuredTilesWithout(t, headlineMeasure, t('quality.mis.noLots'));
   }
   const { lotsInspected, lotsRejected } = lotTiles(t, figures);
   return [
     lotsInspected,
     firstPassTile(t, figures),
-    averageTile(t, quality.headlineMeasure, figures),
+    averageTile(t, headlineMeasure, figures),
     lotsRejected,
-    ...waiting,
   ];
+}
+
+/** The name of the chosen supplier. While the suppliers are not read, nobody knows if it has lots. */
+export function supplierText(
+  t: Messages,
+  quality: SupplierQuality | null,
+  supplierId: string | undefined,
+): string {
+  if (supplierId === undefined) {
+    return t('quality.mis.supplier.all');
+  }
+  if (quality === null) {
+    return t('quality.mis.supplier.chosen');
+  }
+  const chosen = quality.suppliers.find(({ supplier }) => supplier.id === supplierId);
+  return chosen?.supplier.name ?? t('quality.mis.supplier.noLots');
 }
 
 /** What the page says when its figures start later than the months chosen. Null when they do not. */
@@ -251,4 +299,17 @@ export function defectShares(
 /** "Last 3 months"; one month is the running one. */
 export function periodText(t: Messages, months: number): string {
   return months === 1 ? t('quality.mis.period.one') : t('quality.mis.period.other', { months });
+}
+
+/** What a card and the file say when there is nothing to list. Null when there is something. */
+export function suppliersEmptyKey({ suppliers }: SupplierQuality): MessageKey | null {
+  return suppliers.length === 0 ? 'quality.mis.suppliers.empty' : null;
+}
+
+export function weeksEmptyKey({ weeks }: QualityTrend): MessageKey | null {
+  return weeks.every(({ average }) => average === null) ? 'quality.mis.weeks.empty' : null;
+}
+
+export function defectsEmptyKey({ defects }: QualityTrend): MessageKey | null {
+  return defects.total === 0 ? 'quality.mis.defects.empty' : null;
 }

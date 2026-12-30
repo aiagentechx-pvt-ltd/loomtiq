@@ -1,7 +1,7 @@
 import type { QualityTrend } from '@loomtiq/contracts';
 import { BarList } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { defectShares, percentText } from './supplier-quality-figures';
+import { defectsEmptyKey, defectShares, percentText } from './supplier-quality-figures';
 import { QualityCard } from './supplier-quality-card';
 import type { SupplierQualityReport } from './use-supplier-quality';
 
@@ -33,7 +33,7 @@ export function TopDefectsCard({ report }: { report: SupplierQualityReport }) {
       headerEnd={t('quality.mis.defects.scope')}
       errorKey="quality.mis.defects.error"
       part={report.trend}
-      emptyKeyOf={({ defects }) => (defects.total === 0 ? 'quality.mis.defects.empty' : null)}
+      emptyKeyOf={defectsEmptyKey}
     >
       {({ defects }) => <DefectBars defects={defects} />}
     </QualityCard>

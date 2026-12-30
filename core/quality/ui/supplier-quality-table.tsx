@@ -1,7 +1,13 @@
 import type { HeadlineMeasure, QualityScoreTrend, SupplierQualityRow } from '@loomtiq/contracts';
-import { DisabledReason, textOrDash } from '@loomtiq/ui/form';
+import { textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { averageText, countText, percentText, scoreText } from './supplier-quality-figures';
+import {
+  averageText,
+  countText,
+  percentText,
+  scoreText,
+  suppliersEmptyKey,
+} from './supplier-quality-figures';
 import { QualityCard } from './supplier-quality-card';
 import type { SupplierQualityReport } from './use-supplier-quality';
 
@@ -97,9 +103,7 @@ export function SupplierQualityTable({ report }: { report: SupplierQualityReport
       headerEnd={t('quality.mis.suppliers.scope')}
       errorKey="quality.mis.suppliers.error"
       part={report.suppliers}
-      emptyKeyOf={({ suppliers }) =>
-        suppliers.length === 0 ? 'quality.mis.suppliers.empty' : null
-      }
+      emptyKeyOf={suppliersEmptyKey}
     >
       {({ suppliers, headlineMeasure }) => (
         <>
@@ -119,9 +123,6 @@ export function SupplierQualityTable({ report }: { report: SupplierQualityReport
               ))}
             </tbody>
           </table>
-          <DisabledReason reason={t('quality.mis.shade.reason')}>
-            {t('quality.mis.shade')}
-          </DisabledReason>
         </>
       )}
     </QualityCard>

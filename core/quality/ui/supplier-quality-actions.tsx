@@ -9,7 +9,7 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { supplierQualityCsv } from './supplier-quality-export';
-import { periodText } from './supplier-quality-figures';
+import { periodText, supplierText } from './supplier-quality-figures';
 import type { SupplierQualityReport } from './use-supplier-quality';
 
 const ALL_SUPPLIERS = 'all';
@@ -36,20 +36,23 @@ function PeriodField({ report }: { report: SupplierQualityReport }) {
 function SupplierField({ report }: { report: SupplierQualityReport }) {
   const t = useMessages();
   const { read } = report.suppliers;
-  const suppliers = read.kind === 'ready' ? read.value.suppliers : [];
-  const options = suppliers.map(({ supplier }) => ({ value: supplier.id, label: supplier.name }));
+  const quality = read.kind === 'ready' ? read.value : null;
+  const options = (quality?.suppliers ?? []).map(({ supplier }) => ({
+    value: supplier.id,
+    label: supplier.name,
+  }));
   const chosenId = report.supplierId;
-  // A supplier from the address, or of a longer period, can be without a lot here.
+  // A supplier from the address, or of a longer period, can be missing here.
   const missing =
     chosenId === undefined || options.some(({ value }) => value === chosenId)
       ? []
-      : [{ value: chosenId, label: t('quality.mis.supplier.noLots') }];
+      : [{ value: chosenId, label: supplierText(t, quality, chosenId) }];
   return (
     <ReportFilterField labelKey="quality.mis.supplier">
       <Select
         aria-label={t('quality.mis.supplier')}
         value={chosenId ?? ALL_SUPPLIERS}
-        disabled={read.kind !== 'ready'}
+        disabled={quality === null}
         options={[
           { value: ALL_SUPPLIERS, label: t('quality.mis.supplier.all') },
           ...options,

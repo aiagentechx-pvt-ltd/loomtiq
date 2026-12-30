@@ -2,6 +2,7 @@ import type { SupplierQuality } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, countingDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { readSupplierQuality } from '../../application/read-supplier-quality';
+import type { SupplierScorecard } from '../../domain/scorecard/supplier-score';
 import { NO_FIGURES, type SupplierPeriodFigures } from '../../domain/supplier-period';
 import { addSupplierPeriodFigures } from '../../infra/supplier-period-repository';
 import { finishPorts } from './finish-fixtures';
@@ -60,11 +61,12 @@ describe('the quality figures of each supplier', () => {
       ]),
     );
 
-  const read = (query: object = {}): Promise<SupplierQuality> => {
+  const read = (query: object = {}, scorecard?: SupplierScorecard): Promise<SupplierQuality> => {
     const reader = clerkReader(counting.db);
     const ports = {
       ...reader.ports,
       ...finishPorts({ headlineMeasureCode: 'score' }),
+      scorecard: () => scorecard,
       lookupSuppliers: async (_tx: unknown, ids: readonly string[]) =>
         new Map(
           ids.flatMap((id) => {
@@ -156,6 +158,41 @@ describe('the quality figures of each supplier', () => {
     await storeMonth(ALPHA, '2026-03-01', { lotsInspected: 1 });
     await storeMonth(BETA, '2026-12-01', { lotsInspected: 1, onBranch: 1 });
     expect(await read()).toMatchObject({ suppliers: [], figuresStartOn: '2026-03-01' });
+  });
+
+  it('#1799 lists the best score first, then the suppliers without one', async () => {
+    const byFirstPass: SupplierScorecard = {
+      parts: [{ figure: 'first_pass', weight: '100' }],
+      bands: [
+        { from: '80', label: 'A' },
+        { from: '0', label: 'B' },
+      ],
+      trendMargin: '5',
+    };
+    await storeMonth(GAMMA, '2026-12-01', { lotsInspected: 1 });
+    await storeMonth(ALPHA, '2026-12-01', { lotsInspected: 2, lotsDecided: 2 });
+    await storeMonth(BETA, '2026-12-01', {
+      lotsInspected: 2,
+      lotsDecided: 2,
+      lotsPassedFirstTime: 2,
+    });
+    await storeMonth(BETA, '2026-09-01', { lotsInspected: 1, lotsDecided: 1 });
+
+    const { suppliers } = await read({}, byFirstPass);
+
+    expect(suppliers.map(({ supplier, score, trend }) => [supplier.code, score, trend])).toEqual([
+      ['S-BETA', { value: '100', grade: 'A' }, 'improving'],
+      ['S-ALPHA', { value: '0', grade: 'B' }, null],
+      [GAMMA, null, null],
+    ]);
+  });
+
+  it('#1802 TC2 works without weights: the figures are read, and nobody has a score', async () => {
+    await storeMonth(ALPHA, '2026-12-01', { lotsInspected: 1, lotsDecided: 1 });
+    await storeMonth(ALPHA, '2026-09-01', { lotsInspected: 1, lotsDecided: 1 });
+    expect((await read()).suppliers).toMatchObject([
+      { supplier: { code: 'S-ALPHA' }, score: null, trend: null },
+    ]);
   });
 
   it('#1798 names a supplier that nobody knows by its id', async () => {

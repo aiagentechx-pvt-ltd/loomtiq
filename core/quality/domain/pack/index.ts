@@ -2,6 +2,7 @@ import { defectsPackSchema } from './defects-pack';
 import type { QualityPackProblem } from './pack-problem';
 import { samplingCrossProblems } from './sampling-cross-check';
 import { samplingTablesPackSchema } from './sampling-pack';
+import { scorecardPackSchema } from './scorecard-pack';
 import { standardsPackSchema } from './standards-pack';
 
 export { defectsPackSchema, type DefectsPack } from './defects-pack';
@@ -11,6 +12,7 @@ export {
   tableClassCodes,
   type SamplingTablesPack,
 } from './sampling-pack';
+export { scorecardPackSchema, type ScorecardPack } from './scorecard-pack';
 export { standardsPackSchema, type StandardsPack } from './standards-pack';
 
 /** Every pack topic this module reads, by the topic's file name in a pack. */
@@ -18,6 +20,7 @@ export const qualityPackTopics = {
   standards: standardsPackSchema,
   defects: defectsPackSchema,
   'sampling-tables': samplingTablesPackSchema,
+  scorecard: scorecardPackSchema,
 };
 
 interface PackIssue {

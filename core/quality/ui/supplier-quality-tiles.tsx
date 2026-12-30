@@ -2,7 +2,9 @@ import { KpiTile, KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import {
   countText,
-  qualityTiles,
+  measuredTiles,
+  measuredTilesWithout,
+  waitingTiles,
   type Messages,
   type QualityTile,
 } from './supplier-quality-figures';
@@ -18,7 +20,7 @@ function figureText(t: Messages, { figure, unit }: QualityTile): string {
   return unit === 'lots' ? countText(Number(figure)) : figure;
 }
 
-function FigureTile({ tile }: { tile: QualityTile }) {
+function FigureTile({ tile, onOpen }: { tile: QualityTile; onOpen?: () => void }) {
   const t = useMessages();
   const { label, change, detail, isBad, unit } = tile;
   return (
@@ -27,6 +29,7 @@ function FigureTile({ tile }: { tile: QualityTile }) {
       value={figureText(t, tile)}
       valueTone={isBad ? 'negative' : undefined}
       detail={detail}
+      onOpen={onOpen}
       delta={
         change === null
           ? undefined
@@ -47,32 +50,22 @@ function FigureTile({ tile }: { tile: QualityTile }) {
 export function SupplierQualityTiles({ report }: { report: SupplierQualityReport }) {
   const t = useMessages();
   const { read, retry } = report.suppliers;
-  if (read.kind === 'ready') {
-    return (
-      <KpiTiles>
-        {qualityTiles(t, read.value, report.supplierId).map((tile) => (
-          <FigureTile key={tile.label} tile={tile} />
-        ))}
-      </KpiTiles>
-    );
-  }
-  const labels = [
-    t('quality.mis.tile.inspected'),
-    t('quality.mis.tile.firstPass'),
-    t('quality.mis.average'),
-    t('quality.mis.tile.rejected'),
-  ];
   const hasFailed = read.kind === 'failed';
+  const measured =
+    read.kind === 'ready'
+      ? measuredTiles(t, read.value, report.supplierId)
+      : measuredTilesWithout(
+          t,
+          null,
+          t(hasFailed ? 'quality.mis.tile.failed' : 'quality.mis.tile.loading'),
+        );
   return (
     <KpiTiles>
-      {labels.map((label) => (
-        <KpiTile
-          key={label}
-          label={label}
-          value={textOrDash(null)}
-          detail={t(hasFailed ? 'quality.mis.tile.failed' : 'quality.mis.tile.loading')}
-          onOpen={hasFailed ? retry : undefined}
-        />
+      {measured.map((tile) => (
+        <FigureTile key={tile.label} tile={tile} onOpen={hasFailed ? retry : undefined} />
+      ))}
+      {waitingTiles(t).map((tile) => (
+        <FigureTile key={tile.label} tile={tile} />
       ))}
     </KpiTiles>
   );
