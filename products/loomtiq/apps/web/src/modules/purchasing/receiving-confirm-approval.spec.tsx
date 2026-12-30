@@ -92,7 +92,7 @@ describe('confirm by the approver', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
 
     expect(
-      await screen.findByText(purchasingCommandErrors.samePersonApproval.message),
+      await screen.findByText(purchasingCommandErrors.samePersonApproval.message, { exact: false }),
     ).toBeInTheDocument();
     expect(save).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Confirm GRN' })).toBeInTheDocument();
