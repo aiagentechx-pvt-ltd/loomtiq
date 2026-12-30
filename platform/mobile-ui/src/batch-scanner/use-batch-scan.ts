@@ -1,0 +1,52 @@
+import { useRef, useState } from 'react';
+import type { MessageKey, MessageValues } from '@loomtiq/i18n';
+
+/** What the screen says of a scanned code. `name` is what it knows the thing by: two labels of one thing have one name. */
+export type BatchVerdict =
+  | { kind: 'taken'; name: string }
+  | { kind: 'refused'; reasonKey: MessageKey; reasonValues?: MessageValues };
+
+/** What one read came to: a new name, one the batch already holds, or a code the screen refused. */
+export type BatchRead =
+  | { kind: 'new'; name: string }
+  | { kind: 'repeated'; name: string }
+  | { kind: 'refused'; code: string; reasonKey: MessageKey; reasonValues?: MessageValues };
+
+export interface BatchScan {
+  /** Every read, the newest last. */
+  reads: readonly BatchRead[];
+  /** The names taken, once each, in the order they were read. */
+  taken: readonly string[];
+  /** Judges a code, adds it, and says what it came to. */
+  read: (code: string) => BatchRead;
+  clear: () => void;
+}
+
+function readOf(earlier: readonly BatchRead[], code: string, verdict: BatchVerdict): BatchRead {
+  if (verdict.kind === 'refused') return { ...verdict, code };
+  const { name } = verdict;
+  const isRepeated = earlier.some((read) => read.kind === 'new' && read.name === name);
+  return { kind: isRepeated ? 'repeated' : 'new', name };
+}
+
+/** The codes of one batch. The screen holds it, so that it knows what is lost when the person leaves. */
+export function useBatchScan(judge: (code: string) => BatchVerdict): BatchScan {
+  const [reads, setReads] = useState<readonly BatchRead[]>([]);
+  // A camera can give two codes before the screen is drawn again.
+  const latest = useRef(reads);
+  const keep = (next: readonly BatchRead[]) => {
+    latest.current = next;
+    setReads(next);
+  };
+  return {
+    reads,
+    taken: reads.flatMap((read) => (read.kind === 'new' ? [read.name] : [])),
+    read: (scanned) => {
+      const code = scanned.trim();
+      const read = readOf(latest.current, code, judge(code));
+      keep([...latest.current, read]);
+      return read;
+    },
+    clear: () => keep([]),
+  };
+}

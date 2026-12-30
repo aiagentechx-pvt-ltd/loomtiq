@@ -14,6 +14,8 @@ The handhelds (Zebra TC26 and TC21) and the DS2208 desk scanner run DataWedge in
 
 `Viewfinder` is the camera view: a dark view of a given height with a cyan frame and a moving line, still when the system reduces motion or the part is turned off. A scan gives vibration only, no sound: `scanAccepted()` is one short pulse and `scanRefused()` is two longer pulses, so they can be told apart through a glove.
 
+`BatchScanner` is `MOB-Camera`: the app's camera in a `Viewfinder`, the newest reads over it, the counts of the batch and "Done · review {count}". The screen keeps the batch with `useBatchScan(judge)`, where `judge` says whether a code is taken, and under which name, or why not. Each read is said in words as well as colour and is a live region, and a thing counts once however often it is read. The kit gives no vibration for a read: `batch.read` returns what it came to, and the screen calls `scanAccepted()` or `scanRefused()`. The torch and the zoom of the mockup are not drawn.
+
 ## Text
 
 `TextField` is the one-line field for words a person types, such as a pause reason: at least 48px high, with the scan dock field's radius and border. The border is the control border, and the negative colour while there is an error. Enter does not submit it: a scanner pulled while the field has the focus types its code and Enter there, so sending always takes a button press. A screen that shows one next to a `ScanDock` sets the dock's `focusLent` while the field is open, so the scan field takes the focus back when it closes; without it the next scan has no field to go to.
