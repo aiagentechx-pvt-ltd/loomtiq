@@ -64,7 +64,7 @@ describe('the supplier quality figures through the host', () => {
           .where(eq(auditActorProbe.entity, 'supplier_period_stat')),
     );
 
-  it('#1805 TC1 projects new events: a rejected lot reaches the figures of its supplier', async () => {
+  it('#1805 TC1 #1802 TC1 projects new events: a rejected lot reaches the figures and the score of its supplier', async () => {
     const shift = await host.startShift();
     expect((await readFigures(shift)).suppliers).toEqual([]);
 
@@ -93,6 +93,8 @@ describe('the supplier quality figures through the host', () => {
       firstPass: { passed: 0, decided: 1 },
       headline: { average: '8.900000', scoredLots: 1 },
     });
+    // 11.1 of the 20 points between worst and best, of the weight 30.
+    expect(suppliers[0]).toMatchObject({ score: { value: '17', grade: 'D' }, trend: null });
 
     const trend = qualityTrendSchema.parse(await read(shift, '/v1/quality/quality-trend'));
     expect(trend.weeks.at(-1)?.average).toBe('8.900000');

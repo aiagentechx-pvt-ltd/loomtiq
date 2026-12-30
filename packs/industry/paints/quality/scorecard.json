@@ -1,0 +1,37 @@
+{
+  "parts": [
+    {
+      "figure": "first_pass",
+      "weight": "50"
+    },
+    {
+      "figure": "headline",
+      "weight": "30",
+      "best": "0",
+      "worst": "1"
+    },
+    {
+      "figure": "accepted_lots",
+      "weight": "20"
+    }
+  ],
+  "bands": [
+    {
+      "from": "85",
+      "labelKey": "pack.paints.supplierGrade.a"
+    },
+    {
+      "from": "70",
+      "labelKey": "pack.paints.supplierGrade.b"
+    },
+    {
+      "from": "60",
+      "labelKey": "pack.paints.supplierGrade.c"
+    },
+    {
+      "from": "0",
+      "labelKey": "pack.paints.supplierGrade.d"
+    }
+  ],
+  "trendMargin": "3"
+}

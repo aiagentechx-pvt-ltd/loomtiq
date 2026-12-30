@@ -4,11 +4,13 @@ export {
   defectsPackSchema,
   qualityPackTopics,
   samplingTablesPackSchema,
+  scorecardPackSchema,
   tableClassCodes,
   standardsPackSchema,
   type DefectsPack,
   type QualityPackProblem,
   type SamplingTablesPack,
+  type ScorecardPack,
   type StandardsPack,
 } from './pack';
 export {
@@ -25,6 +27,7 @@ export {
   type SamplingNumberProblem,
   type SamplingSnapshot,
 } from './sampling';
+export { scoreTrendOf, supplierScoreOf, type SupplierScorecard } from './scorecard/supplier-score';
 export { acceptanceCountMethod } from './scoring/acceptance-count-method';
 export {
   acceptanceCountParamsSchema,

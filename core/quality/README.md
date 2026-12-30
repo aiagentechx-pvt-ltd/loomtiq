@@ -27,6 +27,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
 - **Headline measure:** the one measure of a standard that suppliers are compared by (`headlineMeasureCode` in the pack). A standard may name none.
+- **Supplier score:** points out of 100 for a supplier over a period, worked out by the pack's scorecard. Not the score a scoring method gives a unit or a lot.
+- **Supplier grade:** the words of the scorecard band that the supplier score falls in. Not the grade of a unit or a lot.
+- **Supplier trend:** whether the supplier score moved by the scorecard's `trendMargin` or more since the period before.
 - **Minimum units:** how many units must be finished before the lot result can be made (at least 1).
 - **Sampling plan:** how many units of a lot are inspected, and which. The plan an inspection started with is kept in `inspection.sampling_snapshot`; it is null in a first round with no plan.
 - **Target size:** how many units or pieces of a lot the plan asks for, raised after a failed unit when the plan raises.
@@ -208,7 +211,7 @@ The Sampling column says the standard's own rule in words (`sampling-words.ts`);
 
 ## Standards, defects and scoring
 
-The host reads the pack topics `standards`, `defects` and, when the pack has one, `sampling-tables` (`qualityPackTopics`), checks them with `checkQualityPack(standards, defects, tables)` (a problem names the file and the path inside it) and gives quality the resolved lists through the optional ports `standards`, `defectCatalogue` and `scoringMethods`. A repeated method key is refused naming the key; an unknown key is an `unknown_scoring_method` error naming it. `canonicalParams` writes parameters as text with keys sorted and refuses a JavaScript number that is not a whole number, naming its path.
+The host reads the pack topics `standards`, `defects` and, when the pack has one, `sampling-tables` (`qualityPackTopics`), checks them with `checkQualityPack(standards, defects, tables)` (a problem names the file and the path inside it) and gives quality the resolved lists through the optional ports `standards`, `defectCatalogue` and `scoringMethods`. The topic `scorecard` stands on its own and comes through the optional port `scorecard` (see [Supplier score](#supplier-score)). A repeated method key is refused naming the key; an unknown key is an `unknown_scoring_method` error naming it. `canonicalParams` writes parameters as text with keys sorted and refuses a JavaScript number that is not a whole number, naming its path.
 
 A standard that names `characteristic_limits` gives it parameters such as:
 
@@ -335,11 +338,21 @@ Both name the request, the first request of the lot's rounds, the supplier, the 
 
 `rebuildSupplierPeriods(caller, stop)` throws the figures of one tenant away and makes them again from every event, for when the rule of a figure changes. It gives the same figures as the live projection. While it runs the figures are partly filled; one that stopped is run again. No command or job of the host calls it yet: a change of a rule brings the script that does. Lots judged before the outbox existed left no event, so no rebuild finds them.
 
+## Supplier score
+
+The pack topic `scorecard` turns the figures of a supplier into a score out of 100, a grade and a trend (`domain/scorecard/supplier-score.ts`). Nothing is stored: `readSupplierQuality` works it out from the figures it has read. Without the topic every score and trend is null.
+
+- **Parts:** `first_pass` (lots passed at their first decision), `accepted_lots` (lots not rejected; one still waiting for its decision counts as not rejected) and `headline` (the average of the headline measure, on a line from `worst`, which earns nothing, to `best`, which earns all). Their weights add up to 100.
+- **A part without data** is left out and the other weights are scaled. With no part there is no score.
+- **The score** is rounded half up to whole points, once, at the end. The headline is taken from its total and count, not from the rounded average that is shown. The grade comes from that rounded score, and an edge belongs to the better band.
+- **The trend** is `improving` or `worsening` when the score moved by `trendMargin` points or more since the period before.
+- **Left out:** concessions and shade, because neither is recorded yet, and weights of a tenant's own. `best` and `worst` are in the unit of the default standard's headline measure: change them together.
+
 ## Measures for the dashboard
 
 `GET quality/measures?period=` (`quality.request.view`, `readMeasures`) returns the first-pass yield of the active branch: how many lots were decided and how many passed, in the period asked for and in the one before (`reportWindowsOf` of `@loomtiq/periods`). A decision counts by its `decided_on`; one without a stored date counts nowhere. The host must wire `businessDateOf`; the route throws without it.
 
-`GET quality/supplier-quality?months=` (`quality.request.view`, `readSupplierQuality`) returns the figures of each supplier of the branch for 1, 3, 6 or 12 whole months up to the running one, beside the same number of months before. It reads `supplier_period_stat` only, in one statement. A supplier without a lot in either period is left out. The average covers one measure, the headline of the default standard: lots judged by a standard with another one count, but not in the average. `figuresStartOn` is the first month the branch has a figure for.
+`GET quality/supplier-quality?months=` (`quality.request.view`, `readSupplierQuality`) returns the figures of each supplier of the branch for 1, 3, 6 or 12 whole months up to the running one, beside the same number of months before. It reads `supplier_period_stat` only, in one statement. A supplier without a lot in either period is left out. The average covers one measure, the headline of the default standard: lots judged by a standard with another one count, but not in the average. `figuresStartOn` is the first month the branch has a figure for. The best score comes first, then the suppliers without one, each by code.
 
 `GET quality/quality-trend?months=&supplierId=` (`quality.request.view`, `readQualityTrend`) returns the weekly mean of the headline measure over twelve weeks, the limit of the newest scored lot, and the five most frequent defects of the months asked for, for one supplier or for all. It reads the events of the lot results, because a lot result stores only an instant and the event has the branch's business date. Lots judged before the outbox existed are therefore not in it.
 

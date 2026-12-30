@@ -121,7 +121,9 @@ export {
   type SettableLimits,
   type SamplingNumberProblem,
   type SamplingTablesPack,
+  type ScorecardPack,
   type StandardsPack,
+  type SupplierScorecard,
   type UnitDefect,
   type UnitMeasurement,
 } from './domain';

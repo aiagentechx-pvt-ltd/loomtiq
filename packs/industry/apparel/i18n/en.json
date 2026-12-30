@@ -86,5 +86,9 @@
   "pack.apparel.gate.stopReason.other": "Other",
   "pack.apparel.restReason.supplier_will_not_deliver": "The supplier will not deliver the rest",
   "pack.apparel.restReason.buyer_cancelled": "The buyer cancelled the rest",
-  "pack.apparel.restReason.delivered_elsewhere": "Delivered another way"
+  "pack.apparel.restReason.delivered_elsewhere": "Delivered another way",
+  "pack.apparel.supplierGrade.a": "A",
+  "pack.apparel.supplierGrade.b": "B",
+  "pack.apparel.supplierGrade.c": "C",
+  "pack.apparel.supplierGrade.d": "D"
 }
