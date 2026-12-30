@@ -56,6 +56,7 @@ describe('route catalogue', () => {
     expect(webRoutes.map((route) => route.permission)).toEqual([
       'purchasing.expected-receipt.view',
       'gate.visit.view',
+      'gate.visit.view',
       'shipping.gate-out.save',
       'purchasing.purchase-order.view',
       'purchasing.purchase-order.view',
@@ -143,6 +144,7 @@ describe('route catalogue', () => {
         'shipping/dispatches/*',
         'shipping/gate-out',
         'purchasing/gate',
+        'purchasing/gate-passes',
         'purchasing/purchase-orders',
         'purchasing/purchase-orders/*',
         'purchasing/inbound',
