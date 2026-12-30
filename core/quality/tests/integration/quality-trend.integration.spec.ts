@@ -121,6 +121,7 @@ describe('the weekly trend and the largest defects', () => {
     await storeResult('2026-12-28', { headline: { code: 'other', value: '90' } });
     await storeResult('2026-12-28', { ...score('90'), requestKind: 'retest' });
     await storeResult('2026-12-28', { ...score('90'), supplierId: null });
+    await storeResult('2026-12-28', { ...score('90'), isReinspection: true });
     expect((await read()).weeks.at(-1)?.average).toBe('10.000000');
   });
 
@@ -129,7 +130,9 @@ describe('the weekly trend and the largest defects', () => {
     await storeResult('2026-12-28', score('10'));
     await storeResult('2026-12-28', { ...score('30'), supplierId: other });
     expect((await read()).weeks.at(-1)?.average).toBe('20.000000');
-    expect((await read({ supplierId: other })).weeks.at(-1)?.average).toBe('30.000000');
+    expect((await read({ supplierId: other.toUpperCase() })).weeks.at(-1)?.average).toBe(
+      '30.000000',
+    );
   });
 
   it('#1792 TC1 gives the limit that the newest scored lot was judged against', async () => {

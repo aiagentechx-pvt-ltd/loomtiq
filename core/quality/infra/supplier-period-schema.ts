@@ -36,7 +36,7 @@ export const supplierPeriodStat = quality.table(
     /** Lots with a result, and lots rejected without one. */
     lotsInspected: integer('lots_inspected').notNull(),
     lotsRejected: integer('lots_rejected').notNull(),
-    /** Lots whose first result was decided, whatever the decision. */
+    /** Lots with a decision on their first round, one rejected without a result included. */
     lotsDecided: integer('lots_decided').notNull(),
     /** Those of them that the first decision released whole. */
     lotsPassedFirstTime: integer('lots_passed_first_time').notNull(),

@@ -1,3 +1,4 @@
+import { asc, eq } from 'drizzle-orm';
 import {
   dispositionPostedEventSchema,
   lotResultRecordedEventSchema,
@@ -10,7 +11,7 @@ import { decideDispositionCommand } from '../../application/decide-disposition';
 import { finishInspectionCommand } from '../../application/finish-inspection';
 import type { QualityPorts } from '../../application/ports';
 import { rejectReceiptCommand } from '../../application/reject-receipt';
-import { findOutboxEvents } from '../../infra/outbox-repository';
+import { outboxEvent } from '../../infra/outbox-schema';
 import { capture, clerk } from './capture-fixtures';
 import { decisionBodyAt } from './decide-fixtures';
 import {
@@ -32,7 +33,7 @@ import {
   itemId,
   requestBody,
 } from './request-fixtures';
-import { fourPass, oneOfFourFails, runRounds } from './round-fixtures';
+import { askForRound, fourPass, oneOfFourFails, runRounds } from './round-fixtures';
 import { resetForSampling } from './start-sample-fixtures';
 
 const BUSINESS_DATE = '2026-12-22';
@@ -57,9 +58,13 @@ describe('the events of a lot result and a decision', () => {
 
   async function eventsNamed(name: string) {
     const events = await asUser(database, clerk(), (tx) =>
-      findOutboxEvents(tx, { after: null, limit: 50 }),
+      tx
+        .select({ payload: outboxEvent.payload })
+        .from(outboxEvent)
+        .where(eq(outboxEvent.eventName, name))
+        .orderBy(asc(outboxEvent.createdAt), asc(outboxEvent.id)),
     );
-    return events.filter(({ eventName }) => eventName === name).map(({ payload }) => payload);
+    return events.map(({ payload }) => payload);
   }
   const lotResults = async () =>
     (await eventsNamed(qualityEventNames.lotResultRecorded)).map((payload) =>
@@ -109,6 +114,7 @@ describe('the events of a lot result and a decision', () => {
         branchId: branchOf(home(), 0).id,
         requestId,
         firstRequestId: requestId,
+        isReinspection: false,
         requestKind: 'incoming',
         supplierId: requestBody().supplierId,
         itemId,
@@ -139,6 +145,7 @@ describe('the events of a lot result and a decision', () => {
     expect(event).toMatchObject({
       requestId,
       dispositionId: decided.dispositionId,
+      hasLotResult: false,
       action: 'partial_release',
       itemClass: 'fabric',
       businessDate: BUSINESS_DATE,
@@ -197,7 +204,51 @@ describe('the events of a lot result and a decision', () => {
       decisionBodyAt(3)(requestId, { action: 'inspect_more', reason: 'Unsure', furtherUnits: 4 }),
     );
     const [event] = await decisions();
-    expect(event).toMatchObject({ requestId, action: 'inspect_more', businessDate: BUSINESS_DATE });
+    expect(event).toMatchObject({
+      requestId,
+      hasLotResult: true,
+      action: 'inspect_more',
+      businessDate: BUSINESS_DATE,
+    });
     expect(event?.parts.every(({ action }) => action === 'inspect_more')).toBe(true);
+  });
+
+  it('#1795 TC5 a rejected receipt names the first request of a lot in its further round', async () => {
+    const [first = ''] = await runRounds([oneOfFourFails], {
+      request: { sourceDocument: { ...RECEIPT, lineId: 'L-1' } },
+    });
+    const second = await askForRound(first, 4);
+    const command = rejectReceiptCommand({
+      branchId: branchOf(home(), 0).id,
+      businessDate: BUSINESS_DATE,
+      ports: { ...status, lookupItems },
+    });
+    await executeCommand(await callerOf(clerk()), command, {
+      commandId: uuidv7(),
+      receipt: RECEIPT,
+      reasonCode: 'quality_reject',
+    });
+    expect(await decisions()).toMatchObject([
+      { requestId: second, firstRequestId: first, isReinspection: false, hasLotResult: true },
+    ]);
+  });
+
+  it('#1795 TC5 a lot inspected again after its decision says so, and names no earlier request as its first', async () => {
+    const { requestId: rejected } = await createUnitRequest(clerk());
+    await decide(decisionBodyAt(1)(rejected, { action: 'reject', reason: 'Torn' }));
+    const { data: again } = await create(
+      clerk(),
+      requestBody({
+        stockKeyId: uuidv7(),
+        sourceDocument: null,
+        source: 'manual',
+        previousRequestId: rejected,
+      }),
+    );
+    await decide(decisionBodyAt(1)(again.requestId));
+    expect(await decisions()).toMatchObject([
+      { requestId: rejected, isReinspection: false },
+      { requestId: again.requestId, firstRequestId: again.requestId, isReinspection: true },
+    ]);
   });
 });

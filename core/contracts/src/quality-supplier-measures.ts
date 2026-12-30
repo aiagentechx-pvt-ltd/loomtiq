@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { code } from './inventory-commands';
-import { quantitySchema } from './inventory-read';
+import { quantitySchema, signedDecimal } from './inventory-read';
 import { count, date, id, namedRef } from './purchasing-refs';
 import { firstPassSchema } from './quality-measures';
 import { comparedSchema, measureMessages } from './report-period';
@@ -54,8 +54,6 @@ const supplierQualityPeriodSchema = z
     { message: supplierQualityMessages.notTheMonthsBefore, path: ['previousStartsOn'] },
   );
 
-const decimal = quantitySchema.shape.value;
-
 /** The figure a standard judges a lot by, in the words of the edition's pack. */
 const headlineMeasureSchema = z.object({
   code,
@@ -76,12 +74,12 @@ const lotFiguresSchema = z.object({
       message: measureMessages.partAboveWhole,
       path: ['rejected'],
     }),
-  /** Of the inspected lots, those decided once, and those released whole by that decision. */
+  /** Of the inspected lots, those with a decision on their first round, and those that it released whole. */
   firstPass: firstPassSchema,
   headline: z
     .object({
       /** The plain mean of the lots' headline figures. Null, never 0, when no lot was scored. */
-      average: decimal.nullable(),
+      average: signedDecimal.nullable(),
       scoredLots: count,
     })
     .refine(({ average, scoredLots }) => (average === null) === (scoredLots === 0), {
@@ -96,7 +94,7 @@ const supplierQualityRowSchema = z.object({
   supplier: namedRef,
   figures: comparedSchema(lotFiguresSchema),
   /** Null when the pack sets no weights, or the supplier has nothing to weigh. */
-  score: z.object({ value: decimal, grade: z.string().min(1) }).nullable(),
+  score: z.object({ value: quantitySchema.shape.value, grade: z.string().min(1) }).nullable(),
   /** The score beside that of the period before. Null when one of the two is missing. */
   trend: z.enum(qualityScoreTrends).nullable(),
 });
@@ -143,12 +141,12 @@ export const qualityTrendSchema = z.object({
       z.object({
         weekStartsOn: date,
         /** Null when no lot was scored in the week. */
-        average: decimal.nullable(),
+        average: signedDecimal.nullable(),
       }),
     )
     .length(supplierQualityLimits.trendWeeks),
   /** The limit the newest scored lot was judged against. Null when it had none. */
-  limit: decimal.nullable(),
+  limit: signedDecimal.nullable(),
   /** The defects of the months asked for. */
   defects: defectSharesSchema,
 });

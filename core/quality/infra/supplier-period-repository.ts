@@ -1,14 +1,18 @@
-import { and, asc, eq, gte, inArray, isNull, max, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, max, notExists, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
-import type {
-  SupplierPeriodChange,
-  SupplierPeriodFigures,
-  SupplierPeriodKey,
+import {
+  NO_FIGURES,
+  type SupplierPeriodChange,
+  type SupplierPeriodFigures,
+  type SupplierPeriodKey,
 } from '../domain/supplier-period';
-import type { OutboxEventRow } from './outbox-repository';
 import { outboxEvent } from './outbox-schema';
 import { supplierPeriodEvent, supplierPeriodStat } from './supplier-period-schema';
+
+/** A statement takes at most 65,535 parameters, and each row is one. */
+const ROWS_PER_DELETE = 10_000;
 
 /** The instant of the newest event that the figures hold; null before the first projection. */
 export async function findNewestProjectedAt(tx: AppDatabase): Promise<Date | null> {
@@ -34,41 +38,6 @@ export async function findUnprojectedEventIds(
     .orderBy(asc(outboxEvent.createdAt), asc(outboxEvent.id))
     .limit(limit);
   return rows.map(({ id }) => id);
-}
-
-const eventColumns = {
-  id: outboxEvent.id,
-  createdAt: outboxEvent.createdAt,
-  eventName: outboxEvent.eventName,
-  payload: outboxEvent.payload,
-};
-
-export function findOutboxEventsByIds(
-  tx: AppDatabase,
-  eventIds: readonly string[],
-): Promise<OutboxEventRow[]> {
-  return tx
-    .select(eventColumns)
-    .from(outboxEvent)
-    .where(inArray(outboxEvent.id, [...eventIds]))
-    .orderBy(asc(outboxEvent.createdAt), asc(outboxEvent.id));
-}
-
-/** The events with this name of these requests. A request without one is left out. */
-export async function findEventsOfRequests(
-  tx: AppDatabase,
-  eventName: string,
-  requestIds: readonly string[],
-): Promise<OutboxEventRow[]> {
-  if (requestIds.length === 0) {
-    return [];
-  }
-  return tx
-    .select(eventColumns)
-    .from(outboxEvent)
-    .where(
-      and(eq(outboxEvent.eventName, eventName), inArray(outboxEvent.requestId, [...requestIds])),
-    );
 }
 
 const addedTo = (column: (typeof supplierPeriodStat)[keyof SupplierPeriodFigures]) =>
@@ -135,6 +104,22 @@ export async function addSupplierPeriodFigures(
   return new Map(rows.map(({ id, ...key }) => [periodKeyText(key), id]));
 }
 
+/**
+ * Makes the rows that are missing and locks them all until the transaction ends, by adding nothing
+ * to them. Returns the row id of each key by its text.
+ */
+export function lockSupplierPeriods(
+  tx: AppDatabase,
+  stamp: WriteStamp,
+  keys: readonly SupplierPeriodKey[],
+): Promise<ReadonlyMap<string, string>> {
+  return addSupplierPeriodFigures(
+    tx,
+    stamp,
+    keys.map((key) => ({ key, added: NO_FIGURES })),
+  );
+}
+
 export interface ProjectedEvent {
   readonly eventId: string;
   readonly branchId: string;
@@ -168,20 +153,26 @@ export async function markEventsProjected(
  * for the end of this transaction and then makes its row again.
  */
 export async function deleteSupplierPeriods(tx: AppDatabase): Promise<number> {
+  const inCodePointOrder = (code: AnyPgColumn) => sql`${code} collate "C"`;
   const rows = await tx
     .select({ id: supplierPeriodStat.id })
     .from(supplierPeriodStat)
-    .orderBy(asc(supplierPeriodStat.id))
+    // The order in which a projection locks them, so that the two cannot deadlock.
+    .orderBy(
+      asc(supplierPeriodStat.branchId),
+      asc(supplierPeriodStat.supplierId),
+      asc(inCodePointOrder(supplierPeriodStat.itemClass)),
+      asc(supplierPeriodStat.month),
+      asc(inCodePointOrder(supplierPeriodStat.headlineMeasureCode)),
+    )
     .for('update');
-  const ids = rows.map(({ id }) => id);
-  await tx
-    .delete(supplierPeriodEvent)
-    .where(
-      or(
-        isNull(supplierPeriodEvent.supplierPeriodStatId),
-        inArray(supplierPeriodEvent.supplierPeriodStatId, ids),
-      ),
-    );
-  await tx.delete(supplierPeriodStat).where(inArray(supplierPeriodStat.id, ids));
-  return ids.length;
+  await tx.delete(supplierPeriodEvent).where(isNull(supplierPeriodEvent.supplierPeriodStatId));
+  for (let start = 0; start < rows.length; start += ROWS_PER_DELETE) {
+    const ids = rows.slice(start, start + ROWS_PER_DELETE).map(({ id }) => id);
+    await tx
+      .delete(supplierPeriodEvent)
+      .where(inArray(supplierPeriodEvent.supplierPeriodStatId, ids));
+    await tx.delete(supplierPeriodStat).where(inArray(supplierPeriodStat.id, ids));
+  }
+  return rows.length;
 }

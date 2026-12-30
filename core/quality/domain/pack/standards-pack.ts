@@ -121,7 +121,7 @@ function unfitLimitProblems(
 }
 
 function addHeadlineMeasureIssue(
-  { code, measures, headlineMeasureCode }: PackStandard,
+  { code, measures, headlineMeasureCode, characteristics, scoringMethodKey }: PackStandard,
   index: number,
   ctx: z.RefinementCtx,
 ): void {
@@ -133,6 +133,16 @@ function addHeadlineMeasureIssue(
       code: 'custom',
       path: ['standards', index, 'headlineMeasureCode'],
       message: `Standard "${code}" names "${headlineMeasureCode}" as its headline measure, which it does not list.`,
+    });
+  }
+  if (
+    scoringMethodKey === characteristicLimitsKey &&
+    characteristics.some((characteristic) => characteristic.code === headlineMeasureCode)
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['standards', index, 'headlineMeasureCode'],
+      message: `Standard "${code}" names the characteristic "${headlineMeasureCode}" as its headline measure. Its method gives a lot that figure only when a unit is outside the limits, so the mean would leave out the good lots.`,
     });
   }
 }

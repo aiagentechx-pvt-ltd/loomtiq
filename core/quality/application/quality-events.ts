@@ -8,7 +8,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import type { WriteStamp } from '@loomtiq/write';
 import type { ScoreResult } from '../domain/scoring/method';
-import type { RequestToDecide } from '../infra/disposition-repository';
+import { JUDGED_STATE, type RequestToDecide } from '../infra/disposition-repository';
 import { insertOutboxEvent } from '../infra/outbox-repository';
 import type { EarlierRound } from '../infra/round-queries';
 import type { QualityPorts } from './ports';
@@ -28,7 +28,10 @@ interface WriteSession {
 
 /** The lot an event is about, as its command has it. */
 interface LotOfEvent {
-  readonly request: Pick<RequestToDecide, 'id' | 'branchId' | 'kind' | 'supplierId' | 'itemId'>;
+  readonly request: Pick<
+    RequestToDecide,
+    'id' | 'branchId' | 'kind' | 'previousRequestId' | 'supplierId' | 'itemId'
+  >;
   /** The rounds before this request's own, newest first. */
   readonly earlierRounds: readonly EarlierRound[];
   readonly itemClass: string | null;
@@ -73,6 +76,8 @@ async function appendEvent(
   },
 ): Promise<void> {
   const { request, earlierRounds, itemClass, businessDate } = lot;
+  // A request that follows one decided `inspect_more` is a further round; one that follows another decision inspects the lot again.
+  const firstRound = earlierRounds.at(-1);
   const eventId = uuidv7();
   const occurredAt = stamp.at.toISOString();
   const parsed = schemaByEventName[eventName].safeParse({
@@ -80,7 +85,8 @@ async function appendEvent(
     occurredAt,
     branchId: request.branchId,
     requestId: request.id,
-    firstRequestId: earlierRounds.at(-1)?.requestId ?? request.id,
+    firstRequestId: firstRound?.requestId ?? request.id,
+    isReinspection: (firstRound ?? request).previousRequestId !== null,
     requestKind: request.kind,
     supplierId: request.supplierId,
     itemId: request.itemId,
@@ -148,6 +154,7 @@ export async function appendDecisionEvent(
     lot,
     facts: {
       dispositionId,
+      hasLotResult: lot.request.state === JUDGED_STATE || lot.earlierRounds.length > 0,
       action,
       parts: (parts.length > 0 ? parts : [wholeLot]).map((part) => ({
         action: part.action,

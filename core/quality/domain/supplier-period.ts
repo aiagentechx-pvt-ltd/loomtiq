@@ -53,9 +53,9 @@ export function sumOfFigures(
 
 type LotEvent = LotResultRecordedEvent | DispositionPostedEvent;
 
-/** The row of the lot, or null for a lot that is not an incoming one of a supplier. */
+/** The row of the lot, or null for one that is not an incoming lot of a supplier, or that counted before. */
 function keyOf(event: LotEvent, headlineMeasureCode: string | null): SupplierPeriodKey | null {
-  if (event.requestKind !== 'incoming' || event.supplierId === null) {
+  if (event.requestKind !== 'incoming' || event.supplierId === null || event.isReinspection) {
     return null;
   }
   return {
@@ -67,6 +67,7 @@ function keyOf(event: LotEvent, headlineMeasureCode: string | null): SupplierPer
   };
 }
 
+/** A further round counts no second lot. */
 const isFirstRound = ({ requestId, firstRequestId }: LotEvent) => requestId === firstRequestId;
 
 /** Null when the result changes no figure: a further round counts no second lot. */
@@ -81,8 +82,9 @@ export function changeOfResult(event: LotResultRecordedEvent): SupplierPeriodCha
 
 /**
  * What a decision adds to the row of its lot, which its first result chose. Null when it changes no
- * figure. A lot without a result counts only when it was rejected: a release without an inspection
- * says nothing about the supplier.
+ * figure. A lot that was never judged counts only when it was rejected: a release without an
+ * inspection says nothing about the supplier. A lot whose result has no event was judged before
+ * events were kept, and counts nowhere: its rejection alone would make the supplier look worse.
  */
 export function changeOfDecision(
   event: DispositionPostedEvent,
@@ -94,7 +96,7 @@ export function changeOfDecision(
     return null;
   }
   if (firstResult === undefined) {
-    const key = rejected ? keyOf(event, null) : null;
+    const key = rejected && !event.hasLotResult ? keyOf(event, null) : null;
     return (
       key && {
         key,

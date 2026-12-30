@@ -24,13 +24,16 @@ import {
   sumOfFigures,
   type SupplierPeriodChange,
 } from '../domain/supplier-period';
-import type { OutboxEventRow } from '../infra/outbox-repository';
+import {
+  findEventsOfRequests,
+  findOutboxEventsByIds,
+  type OutboxEventRow,
+} from '../infra/outbox-repository';
 import {
   addSupplierPeriodFigures,
-  findEventsOfRequests,
   findNewestProjectedAt,
-  findOutboxEventsByIds,
   findUnprojectedEventIds,
+  lockSupplierPeriods,
   markEventsProjected,
   periodKeyText,
 } from '../infra/supplier-period-repository';
@@ -62,14 +65,34 @@ type StoredEvent =
     };
 
 /** Throws on an event that does not fit its contract: skipping it would lose a lot without a word. */
-function storedEventOf({ eventName, payload, createdAt }: OutboxEventRow): StoredEvent {
-  return eventName === qualityEventNames.lotResultRecorded
-    ? { name: 'result', occurredAt: createdAt, event: lotResultRecordedEventSchema.parse(payload) }
-    : {
+function parseStored<Event>(schema: z.ZodType<Event>, stored: OutboxEventRow): Event {
+  const parsed = schema.safeParse(stored.payload);
+  if (!parsed.success) {
+    const fields = parsed.error.issues.map(({ path }) => path.join('.')).join(', ');
+    throw new Error(
+      `The outbox event ${stored.id} (${stored.eventName}) does not fit its contract at ${fields}.`,
+      { cause: parsed.error },
+    );
+  }
+  return parsed.data;
+}
+
+const parseResult = (stored: OutboxEventRow) => parseStored(lotResultRecordedEventSchema, stored);
+
+function storedEventOf(stored: OutboxEventRow): StoredEvent {
+  const { eventName, createdAt: occurredAt } = stored;
+  switch (eventName) {
+    case qualityEventNames.lotResultRecorded:
+      return { name: 'result', occurredAt, event: parseResult(stored) };
+    case qualityEventNames.dispositionPosted:
+      return {
         name: 'decision',
-        occurredAt: createdAt,
-        event: dispositionPostedEventSchema.parse(payload),
+        occurredAt,
+        event: parseStored(dispositionPostedEventSchema, stored),
       };
+    default:
+      throw new Error(`The supplier figures do not know the event ${eventName} (${stored.id}).`);
+  }
 }
 
 /** What each event adds. A decision counts in the row of its lot's first result, so that is read too. */
@@ -83,8 +106,8 @@ async function readChanges(
   );
   const firstResults = new Map(
     (await findEventsOfRequests(tx, qualityEventNames.lotResultRecorded, decidedLots)).map(
-      ({ payload }) => {
-        const result = lotResultRecordedEventSchema.parse(payload);
+      (stored) => {
+        const result = parseResult(stored);
         return [result.requestId, result];
       },
     ),
@@ -143,8 +166,11 @@ const projectSupplierPeriodsCommand: CommandDefinition<
   resultSchema: projectResultSchema,
   handle: async ({ tx, input, stamp }) => {
     const events = await readChanges(tx, input.eventIds);
-    const untouched = changePerRow(events).map(({ key }) => ({ key, added: NO_FIGURES }));
-    const rowIds = await addSupplierPeriodFigures(tx, stamp, untouched);
+    const rowIds = await lockSupplierPeriods(
+      tx,
+      stamp,
+      changePerRow(events).map(({ key }) => key),
+    );
     const newEventIds = await markEventsProjected(
       tx,
       stamp,

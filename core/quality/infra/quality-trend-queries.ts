@@ -34,9 +34,10 @@ const resultsOf = ({ branchId, supplierId, from }: IncomingLots) =>
     ),
     gte(businessDate, from),
     eq(payloadText(sql`->> 'requestKind'`), 'incoming'),
+    eq(payloadText(sql`->> 'isReinspection'`), 'false'),
     supplierId === undefined
       ? isNotNull(payloadText(sql`->> 'supplierId'`))
-      : eq(payloadText(sql`->> 'supplierId'`), supplierId),
+      : eq(payloadText(sql`->> 'supplierId'`), supplierId.toLowerCase()),
   );
 
 /** A further round of a lot is judged with the units of the first, so only the first result is averaged. */

@@ -24,7 +24,7 @@ export const outboxEvent = quality.table(
   (table) => [
     // A request has one lot result and one decision.
     unique('outbox_event_once_uk').on(table.tenantId, table.requestId, table.eventName),
-    // The reader's order (infra/outbox-repository.ts).
+    // The reader's order (infra/supplier-period-repository.ts).
     index('outbox_event_created_at_idx').on(table.tenantId, table.createdAt, table.id),
     foreignKey({
       name: 'outbox_event_request_fk',

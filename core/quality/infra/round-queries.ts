@@ -8,6 +8,7 @@ import { disposition, inspection, inspectionRequest, inspectionUnit } from './sc
 /** An inspection of the same stock that was decided `inspect_more`, and what it was judged by. */
 export interface EarlierRound {
   readonly requestId: string;
+  readonly previousRequestId: string | null;
   readonly inspectionId: string;
   /** How many more units its decision asked for. */
   readonly furtherUnits: number;
@@ -79,6 +80,7 @@ async function findRoundBefore(tx: AppDatabase, requestId: string) {
   const [found] = await tx
     .select({
       requestId: inspection.requestId,
+      previousRequestId: inspectionRequest.previousRequestId,
       inspectionId: inspection.id,
       furtherUnits: disposition.furtherUnits,
       standard: {
@@ -93,6 +95,7 @@ async function findRoundBefore(tx: AppDatabase, requestId: string) {
       samplingSnapshot: inspection.samplingSnapshot,
     })
     .from(inspection)
+    .innerJoin(inspectionRequest, eq(inspectionRequest.id, inspection.requestId))
     .innerJoin(
       disposition,
       and(

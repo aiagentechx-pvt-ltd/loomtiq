@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { qualityEventNames } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
@@ -7,6 +8,7 @@ import {
   type SeededTenant,
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
+import { insertOutboxEvent } from '../../infra/outbox-repository';
 import {
   addSupplierPeriodFigures,
   markEventsProjected,
@@ -219,5 +221,21 @@ describe('projecting the supplier figures', () => {
     expect(await project(home())).toBe(2);
     expect(await storedFigures(home())).toEqual([]);
     expect(await project(home())).toBe(0);
+  });
+
+  it('#1797 names an event that does not fit its contract, and projects nothing of its batch', async () => {
+    await storeLot();
+    const eventId = uuidv7();
+    await asClerk(async (tx) =>
+      insertOutboxEvent(tx, stampFor(home()), {
+        id: eventId,
+        branchId: branchOf(home(), 0).id,
+        eventName: qualityEventNames.lotResultRecorded,
+        requestId: await seedRequest(tx, home()),
+        payload: { eventId },
+      }),
+    );
+    await expect(project(home())).rejects.toThrow(eventId);
+    expect(await storedFigures(home())).toEqual([]);
   });
 });

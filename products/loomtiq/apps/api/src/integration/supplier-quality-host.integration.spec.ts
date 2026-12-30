@@ -1,17 +1,31 @@
 import 'reflect-metadata';
+import { eq } from 'drizzle-orm';
+import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { qualityTrendSchema, supplierQualitySchema } from '@loomtiq/contracts';
+import { withTenantTransaction } from '@loomtiq/db';
 import { orgScopeResolver } from '@loomtiq/org';
 import { useTestDatabase } from '@loomtiq/testing';
 import { demoReceivedRollOrder } from '../demo/seed-roll-data';
 import { registeredPermissions } from '../permissions';
-import { supplierPeriodProjector } from '../system/supplier-period-providers';
+import {
+  SUPPLIER_PERIOD_ACTOR_ID,
+  supplierPeriodProjector,
+} from '../system/supplier-period-providers';
 import { useInspectionHost, type InspectionShift } from './inspection-host-support';
 import { FOURTEEN_POINTS, rollInspectionSteps } from './roll-inspection-support';
 
 const database = useTestDatabase();
 const [{ itemCode: SEEDED_FABRIC }] = demoReceivedRollOrder.lines;
 const ROLL_COUNT = 3;
+
+/** Reads who acted from the audit without the audit module, whose tables this app does not own. */
+const auditActorProbe = pgSchema('audit').table('audit_entry', {
+  entity: text('entity'),
+  actorType: text('actor_type'),
+  actorId: uuid('actor_id'),
+  actorLabel: text('actor_label'),
+});
 
 const catalogue = new PermissionCatalogue();
 catalogue.register(registeredPermissions);
@@ -34,6 +48,22 @@ describe('the supplier quality figures through the host', () => {
       resolver: orgScopeResolver(database.app),
     })(shift.seeded.tenantId, new AbortController().signal);
 
+  /** Who the audit names for the changes of the figures. */
+  const projectionActors = ({ seeded: { tenantId } }: InspectionShift) =>
+    withTenantTransaction(
+      database.app,
+      { tenantId, userId: SUPPLIER_PERIOD_ACTOR_ID, branchIds: [], companyIds: [] },
+      (tx) =>
+        tx
+          .selectDistinct({
+            type: auditActorProbe.actorType,
+            id: auditActorProbe.actorId,
+            label: auditActorProbe.actorLabel,
+          })
+          .from(auditActorProbe)
+          .where(eq(auditActorProbe.entity, 'supplier_period_stat')),
+    );
+
   it('#1805 TC1 projects new events: a rejected lot reaches the figures of its supplier', async () => {
     const shift = await host.startShift();
     expect((await readFigures(shift)).suppliers).toEqual([]);
@@ -52,6 +82,9 @@ describe('the supplier quality figures through the host', () => {
     });
     await projectNew(shift);
 
+    expect(await projectionActors(shift)).toEqual([
+      { type: 'system', id: SUPPLIER_PERIOD_ACTOR_ID, label: 'system: supplier figures' },
+    ]);
     const { suppliers, headlineMeasure } = await readFigures(shift);
     expect(headlineMeasure).toMatchObject({ code: 'average_points_per_area', decimals: 1 });
     expect(suppliers).toHaveLength(1);

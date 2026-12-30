@@ -13,6 +13,7 @@ const lot = {
   branchId: id,
   requestId: id,
   firstRequestId: id,
+  isReinspection: false,
   requestKind: 'incoming',
   supplierId: id,
   itemId: id,
@@ -23,6 +24,7 @@ const lotResult = { ...lot, verdict: 'pass', headline: { code: 'defect_score', v
 const decision = {
   ...lot,
   dispositionId: id,
+  hasLotResult: true,
   action: 'partial_release',
   parts: [
     { action: 'release', quantity: { value: '100.5', unit: 'MTR' } },
@@ -44,6 +46,11 @@ describe('quality events', () => {
   it('#1793 TC1 a lot without a class, a supplier or a headline measure has null', () => {
     const bare = { ...lotResult, itemClass: null, supplierId: null, headline: null };
     expect(lotResultRecordedEventSchema.parse(bare)).toEqual(bare);
+  });
+
+  it('#1793 TC1 takes a headline measure below zero', () => {
+    const below = { ...lotResult, headline: { code: 'defect_score', value: '-0.3' } };
+    expect(lotResultRecordedEventSchema.safeParse(below).success).toBe(true);
   });
 
   it('#1793 TC1 refuses a headline measure that is a number', () => {

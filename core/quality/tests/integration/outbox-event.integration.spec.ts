@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { qualityEventNames } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser, defineAppendOnlyTenantIsolation, expectPostgres } from '@loomtiq/testing';
-import { findOutboxEvents, insertOutboxEvent } from '../../infra/outbox-repository';
+import { findOutboxEventsByIds, insertOutboxEvent } from '../../infra/outbox-repository';
 import { outboxEvent } from '../../infra/outbox-schema';
 import { insertDecisionEvent, insertLotResultEvent, seedRequest } from './outbox-fixture';
 import { branchOf, database, home, stampFor } from './request-fixtures';
@@ -57,23 +57,17 @@ describe('the outbox of quality', () => {
       return stored;
     });
     const [nine, alsoNine, earliest] = events.map(({ eventId }) => eventId);
+
+    const read = await asClerk((tx) =>
+      findOutboxEventsByIds(
+        tx,
+        events.map(({ eventId }) => eventId),
+      ),
+    );
+
     // Events of one instant come in the order of their ids.
-    const [first, second] = [nine, alsoNine].sort();
-
-    const { page, rest, none } = await asClerk(async (tx) => {
-      const read = await findOutboxEvents(tx, { after: null, limit: 2 });
-      const next = await findOutboxEvents(tx, { after: read.at(-1) ?? null, limit: 2 });
-      return {
-        page: read,
-        rest: next,
-        none: await findOutboxEvents(tx, { after: next.at(-1) ?? null, limit: 2 }),
-      };
-    });
-
-    expect(page.map(({ id }) => id)).toEqual([earliest, first]);
-    expect(rest.map(({ id }) => id)).toEqual([second]);
-    expect(rest[0]?.payload).toEqual(events.find(({ eventId }) => eventId === second));
-    expect(none).toEqual([]);
+    expect(read.map(({ id }) => id)).toEqual([earliest, ...[nine, alsoNine].sort()]);
+    expect(read[0]?.payload).toEqual(events[2]);
   });
 
   it('#1794 TC2 a request has one result event and one decision event', async () => {

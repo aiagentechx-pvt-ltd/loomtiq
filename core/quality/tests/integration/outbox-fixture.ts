@@ -37,6 +37,7 @@ function sampleLot(tenant: SeededTenant, requestId: string) {
     branchId: branchOf(tenant, 0).id,
     requestId,
     firstRequestId: requestId,
+    isReinspection: false,
     requestKind: 'incoming' as const,
     supplierId: uuidv7(),
     itemId: uuidv7(),
@@ -90,6 +91,7 @@ export async function insertDecisionEvent(
   const event = dispositionPostedEventSchema.parse({
     ...sampleLot(tenant, requestId),
     dispositionId: uuidv7(),
+    hasLotResult: true,
     action: 'release',
     parts: [{ action: 'release', quantity: { value: '120.5', unit: 'MTR' } }],
     ...change,

@@ -163,6 +163,7 @@ export interface RequestToStart {
   readonly version: number;
   readonly state: string;
   readonly kind: string;
+  readonly previousRequestId: string | null;
   readonly supplierId: string | null;
   readonly itemId: string;
   readonly stockKeyId: string | null;
@@ -187,6 +188,7 @@ export async function lockRequestToStart(
       version: inspectionRequest.version,
       state: inspectionRequest.state,
       kind: inspectionRequest.kind,
+      previousRequestId: inspectionRequest.previousRequestId,
       supplierId: inspectionRequest.supplierId,
       itemId: inspectionRequest.itemId,
       stockKeyId: inspectionRequest.stockKeyId,

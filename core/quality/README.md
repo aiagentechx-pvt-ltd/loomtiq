@@ -315,7 +315,7 @@ Quality keeps an outbox (`outbox_event`, ADR-0026 decision 9). Two events are wr
 - `quality.lot_result_recorded.v1`: finishing an inspection stored a lot result. It holds the verdict and the headline measure.
 - `quality.disposition_posted.v1`: a request was decided, by a decision, by the rejection of its receipt or by `inspect_more`. It holds the action and one part for each stock key.
 
-Both name the request, the first request of the lot's rounds, the supplier, the item and its class at that moment, and the business date. A receipt result writes no event of its own: it decides nothing. The contracts are in `quality-events.ts` of `@loomtiq/contracts`. Events are never changed and never deleted, because the supplier figures are rebuilt from them.
+Both name the request, the first request of the lot's rounds, the supplier, the item and its class at that moment, and the business date (the date in UTC from a host that knows no branch dates, as for the stock). A receipt result writes no event of its own: it decides nothing. The contracts are in `quality-events.ts` of `@loomtiq/contracts`. Events are never changed and never deleted, because the supplier figures are rebuilt from them.
 
 ## Supplier figures
 
@@ -324,11 +324,13 @@ Both name the request, the first request of the lot's rounds, the supplier, the 
 - **Which lots:** incoming lots of a supplier. What production made, a retest and an inspection on request are left out.
 - **Which month:** the business date of the lot's first result. A later decision counts in that same month.
 - **`lots_inspected`:** lots with a result, and lots rejected without one. **`lots_rejected`:** those rejected whole, in whatever round.
-- **`lots_decided`, `lots_passed_first_time`:** lots whose first result was decided, and those of them that this decision released whole.
+- **`lots_decided`, `lots_passed_first_time`:** lots with a decision on their first round, one rejected without a result included, and those of them that this decision released whole.
 - **`lots_scored`, `score_total`:** the headline figures of the first results. A row holds one headline measure, so a total never mixes two.
+- **Inspected again:** a lot that was decided and then inspected again (`isReinspection`) is no second lot: its first decision stays.
+- **Judged before events were kept:** such a lot counts nowhere, also when it is decided later. Its rejection alone would make the supplier look worse.
 - **Left out:** lots received (purchasing writes no event for them yet), concessions (not recorded yet) and rejected quantities (nothing reads them; the events keep them). A lot released without an inspection counts nowhere.
 
-`rebuildSupplierPeriods(caller, stop)` throws the figures of one tenant away and makes them again from every event, for when the rule of a figure changes. It gives the same figures as the live projection. While it runs the figures are partly filled; one that stopped is run again. Lots judged before the outbox existed left no event, so no rebuild finds them.
+`rebuildSupplierPeriods(caller, stop)` throws the figures of one tenant away and makes them again from every event, for when the rule of a figure changes. It gives the same figures as the live projection. While it runs the figures are partly filled; one that stopped is run again. No command or job of the host calls it yet: a change of a rule brings the script that does. Lots judged before the outbox existed left no event, so no rebuild finds them.
 
 ## Measures for the dashboard
 
