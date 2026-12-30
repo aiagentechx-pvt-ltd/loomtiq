@@ -16,7 +16,8 @@ import { useMessages } from '../provider/use-ui';
 
 const DEFAULT_WIDTH = 560;
 const DEFAULT_HEIGHT = 220;
-const MARGIN = { top: 12, right: 16, bottom: 28, left: 44 };
+/** The top keeps the label of a target that is the highest figure of the chart. */
+const MARGIN = { top: 20, right: 16, bottom: 28, left: 44 };
 const Y_TICKS = 4;
 const MIN_LABEL_WIDTH = 56;
 const MARKER_RADIUS = 4;
