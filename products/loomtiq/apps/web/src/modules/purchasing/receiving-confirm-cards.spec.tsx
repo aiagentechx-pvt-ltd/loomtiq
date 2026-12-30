@@ -58,14 +58,14 @@ function noteField() {
 }
 
 describe('review confirm cards', () => {
-  it('RCV-U10 TC1 says no approval is needed when every line is within tolerance', async () => {
+  it('RCV-U10 TC1 #2399 TC4 says no approval is needed when every line is within tolerance', async () => {
     renderReceiving(newApi());
     await openReview();
 
     const approval = card('Approval');
     expect(
       approval.getByText(
-        'No approval needed: every line is within tolerance, and little is damaged or wrong.',
+        'No approval needed: every line is within tolerance, and little is short, damaged or wrong.',
       ),
     ).toBeInTheDocument();
     expect(approval.queryByRole('list')).toBeNull();
@@ -383,7 +383,7 @@ describe('review confirm cards', () => {
   it('#2116 TC3 asks for no approval once the whole shortage is kept open', async () => {
     await openReviewWithShortages(['10']);
     const notNeeded =
-      'No approval needed: every line is within tolerance, and little is damaged or wrong.';
+      'No approval needed: every line is within tolerance, and little is short, damaged or wrong.';
     expect(card('Approval').queryByText(notNeeded)).toBeNull();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Partial GRN' }));

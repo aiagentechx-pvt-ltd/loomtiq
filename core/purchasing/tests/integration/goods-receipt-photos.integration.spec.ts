@@ -160,7 +160,7 @@ describe('purchasing goods receipt photos', () => {
     expect((await read(saved.data.goodsReceiptId)).photoFileIds).toEqual([photo]);
   });
 
-  it('#2388 TC1 refuses a photo named on two discrepancies and stores nothing', async () => {
+  it('#2388 TC1 #2392 TC1 refuses a photo named on two discrepancies and stores nothing', async () => {
     const photo = await uploadPhoto(home().user);
     const twice = draftWithDiscrepancies([
       damaged([photo]),

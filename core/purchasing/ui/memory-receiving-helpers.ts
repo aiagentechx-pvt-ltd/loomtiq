@@ -8,7 +8,6 @@ import {
   toFixedString,
 } from '@loomtiq/decimal';
 import {
-  purchasingCommandErrors,
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
   type GoodsReceiptLine,
@@ -19,7 +18,6 @@ import {
 } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
 import { receivingSampleLocations, receivingSamplePeople } from './purchasing-receiving-sample';
-import type { PurchasingWriteResult } from './purchasing-read-api';
 import { lotsOfOrderLine, sumOfCounts } from './receiving-lots';
 import {
   acceptedValue,
@@ -282,31 +280,6 @@ export function applyReceivedProgress(found: OpenLine, accepted: Quantity): void
     unit: found.line.openQuantity.unit,
   };
   found.order.receiptProgress = progressOf(found.order);
-}
-
-/** The shape the server sends: the generic invalid-request message, with the reason in the field row. */
-function samePersonRefusal(): PurchasingWriteResult {
-  return {
-    ok: false,
-    failure: {
-      code: 'WRITE-001',
-      message: 'The request is not valid.',
-      fields: [
-        { field: 'goodsReceiptId', message: purchasingCommandErrors.samePersonApproval.message },
-      ],
-    },
-  };
-}
-
-export function approvalFailure(
-  receipt: GoodsReceiptDetail,
-  actorId: string,
-  canApprove: boolean,
-): PurchasingWriteResult | null {
-  if (!receipt.needsApproval) return null;
-  if (receipt.lastSavedBy.id === actorId) return samePersonRefusal();
-  if (!canApprove) return fail(purchasingCommandErrors.approvalRequired);
-  return null;
 }
 
 /** The texts of the server's confirm, `application/confirmable-lines.ts`. */

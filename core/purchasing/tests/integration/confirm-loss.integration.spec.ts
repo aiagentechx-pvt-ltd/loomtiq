@@ -97,6 +97,21 @@ describe('what a clerk alone can let disappear of a delivery', () => {
     );
   });
 
+  it('#2399 TC1 lets a clerk alone confirm 5 damaged of 100, and not 4 more', async () => {
+    const savePart = await deliveryOf('100');
+    await confirmAsClerk(await savePart({ counted: '10', shorts: [keptOpen('90')], damaged: '5' }));
+    expect(postedQuantities(inventory)).toEqual(['5']);
+
+    const second = await savePart({ counted: '40', shorts: [keptOpen('50')], damaged: '4' });
+
+    await expect(confirmAsClerk(second)).rejects.toMatchObject(
+      refusalNaming(
+        'short, damaged and wrong goods: 9 EA of 100 EA declared, over all parts of the delivery',
+      ),
+    );
+    expect(postedQuantities(inventory)).toEqual(['5']);
+  });
+
   it('#2390 TC2 judges a confirmed part by the damaged goods before it, not after', async () => {
     const savePart = await deliveryOf('100');
     const first = await savePart({ counted: '25', shorts: [keptOpen('75')], damaged: '4' });
