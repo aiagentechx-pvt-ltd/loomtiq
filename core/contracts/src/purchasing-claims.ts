@@ -61,7 +61,7 @@ export const supplierClaimDetailSchema = z.object({
   ...supplierClaimSchema.shape,
   /** Oldest first. */
   entries: z.array(supplierClaimEntrySchema),
-  /** The confirmed goods receipts of the order line that can settle the claim, newest first. */
+  /** The goods receipts of the order line that were confirmed after the claim was made, newest first. */
   replacementReceipts: z.array(
     z.object({
       goodsReceipt: documentRef,
@@ -143,7 +143,7 @@ export const supplierClaimErrors = {
   receiptCannotSettle: {
     code: 'supplier_claim_receipt_cannot_settle',
     message:
-      'Only another confirmed goods receipt with goods of the same order line can settle this claim.',
+      'Only a goods receipt that was confirmed after this claim was made, with goods of the same order line, can settle it.',
   },
   receiptSettlesTooMuch: {
     code: 'supplier_claim_receipt_settles_too_much',

@@ -499,7 +499,7 @@ On the figures alone, the two cannot be told apart.
 **C3. The history.** Every settlement and withdrawal adds an entry to an append-only table: what was done, the quantity, the goods receipt or the reason, who and when. An entry is never changed. A posted goods receipt never changes either (rule 7).
 
 **C4. Settling is a person's act.** Nothing is settled by guessing: a delivery that is large enough settles nothing by itself.
-- **With goods:** the person names the confirmed goods receipt that brought the replacement. It has the same order line, it is not the goods receipt that made the claim, and it settles no more than it accepted of that order line, over all the claims it settles. An excess claim is not settled with goods: nothing is owed for goods that were too many.
+- **With goods:** the person names the confirmed goods receipt that brought the replacement. It has goods of the same order line, it was confirmed after the claim was made, and it settles no more than it accepted of that order line, over all the claims it settles. An excess claim is not settled with goods: nothing is owed for goods that were too many.
 - **Without goods,** such as an agreement with the supplier: a written reason is required.
 - **Withdrawing** takes all that is still open, with a written reason.
 - All three need `purchasing.goods-receipt.approve`. There is no new permission.
