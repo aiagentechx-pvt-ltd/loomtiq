@@ -4,7 +4,7 @@ import {
   type InviteSupplierUserResult,
   type TemporaryPasswordIssue,
 } from '@loomtiq/contracts';
-import { DisabledReason, FormDialog, InlineAlert } from '@loomtiq/ui/form';
+import { DisabledReason, FormDialog, InlineAlert, Stack } from '@loomtiq/ui/form';
 import { Button, translate } from '@loomtiq/ui/shell';
 import { presentFailure } from './failure';
 import type { SupplierInviteApi } from './supplier-invite-model';
@@ -117,7 +117,7 @@ function ResetForm({ invited, passwordReset, onIssued }: ResetFormProps) {
   }
 
   return (
-    <>
+    <Stack>
       <IdentityCheckFields draft={check} disabled={passwordReset.issuing} onChange={setCheck} />
       {problem ? <p role="alert">{problem}</p> : null}
       <Button
@@ -129,6 +129,6 @@ function ResetForm({ invited, passwordReset, onIssued }: ResetFormProps) {
       >
         {translate('access.resetPassword.action')}
       </Button>
-    </>
+    </Stack>
   );
 }
