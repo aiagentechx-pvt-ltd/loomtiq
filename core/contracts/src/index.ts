@@ -1245,6 +1245,14 @@ export {
 } from './purchasing-events';
 
 export {
+  dispositionPostedEventSchema,
+  lotResultRecordedEventSchema,
+  qualityEventNames,
+  type DispositionPostedEvent,
+  type LotResultRecordedEvent,
+} from './quality-events';
+
+export {
   inventoryEventNames,
   statusChangedEventSchema,
   stockMovedEventSchema,
