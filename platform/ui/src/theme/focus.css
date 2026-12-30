@@ -2051,6 +2051,27 @@
   gap: 8px;
 }
 
+/* Marks at their places along a measured length. */
+.lq-length-strip {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--lq-muted);
+  font-size: 11px;
+  font-weight: 800;
+  list-style: none;
+}
+
+.lq-length-strip > li {
+  position: absolute;
+  padding: 2px 6px;
+  border: 1px solid;
+  border-radius: 4px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
 /* A grid of small labelled tiles in tone fills; a marked tile has a 3px outline. */
 .lq-tile-map {
   display: flex;

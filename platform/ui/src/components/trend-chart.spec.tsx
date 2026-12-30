@@ -242,9 +242,9 @@ describe('TrendChart', () => {
         width={560}
       />,
     );
-    // The scale runs from 0 to 45 over 180 pixels, so 31.5 is drawn 54 pixels from the top.
+    // The scale runs from 0 to 45 over 172 pixels, so 31.5 is drawn 52 pixels from the top.
     const textY = Number(container.querySelector('.lq-trend-last-value')?.getAttribute('y'));
-    expect(textY > 54).toBe(place === 'below its point');
+    expect(textY > 52).toBe(place === 'below its point');
   });
 
   it.each([
@@ -274,6 +274,26 @@ describe('TrendChart', () => {
       lineHeight,
     );
     expect(valueY).toBeGreaterThanOrEqual(0);
+  });
+
+  it('#2462 TC1 keeps the label of the highest target inside the drawing', () => {
+    const { container } = wrap(
+      <TrendChart
+        name="Points by week"
+        kind="line"
+        categories={weeks}
+        series={[{ label: 'Points', values: ['14.1', '13.4', '12.6'] }]}
+        target={{ label: 'Limit 20', value: '20' }}
+        width={560}
+      />,
+    );
+    const label = container.querySelector('.lq-trend-target-label');
+    const [, top] =
+      /translate\(\d+, (\d+)\)/.exec(
+        label?.closest('[transform]')?.getAttribute('transform') ?? '',
+      ) ?? [];
+    const textHeight = 12;
+    expect(Number(top) + Number(label?.getAttribute('y'))).toBeGreaterThanOrEqual(textHeight);
   });
 
   it('#1367 TC5 writes no last value unless it is asked for', () => {
