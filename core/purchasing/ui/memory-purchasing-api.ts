@@ -28,13 +28,13 @@ import {
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 // prettier-ignore
 import { emptyOrderImportListRows, type MemoryImportCommitState } from './memory-purchasing-imports';
+import { approvalFailure } from './memory-approval';
 import { MemoryDeliveryRests } from './memory-delivery-rests';
 import type { ExpectedReceiptState } from './memory-expected-receipts';
 import { readApiForBoard } from './memory-purchasing-read-api';
 import { recordUnloadingOn } from './memory-unloading';
 import {
   applyReceivedProgress,
-  approvalFailure,
   confirmDiscrepancyError,
   draftLineFromInput,
   fail,
@@ -407,7 +407,11 @@ export class MemoryPurchasingApi extends MemoryDeliveryRests implements Purchasi
     }
     const discrepancyError = confirmDiscrepancyError(receipt);
     if (discrepancyError) return fail(discrepancyError);
-    return approvalFailure(receipt, this.actor.id, this.canApprove);
+    const expected =
+      receipt.expectedReceiptId === null
+        ? undefined
+        : this.state.expectedReceipts.get(receipt.expectedReceiptId);
+    return approvalFailure(receipt, expected, { id: this.actor.id, canApprove: this.canApprove });
   }
 
   private supplierOf(supplierId: string): ExpectedReceiptDetail['supplier'] {

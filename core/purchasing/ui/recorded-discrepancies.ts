@@ -79,6 +79,11 @@ interface RecordedCount {
   discrepancies: readonly RecordedDiscrepancy[];
 }
 
+/** The same, with what is open on the order line. */
+interface CountOfDue extends RecordedCount {
+  openQuantity: Quantity;
+}
+
 function smallerOf(one: string, other: string): string {
   return plainString(ExactDecimal.min(parseDecimal(one), parseDecimal(other)));
 }
@@ -105,35 +110,57 @@ function usableQuantity({ countedValue, discrepancies }: CountOfLots): string {
 }
 
 /** What is judged of an order line, over all its lots, besides its count alone. */
-interface JudgedCount {
+interface JudgedCount extends CountOfDue {
   countResult: ReturnType<typeof toleranceResult>;
-  expectedQuantity: Quantity;
-  openQuantity: Quantity;
   closedBefore: ClosedBefore | null;
-  countedValue: string;
-  discrepancies: readonly RecordedDiscrepancy[];
 }
 
-/** Mirrors `checkUsableTolerance` in domain/receipt-tolerance.ts. */
-function isUsableTooLittle(count: JudgedCount, damagedOrWrong: string): boolean {
+/** Mirrors `lostOfDue` in domain/receipt-tolerance.ts. */
+export function lostOfDueValue(count: CountOfDue): string {
   const { expectedQuantity, openQuantity, countedValue, discrepancies } = count;
   const due = dueValue(expectedQuantity, openQuantity);
   const arrivedOfDue = smallerOf(due, addDecimal(countedValue, keptOpenValue(discrepancies)));
-  const usable = subtractDecimal(arrivedOfDue, damagedOrWrong);
+  return addDecimal(subtractDecimal(due, arrivedOfDue), damagedOrWrongValue(discrepancies));
+}
+
+/** Mirrors `checkUsableTolerance` in domain/receipt-tolerance.ts. */
+export function isUsableTooLittle(count: CountOfDue): boolean {
+  const { expectedQuantity, openQuantity } = count;
+  const due = dueValue(expectedQuantity, openQuantity);
+  const usable = subtractDecimal(due, lostOfDueValue(count));
   return toleranceResult({ value: due, unit: expectedQuantity.unit }, usable) === 'under';
 }
 
-/** Mirrors `checkLossTolerance` in domain/receipt-tolerance.ts. */
-function isLossTooMuch(count: JudgedCount, damagedOrWrong: string): boolean {
-  const { closedBefore, countedValue, discrepancies, expectedQuantity } = count;
-  if (closedBefore === null) return false;
+/** What this goods receipt leaves short for good: neither counted nor kept open. */
+export function closingValue({
+  countedValue,
+  discrepancies,
+  expectedQuantity,
+}: RecordedCount): string {
   const arrivedOrKeptOpen = addDecimal(countedValue, keptOpenValue(discrepancies));
-  const closing = neverNegative(subtractDecimal(expectedQuantity.value, arrivedOrKeptOpen));
-  const lost = addDecimal(closing, damagedOrWrong);
-  if (compareDecimal(lost, '0') === 0) return false;
-  const { declared, closed, damagedOrWrong: damagedOrWrongBefore } = closedBefore;
-  const lostInAll = [closed.value, damagedOrWrongBefore.value, lost].reduce(addDecimal);
-  return toleranceResult(declared, subtractDecimal(declared.value, lostInAll)) === 'under';
+  return neverNegative(subtractDecimal(expectedQuantity.value, arrivedOrKeptOpen));
+}
+
+/** What this goods receipt loses: short for good, damaged and wrong. */
+function lostNowValue(count: RecordedCount): string {
+  return addDecimal(closingValue(count), damagedOrWrongValue(count.discrepancies));
+}
+
+/** Mirrors `lossAsShortage` in domain/receipt-tolerance.ts: all that is lost of a line, over all parts. */
+export function lostInAllValue(
+  count: RecordedCount,
+  { closed, damagedOrWrong }: ClosedBefore,
+): string {
+  return [closed.value, damagedOrWrong.value, lostNowValue(count)].reduce(addDecimal);
+}
+
+/** Mirrors `checkLossTolerance` in domain/receipt-tolerance.ts. */
+function isLossTooMuch(count: JudgedCount): boolean {
+  const { closedBefore } = count;
+  if (closedBefore === null || compareDecimal(lostNowValue(count), '0') === 0) return false;
+  const { declared } = closedBefore;
+  const left = subtractDecimal(declared.value, lostInAllValue(count, closedBefore));
+  return toleranceResult(declared, left) === 'under';
 }
 
 /**
@@ -144,8 +171,7 @@ function isLossTooMuch(count: JudgedCount, damagedOrWrong: string): boolean {
 export function needsSecondPerson(count: JudgedCount): boolean {
   if (count.countResult !== 'within') return true;
   if (!isNumber(count.countedValue)) return false;
-  const damagedOrWrong = damagedOrWrongValue(count.discrepancies);
-  return isUsableTooLittle(count, damagedOrWrong) || isLossTooMuch(count, damagedOrWrong);
+  return isUsableTooLittle(count) || isLossTooMuch(count);
 }
 
 /** Mirrors `claimableShortage` in domain/line-difference.ts. */
@@ -164,7 +190,7 @@ export function claimableShortageValue(due: string, count: CountOfLots): string 
  * recorded as excess. Zero or less when nothing is left. No tolerance is applied: the review offers
  * to record every difference, and the confirm decides which it refuses.
  */
-export function unrecordedExcess(count: RecordedCount & { openQuantity: Quantity }): string {
+export function unrecordedExcess(count: CountOfDue): string {
   const { expectedQuantity, openQuantity, countedValue, discrepancies } = count;
   const due = dueValue(expectedQuantity, openQuantity);
   const tooMuch = subtractDecimal(acceptedValue(countedValue, discrepancies), due);

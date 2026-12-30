@@ -90,15 +90,33 @@ async function saveCount(
   return saved.receipt.goodsReceiptId;
 }
 
-async function confirm(api: MemoryPurchasingApi, goodsReceiptId: string): Promise<void> {
-  const confirmed = await api.confirmGoodsReceipt({
+function confirmAttempt(api: MemoryPurchasingApi, goodsReceiptId: string) {
+  return api.confirmGoodsReceipt({
     commandId: newCommandId(),
     businessDate: BUSINESS_DATE,
     goodsReceiptId,
     expectedVersion: 1,
   });
+}
+
+async function confirm(api: MemoryPurchasingApi, goodsReceiptId: string): Promise<void> {
+  const confirmed = await confirmAttempt(api, goodsReceiptId);
   if (!confirmed.ok) throw new Error(confirmed.failure.message);
 }
+
+/** What a clerk alone reads when a second person must confirm. */
+const refusalNaming = (cause: string) => ({
+  ok: false,
+  failure: {
+    code: purchasingCommandErrors.approvalRequired.code,
+    fields: [
+      {
+        field: 'lines.0',
+        message: `${purchasingCommandErrors.approvalRequired.message} (${cause})`,
+      },
+    ],
+  },
+});
 
 /** A delivery of 86 with a confirmed part that kept what it missed open. A second person confirms it. */
 async function partReceived(counted = '82', keptOpen = '4'): Promise<MemoryPurchasingApi> {
@@ -216,7 +234,60 @@ describe('a delivery received in parts, in memory', () => {
     const second = await saveCount(api, { counted: '61', damaged: '2' });
 
     expect((await api.goodsReceipt(second))?.needsApproval).toBe(true);
-    await expect(confirm(api, second)).rejects.toThrow();
+    expect(await confirmAttempt(api, second)).toMatchObject(
+      refusalNaming(
+        'short, damaged and wrong goods: 5 PCS of 86 PCS declared, over all parts of the delivery',
+      ),
+    );
+  });
+
+  it('#2399 TC3 names the count that is beyond the tolerance', async () => {
+    const api = apiWithDeliveryOf86();
+    const short = { value: '16', disposition: 'claim' } as const;
+    const tooShort = await saveCount(api, { counted: '70', short });
+
+    expect(await confirmAttempt(api, tooShort)).toMatchObject(
+      refusalNaming('the count: 70 PCS counted, 86 PCS expected'),
+    );
+  });
+
+  it('#2399 TC3 names the short and damaged goods of one goods receipt', async () => {
+    const api = apiWithDeliveryOf86();
+    const short = { value: '4', disposition: 'claim' } as const;
+    const id = await saveCount(api, { counted: '82', short, damaged: '4' });
+
+    expect(await confirmAttempt(api, id)).toMatchObject(
+      refusalNaming('short, damaged and wrong goods: 8 PCS of 86 PCS due'),
+    );
+  });
+
+  it('#2399 TC3 names the shortage of all parts', async () => {
+    const api = apiWithDeliveryOf86();
+    const keptOpen = { value: '43', disposition: 'keep_open' } as const;
+    // Declared 86, counted 40 and 43 kept open: 3 are closed as short, unrecorded.
+    await confirm(api, await saveCount(api, { counted: '40', short: keptOpen }));
+    const short = { value: '2', disposition: 'claim' } as const;
+    const second = await saveCount(api, { counted: '41', short });
+
+    expect(await confirmAttempt(api, second)).toMatchObject(
+      refusalNaming('the count: 5 PCS short of 86 PCS declared, over all parts of the delivery'),
+    );
+  });
+
+  it('#2399 TC2 refuses the last saver who may approve with a code of its own', async () => {
+    const api = apiWithDeliveryOf86();
+    const short = { value: '16', disposition: 'claim' } as const;
+    const id = await saveCount(api, { counted: '70', short });
+
+    expect(
+      await confirmAttempt(api.withActor(receivingSamplePeople.counter.id, true), id),
+    ).toMatchObject({
+      ok: false,
+      failure: {
+        code: purchasingCommandErrors.samePersonApproval.code,
+        fields: [{ field: 'lines.0', message: purchasingCommandErrors.samePersonApproval.message }],
+      },
+    });
   });
 
   it('#2112 TC4 refuses a closing that is not all of the rest', async () => {
