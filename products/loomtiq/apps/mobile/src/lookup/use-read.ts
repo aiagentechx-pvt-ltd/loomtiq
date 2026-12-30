@@ -59,3 +59,15 @@ export function useRead<T>(
 export function usePlainRead<T>(path: string, round: number, schema: z.ZodType<T>): ReadResult<T> {
   return useReadBy({ path, round, schema, by: 'readPlain' });
 }
+
+/**
+ * The last value read, also while it is read again and when that fails, so what the screen shows for it stays.
+ * Pass the result of a read as it is: one built anew on each render never settles.
+ */
+export function useKeptRead<T>(read: ReadResult<T>): ReadResult<T> {
+  const [last, setLast] = useState<ReadResult<T>>();
+  useEffect(() => {
+    if (read.kind === 'ready') setLast(read);
+  }, [read]);
+  return read.kind === 'ready' ? read : (last ?? read);
+}

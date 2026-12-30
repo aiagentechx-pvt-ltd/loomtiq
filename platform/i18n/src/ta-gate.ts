@@ -88,4 +88,28 @@ export const taGate: Catalogue = {
   'floor.gate.stop.off.loading': 'காரணங்கள் படிக்கப்படுகின்றன',
   'floor.gate.stop.off.failed': 'காரணங்களைப் படிக்க முடியவில்லை',
   'floor.gate.stop.off.none': 'காரணங்கள் எதுவும் அமைக்கப்படவில்லை',
+  'floor.gate.held.tab': 'நிறுத்தியவை {count}',
+  'floor.gate.held.row': '{vehicle} · {time} ஆக நிறுத்தப்பட்டுள்ளது',
+  'floor.gate.held.minutes': '{minutes} நிமி.',
+  'floor.gate.held.hours': '{hours} ம. {minutes} நிமி.',
+  'floor.gate.held.empty': 'எந்த வாகனமும் நிறுத்தப்படவில்லை',
+  'floor.gate.held.loading': 'நிறுத்தப்பட்ட வாகனங்கள் ஏற்றப்படுகின்றன',
+  'floor.gate.held.failed': 'நிறுத்தப்பட்ட வாகனத்தை ஏற்ற முடியவில்லை',
+  'floor.gate.held.forbidden': 'நிறுத்தப்பட்ட வாகனங்களைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
+  'floor.gate.held.older':
+    'மிகப் புதிய நிறுத்தப்பட்ட வாகனங்கள் மட்டுமே பட்டியலில் உள்ளன. மற்றவற்றை இணையத்தில் பார்க்கவும்.',
+  'floor.gate.held.title': 'நிறுத்தப்பட்டது · {vehicle}',
+  'floor.gate.held.receipts': 'எதிர்பார்க்கப்படும் ரசீதுகள்',
+  'floor.gate.held.receiptHidden': 'நீங்கள் பார்க்க முடியாத ரசீது',
+  'floor.gate.held.time': 'நிறுத்தப்பட்ட நேரம்',
+  'floor.gate.held.letIn': '{vehicle} ஐ உள்ளே அனுமதிக்கவும்',
+  'floor.gate.held.letInOnWeb':
+    'இணையத்தில் உள்ளே அனுமதிக்கவும்: இங்கு எதிர்பார்க்கப்படும் ரசீது இல்லை',
+  'floor.gate.held.turnAway': '{vehicle} ஐத் திருப்பி அனுப்பவும்',
+  'floor.gate.held.wasLetIn': '{vehicle} உள்ளே அனுமதிக்கப்பட்டது',
+  'floor.gate.held.decided':
+    'இந்த வாகனம் இனி நிறுத்தப்படவில்லை: உள்ளே அனுமதிக்கப்பட்டது அல்லது திருப்பி அனுப்பப்பட்டது',
+  'floor.gate.held.mayNotLetIn': 'நிறுத்தப்பட்ட வாகனத்தை உள்ளே அனுமதிக்க உங்களுக்கு அனுமதி இல்லை',
+  'floor.gate.held.sealScanned': 'முத்திரை {scanned} ஸ்கேன் செய்யப்பட்டது. அதை பாஸுடன் ஒப்பிடவும்.',
+  'floor.gate.held.toList': 'பட்டியலுக்குத் திரும்பு',
 };

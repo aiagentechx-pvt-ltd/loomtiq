@@ -1,14 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type { GatePassRegisterRow, GateStopReason } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { ButtonRow, FieldButton } from '@loomtiq/mobile-ui';
-import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import type { ScreenProps } from '../navigation/routes';
 import { StopSheet } from './stop-sheet';
 import { holdVehicle, stopOfPass, turnVehicleAway } from './use-stop-commands';
-import { useStopReasons } from './use-stop-reasons';
-import { useStopRights } from './use-stop-rights';
+import { useStopChoices } from './use-stop-choices';
 
 type StopKind = 'hold' | 'turnAway';
 
@@ -27,23 +25,12 @@ function unansweredStop(keptUnder: string): OpenStop | undefined {
 
 /** Holding or turning away the vehicle of a pass: what the person may do, why not now, and the open sheet. */
 export function usePassStop(keptUnder: string, connection: Reachability) {
-  const [round, setRound] = useState(0);
-  const readAgain = useCallback(() => setRound((before) => before + 1), []);
-  useWhenConnectionReturns(connection, readAgain);
-  const rights = useStopRights(round);
-  const { reasons, isFailed, offReasonKey } = useStopReasons(round);
+  const { canDecide, reasons, ...choices } = useStopChoices(connection);
   const [openStop, setOpenStop] = useState(() => unansweredStop(keptUnder));
-  // Rights that could not be read hide nothing: the buttons are off and say so.
-  const areRightsUnread = rights.kind === 'failed';
-  const isAllowed = (right: 'canHold' | 'canDecide') =>
-    areRightsUnread || (rights.kind === 'ready' && rights.value[right]);
   return {
+    ...choices,
     keptUnder,
-    canHold: isAllowed('canHold'),
-    canTurnAway: isAllowed('canDecide'),
-    isFailed: areRightsUnread || isFailed,
-    offReasonKey: areRightsUnread ? 'floor.gate.stop.off.failed' : offReasonKey,
-    readAgain,
+    canTurnAway: canDecide,
     openStop,
     open: (kind: StopKind) => setOpenStop({ kind, reasons }),
     close: () => setOpenStop(undefined),

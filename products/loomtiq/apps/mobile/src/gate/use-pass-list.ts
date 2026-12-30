@@ -50,5 +50,5 @@ export function usePassList(connection: Reachability) {
   useWhenConnectionReturns(connection, readAgain);
   const passes = useRead(REGISTER_PATH, round, gatePassRegisterSchema);
   const timeZone = useBranchTimeZone(round);
-  return { passes, timeZone, readAgain };
+  return { passes, timeZone, round, readAgain };
 }

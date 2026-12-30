@@ -7,6 +7,7 @@ import {
   type GateStopReason,
   type GateStopResult,
   type HoldVehicleInput,
+  type TurnHeldVehicleAwayInput,
   type TurnVehicleAwayInput,
 } from '@loomtiq/contracts';
 import { newUuidV7 } from '@loomtiq/mobile-kit/device';
@@ -25,8 +26,13 @@ const STOP_WORDS: SendWords = {
   forbidden: 'floor.gate.stop.forbidden',
   signedOut: 'floor.receive.action.signedOut',
   unknown: 'floor.receive.action.unknown',
-  refusals: { [gateStopErrors.expectedReceiptHeld.code]: 'floor.gate.stop.alreadyHeld' },
+  refusals: {
+    [gateStopErrors.expectedReceiptHeld.code]: 'floor.gate.stop.alreadyHeld',
+    [gateStopErrors.gateStopNotHeld.code]: 'floor.gate.held.decided',
+  },
 };
+
+type HeldTurnAway = SendTarget<TurnHeldVehicleAwayInput, StopWork, GateStopResult>;
 
 /** Holds the vehicle at the gate until somebody decides. */
 export const holdVehicle: SendTarget<HoldVehicleInput, StopWork, GateStopResult> = {
@@ -43,6 +49,16 @@ export const turnVehicleAway: SendTarget<TurnVehicleAwayInput, StopWork, GateSto
   words: STOP_WORDS,
   kept: new Map(),
 };
+
+const keptTurnAways: HeldTurnAway['kept'] = new Map();
+
+/** Turns away the vehicle that one stop holds. */
+export const turnHeldVehicleAway = (gateStopId: string): HeldTurnAway => ({
+  path: `${gateStopReadPaths.stop.replace('{gateStopId}', gateStopId)}/turn-away`,
+  resultSchema: gateStopResultSchema,
+  words: STOP_WORDS,
+  kept: keptTurnAways,
+});
 
 /** The part of a command that every stop has. */
 export interface StopReasonFields {
@@ -66,12 +82,14 @@ export interface StopSendOptions<Command> {
   keptUnder: string;
   commandOf: (fields: StopReasonFields) => Command;
   onSaved: () => void;
+  /** The server turned the stop down, so what it stands on may have changed. */
+  onRefused?: () => void;
 }
 
 /** One stop from its reason to its answer, sent once per intent (rule 11). */
 export function useStopSend<Command>(
   target: SendTarget<Command, StopWork, GateStopResult>,
-  { keptUnder, commandOf, onSaved }: StopSendOptions<Command>,
+  { keptUnder, commandOf, onSaved, onRefused }: StopSendOptions<Command>,
 ) {
   const keptWork = target.kept.get(keptUnder)?.work;
   const [reason, setReason] = useState(keptWork?.reason);
@@ -83,7 +101,7 @@ export function useStopSend<Command>(
   const { sending, unanswered, send } = useKeptSend(target, {
     keptUnder,
     onSaved,
-    onRefused: () => undefined,
+    onRefused: () => onRefused?.(),
     setNotice,
   });
 

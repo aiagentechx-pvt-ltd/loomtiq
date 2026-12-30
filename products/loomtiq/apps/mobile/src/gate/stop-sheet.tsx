@@ -62,6 +62,7 @@ export function StopSheet<Command>(props: StopSheetProps<Command>) {
   const stop = useStopSend(target, {
     keptUnder,
     commandOf,
+    onRefused: props.onRefused,
     onSaved: () => {
       // An answer that comes after the guard went elsewhere must not take them from there.
       if (!isOpen.current) return;

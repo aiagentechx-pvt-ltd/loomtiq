@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import {
   dispatchPaths,
   dispatchSheetSchema,
@@ -10,7 +9,7 @@ import {
   type GatePassRegisterRow,
   type GatePassSheet,
 } from '@loomtiq/contracts';
-import { useRead, type ReadResult } from '../lookup/use-read';
+import { useKeptRead, useRead, type ReadResult } from '../lookup/use-read';
 import type { GatePassRoute } from './use-pass-scan';
 
 /**
@@ -22,16 +21,12 @@ export function usePassRow(
   round: number,
 ): ReadResult<GatePassRegisterRow | undefined> {
   const path = `${gatePassRegisterPaths.register}?direction=${direction}&search=${encodeURIComponent(number)}`;
-  const found = useRead(path, round, gatePassRegisterSchema);
-  const [lastRow, setLastRow] = useState<GatePassRegisterRow>();
-  const row =
-    found.kind === 'ready'
-      ? found.value.rows.find(({ document }) => document.id === documentId)
-      : lastRow;
-  useEffect(() => {
-    setLastRow(row);
-  }, [row]);
-  return found.kind === 'ready' || row !== undefined ? { kind: 'ready', value: row } : found;
+  const found = useKeptRead(useRead(path, round, gatePassRegisterSchema));
+  if (found.kind !== 'ready') return found;
+  return {
+    kind: 'ready',
+    value: found.value.rows.find(({ document }) => document.id === documentId),
+  };
 }
 
 /** What the vehicle carries: the expected receipt of an inbound pass, the dispatch of an outbound one. */

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { MessageKey } from '@loomtiq/i18n';
+import type { MessageKey, MessageValues } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { FieldButton } from '@loomtiq/mobile-ui';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
@@ -15,6 +15,8 @@ export function useStepDate(connection: Reachability) {
 
 interface ConfirmChangeProps {
   words: { confirm: MessageKey; sending: MessageKey; noBranchDate: MessageKey };
+  /** The values that the confirm label names. */
+  confirmValues?: MessageValues;
   connection: Reachability;
   date: { businessDate: BusinessDateLoad; readDateAgain: () => void };
   sending: boolean;
@@ -41,6 +43,7 @@ export function ConfirmChange(props: ConfirmChangeProps) {
     <>
       <FieldButton
         labelKey={words.confirm}
+        labelValues={props.confirmValues}
         tone="primary"
         onPress={onConfirm}
         offReasonKey={offReason()}

@@ -99,6 +99,8 @@ A pass whose vehicle has not come yet takes the guard's checks. A scan in the do
 
 Hold and Reject show for a person who has the right (`gate.stop.save`, `gate.stop.edit`, read from `GET /auth/menu`). Each opens `src/gate/stop-sheet.tsx`: one of the pack's reasons (`GET /v1/gate/stop-reasons`), a note where the reason needs one, and Send, which posts one `POST /v1/gate/stops` or `/v1/gate/stops/turn-away` with the pass's vehicle, driver and expected receipt. After it the list opens and says what was saved. A stop with no answer opens again by itself on that pass and goes again as it was. Photos are added on the web.
 
+The Held tab (`src/gate/held-list.tsx`) shows for a person with `gate.stop.view`: the vehicles held in the branch from `GET /v1/gate/stops`, the newest first, with the time held as the server counts it. `src/gate/held-stop-screen.tsx` opens one: with `gate.stop.edit` the guard lets it in (a gate-in with the same checks that names the stop) or turns it away with a reason (`POST /v1/gate/stops/{id}/turn-away`). A stop without an expected receipt is let in on the web. When somebody else decided meanwhile, the screen says so.
+
 Turned off, each with its reason: the plate photo, RFID and the weighbridge.
 
 ## Stock lookup

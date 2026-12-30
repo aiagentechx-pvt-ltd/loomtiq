@@ -3,11 +3,13 @@ import type {
   DispatchSheet,
   GatePassRegisterRow,
   GatePassSheet,
+  GateStop,
   GateStopReason,
 } from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { answer, inFieldApp, reply, screenPropsFor, type Call } from '../testing/field-app-frame';
 import type { AppRoute } from '../navigation/routes';
+import { HeldStopScreen } from './held-stop-screen';
 import { PassCheckScreen } from './pass-check-screen';
 import { PassListScreen } from './pass-list-screen';
 
@@ -145,6 +147,8 @@ interface GateServer {
   /** What the person may do with vehicles stopped at the gate. */
   stopActions: readonly string[];
   menu: Answers;
+  /** The vehicles held at the gate. */
+  stops: readonly GateStop[];
   reasons: Answers;
 }
 
@@ -154,13 +158,36 @@ export const REASONS: readonly GateStopReason[] = [
   { code: 'other', label: 'Other', noteRequired: true },
 ];
 
+export const STOP_ID = '0190a3c4-0000-7000-8000-000000000501';
+
+export const heldStop = (overrides: Partial<GateStop> = {}): GateStop => ({
+  id: STOP_ID,
+  status: 'held',
+  vehicleRef: 'TRK-4471',
+  driverName: 'Rahul',
+  expectedReceipts: [{ id: RECEIPT_ID, number: 'ER-0001' }],
+  reasonCode: 'papers_missing',
+  note: 'No transport document',
+  photoFileIds: [],
+  stoppedBy: CLERK,
+  stoppedAt: '2026-12-21T04:32:00.000Z',
+  decision: null,
+  heldSeconds: 4200,
+  asOf: NOW,
+  ...overrides,
+});
+
 /** The reads that every pass makes about stops: the person's rights and the pack's reasons. */
 function stopAnswer(url: string, server: Partial<GateServer>) {
-  const { stopActions = ['view', 'save', 'edit'] } = server;
+  const { stopActions = ['view', 'save', 'edit'], stops = [] } = server;
   if (url.includes('/auth/menu')) {
     const menus = [{ module: 'gate', menu: 'stop', actions: stopActions }];
     return server.menu?.() ?? answer(200, { menus });
   }
+  if (url.includes('/gate/stops?')) {
+    return reply({ rows: stops, nextPageToken: null, total: stops.length });
+  }
+  if (url.includes('/gate/stops/')) return reply(stops.find(({ id }) => url.endsWith(id)));
   if (url.includes('/stop-reasons')) return server.reasons?.() ?? reply(REASONS);
   return undefined;
 }
@@ -230,6 +257,18 @@ export const outboundRoute = {
   number: 'GPO-0001',
   documentId: DISPATCH_ID,
 } as const satisfies AppRoute;
+
+export async function renderHeldStop() {
+  const wentBackTo: AppRoute[] = [];
+  const props = {
+    ...screenPropsFor({ name: 'heldStop', gateStopId: STOP_ID, vehicle: 'TRK-4471' }, 'online'),
+    backTo: (listed: AppRoute) => {
+      wentBackTo.push(listed);
+    },
+  };
+  await render(inFieldApp(<HeldStopScreen {...props} />));
+  return { wentBackTo };
+}
 
 export async function renderPass(route: AppRoute, connection: Reachability = 'online') {
   /** The routes the screen went back to. */

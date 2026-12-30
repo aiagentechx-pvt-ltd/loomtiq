@@ -3,11 +3,11 @@ import {
   dispatchPassCode,
   gateCheckKeys,
   gatePassCode,
+  gateStopErrors,
   gateVisitDetailsInputSchema,
   gateVisitResultSchema,
   recordGateInSchema,
   type GateCheck,
-  type GatePassRegisterRow,
   type GateVisitResult,
   type RecordGateInInput,
 } from '@loomtiq/contracts';
@@ -17,11 +17,22 @@ import { wordsNotice } from '../commands/send-failure';
 import type { SendTarget } from '../production/use-kept-send';
 import type { ReadDateNow } from '../putaway/putaway-queue';
 import { isSameText } from './pass-words';
-import { useGateCommand } from './use-gate-command';
+import { useGateCommand, type GateCommandOptions } from './use-gate-command';
 
 const GATE_IN_PATH = '/v1/gate/visits';
 
 export type GateCheckKey = (typeof gateCheckKeys)[number];
+
+/** The vehicle that a gate-in lets onto the site, from its pass or from the stop it was held in. */
+export interface GateArrival {
+  vehicleRef: string;
+  driverName: string;
+  /** The seal on the pass; null when it names none, or when only the stop is known. */
+  sealRef: string | null;
+  expectedReceiptIds: string[];
+  /** The stop that the gate-in ends. */
+  gateStopId?: string;
+}
 
 /** What the guard has answered so far. */
 interface GateInDraft {
@@ -40,31 +51,37 @@ const gateIn: SendTarget<RecordGateInInput, GateInDraft, GateVisitResult> = {
     forbidden: 'floor.gate.check.forbidden',
     signedOut: 'floor.receive.action.signedOut',
     unknown: 'floor.receive.action.unknown',
+    refusals: {
+      [gateStopErrors.gateStopNotHeld.code]: 'floor.gate.held.decided',
+      [gateStopErrors.gateStopEditRequired.code]: 'floor.gate.held.mayNotLetIn',
+    },
   },
   kept: new Map(),
 };
 
 /** Whether the seal on the vehicle is another one than the pass names. */
-export function sealDiffers(pass: GatePassRegisterRow, { scannedSeal }: GateInDraft): boolean {
-  return scannedSeal !== null && pass.sealRef !== null && !isSameText(scannedSeal, pass.sealRef);
+export function sealDiffers(arrival: GateArrival, { scannedSeal }: GateInDraft): boolean {
+  return (
+    scannedSeal !== null && arrival.sealRef !== null && !isSameText(scannedSeal, arrival.sealRef)
+  );
 }
 
 /** Whether a check counts as passed: another seal than the pass names fails the seal check, ticked or not. */
 export function isCheckPassed(
   key: GateCheckKey,
-  pass: GatePassRegisterRow,
+  arrival: GateArrival,
   draft: GateInDraft,
 ): boolean {
-  const isWrongSeal = key === 'seal_intact' && sealDiffers(pass, draft);
+  const isWrongSeal = key === 'seal_intact' && sealDiffers(arrival, draft);
   return !isWrongSeal && (draft.ticked?.has(key) ?? false);
 }
 
 /** One answer per check once one was touched, an unticked one as `passed: false`; none before. */
-function checkAnswers(pass: GatePassRegisterRow, draft: GateInDraft): GateCheck[] {
+function checkAnswers(arrival: GateArrival, draft: GateInDraft): GateCheck[] {
   if (draft.ticked === null) return [];
   return gateCheckKeys.map((key) => ({
     key,
-    passed: isCheckPassed(key, pass, draft),
+    passed: isCheckPassed(key, arrival, draft),
   }));
 }
 
@@ -76,17 +93,12 @@ function sealFrom(scanned: string): string | undefined {
   return isPass || !seal.success ? undefined : (seal.data ?? undefined);
 }
 
-/** The guard's checks of one inbound pass, and the gate-in that records them once. */
-export function useGateIn(pass: GatePassRegisterRow, employeeCode: string, onJudged: () => void) {
-  const keptUnder = `${employeeCode} ${pass.gatePassId}`;
+/** The guard's checks of one vehicle, and the gate-in that records them once. */
+export function useGateIn(arrival: GateArrival, options: GateCommandOptions) {
   const [draft, setDraft] = useState<GateInDraft>(
-    () => gateIn.kept.get(keptUnder)?.work ?? NOTHING_CHECKED,
+    () => gateIn.kept.get(options.keptUnder)?.work ?? NOTHING_CHECKED,
   );
-  const { setNotice, send, ...command } = useGateCommand(gateIn, {
-    keptUnder,
-    isOpen: pass.state === 'issued',
-    onJudged,
-  });
+  const { setNotice, send, ...command } = useGateCommand(gateIn, options);
 
   const toggle = (key: GateCheckKey) => {
     const ticked = new Set(draft.ticked);
@@ -108,7 +120,7 @@ export function useGateIn(pass: GatePassRegisterRow, employeeCode: string, onJud
     setNotice(undefined);
     const next = { ...draft, scannedSeal };
     setDraft(next);
-    if (sealDiffers(pass, next)) scanRefused();
+    if (sealDiffers(arrival, next)) scanRefused();
     else scanAccepted();
   };
 
@@ -118,14 +130,15 @@ export function useGateIn(pass: GatePassRegisterRow, employeeCode: string, onJud
       command: recordGateInSchema.parse({
         commandId: newUuidV7(),
         businessDate,
-        vehicleRef: pass.vehicleRef,
-        driverName: pass.driverName,
-        expectedReceiptIds: [pass.document.id],
-        details: { sealRef: draft.scannedSeal, checks: checkAnswers(pass, draft) },
+        vehicleRef: arrival.vehicleRef,
+        driverName: arrival.driverName,
+        expectedReceiptIds: arrival.expectedReceiptIds,
+        gateStopId: arrival.gateStopId,
+        details: { sealRef: draft.scannedSeal, checks: checkAnswers(arrival, draft) },
       }),
     }));
 
-  return { ...command, keptUnder, setNotice, draft, toggle, scanSeal, confirm };
+  return { ...command, setNotice, draft, toggle, scanSeal, confirm };
 }
 
 export type GateIn = ReturnType<typeof useGateIn>;
