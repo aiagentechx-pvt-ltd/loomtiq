@@ -56,4 +56,11 @@ export const hiGate: Catalogue = {
   'floor.gate.check.reject': 'अस्वीकार करें',
   'floor.gate.check.hold': 'रोकें',
   'floor.gate.check.gateIn': 'गेट प्रवेश',
+  'floor.gate.out.about':
+    'वाहन, ड्राइवर और सील को देखकर जाँचें। गेट निकास इस प्रेषण का स्टॉक शाखा से बाहर कर देता है।',
+  'floor.gate.out.confirm': 'गेट निकास की पुष्टि करें',
+  'floor.gate.out.forbidden': 'आपको गेट निकास दर्ज करने की अनुमति नहीं है',
+  'floor.gate.tag.ready': 'जाने को तैयार',
+  'floor.gate.check.party': '{party}',
+  'floor.gate.check.units': 'इकाइयाँ',
 };

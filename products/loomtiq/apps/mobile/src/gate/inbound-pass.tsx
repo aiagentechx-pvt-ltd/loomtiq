@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { gateCheckKeys, type GatePassRegisterRow } from '@loomtiq/contracts';
 import { ButtonRow, CheckRow, FieldButton, FieldCard, MessageText } from '@loomtiq/mobile-ui';
-import { ConfirmChange, type useStepDate } from '../lookup/confirm-change';
-import type { ScreenProps } from '../navigation/routes';
-import { sealDiffers, type GateIn } from './use-gate-in';
+import { wordsNotice } from '../commands/send-failure';
+import { ConfirmChange, useStepDate } from '../lookup/confirm-change';
+import { FieldScanDock } from '../scan/scan-handling';
+import { PassPage, type OpenPassProps } from './pass-page';
+import { sealDiffers, useGateIn, type GateIn } from './use-gate-in';
 
 const GATE_IN_WORDS = {
   confirm: 'floor.gate.check.gateIn',
@@ -73,18 +76,30 @@ function ChecksCard({ pass, gateIn }: { pass: GatePassRegisterRow; gateIn: GateI
   );
 }
 
-interface GateInCardProps extends Pick<ScreenProps, 'connection'> {
-  pass: GatePassRegisterRow;
-  gateIn: GateIn;
-  date: ReturnType<typeof useStepDate>;
-}
-
-/** The seal, the checks and the three answers of MOB-GatePass. */
-export function GateInCard({ pass, gateIn, date, connection }: GateInCardProps) {
+/** An inbound pass: the seal, the checks and the three answers of MOB-GatePass while its vehicle is expected. */
+export function InboundPass(props: OpenPassProps) {
+  const { screen, row, readAgain } = props;
+  const { connection, person } = screen;
+  const date = useStepDate(connection);
+  const gateIn = useGateIn(row, person.employeeCode, readAgain);
+  const [lastCode, setLastCode] = useState<string>();
+  const page = { screen, row, round: props.round, notice: gateIn.notice };
+  if (row.state !== 'issued') return <PassPage {...page}>{null}</PassPage>;
+  const dock = (
+    <FieldScanDock
+      onScan={(code) => {
+        setLastCode(code);
+        gateIn.scanSeal(code);
+      }}
+      lastCode={lastCode}
+      placeholderKey="floor.gate.check.scanSeal"
+      onCameraRefused={() => gateIn.setNotice(wordsNotice('floor.dock.device.cameraRefused'))}
+    />
+  );
   return (
-    <>
-      <SealCard pass={pass} gateIn={gateIn} />
-      <ChecksCard pass={pass} gateIn={gateIn} />
+    <PassPage {...page} dock={dock}>
+      <SealCard pass={row} gateIn={gateIn} />
+      <ChecksCard pass={row} gateIn={gateIn} />
       <ButtonRow>
         <FieldButton labelKey="floor.gate.check.reject" />
         <FieldButton labelKey="floor.gate.check.hold" />
@@ -97,6 +112,6 @@ export function GateInCard({ pass, gateIn, date, connection }: GateInCardProps) 
         resend={gateIn.resend}
         onConfirm={() => void gateIn.confirm(date.readDateNow)}
       />
-    </>
+    </PassPage>
   );
 }

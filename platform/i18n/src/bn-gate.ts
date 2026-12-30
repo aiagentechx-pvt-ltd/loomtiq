@@ -56,4 +56,11 @@ export const bnGate: Catalogue = {
   'floor.gate.check.reject': 'প্রত্যাখ্যান',
   'floor.gate.check.hold': 'আটকে রাখুন',
   'floor.gate.check.gateIn': 'গেটে প্রবেশ',
+  'floor.gate.out.about':
+    'গাড়ি, চালক ও সিল চোখে দেখে যাচাই করুন। গেট থেকে প্রস্থান এই প্রেরণের মজুত শাখা থেকে বের করে দেয়।',
+  'floor.gate.out.confirm': 'গেট থেকে প্রস্থান নিশ্চিত করুন',
+  'floor.gate.out.forbidden': 'আপনার গেট থেকে প্রস্থান নথিভুক্ত করার অনুমতি নেই',
+  'floor.gate.tag.ready': 'যাওয়ার জন্য প্রস্তুত',
+  'floor.gate.check.party': '{party}',
+  'floor.gate.check.units': 'ইউনিট',
 };

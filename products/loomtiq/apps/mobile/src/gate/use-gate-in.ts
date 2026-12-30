@@ -73,7 +73,11 @@ export function useGateIn(pass: GatePassRegisterRow, employeeCode: string, onJud
   const [draft, setDraft] = useState<GateInDraft>(
     () => gateIn.kept.get(keptUnder)?.work ?? NOTHING_CHECKED,
   );
-  const { setNotice, send, ...command } = useGateCommand(gateIn, keptUnder, onJudged);
+  const { setNotice, send, ...command } = useGateCommand(gateIn, {
+    keptUnder,
+    isOpen: pass.state === 'issued',
+    onJudged,
+  });
 
   const toggle = (key: GateCheckKey) => {
     const ticked = new Set(draft.ticked);

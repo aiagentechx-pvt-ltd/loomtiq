@@ -56,4 +56,11 @@ export const siGate: Catalogue = {
   'floor.gate.check.reject': 'ප්‍රතික්ෂේප කරන්න',
   'floor.gate.check.hold': 'රඳවන්න',
   'floor.gate.check.gateIn': 'ඇතුළු කරන්න',
+  'floor.gate.out.about':
+    'වාහනය, රියදුරු සහ මුද්‍රාව ඇසින් පරීක්ෂා කරන්න. පිටවීම මෙම යැවීමේ තොගය ශාඛාවෙන් ඉවත් කරයි.',
+  'floor.gate.out.confirm': 'පිටවීම තහවුරු කරන්න',
+  'floor.gate.out.forbidden': 'පිටවීමක් සටහන් කිරීමට ඔබට අවසර නැත',
+  'floor.gate.tag.ready': 'පිටවීමට සූදානම්',
+  'floor.gate.check.party': '{party}',
+  'floor.gate.check.units': 'ඒකක',
 };

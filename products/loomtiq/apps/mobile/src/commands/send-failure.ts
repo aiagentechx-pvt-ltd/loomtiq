@@ -31,6 +31,8 @@ export interface SendWords {
   forbidden: MessageKey;
   signedOut: MessageKey;
   unknown: MessageKey;
+  /** The server's sentence at the field names what was refused, such as the unit: show that one. */
+  showsRefusedValue?: boolean;
 }
 
 const HTTP_BAD_REQUEST = 400;
@@ -38,8 +40,9 @@ const HTTP_BAD_REQUEST = 400;
 const ALREADY_SAVED_CODE = inventoryCommandErrors.idempotencyConflict.code;
 
 /** The server's refusal sentence: a 400 carries it in its first field, the general text is in `message`. */
-function refusalSentence(error: FieldApiError): string {
-  return error.status === HTTP_BAD_REQUEST ? (error.fieldMessage ?? error.message) : error.message;
+function refusalSentence(error: FieldApiError, showsRefusedValue = false): string {
+  const isAtField = error.status === HTTP_BAD_REQUEST || showsRefusedValue;
+  return isAtField ? (error.fieldMessage ?? error.message) : error.message;
 }
 
 /**
@@ -53,7 +56,10 @@ export function sendFailureWith(error: unknown, words: SendWords): SendFailure {
       return { notice: wordsNotice('floor.send.alreadySaved'), outcome: 'alreadySaved' };
     }
     if (error.kind === FieldApiErrorKind.refused) {
-      return { notice: { kind: 'refusal', message: refusalSentence(error) }, outcome: 'refused' };
+      return {
+        notice: { kind: 'refusal', message: refusalSentence(error, words.showsRefusedValue) },
+        outcome: 'refused',
+      };
     }
     if (error.kind === FieldApiErrorKind.forbidden) {
       return { notice: wordsNotice(words.forbidden), outcome: 'notJudged' };

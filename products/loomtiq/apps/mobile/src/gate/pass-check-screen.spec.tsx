@@ -36,6 +36,8 @@ it('#1849 TC3 an opened outbound pass shows its dispatch and the units on it', a
   await renderPass(outboundRoute);
   expect(await screen.findByText('GPO-0001 · Gate out')).toBeTruthy();
   expect(await screen.findByText('DS-0019')).toBeTruthy();
+  expect(screen.getByText('Northern Stores')).toBeTruthy();
+  expect(screen.getByText('Ready to leave')).toBeTruthy();
   expect(await screen.findByText('44')).toBeTruthy();
   await openTab('Packing list');
   expect(screen.getByText('L-2291 · R-0054')).toBeTruthy();

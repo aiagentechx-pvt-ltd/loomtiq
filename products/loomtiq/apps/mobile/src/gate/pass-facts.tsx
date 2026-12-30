@@ -6,10 +6,10 @@ import type { PassSheet } from './use-pass-details';
 
 const NO_VALUE = '—';
 
-const documentLabels = {
-  inbound: 'floor.gate.check.expectedReceipt',
-  outbound: 'floor.gate.check.dispatch',
-} as const satisfies Record<GatePassDirection, MessageKey>;
+const factLabels = {
+  inbound: { document: 'floor.gate.check.expectedReceipt', packed: 'floor.gate.check.packages' },
+  outbound: { document: 'floor.gate.check.dispatch', packed: 'floor.gate.check.units' },
+} as const satisfies Record<GatePassDirection, Record<'document' | 'packed', MessageKey>>;
 
 /** Packages of an inbound pass, handling units of an outbound one. */
 const packedCount = (packed: PassSheet): number =>
@@ -30,12 +30,12 @@ export function FactsCard({
           { labelKey: 'floor.gate.check.vehicle', text: row.vehicleRef },
           { labelKey: 'floor.gate.check.driver', text: row.driverName },
           {
-            labelKey: documentLabels[row.direction],
+            labelKey: factLabels[row.direction].document,
             text: row.document.number ?? NO_VALUE,
           },
           { labelKey: 'floor.gate.check.paper', text: row.paperRef ?? NO_VALUE },
           {
-            labelKey: 'floor.gate.check.packages',
+            labelKey: factLabels[row.direction].packed,
             text: packed === undefined ? NO_VALUE : String(packedCount(packed)),
           },
           { labelKey: 'floor.gate.check.seal', text: row.sealRef ?? NO_VALUE },

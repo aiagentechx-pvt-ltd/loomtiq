@@ -59,4 +59,11 @@ export const taGate: Catalogue = {
   'floor.gate.check.reject': 'நிராகரி',
   'floor.gate.check.hold': 'நிறுத்தி வை',
   'floor.gate.check.gateIn': 'உள்ளே அனுமதி',
+  'floor.gate.out.about':
+    'வாகனம், ஓட்டுநர், முத்திரை ஆகியவற்றைக் கண்ணால் சரிபார்க்கவும். வெளியேற்றம் இந்த அனுப்புதலின் இருப்பைக் கிளையிலிருந்து எடுத்துவிடும்.',
+  'floor.gate.out.confirm': 'வெளியேற்றத்தை உறுதிசெய்',
+  'floor.gate.out.forbidden': 'வெளியேற்றத்தைப் பதிவு செய்ய உங்களுக்கு அனுமதி இல்லை',
+  'floor.gate.tag.ready': 'புறப்படத் தயார்',
+  'floor.gate.check.party': '{party}',
+  'floor.gate.check.units': 'அலகுகள்',
 };

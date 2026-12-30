@@ -52,7 +52,7 @@ function waitedTag(since: string, now: Date): StatusTagProps {
 
 /** The state of a pass as its tag: a vehicle on site says how long it waits, one that left says when. */
 export function passTag(
-  { state, gateInAt, gateOutAt }: GatePassRegisterRow,
+  { direction, state, gateInAt, gateOutAt }: GatePassRegisterRow,
   now: Date,
   timeZone: string | null | undefined,
 ): StatusTagProps {
@@ -64,7 +64,9 @@ export function passTag(
       values: { time: branchTime(gateOutAt, timeZone) },
     };
   }
-  return state === 'cancelled'
-    ? { tone: 'neutral', labelKey: 'floor.gate.tag.cancelled' }
-    : { tone: 'blue', labelKey: 'floor.gate.tag.issued' };
+  if (state === 'cancelled') return { tone: 'neutral', labelKey: 'floor.gate.tag.cancelled' };
+  return {
+    tone: 'blue',
+    labelKey: direction === 'inbound' ? 'floor.gate.tag.issued' : 'floor.gate.tag.ready',
+  };
 }

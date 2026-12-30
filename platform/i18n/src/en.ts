@@ -4638,6 +4638,13 @@ export const en = {
   'floor.gate.check.reject': 'Reject',
   'floor.gate.check.hold': 'Hold',
   'floor.gate.check.gateIn': 'Gate in',
+  'floor.gate.out.about':
+    'Check the vehicle, the driver and the seal by eye. Gate-out takes the stock of this dispatch out of the branch.',
+  'floor.gate.out.confirm': 'Confirm gate-out',
+  'floor.gate.out.forbidden': 'You may not record a gate-out',
+  'floor.gate.tag.ready': 'Ready to leave',
+  'floor.gate.check.party': '{party}',
+  'floor.gate.check.units': 'Units',
   'floor.receive.chooseDelivery': 'Choose a delivery',
   'floor.receive.empty': 'Nothing is being unloaded',
   'floor.receive.loading': 'Loading deliveries',

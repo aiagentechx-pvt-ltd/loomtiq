@@ -95,7 +95,9 @@ The queue card counts the vehicles on site, the deliveries expected today and th
 
 `src/gate/pass-check-screen.tsx` draws `MOB-GatePass` for one pass: what stands on it, its packing list and its history. The register gives its state each time it opens; the papers come from the expected receipt or the dispatch, and a person who may not see those still sees the pass.
 
-A pass whose vehicle has not come yet takes the guard's checks. A scan in the dock is the seal on the vehicle: the screen says whether it is the one on the pass, and with another one it shows both numbers and turns the seal check off. "Gate in" sends one `POST /v1/gate/visits` with the pass's vehicle, driver and expected receipt, the scanned seal and the answers (none while no check was touched). A gate-in with no answer is kept for that person and pass (`src/gate/use-gate-command.ts`), also after leaving the screen; nothing can be changed until it was sent again as it was. Turned off, each with its reason: Hold, Reject, the plate photo, RFID and the weighbridge.
+A pass whose vehicle has not come yet takes the guard's checks. A scan in the dock is the seal on the vehicle: the screen says whether it is the one on the pass, and with another one it shows both numbers and turns the seal check off. "Gate in" sends one `POST /v1/gate/visits` with the pass's vehicle, driver and expected receipt, the scanned seal and the answers (none while no check was touched). A gate-in with no answer is kept for that person and pass (`src/gate/use-gate-command.ts`), also after leaving the screen; nothing can be changed until it was sent again as it was. The outbound pass of a dispatch that has not left takes "Confirm gate-out" (`src/gate/use-dispatch-gate-out.ts`): one `POST /v1/shipping/dispatches/gate-out`, which takes its stock out of the branch, kept and repeated in the same way. A refusal shows the sentence that names the unit. The pass then says when the vehicle left.
+
+Turned off, each with its reason: Hold, Reject, the plate photo, RFID and the weighbridge.
 
 ## Stock lookup
 
