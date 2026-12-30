@@ -78,51 +78,75 @@ async function assertNamedClaimsFit(
   }
 }
 
+/** The claims stored with a draft, each with the order line that it is for. */
+async function storedReplacements(tx: AppDatabase, goodsReceiptId: string | null) {
+  if (goodsReceiptId === null) {
+    return [];
+  }
+  const stored = await findReplacements(tx, goodsReceiptId);
+  const claims = await findClaims(
+    tx,
+    stored.map(({ supplierClaimId }) => supplierClaimId),
+  );
+  const orderLineOf = new Map(claims.map((claim) => [claim.id, claim.purchaseOrderLineId]));
+  return stored.map((replacement) => ({
+    ...replacement,
+    purchaseOrderLineId: orderLineOf.get(replacement.supplierClaimId),
+  }));
+}
+
 /**
  * What the goods of each line replace, by the line's place in the save. A client that names no
- * claims, such as the field app, leaves those of a stored line as they are, as it does the note.
+ * claims, such as the field app, leaves those of a stored line as they are, as it does the note. A
+ * line that now counts another order line loses them.
  */
 export async function replacementsOfDraft(
   tx: AppDatabase,
   draft: Pick<SaveGoodsReceiptDraftInput, 'goodsReceiptId' | 'lines'> & { branchId: string },
 ): Promise<NewClaimReplacement[][]> {
   await assertNamedClaimsFit(tx, draft);
-  const stored =
-    draft.goodsReceiptId === null ? [] : await findReplacements(tx, draft.goodsReceiptId);
+  const stored = await storedReplacements(tx, draft.goodsReceiptId);
   return draft.lines.map(
-    ({ lineId, replacesClaims }) =>
+    ({ lineId, purchaseOrderLineId, replacesClaims }) =>
       replacesClaims?.map(({ claimId, quantity }) => ({
         supplierClaimId: claimId,
         quantityValue: quantity.value,
       })) ??
       stored
-        .filter(({ goodsReceiptLineId }) => goodsReceiptLineId === lineId)
+        .filter(
+          (replacement) =>
+            replacement.goodsReceiptLineId === lineId &&
+            replacement.purchaseOrderLineId === purchaseOrderLineId,
+        )
         .map(({ supplierClaimId, quantityValue }) => ({ supplierClaimId, quantityValue })),
   );
 }
 
-/** Refuses to settle more with the goods of an order line than this goods receipt accepts of it. */
+/**
+ * Refuses to settle more with the goods of an order line than this goods receipt accepts of it:
+ * nothing, when it has no line for that order line.
+ */
 function assertGoodsSuffice(
   claims: readonly ClaimRecord[],
   replaced: ReadonlyMap<string, string>,
-  lines: readonly AcceptedLine[],
+  receipt: { lines: readonly AcceptedLine[]; fieldOf: (claimId: string) => string },
 ): void {
   const toSettle = sumByKey(
     claims.map(({ id, purchaseOrderLineId }) => [purchaseOrderLineId, replaced.get(id) ?? NOTHING]),
   );
-  lines.forEach(({ line }, index) => {
-    const settling = toSettle.get(line.purchaseOrderLineId) ?? NOTHING;
-    const accepted = lotsOfOrderLine(lines, line.purchaseOrderLineId)
+  for (const { id, purchaseOrderLineId, unit } of claims) {
+    const settling = toSettle.get(purchaseOrderLineId) ?? NOTHING;
+    const accepted = lotsOfOrderLine(receipt.lines, purchaseOrderLineId)
       .map((lot) => lot.accepted)
-      .reduce(addDecimal);
+      .reduce(addDecimal, NOTHING);
     if (compareDecimal(settling, accepted) > 0) {
       refuseWith(
         supplierClaimErrors.receiptSettlesTooMuch,
-        `lines.${index}.replacesClaims`,
-        `${settling} ${line.unit} to settle, ${accepted} ${line.unit} accepted`,
+        receipt.fieldOf(id),
+        `${settling} ${unit} to settle, ${accepted} ${unit} accepted`,
       );
     }
-  });
+  }
 }
 
 /**
@@ -170,7 +194,7 @@ export async function settleReplacedClaims(
     }
     assertReplaceable(claim, { value, unit: claim.unit }, fieldOf(claimId));
   }
-  assertGoodsSuffice(claims, replaced, lines);
+  assertGoodsSuffice(claims, replaced, { lines, fieldOf });
   for (const claim of claims) {
     const quantityValue = replaced.get(claim.id) ?? NOTHING;
     const entry = {

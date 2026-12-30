@@ -63,11 +63,11 @@ describe('goods that replace an earlier claim', () => {
   async function saveAgain(
     draft: Awaited<ReturnType<typeof tenReplacing>>,
     version: number,
-    replaces?: CountedLine['replaces'],
+    change: Partial<Pick<CountedLine, 'replaces' | 'orderLineId'>> = {},
   ) {
     const { goodsReceiptId, expectedReceiptId, orderLineId } = draft;
     const [stored] = (await readGoodsReceipt(readerAtDesk(), goodsReceiptId)).lines;
-    const line = draftLineOf({ orderLineId, counted: '10', ...(replaces && { replaces }) });
+    const line = draftLineOf({ orderLineId, counted: '10', ...change });
     await executeCommand(
       await callerWith(home().user),
       saveGoodsReceiptDraftCommand(hostOptions()),
@@ -92,8 +92,30 @@ describe('goods that replace an earlier claim', () => {
     await saveAgain(draft, 1);
     expect(await replacedOn(draft.goodsReceiptId)).toEqual(kept);
 
-    await saveAgain(draft, 2, []);
+    await saveAgain(draft, 2, { replaces: [] });
     expect(await replacedOn(draft.goodsReceiptId)).toEqual([[]]);
+  });
+
+  it('#2417 TC1 a stored line that now counts another order line loses its claims', async () => {
+    const draft = await tenReplacing('10');
+    const [otherOrderLineId = ''] = (await declareDelivery(['10'])).orderLineIds;
+
+    await saveAgain(draft, 1, { orderLineId: otherOrderLineId });
+
+    expect(await replacedOn(draft.goodsReceiptId)).toEqual([[]]);
+  });
+
+  it('#2417 TC5 refuses to settle a claim of an order line that the goods receipt does not bring', async () => {
+    const { goodsReceiptId } = await tenReplacing('10');
+    const [otherOrderLineId] = (await declareDelivery(['10'])).orderLineIds;
+    await readAs(home().user, (tx) =>
+      tx.update(supplierClaim).set({ purchaseOrderLineId: otherOrderLineId }),
+    );
+
+    await expect(confirmCount(goodsReceiptId)).rejects.toMatchObject(
+      refusal(supplierClaimErrors.receiptSettlesTooMuch, 'lines.0.replacesClaims', '0 EA accepted'),
+    );
+    expect(await storedClaims()).toMatchObject([{ status: 'open' }]);
   });
 
   it('#2417 TC2 refuses to save a claim of another order line', async () => {
