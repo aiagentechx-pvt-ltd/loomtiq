@@ -8,7 +8,7 @@ import { PassWorker, type PassJob } from './pass-worker';
 import { systemPurpose, systemWriteCaller, type SystemEnv } from './system-caller';
 
 /** The audit actor id of the supplier figures. Never change it: audit rows name it. */
-export const SUPPLIER_PERIOD_ACTOR_ID = '019e0000-0000-7000-8000-0000000e2111';
+const SUPPLIER_PERIOD_ACTOR_ID = '019e0000-0000-7000-8000-0000000e2111';
 
 export const SUPPLIER_PERIOD_WORKER = Symbol('SUPPLIER_PERIOD_WORKER');
 

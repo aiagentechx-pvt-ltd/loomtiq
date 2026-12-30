@@ -7,7 +7,6 @@ import {
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { addDecimal } from '@loomtiq/decimal';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import {
   executeCommand,
@@ -22,8 +21,8 @@ import {
   changeOfDecision,
   changeOfResult,
   NO_FIGURES,
+  sumOfFigures,
   type SupplierPeriodChange,
-  type SupplierPeriodFigures,
 } from '../domain/supplier-period';
 import type { OutboxEventRow } from '../infra/outbox-repository';
 import {
@@ -101,24 +100,13 @@ async function readChanges(
   }));
 }
 
-function sumOf(left: SupplierPeriodFigures, right: SupplierPeriodFigures): SupplierPeriodFigures {
-  return {
-    lotsInspected: left.lotsInspected + right.lotsInspected,
-    lotsRejected: left.lotsRejected + right.lotsRejected,
-    lotsDecided: left.lotsDecided + right.lotsDecided,
-    lotsPassedFirstTime: left.lotsPassedFirstTime + right.lotsPassedFirstTime,
-    lotsScored: left.lotsScored + right.lotsScored,
-    scoreTotal: addDecimal(left.scoreTotal, right.scoreTotal),
-  };
-}
-
 /** One change for each row, whatever the order of the events. */
 function changePerRow(events: readonly EventToProject[]): SupplierPeriodChange[] {
   const byRow = new Map<string, SupplierPeriodChange>();
   for (const { change } of events) {
     if (change) {
       const row = periodKeyText(change.key);
-      const added = sumOf(byRow.get(row)?.added ?? NO_FIGURES, change.added);
+      const added = sumOfFigures(byRow.get(row)?.added ?? NO_FIGURES, change.added);
       byRow.set(row, { key: change.key, added });
     }
   }

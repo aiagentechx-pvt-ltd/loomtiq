@@ -1,3 +1,4 @@
+import { addDecimal } from '@loomtiq/decimal';
 import type { DispositionPostedEvent, LotResultRecordedEvent } from '@loomtiq/contracts';
 
 /** Which row of the supplier figures a lot belongs to. */
@@ -35,6 +36,20 @@ export const NO_FIGURES: SupplierPeriodFigures = {
   lotsScored: 0,
   scoreTotal: '0',
 };
+
+export function sumOfFigures(
+  left: SupplierPeriodFigures,
+  right: SupplierPeriodFigures,
+): SupplierPeriodFigures {
+  return {
+    lotsInspected: left.lotsInspected + right.lotsInspected,
+    lotsRejected: left.lotsRejected + right.lotsRejected,
+    lotsDecided: left.lotsDecided + right.lotsDecided,
+    lotsPassedFirstTime: left.lotsPassedFirstTime + right.lotsPassedFirstTime,
+    lotsScored: left.lotsScored + right.lotsScored,
+    scoreTotal: addDecimal(left.scoreTotal, right.scoreTotal),
+  };
+}
 
 type LotEvent = LotResultRecordedEvent | DispositionPostedEvent;
 
