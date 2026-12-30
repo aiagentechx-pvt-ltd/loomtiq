@@ -40,6 +40,8 @@ const excessTooLarge = (recorded: string, recordable: string) =>
   `More is on record as excess than there is above what is due, without the damaged and wrong goods: ${recorded} recorded, at most ${recordable} possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`;
 const takesOffTooMuch =
   'The discrepancies take off more than this lot counted. Correct the count or the discrepancies of this lot.';
+const claimLess =
+  'Accept that shortage instead of claiming it, then claim only what is still missing.';
 const claimsUncounted = (claimed: string, counted: string) =>
   `More goods are claimed as damaged, wrong or excess than this lot counted: ${claimed} claimed, ${counted} counted. Correct the count, or change an entry to Return.`;
 
@@ -132,7 +134,10 @@ function assertExcessAndClaimFit(
   const unclaimed = unclaimedDue(due, { open: openValue, openClaims: openClaimed });
   const claimable = claimableShortage(unclaimed, count);
   if (compareDecimal(claimed, claimable) > 0) {
-    throw invalid(field, claimsTooMuch({ claimed, claimable, openClaimed, unit }));
+    throw invalid(
+      field,
+      claimsTooMuch({ claimed, claimable, openClaimed, unit, advice: claimLess }),
+    );
   }
   const recorded = recordedExcess(count.discrepancies);
   const recordable = recordableExcess(due, count);

@@ -5,6 +5,7 @@ import {
   type Quantity,
 } from '@loomtiq/contracts';
 import { compareDecimal } from '@loomtiq/decimal';
+import { claimsMoreThanMissing } from './claim-replacement-logic';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
 import type { ReceivingLineState } from './receiving-line';
@@ -108,7 +109,7 @@ export type DecisionRow =
 
 function discrepancyRows(
   line: ReceivingLineState,
-  order: { counted: string; hasExpectedReceipt: boolean },
+  order: { counted: string; lots: readonly ReceivingLineState[]; hasExpectedReceipt: boolean },
 ): DiscrepancyDecisionRow[] {
   const actual = { value: order.counted, unit: line.expectedQuantity.unit };
   return line.discrepancies.map((discrepancy, index): DiscrepancyDecisionRow => ({
@@ -129,8 +130,25 @@ function discrepancyRows(
     choices: decisionsFor({
       kind: discrepancy.kind,
       hasExpectedReceipt: order.hasExpectedReceipt && line.onExpectedReceipt,
-    }),
+    }).filter(
+      (choice) =>
+        choice !== 'claim' ||
+        choice === discrepancy.disposition ||
+        canClaim(line, index, order.lots),
+    ),
   }));
+}
+
+/** False for a shortage that earlier claims, still open, ask for already in full or in part. */
+function canClaim(
+  line: ReceivingLineState,
+  index: number,
+  lots: readonly ReceivingLineState[],
+): boolean {
+  if (line.openClaims.length === 0 || line.discrepancies[index]?.kind !== 'short') return true;
+  const claimed = withDisposition(line, index, 'claim');
+  const decided = lots.map((lot) => (lot === line ? claimed : lot));
+  return !claimsMoreThanMissing(decided);
 }
 
 /** What is left to record of an order line's count, over all its lots: too little, too much or both. */
@@ -170,7 +188,9 @@ function orderLineRows(
   hasExpectedReceipt: boolean,
 ): DecisionRow[] {
   const counted = sumOfCounts(lots.map(({ countedValue }) => countedValue));
-  const decided = lots.flatMap((lot) => discrepancyRows(lot, { counted, hasExpectedReceipt }));
+  const decided = lots.flatMap((lot) =>
+    discrepancyRows(lot, { counted, lots, hasExpectedReceipt }),
+  );
   return [...decided, ...unresolvedCountRows(lots, counted)];
 }
 

@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, ne, sum } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, ne, sum } from 'drizzle-orm';
 import type { settledWithGoods, settledWithoutGoods } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
@@ -78,6 +78,24 @@ export async function sumOpenClaims(
 export async function lockClaim(tx: AppDatabase, id: string): Promise<ClaimRecord | null> {
   const rows = await tx.select().from(supplierClaim).where(eq(supplierClaim.id, id)).for('update');
   return rows[0] ?? null;
+}
+
+/** Several claims, not held. */
+export function findClaims(tx: AppDatabase, ids: readonly string[]): Promise<ClaimRecord[]> {
+  return tx
+    .select()
+    .from(supplierClaim)
+    .where(inArray(supplierClaim.id, [...ids]));
+}
+
+/** Several claims, held like one. Always in the order of their ids, so two commands cannot deadlock. */
+export function lockClaims(tx: AppDatabase, ids: readonly string[]): Promise<ClaimRecord[]> {
+  return tx
+    .select()
+    .from(supplierClaim)
+    .where(inArray(supplierClaim.id, [...ids]))
+    .orderBy(asc(supplierClaim.id))
+    .for('update');
 }
 
 /** What was settled or withdrawn of a claim: with a goods receipt, or for a reason. */

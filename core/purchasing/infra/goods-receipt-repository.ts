@@ -2,6 +2,11 @@ import { and, desc, eq, inArray, sql, sum } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
+  deleteReplacements,
+  insertReplacements,
+  type NewClaimReplacement,
+} from './claim-replacement-repository';
+import {
   goodsReceipt,
   goodsReceiptDiscrepancy,
   goodsReceiptDiscrepancyPhoto,
@@ -68,12 +73,14 @@ interface NewDiscrepancy extends Omit<DiscrepancyRecord, 'goodsReceiptLineId' | 
 
 export interface NewGoodsReceiptLine extends GoodsReceiptLineRecord {
   discrepancies: readonly NewDiscrepancy[];
+  /** The claims these goods replace. */
+  replacements?: readonly NewClaimReplacement[];
 }
 
 /** The primary key of a receipt line: a client may choose the id, so it can already be stored. */
 export const GOODS_RECEIPT_LINE_PRIMARY_KEY = 'goods_receipt_line_pkey';
 
-/** Writes lines, their discrepancies and the discrepancies' photo links, three statements however many rows. */
+/** Writes lines, the claims they replace, their discrepancies and the discrepancies' photo links, four statements however many rows. */
 async function insertLines(
   tx: AppDatabase,
   input: { receipt: { id: string; branchId: string }; lines: readonly NewGoodsReceiptLine[] },
@@ -81,12 +88,13 @@ async function insertLines(
 ): Promise<void> {
   const scope = { ...stamp, branchId: input.receipt.branchId };
   await tx.insert(goodsReceiptLine).values(
-    input.lines.map(({ discrepancies: _discrepancies, ...line }) => ({
+    input.lines.map(({ discrepancies: _discrepancies, replacements: _replacements, ...line }) => ({
       ...scope,
       ...line,
       goodsReceiptId: input.receipt.id,
     })),
   );
+  await insertReplacements(tx, input.lines, scope);
   const discrepancyRows = input.lines.flatMap((line) =>
     line.discrepancies.map(({ photoFileIds, ...discrepancy }) => ({
       ...scope,
@@ -183,6 +191,7 @@ export async function replaceGoodsReceiptDraft(
   await tx
     .delete(goodsReceiptDiscrepancy)
     .where(inArray(goodsReceiptDiscrepancy.goodsReceiptLineId, lineIds));
+  await deleteReplacements(tx, current.id);
   await tx.delete(goodsReceiptLine).where(eq(goodsReceiptLine.goodsReceiptId, current.id));
   await insertLines(
     tx,

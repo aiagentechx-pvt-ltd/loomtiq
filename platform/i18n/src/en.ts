@@ -3383,6 +3383,8 @@ export const en = {
   'purchasing.review.approval.title': 'Approval',
   'purchasing.review.approval.needed':
     'Needed because a line is beyond tolerance, or too much of it is short, damaged or wrong, earlier parts included. Someone with the approve permission, other than the person who saved the draft, must confirm.',
+  'purchasing.review.approval.settlesClaims':
+    'These goods replace an earlier claim. Confirming settles it and needs the approval right.',
   'purchasing.review.approval.notNeeded':
     'No approval needed: every line is within tolerance, and little is short, damaged or wrong.',
   'purchasing.review.reject': 'Reject GRN',
@@ -3463,6 +3465,13 @@ export const en = {
   'purchasing.receiving.tolerance.within': 'Within',
   'purchasing.receiving.tolerance.over': 'Over',
   'purchasing.receiving.tolerance.under': 'Under',
+  'purchasing.receiving.claims.title': 'These goods replace an earlier claim',
+  'purchasing.receiving.claims.for': 'Earlier claims of {row}',
+  'purchasing.receiving.claims.claim': '{source}, {date}: {kind}, {open} open',
+  'purchasing.receiving.claims.noLongerOpen': 'A claim that is no longer open. Empty the field.',
+  'purchasing.receiving.claims.claimable': 'At most {claimable} can still be claimed as short.',
+  'purchasing.receiving.claims.approvalHint':
+    'These goods replace an earlier claim, so a person with the approval right must confirm.',
   'purchasing.receiving.kind.short': 'Short',
   'purchasing.receiving.kind.excess': 'Excess',
   'purchasing.receiving.kind.damaged': 'Damaged',
