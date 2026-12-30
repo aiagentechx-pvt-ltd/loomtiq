@@ -68,7 +68,7 @@ describe('#963 apparel quality pack', () => {
     ]);
   });
 
-  it('#1802 TC2 a pack without a scorecard loads, and scores nobody', () => {
+  it('#1802 TC2 a pack without a scorecard loads, and gives none', () => {
     const packRoot = editedApparelPack([]);
     packRoots.push(packRoot);
     rmSync(join(packRoot, 'quality/scorecard.json'));

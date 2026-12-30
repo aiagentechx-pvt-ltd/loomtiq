@@ -222,8 +222,8 @@ function resolveScorecard({ bands, ...kept }: ScorecardPack, words: Words): Supp
 }
 
 /**
- * Reads the pack's inspection standards, sampling tables, defect catalogue and supplier scorecard, and resolves their
- * words to English. It checks the files with each other, each standard's parameters with the schema
+ * Reads the pack's inspection standards, sampling tables, defect catalogue and supplier scorecard,
+ * and resolves their words to English. It checks the files with each other, each standard's parameters with the schema
  * of the method it names, and its attribute links with the pack's attribute definitions. Quality
  * never opens pack files; the host does. A pack without standards or defects has nothing to inspect
  * with; one without sampling tables or a scorecard has none.
