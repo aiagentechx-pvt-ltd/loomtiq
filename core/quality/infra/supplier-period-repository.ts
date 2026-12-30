@@ -55,7 +55,10 @@ function compareBytes(left: string | null, right: string | null): number {
   return Buffer.compare(Buffer.from(left), Buffer.from(right));
 }
 
-/** The one order in which rows are locked. `deleteSupplierPeriods` sorts by the same columns. */
+/**
+ * The one order in which rows are locked, as in the query of `deleteSupplierPeriods`. Not the order
+ * of `periodKeyText`, whose closing quote puts "knit rib" before "knit", unlike Postgres.
+ */
 const compareKeys = (left: SupplierPeriodKey, right: SupplierPeriodKey): number =>
   compareBytes(left.branchId, right.branchId) ||
   compareBytes(left.supplierId, right.supplierId) ||

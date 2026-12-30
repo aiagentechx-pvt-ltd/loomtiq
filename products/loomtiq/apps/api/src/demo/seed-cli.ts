@@ -1,7 +1,7 @@
 import { createDatabase, createPool, loadDotEnv } from '@loomtiq/db';
 import { createDatabase as createIamDatabase, listOrganizationIds } from '@loomtiq/iam';
 import { orgScopeResolver } from '@loomtiq/org';
-import { describeTarget, terminalIo, type CommandIo } from '../system/tenant-command';
+import { confirm, describeTarget, terminalIo, type CommandIo } from '../system/tenant-command';
 import { PACKS_ROOT, startingEdition, type Edition } from '../modules/edition';
 import { resolveSeedActor, seedDemo, SEED_INDUSTRY_ID, type SeedDemoInput } from './seed';
 import { PAINTS_INDUSTRY_ID, seedPaints } from './seed-paints';
@@ -109,13 +109,7 @@ async function confirmTarget(io: CommandIo, yes: boolean, databaseUrl: string): 
   if (yes) {
     return;
   }
-  if (!io.isTTY) {
-    throw new Error('Not run: no terminal to confirm on. Check the target above and pass --yes.');
-  }
-  const answer = await io.ask('Seed the demo tenant? Type "yes" to continue: ');
-  if (answer.trim().toLowerCase() !== 'yes') {
-    throw new Error('Not run.');
-  }
+  await confirm(io, 'Seed the demo tenant?');
 }
 
 async function listIamOrganisations(env: NodeJS.ProcessEnv): Promise<readonly string[]> {

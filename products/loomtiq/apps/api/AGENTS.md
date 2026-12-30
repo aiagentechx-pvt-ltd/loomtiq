@@ -76,7 +76,7 @@ Its arguments, target line, confirmation and tenants come from `src/system/tenan
 
 ## Supplier figures rebuild command
 
-`nx run loomtiq-api:rebuild-supplier-figures -- (--tenant <uuid> | --all) [--yes]` (`src/system/rebuild-supplier-figures.ts`) deletes the supplier figures of a tenant and makes them again from every event, as the system actor `supplier figures`. Run it after a change of a figure's rule is deployed. The API may keep running: its regular pass takes the same locks in the same order. The figures are partly filled until the command ends. If it fails, run it again for the tenant it names.
+`nx run loomtiq-api:rebuild-supplier-figures -- (--tenant <uuid> | --all) [--yes]` (`src/system/rebuild-supplier-figures.ts`) deletes the supplier figures of a tenant and makes them again from every event, as the system actor `supplier figures`. Run it after a change of a figure's rule is deployed. The API may keep running: its regular pass takes the same locks in the same order. The figures are partly filled until the command ends. If it fails, run it again for the tenant it names; with `--all` it stops there, so the tenants after it need it too.
 
 ## Scoped settings
 

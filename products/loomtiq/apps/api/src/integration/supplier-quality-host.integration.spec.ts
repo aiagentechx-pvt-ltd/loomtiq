@@ -153,11 +153,14 @@ describe('the supplier quality figures through the host', () => {
   it('#2477 TC2 the command makes the figures of a tenant again, as the system actor', async () => {
     const shift = await host.startShift();
     await releaseLot(shift);
+    await projectNew(shift);
 
     const { outcome, printed } = await startRebuild(shift, ['--yes']);
 
     expect(outcome).toEqual([2]);
-    expect(printed).toContain(`${shift.seeded.tenantId}: made again from 2 events`);
+    expect(printed).toContain(
+      `${shift.seeded.tenantId}: made again, 2 events added by this command`,
+    );
     expect((await readFigures(shift)).suppliers[0]?.figures.current.lots).toEqual({
       inspected: 1,
       rejected: 0,

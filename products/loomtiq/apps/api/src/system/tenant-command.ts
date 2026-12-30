@@ -1,13 +1,11 @@
 import { basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { PermissionCatalogue } from '@loomtiq/auth';
+import { isUuid, PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, loadDotEnv } from '@loomtiq/db';
 import { createDatabase as createIamDatabase, listOrganizationIds } from '@loomtiq/iam';
 import { orgScopeResolver } from '@loomtiq/org';
 import { registeredPermissions } from '../permissions';
 import type { SystemEnv } from './system-caller';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface TenantCommandArgs {
   readonly tenantId: string | null;
@@ -29,7 +27,7 @@ export function parseTenantCommandArgs(name: string, argv: readonly string[]): T
       yes = true;
     } else if (arg === '--tenant') {
       const value = argv[at + 1];
-      if (value === undefined || !UUID.test(value)) {
+      if (value === undefined || !isUuid(value)) {
         throw new Error(`--tenant needs the tenant uuid.\n${usage}`);
       }
       tenantId = value;
@@ -75,8 +73,9 @@ export interface TenantCommandDeps {
 
 /** A command that an operator starts on the server, for one tenant or for all of them. */
 export interface TenantCommand<TResult> {
+  /** Also its file name and its entry in `webpack.config.js`: under another name it does not start. */
   readonly name: string;
-  /** What the operator confirms, without the question of how to answer. */
+  /** The question to confirm. `Type "yes" to continue` is added to it. */
   readonly question: string;
   /** What a run would do in a tenant. It writes nothing. */
   readonly preview: (system: SystemEnv, tenantId: string) => Promise<string>;
@@ -98,7 +97,7 @@ async function tenantsOf(
   return deps.allTenants(env.IAM_DATABASE_URL);
 }
 
-async function confirm(io: CommandIo, question: string): Promise<void> {
+export async function confirm(io: CommandIo, question: string): Promise<void> {
   if (!io.isTTY) {
     throw new Error('Not run: no terminal to confirm on. Check the target above and pass --yes.');
   }

@@ -1,7 +1,10 @@
 import { supplierPeriodRebuilder } from './supplier-period-providers';
 import { runWhenStarted, type TenantCommand } from './tenant-command';
 
-/** Makes the supplier figures of a tenant again from its events, and counts the events they hold. */
+/**
+ * Makes the supplier figures of a tenant again from its events, and returns how many events this
+ * command added: the regular pass of a running API may have added some of them first.
+ */
 export const rebuildSupplierFiguresCommand: TenantCommand<number> = {
   name: 'rebuild-supplier-figures',
   question: 'Make these supplier figures again?',
@@ -11,12 +14,12 @@ export const rebuildSupplierFiguresCommand: TenantCommand<number> = {
       return await supplierPeriodRebuilder(system)(tenantId);
     } catch (error) {
       throw new Error(
-        `The supplier figures of tenant ${tenantId} may be partly filled. Run the command again.`,
+        `The supplier figures of tenant ${tenantId} may be partly filled, and no tenant after it was started. Run the command again for them.`,
         { cause: error },
       );
     }
   },
-  describeResult: (events) => `made again from ${events} events`,
+  describeResult: (events) => `made again, ${events} events added by this command`,
 };
 
 runWhenStarted(rebuildSupplierFiguresCommand);
