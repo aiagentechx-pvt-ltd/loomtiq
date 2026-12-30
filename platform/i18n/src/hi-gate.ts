@@ -120,6 +120,8 @@ export const hiGate: Catalogue = {
   'floor.home.scanPass.arrived': '{number} पहुँच गया है। उतराई शुरू नहीं हुई है।',
   'floor.home.scanPass.inReview': '{number} उतर चुका है और समीक्षा में है',
   'floor.home.scanPass.partReceived': '{number} का एक हिस्सा प्राप्त हुआ है। बाकी अभी अपेक्षित है।',
+  'floor.home.scanPass.restArrived':
+    '{number} का एक हिस्सा प्राप्त हुआ है। अगला वाहन पहुँच गया है। उतराई शुरू नहीं हुई है।',
   'floor.home.scanPass.confirmed': '{number} पहले ही प्राप्त हो चुका है',
   'floor.home.scanPass.notListed': '{number} आपकी शाखा की डिलीवरी में नहीं है',
   'floor.home.scanPass.cancelled': '{number} रद्द कर दिया गया',

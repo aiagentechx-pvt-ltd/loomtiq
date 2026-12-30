@@ -119,6 +119,8 @@ export const siGate: Catalogue = {
   'floor.home.scanPass.arrived': '{number} පැමිණ ඇත. බෑම ආරම්භ කර නැත.',
   'floor.home.scanPass.inReview': '{number} බා ඇති අතර සමාලෝචනයේ ඇත',
   'floor.home.scanPass.partReceived': '{number} හි කොටසක් ලැබී ඇත. ඉතිරිය තවම අපේක්ෂිතයි.',
+  'floor.home.scanPass.restArrived':
+    '{number} හි කොටසක් ලැබී ඇත. ඊළඟ වාහනය පැමිණ ඇත. බෑම ආරම්භ කර නැත.',
   'floor.home.scanPass.confirmed': '{number} දැනටමත් ලැබී ඇත',
   'floor.home.scanPass.notListed': '{number} ඔබේ ශාඛාවේ බෙදාහැරීම් අතර නැත',
   'floor.home.scanPass.cancelled': '{number} අවලංගු කර ඇත',

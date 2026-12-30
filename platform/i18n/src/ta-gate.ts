@@ -129,6 +129,8 @@ export const taGate: Catalogue = {
   'floor.home.scanPass.inReview': '{number} இறக்கப்பட்டு மதிப்பாய்வில் உள்ளது',
   'floor.home.scanPass.partReceived':
     '{number} இன் ஒரு பகுதி பெறப்பட்டது. மீதி இன்னும் எதிர்பார்க்கப்படுகிறது.',
+  'floor.home.scanPass.restArrived':
+    '{number} இன் ஒரு பகுதி பெறப்பட்டது. அடுத்த வாகனம் வந்துவிட்டது. இறக்குதல் தொடங்கவில்லை.',
   'floor.home.scanPass.confirmed': '{number} ஏற்கனவே பெறப்பட்டது',
   'floor.home.scanPass.notListed': '{number} உங்கள் கிளையின் விநியோகங்களில் இல்லை',
   'floor.home.scanPass.cancelled': '{number} ரத்து செய்யப்பட்டது',

@@ -4640,7 +4640,7 @@ export const en = {
   'floor.home.scanPass.inReview': '{number} is unloaded and in review',
   'floor.home.scanPass.partReceived': 'Part of {number} is received. The rest is still expected.',
   'floor.home.scanPass.restArrived':
-    'Part of {number} is received. The next vehicle has arrived. Its unloading has not started.',
+    'Part of {number} is received. The next vehicle has arrived. Unloading has not started.',
   'floor.home.scanPass.confirmed': '{number} is already received',
   'floor.home.scanPass.notListed': '{number} is not among the deliveries of your branch',
   'floor.home.scanPass.cancelled': '{number} was cancelled',

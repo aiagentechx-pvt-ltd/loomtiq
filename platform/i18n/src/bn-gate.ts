@@ -119,6 +119,8 @@ export const bnGate: Catalogue = {
   'floor.home.scanPass.arrived': '{number} পৌঁছেছে। আনলোড শুরু হয়নি।',
   'floor.home.scanPass.inReview': '{number} আনলোড হয়েছে, পর্যালোচনা চলছে',
   'floor.home.scanPass.partReceived': '{number}-এর একাংশ গৃহীত হয়েছে। বাকিটা এখনও প্রত্যাশিত।',
+  'floor.home.scanPass.restArrived':
+    '{number}-এর একাংশ গৃহীত হয়েছে। পরের গাড়ি পৌঁছেছে। আনলোড শুরু হয়নি।',
   'floor.home.scanPass.confirmed': '{number} ইতিমধ্যে গৃহীত হয়েছে',
   'floor.home.scanPass.notListed': '{number} আপনার শাখার ডেলিভারির মধ্যে নেই',
   'floor.home.scanPass.cancelled': '{number} বাতিল করা হয়েছে',
