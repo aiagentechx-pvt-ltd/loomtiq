@@ -164,7 +164,13 @@ export {
 export { LoadMore, PagedLoadMore } from './load-more';
 export { RecordHistory, type RecordHistoryProps, type RecordHistoryRow } from './record-history';
 export { memoryPage } from './memory-page';
-export { quantityText, textOrDash, unitSymbol } from './quantity-text';
+export {
+  amountWithUnit,
+  labelWithUnit,
+  quantityText,
+  textOrDash,
+  unitSymbol,
+} from './quantity-text';
 export { useLoaded } from './use-loaded';
 export { usePagedLoad, type PagedState } from './use-paged-load';
 export {

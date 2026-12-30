@@ -54,6 +54,7 @@ import {
 import { invalidCommand } from './memory-command-answers';
 import { MemoryDockDoors } from './memory-dock-doors';
 import { MemoryDockSlots } from './memory-dock-slots';
+import { memoryPassRegister } from './memory-pass-register';
 import { MemoryGateStops } from './memory-gate-stops';
 
 type StoredIn = { payloadKey: string; result: GateVisitResult };
@@ -124,6 +125,7 @@ export class MemoryGateApi implements GateApi {
   private readonly gateDoors: MemoryDockDoors;
   private readonly gateSlots: MemoryDockSlots;
   private readonly now: () => Date;
+  readonly passRegister = memoryPassRegister();
 
   constructor(options: MemoryGateApiOptions = {}) {
     const sample = createGateSample();

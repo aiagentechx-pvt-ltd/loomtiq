@@ -410,7 +410,9 @@ describe('purchasing goods receipt confirm', () => {
       ],
     });
     await expect(confirm(id, inventory)).rejects.toMatchObject({
-      fields: [{ message: purchasingCommandErrors.samePersonApproval.message }],
+      fields: [
+        { message: expect.stringContaining(purchasingCommandErrors.samePersonApproval.message) },
+      ],
     });
     await confirm(id, inventory, { user: approver() });
     expect((await storedReceipt(id)).receipt?.status).toBe('confirmed');

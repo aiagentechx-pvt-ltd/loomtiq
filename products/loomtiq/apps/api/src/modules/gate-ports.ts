@@ -1,6 +1,12 @@
 import { permissionKey } from '@loomtiq/auth';
 import { gateStopReasonsPackSchema, type GatePorts, type VehicleArrival } from '@loomtiq/gate';
-import { goodsReceiptSave, readExpectedReceiptsByIds } from '@loomtiq/purchasing';
+import {
+  goodsReceiptSave,
+  listGatePasses as listInboundPasses,
+  readExpectedReceiptsByIds,
+  type PurchasingPorts,
+} from '@loomtiq/purchasing';
+import { listGatePasses as listOutboundPasses } from '@loomtiq/shipping';
 import type { FloorPushEvent } from '../push/floor-push';
 import { readPackTopic, wordsByCode } from './pack-source';
 
@@ -11,9 +17,11 @@ const VEHICLE_ARRIVED_PERMISSION = permissionKey(goodsReceiptSave);
 export function gatePorts({
   floorPush,
   packRoot,
+  lookupSuppliers,
 }: {
   readonly floorPush: ((event: FloorPushEvent) => Promise<void>) | undefined;
   readonly packRoot: string;
+  readonly lookupSuppliers: PurchasingPorts['lookupSuppliers'];
 }): GatePorts & Pick<Required<GatePorts>, 'stopReasons' | 'stopReasonLabels'> {
   const topicFile = { folder: 'gate', fileName: 'stop-reasons.json' };
   const reasons = readPackTopic(packRoot, topicFile, gateStopReasonsPackSchema)?.reasons ?? [];
@@ -32,6 +40,8 @@ export function gatePorts({
           screen: 'gate.arrivals',
         }),
     }),
+    inboundGatePasses: (tx, page) => listInboundPasses(tx, { lookupSuppliers }, page),
+    outboundGatePasses: listOutboundPasses,
     lookupExpectedReceipts: async (tx, ids) => {
       const rows = await readExpectedReceiptsByIds(tx, ids);
       return new Map(

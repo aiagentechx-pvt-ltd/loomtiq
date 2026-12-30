@@ -8,7 +8,7 @@ import {
   quantityText,
   SectionCard,
   Stack,
-  unitSymbol,
+  labelWithUnit,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import {
@@ -130,8 +130,6 @@ function PackageRows(props: PackageRowProps) {
 
 function PackagesTableHead({ unit, weightUnit }: { unit: string; weightUnit: string | null }) {
   const t = useMessages();
-  const headed = (words: string, code: string | null) =>
-    code === null ? words : `${words} (${unitSymbol(code)})`;
   return (
     <thead>
       <tr>
@@ -139,13 +137,13 @@ function PackagesTableHead({ unit, weightUnit }: { unit: string; weightUnit: str
         <th scope="col">{t('purchasing.newExpectedReceipt.column.type')}</th>
         <th scope="col">{t('purchasing.newExpectedReceipt.column.lot')}</th>
         <th scope="col" className="lq-qty">
-          {headed(t('purchasing.newExpectedReceipt.column.quantity'), unit)}
+          {labelWithUnit(t('purchasing.newExpectedReceipt.column.quantity'), unit)}
         </th>
         <th scope="col" className="lq-qty">
-          {headed(t('purchasing.newExpectedReceipt.column.netWeight'), weightUnit)}
+          {labelWithUnit(t('purchasing.newExpectedReceipt.column.netWeight'), weightUnit)}
         </th>
         <th scope="col" className="lq-qty">
-          {headed(t('purchasing.newExpectedReceipt.column.grossWeight'), weightUnit)}
+          {labelWithUnit(t('purchasing.newExpectedReceipt.column.grossWeight'), weightUnit)}
         </th>
         <th scope="col">{t('purchasing.newExpectedReceipt.column.actions')}</th>
       </tr>

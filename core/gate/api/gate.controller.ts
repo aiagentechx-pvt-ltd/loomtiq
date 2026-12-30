@@ -38,6 +38,7 @@ import { readDockDoors } from '../application/read-dock-doors';
 import { readDockSchedule } from '../application/read-dock-schedule';
 import { readDockSlot } from '../application/read-dock-slot';
 import { readGateStop, readGateStops } from '../application/read-gate-stops';
+import { readPassRegister } from '../application/read-pass-register';
 import { readStopReasons } from '../application/read-stop-reasons';
 import { saveDockDoorCommand } from '../application/save-dock-door';
 import { turnHeldVehicleAwayCommand } from '../application/turn-held-vehicle-away';
@@ -143,6 +144,13 @@ export class GateController {
   @RequirePermission(permissionKey(gateVisitView))
   async visit(@Req() request: GateRequest, @Param('id') id: string) {
     return { ['data']: await readGateVisit(this.reader(request), id) };
+  }
+
+  @Get('pass-register')
+  @RequirePermission(permissionKey(gateVisitView))
+  async passRegister(@Req() request: GateRequest, @Query() query: unknown) {
+    const branchId = activeBranch(signedIn(request));
+    return { ['data']: await readPassRegister(this.reader(request), branchId, query) };
   }
 
   @Post('stops')

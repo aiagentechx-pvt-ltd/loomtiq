@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { LookupSelect, PlainDateField, TextField } from '@loomtiq/ui/form';
+import { LookupSelect, PlainDateField, TextField, unitSymbol } from '@loomtiq/ui/form';
 import { Button, useMessages } from '@loomtiq/ui/shell';
 import { attributeField, type AttributeDefinition, type AttributeTexts } from './attribute-draft';
 
@@ -67,7 +67,7 @@ function AttributeField({
         <TextField
           {...field}
           inputMode="decimal"
-          suffix={definition.unit ?? undefined}
+          suffix={definition.unit === null ? undefined : unitSymbol(definition.unit)}
           readOnly={readOnly}
           onChange={onChange}
         />

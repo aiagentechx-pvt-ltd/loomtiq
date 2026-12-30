@@ -50,7 +50,7 @@ function StandardDetail({ standard, limitsReads, onChangeLimits }: StandardDetai
           {
             key: 'tests',
             label: t('quality.standards.tests'),
-            value: testTexts(standard, t).join(', '),
+            value: testTexts(standard).join(', '),
             wide: true,
           },
           {

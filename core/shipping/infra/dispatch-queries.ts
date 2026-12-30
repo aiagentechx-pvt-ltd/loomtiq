@@ -1,9 +1,18 @@
-import { and, asc, count, countDistinct, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, ilike, inArray, lt, lte, or } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { dispatch, dispatchLine } from './schema';
 
 export type DispatchRow = typeof dispatch.$inferSelect;
 export type DispatchLineRow = typeof dispatchLine.$inferSelect;
+
+/** Which gate passes of a branch to list, newest first. A pass is issued when its dispatch is made. */
+export interface GatePassPage {
+  readonly branchId: string;
+  /** Only passes that come after this one in newest-first order. The id breaks a tie in one instant. */
+  readonly after?: { readonly issuedAt: Date; readonly gatePassId: string } | undefined;
+  readonly search?: string | undefined;
+  readonly limit: number;
+}
 
 /** What the lines of one dispatch add up to. */
 export interface LineTotals {
@@ -95,4 +104,43 @@ export function loadDispatchLines(
     .from(dispatchLine)
     .where(inArray(dispatchLine.dispatchId, [...dispatchIds]))
     .orderBy(asc(dispatchLine.dispatchId), asc(dispatchLine.lineNumber));
+}
+
+function comesAfter(after: GatePassPage['after']) {
+  return after === undefined
+    ? undefined
+    : // The bound repeats the first term so that created_at can be an index condition.
+      and(
+        lte(dispatch.createdAt, after.issuedAt),
+        or(
+          lt(dispatch.createdAt, after.issuedAt),
+          and(eq(dispatch.createdAt, after.issuedAt), lt(dispatch.id, after.gatePassId)),
+        ),
+      );
+}
+
+const LIKE_SPECIALS = /[\\%_]/g;
+
+/** A part of the pass, vehicle, dispatch or delivery note number; LIKE's special characters are taken literally. */
+function matches(search: string | undefined) {
+  if (search === undefined) {
+    return undefined;
+  }
+  const pattern = `%${search.replace(LIKE_SPECIALS, '\\$&')}%`;
+  return or(
+    ilike(dispatch.passNumber, pattern),
+    ilike(dispatch.vehicleRef, pattern),
+    ilike(dispatch.number, pattern),
+    ilike(dispatch.deliveryNoteRef, pattern),
+  );
+}
+
+/** The dispatches of one page of a branch's gate passes, newest first. One statement. */
+export function pageGatePasses(tx: AppDatabase, page: GatePassPage): Promise<DispatchRow[]> {
+  return tx
+    .select()
+    .from(dispatch)
+    .where(and(eq(dispatch.branchId, page.branchId), comesAfter(page.after), matches(page.search)))
+    .orderBy(desc(dispatch.createdAt), desc(dispatch.id))
+    .limit(page.limit);
 }

@@ -96,5 +96,6 @@ export {
 export { readPackageWeightFindings } from './application/read-package-weight-findings';
 export { issueGatePassCommand } from './application/gate-pass';
 export { readGoodsReceipt } from './application/read-goods-receipt';
+export { listGatePasses, type InboundGatePassEntry } from './application/list-gate-passes';
 export { readGatePassByCode, readGatePassSheet } from './application/read-gate-pass';
 export { readSupplierPortalHome } from './application/read-supplier-portal-home';

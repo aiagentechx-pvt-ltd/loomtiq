@@ -15,6 +15,13 @@ export interface StopCursor {
   readonly gateStopId: string;
 }
 
+/** The place after which the next page of the pass register starts. */
+export interface PassCursor {
+  /** An ISO instant. */
+  readonly issuedAt: string;
+  readonly gatePassId: string;
+}
+
 const FIRST_VALID_YEAR = 1;
 const YEAR_LENGTH = 4;
 
@@ -25,6 +32,7 @@ const instant = z.iso
 
 const onSiteCursorSchema = z.object({ gateInAt: instant, gateVisitId: z.uuid() });
 const stopCursorSchema = z.object({ stoppedAt: instant, gateStopId: z.uuid() });
+const passCursorSchema = z.object({ issuedAt: instant, gatePassId: z.uuid() });
 
 function refusePageToken(): never {
   throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
@@ -33,7 +41,7 @@ function refusePageToken(): never {
 }
 
 /** Keyset cursor of a page: base64url JSON of the last row's instant and id. */
-function encodeCursor(cursor: OnSiteCursor | StopCursor): string {
+function encodeCursor(cursor: OnSiteCursor | StopCursor | PassCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 }
 
@@ -66,3 +74,8 @@ export const encodeStopCursor = (cursor: StopCursor): string => encodeCursor(cur
 
 export const decodeStopCursor = (token: string | undefined): StopCursor | undefined =>
   decodeCursor(token, stopCursorSchema);
+
+export const encodePassCursor = (cursor: PassCursor): string => encodeCursor(cursor);
+
+export const decodePassCursor = (token: string | undefined): PassCursor | undefined =>
+  decodeCursor(token, passCursorSchema);

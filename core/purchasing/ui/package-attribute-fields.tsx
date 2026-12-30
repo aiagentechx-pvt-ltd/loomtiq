@@ -1,4 +1,10 @@
-import { InlineAlert, LookupSelect, PlainDateField, TextField, unitSymbol } from '@loomtiq/ui/form';
+import {
+  InlineAlert,
+  LookupSelect,
+  PlainDateField,
+  TextField,
+  labelWithUnit,
+} from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { enteredValueOf, type PackageAttribute } from './package-attributes-logic';
 
@@ -20,7 +26,7 @@ function AttributeField({ attribute, value, problem, onChange }: AttributeFieldP
     case 'decimal':
       return (
         <TextField
-          label={attribute.unit === null ? label : `${label} (${unitSymbol(attribute.unit)})`}
+          label={labelWithUnit(label, attribute.unit)}
           inputMode="decimal"
           {...field}
           onChange={onChange}

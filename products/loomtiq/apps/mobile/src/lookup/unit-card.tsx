@@ -23,7 +23,7 @@ import {
   type LabelValue,
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
-import { quantityText } from './quantity-text';
+import { amountWithUnit, quantityText } from './quantity-text';
 import { StockStatusTag } from './stock-status-tag';
 import { allStockOf, itemText, sharedLine, unitStatus } from './unit-lines';
 
@@ -42,7 +42,10 @@ function branchDateText(businessDate: string): string {
 function attributeCells(attributes: readonly StockAttribute[]): LabelValue[] {
   return attributes.map((attribute) => ({
     labelText: attribute.code,
-    text: attribute.unit === undefined ? attribute.value : `${attribute.value} ${attribute.unit}`,
+    text:
+      attribute.unit === undefined
+        ? attribute.value
+        : amountWithUnit(attribute.value, attribute.unit),
   }));
 }
 
