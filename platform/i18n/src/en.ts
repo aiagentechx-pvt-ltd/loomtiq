@@ -3317,7 +3317,7 @@ export const en = {
   'purchasing.review.approval.needed':
     'Needed because a line is beyond tolerance, or too much of it is short, damaged or wrong, earlier parts included. Someone with the approve permission, other than the person who saved the draft, must confirm.',
   'purchasing.review.approval.notNeeded':
-    'No approval needed: every line is within tolerance, and little is damaged or wrong.',
+    'No approval needed: every line is within tolerance, and little is short, damaged or wrong.',
   'purchasing.review.reject': 'Reject GRN',
   'purchasing.review.rejectReason': 'Not available yet. To drop this draft, use Discard.',
   'purchasing.review.effects.title': 'What happens on confirm',

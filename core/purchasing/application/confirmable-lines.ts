@@ -164,6 +164,6 @@ function assertApproved(field: string, approval: Approval, cause: string): void 
     refuseWith(purchasingCommandErrors.approvalRequired, field, cause);
   }
   if (approval.actorId === approval.lastSavedBy) {
-    throw invalid(field, purchasingCommandErrors.samePersonApproval.message);
+    refuseWith(purchasingCommandErrors.samePersonApproval, field);
   }
 }

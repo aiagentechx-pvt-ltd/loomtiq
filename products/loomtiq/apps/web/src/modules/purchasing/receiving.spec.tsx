@@ -148,7 +148,7 @@ describe('receiving screen', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it('PUR-T01b TC5 RCV-U7 TC5 marks ten percent over as needing approval and blocks the counter', async () => {
+  it('PUR-T01b TC5 RCV-U7 TC5 #2399 TC3 marks ten percent over as needing approval and blocks the counter', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
@@ -167,7 +167,9 @@ describe('receiving screen', () => {
 
     await reviewAndConfirm();
     expect(
-      await screen.findByText(purchasingCommandErrors.samePersonApproval.message),
+      await screen.findByText(
+        `${purchasingCommandErrors.approvalRequired.message} (the count: 110 PCS counted, 100 PCS open on the order line)`,
+      ),
     ).toBeInTheDocument();
 
     const order = await api.purchaseOrder(receivingSampleIds.purchaseOrder);

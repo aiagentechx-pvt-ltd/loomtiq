@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import { httpWriteFailure } from '../../api/write-error.filter';
+import { PurchasingRefusal } from '../../application/errors';
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
 import { goodsReceiptDiscrepancy } from '../../infra/schema';
 import { createSeries, home, readAs } from './command-fixture';
@@ -28,9 +30,11 @@ async function countOf(
   return saveCount(expectedReceiptId, [{ orderLineId: orderLineIds[0] ?? '', ...line }]);
 }
 
-function refusal(error: { message: string }) {
-  return { fields: [{ field: 'lines.0', message: error.message }] };
-}
+/** The refusal of the last saver who holds the approve permission (#2399 TC2). */
+const samePersonRefused = {
+  refusalCode: purchasingCommandErrors.samePersonApproval.code,
+  fields: [{ field: 'lines.0', message: purchasingCommandErrors.samePersonApproval.message }],
+};
 
 /** The refusal of a clerk alone. Its cause follows the message. */
 const needsApproval = {
@@ -81,6 +85,22 @@ describe('the tolerance of a part', () => {
     expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
   });
 
+  it('#2399 TC2 answers the last saver who may approve with 422 and a code of its own', async () => {
+    const id = await countOf(
+      { declared: '86' },
+      { counted: '70', shorts: [{ quantity: '16', disposition: 'claim' }] },
+    );
+
+    const refused: unknown = await confirmCount(id).catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(PurchasingRefusal);
+    if (!(refused instanceof PurchasingRefusal)) return;
+    expect(httpWriteFailure(refused)).toMatchObject({
+      status: 422,
+      body: { code: purchasingCommandErrors.samePersonApproval.code },
+    });
+  });
+
   it('#2096 TC2 TC8 needs a second person when a large shortage is claimed, and posts the count', async () => {
     const id = await countOf(
       { declared: '86' },
@@ -88,9 +108,7 @@ describe('the tolerance of a part', () => {
     );
 
     await expect(confirmAsClerk(inventory, id)).rejects.toMatchObject(needsApproval);
-    await expect(confirmCount(id)).rejects.toMatchObject(
-      refusal(purchasingCommandErrors.samePersonApproval),
-    );
+    await expect(confirmCount(id)).rejects.toMatchObject(samePersonRefused);
     await confirmCount(id, { user: approver(), inventory });
     expect(postedQuantities(inventory)).toEqual(['70']);
   });
@@ -208,9 +226,7 @@ describe('the tolerance of a part', () => {
       });
 
       await expect(confirmAsClerk(inventory, second)).rejects.toMatchObject(needsApproval);
-      await expect(confirmCount(second)).rejects.toMatchObject(
-        refusal(purchasingCommandErrors.samePersonApproval),
-      );
+      await expect(confirmCount(second)).rejects.toMatchObject(samePersonRefused);
       const approved = await confirmCount(second, { user: approver(), inventory });
 
       expect(approved.data.status).toBe('confirmed');

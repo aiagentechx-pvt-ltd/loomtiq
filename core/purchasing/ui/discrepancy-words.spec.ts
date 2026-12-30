@@ -20,6 +20,14 @@ describe('removed discrepancies in the history', () => {
     );
   });
 
+  it('#2399 TC5 shows a dash for an order line the saver cannot see', () => {
+    const stored = JSON.stringify([{ ...removed, orderNumber: null, orderLineNumber: null }]);
+
+    expect(removedDiscrepanciesText(stored, translate)).toBe(
+      '—, line —: Damaged · 2 KG · Return (broken)',
+    );
+  });
+
   it.each(['PO-0001 line 2: damaged 2 KG, broken, return', '[{"kind":"damaged"}]'])(
     '#2392 TC3 shows a stored text of another form as it is: %s',
     (stored) => {
