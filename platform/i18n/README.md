@@ -15,6 +15,8 @@ pnpm exec nx test platform-i18n
 | Needs native review (all four languages) | Keys                                                 |
 | ---------------------------------------- | ---------------------------------------------------- |
 | bn, hi, ta, si                           | `floor.brand`                                        |
+| bn, hi, ta, si                           | `floor.batch.*`                                      |
+| bn, hi, ta, si                           | `floor.receive.batch.*`                              |
 | bn, hi, ta, si                           | `floor.gate.*`                                       |
 | bn, hi, ta, si                           | `floor.home.scanPass.*`                              |
 | bn, hi, ta, si                           | `floor.lookup.result.*`                              |

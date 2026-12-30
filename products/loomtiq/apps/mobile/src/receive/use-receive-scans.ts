@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import type { ReceivedPackages, ReceivedUnits } from '@loomtiq/contracts';
+import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
+import { wordsNotice } from '../commands/send-failure';
 import type { BusinessDateLoad, ReadDateNow } from '../putaway/putaway-queue';
 import { palletTypeChoices, recordingOffReason, sameLabel, unitsOnPallet } from './receive-pallets';
 import type { PackageTypesLoad } from './receive-read';
@@ -37,6 +39,45 @@ function unitsInHand(
     return answered.unitCount;
   }
   return unitsOnPallet(units, inHand.code);
+}
+
+/** The batch that is open: what it may take, and what its answers change on the unloading screen. */
+function openBatch(
+  input: ScanInput,
+  { batchPallet, takeAnother, endBatch }: ReturnType<typeof usePalletInHand>,
+  display: ReturnType<typeof useScanDisplay>,
+) {
+  const { goodsReceiptId, packages, units, packageTypes, typeLabels, unanswered } = input;
+  if (batchPallet === undefined) return undefined;
+  return {
+    goodsReceiptId,
+    packages,
+    units,
+    packageTypes: packageTypes.kind === 'ready' ? packageTypes.rows : [],
+    typeLabels,
+    pallet: batchPallet,
+    readDateNow: input.readDateNow,
+    unanswered,
+    palletWasClosed: takeAnother,
+    judged: () => input.readAgain('applied'),
+    close: () => {
+      // The delivery then asks for this command to be sent again, as after a single scan.
+      if (unanswered.has(goodsReceiptId)) {
+        display.setNotice(wordsNotice('floor.receive.record.unknown'));
+      }
+      endBatch();
+    },
+  };
+}
+
+/** A batch waits for a scan that is being sent or has no answer yet, and is off where recording is off. */
+function batchOffReason(
+  offReasonKey: MessageKey | undefined,
+  busy: 'sending' | 'locked' | undefined,
+): MessageKey | undefined {
+  if (offReasonKey !== undefined) return offReasonKey;
+  if (busy === undefined) return undefined;
+  return busy === 'sending' ? 'floor.receive.off.sending' : 'floor.receive.locked';
 }
 
 /**
@@ -94,6 +135,10 @@ export function useReceiveScans(input: ScanInput) {
       pallet.choosingFor === undefined || choices.kind !== 'choices'
         ? undefined
         : { code: pallet.choosingFor, types: choices.types },
+    /** Why many packages cannot be scanned in one go now. */
+    batchOffKey: batchOffReason(offReasonKey, commands.busy()),
+    /** The batch that the camera scans, while it is open. */
+    batch: openBatch(input, pallet, display),
     askToClose: () => pallet.setClosing(true),
     keepOpen: () => pallet.setClosing(false),
     closePallet: () => {

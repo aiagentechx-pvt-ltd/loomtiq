@@ -4,7 +4,7 @@ import {
   type ReceivedPackages,
   type ReceivedUnits,
 } from '@loomtiq/contracts';
-import { wordsNotice, type Notice } from '../commands/send-failure';
+import { wordsNotice, type Notice, type WordsNotice } from '../commands/send-failure';
 import {
   palletMayHold,
   palletNamed,
@@ -34,6 +34,31 @@ export interface ScanContext {
   choices: PalletTypeChoices;
 }
 
+/** A declared package goes on the pallet in hand, or is refused as the server would refuse it. */
+export function planPackage(
+  found: Declared,
+  inHand: PalletInHand | undefined,
+  { packageTypes, typeLabels }: Pick<ScanContext, 'packageTypes' | 'typeLabels'>,
+): Extract<ScanPlan, { kind: 'record' }> | { kind: 'refuse'; notice: WordsNotice } {
+  if (!found.keptInUnits) {
+    return {
+      kind: 'refuse',
+      notice: wordsNotice('floor.receive.itemNotKept', { code: found.packageCode }),
+    };
+  }
+  if (inHand === undefined) {
+    return { kind: 'refuse', notice: wordsNotice('floor.receive.palletNeeded') };
+  }
+  if (palletMayHold(packageTypes, inHand.typeKey, found.typeKey)) {
+    return { kind: 'record', pallet: inHand, found };
+  }
+  const type = typeLabels.get(found.typeKey) ?? found.typeKey;
+  return {
+    kind: 'refuse',
+    notice: wordsNotice('floor.receive.typeNotHeld', { type, pallet: inHand.code }),
+  };
+}
+
 /**
  * A declared package of an item not kept in handling units is refused, as the server would. Any
  * other declared package goes on the pallet in hand; any other code is a pallet label, unless a
@@ -48,25 +73,7 @@ export function planScan({
   typeLabels,
   choices,
 }: ScanContext): ScanPlan {
-  if (found !== undefined) {
-    if (!found.keptInUnits) {
-      return {
-        kind: 'refuse',
-        notice: wordsNotice('floor.receive.itemNotKept', { code: found.packageCode }),
-      };
-    }
-    if (inHand === undefined) {
-      return { kind: 'refuse', notice: wordsNotice('floor.receive.palletNeeded') };
-    }
-    if (palletMayHold(packageTypes, inHand.typeKey, found.typeKey)) {
-      return { kind: 'record', pallet: inHand, found };
-    }
-    const type = typeLabels.get(found.typeKey) ?? found.typeKey;
-    return {
-      kind: 'refuse',
-      notice: wordsNotice('floor.receive.typeNotHeld', { type, pallet: inHand.code }),
-    };
-  }
+  if (found !== undefined) return planPackage(found, inHand, { packageTypes, typeLabels });
   const known = palletNamed(units, code);
   if (known?.closedAt !== undefined && known.closedAt !== null) {
     return {
