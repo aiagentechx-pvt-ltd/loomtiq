@@ -82,4 +82,7 @@ export const partyScopes: readonly PartyScope[] = [
     foreignKey: 'expected_receipt_id',
     supplierWrites: 'none',
   },
+  { table: 'supplier_claim', kind: 'closed' },
+  { table: 'supplier_claim_entry', kind: 'closed' },
+  { table: 'goods_receipt_claim_replacement', kind: 'closed' },
 ];

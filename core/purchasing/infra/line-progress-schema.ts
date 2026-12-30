@@ -27,6 +27,11 @@ export const expectedReceiptLineClosure = purchasing.table(
     closedOn: date('closed_on', { mode: 'string' }).notNull(),
   },
   (table) => [
+    unique('expected_receipt_line_closure_tenant_branch_id_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.id,
+    ),
     index('expected_receipt_line_closure_receipt_idx').on(table.tenantId, table.expectedReceiptId),
     foreignKey({
       name: 'expected_receipt_line_closure_receipt_fk',

@@ -1219,6 +1219,7 @@ export {
 } from './purchasing-waiting-commands';
 
 export {
+  claimReplacementSchema,
   discrepancyDecisions,
   discrepancyDispositions,
   discrepancyKinds,
@@ -1231,6 +1232,7 @@ export {
   palletRefSchema,
   toleranceResults,
   unpostedDiscrepancyKinds,
+  type ClaimReplacement,
   type GoodsReceiptDetail,
   type GoodsReceiptLine,
   type GoodsReceiptResult,
@@ -1606,6 +1608,34 @@ export {
   type CloseRestDecision,
   type RestClosureReasons,
 } from './purchasing-close-rest';
+
+export {
+  openSupplierClaimStatuses,
+  settledWithGoods,
+  settledWithoutGoods,
+  settleSupplierClaimSchema,
+  supplierClaimDetailSchema,
+  supplierClaimEntryKinds,
+  supplierClaimEntrySchema,
+  supplierClaimErrors,
+  supplierClaimListQuerySchema,
+  supplierClaimPageSchema,
+  supplierClaimPaths,
+  supplierClaimResultSchema,
+  supplierClaimSchema,
+  supplierClaimStatuses,
+  withdrawSupplierClaimSchema,
+  type SettleSupplierClaimInput,
+  type SupplierClaim,
+  type SupplierClaimDetail,
+  type SupplierClaimEntry,
+  type SupplierClaimEntryKind,
+  type SupplierClaimListQuery,
+  type SupplierClaimPage,
+  type SupplierClaimResult,
+  type SupplierClaimStatus,
+  type WithdrawSupplierClaimInput,
+} from './purchasing-claims';
 
 export {
   closePalletResultSchema,
