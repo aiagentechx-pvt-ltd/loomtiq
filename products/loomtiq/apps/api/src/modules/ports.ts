@@ -57,7 +57,7 @@ import type { ShippingPorts } from '@loomtiq/shipping';
 import type { SettingsDeps } from '@loomtiq/settings';
 import { gatePorts } from './gate-ports';
 import { holdReasonPorts } from './hold-reasons';
-import { itemLookup, lookupVariants } from './named-items';
+import { itemLookup, lookupVariants, partyLookup } from './named-items';
 import { checkPackageAttributes } from './package-attributes';
 import { DEFAULT_EDITION, type Edition } from './edition';
 import { loadItemDefinitions, type LoadedItemDefinitions } from './item-definitions';
@@ -155,7 +155,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     db: input.db,
     resolver: input.resolver,
   });
-  const gate = gatePorts({ floorPush: input.floorPush, packRoot });
+  const gate = gatePorts({ floorPush: input.floorPush, packRoot, lookupSuppliers: partyLookup() });
   const purchasing = purchasingPorts(input, {
     gateStopReasonLabels: gate.stopReasonLabels,
     inventory,
