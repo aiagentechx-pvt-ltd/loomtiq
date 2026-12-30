@@ -11,6 +11,7 @@ import {
 import { translate } from '@loomtiq/i18n';
 import type { SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
+import { PASS_CODE, passSheet, unloadingRow } from '../testing/scanned-delivery';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { LookupScreen } from './lookup-screen';
@@ -963,4 +964,22 @@ it('APP-FA06 a unit scanned after a unit shows loading, not the first unit, unti
   expect(await screen.findByText(translate('floor.lookup.loading'))).toBeTruthy();
   expect(unitCardRenders).not.toHaveBeenCalled();
   expect(screen.queryByText('R-0054')).toBeNull();
+});
+
+it('#1848 TC1 the gate pass of a delivery being unloaded opens receiving from the lookup too', async () => {
+  const fetchSpy = serverAnswers({ units: [roll] });
+  const answered = fetchSpy.getMockImplementation();
+  fetchSpy.mockImplementation((url, init) => {
+    const address = String(url);
+    if (address.includes('/gate-passes/lookup')) return Promise.resolve(reply(200, passSheet));
+    if (address.includes('/inbound-board')) {
+      return Promise.resolve(reply(200, { rows: [unloadingRow], nextPageToken: null }));
+    }
+    return answered?.(url, init) ?? Promise.reject(new Error(`No answer for ${address}`));
+  });
+  const { push } = await renderLookup(lookupOf(roll));
+  await scanCode(PASS_CODE);
+  const receiving = { name: 'receiving', goodsReceiptId: unloadingRow.goodsReceiptId };
+  await waitFor(() => expect(push).toHaveBeenCalledWith(receiving));
+  expect(screen.getByText('F-B07-03')).toBeTruthy();
 });

@@ -102,8 +102,7 @@ export const ta: Catalogue = {
   'floor.home.scanForbidden': 'இருப்பைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
   'floor.home.scanFailed': 'ஸ்கேனைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும்.',
   'floor.home.queueWaiting': '{count} காத்திருப்பு > {minutes} நிமிடம்',
-  'floor.home.scanAnything.off':
-    'நுழைவுச் சீட்டுகள், வாகனங்கள், பேக்கிங் பட்டியல்கள் இன்னும் உருவாக்கப்படவில்லை',
+  'floor.home.scanAnything.off': 'வாகன எண்கள், பேக்கிங் பட்டியல்கள் இன்னும் உருவாக்கப்படவில்லை',
   'floor.signIn.off.badgeCard': 'இந்தச் சாதனத்தில் இப்போது பேட்ஜ் மூலம் உள்நுழைய முடியாது',
   'floor.signIn.off.tapRow': 'கார்டைத் தொட்டு உள்நுழைவு இன்னும் இயக்கப்படவில்லை',
   'floor.signIn.off.recent': 'இந்தச் சாதனத்தில் இப்போது சமீபத்தியவர்களைக் காட்ட முடியாது',

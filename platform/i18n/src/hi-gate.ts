@@ -114,4 +114,12 @@ export const hiGate: Catalogue = {
   'floor.lookup.result.none': 'निरीक्षण नहीं हुआ',
   'floor.lookup.result.forbidden': 'आप निरीक्षण के परिणाम नहीं देख सकते',
   'floor.lookup.result.failed': 'निरीक्षण का परिणाम लोड नहीं हो सका',
+  'floor.home.scanPass.expected': '{number} अभी नहीं पहुँचा है',
+  'floor.home.scanPass.held': '{number} गेट पर रोका गया है',
+  'floor.home.scanPass.turnedAway': '{number} को गेट से लौटा दिया गया',
+  'floor.home.scanPass.onSite': '{number} परिसर में है। उतराई शुरू नहीं हुई है।',
+  'floor.home.scanPass.inReview': '{number} उतर चुका है और समीक्षा में है',
+  'floor.home.scanPass.partReceived': '{number} का एक हिस्सा प्राप्त हुआ है। बाकी अभी अपेक्षित है।',
+  'floor.home.scanPass.confirmed': '{number} पहले ही प्राप्त हो चुका है',
+  'floor.home.scanPass.notListed': '{number} आपकी शाखा की डिलीवरी में नहीं है',
 };

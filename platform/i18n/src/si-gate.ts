@@ -113,4 +113,12 @@ export const siGate: Catalogue = {
   'floor.lookup.result.none': 'පරීක්ෂා කර නැත',
   'floor.lookup.result.forbidden': 'ඔබට පරීක්ෂණ ප්‍රතිඵල බැලීමට අවසර නැත',
   'floor.lookup.result.failed': 'පරීක්ෂණ ප්‍රතිඵලය පූරණය කළ නොහැකි විය',
+  'floor.home.scanPass.expected': '{number} තවම පැමිණ නැත',
+  'floor.home.scanPass.held': '{number} ගේට්ටුවේ රඳවා ඇත',
+  'floor.home.scanPass.turnedAway': '{number} ගේට්ටුවෙන් ආපසු හරවා යවන ලදී',
+  'floor.home.scanPass.onSite': '{number} පරිශ්‍රයේ ඇත. බෑම ආරම්භ කර නැත.',
+  'floor.home.scanPass.inReview': '{number} බා ඇති අතර සමාලෝචනයේ ඇත',
+  'floor.home.scanPass.partReceived': '{number} හි කොටසක් ලැබී ඇත. ඉතිරිය තවම අපේක්ෂිතයි.',
+  'floor.home.scanPass.confirmed': '{number} දැනටමත් ලැබී ඇත',
+  'floor.home.scanPass.notListed': '{number} ඔබේ ශාඛාවේ බෙදාහැරීම් අතර නැත',
 };

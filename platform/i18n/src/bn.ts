@@ -97,7 +97,7 @@ export const bn: Catalogue = {
   'floor.home.scanForbidden': 'আপনি স্টক খুঁজে দেখতে পারেন না',
   'floor.home.scanFailed': 'স্ক্যান যাচাই করা যায়নি। আবার চেষ্টা করুন।',
   'floor.home.queueWaiting': '{count} অপেক্ষায় > {minutes} মিনিট',
-  'floor.home.scanAnything.off': 'গেট পাস, যানবাহন ও প্যাকিং লিস্ট এখনও তৈরি হয়নি',
+  'floor.home.scanAnything.off': 'যানবাহনের নম্বর ও প্যাকিং লিস্ট এখনও তৈরি হয়নি',
   'floor.signIn.off.badgeCard': 'এই ডিভাইসে এখন ব্যাজ দিয়ে সাইন ইন করা যাচ্ছে না',
   'floor.signIn.off.tapRow': 'কার্ড ছুঁয়ে সাইন ইন এখনও চালু হয়নি',
   'floor.signIn.off.recent': 'এই ডিভাইসে এখন সাম্প্রতিক ব্যক্তিদের দেখানো যাচ্ছে না',

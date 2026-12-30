@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import type { ScanResult } from '@loomtiq/contracts';
+import type { InboundBoardRow, ScanResult } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import type { Reachability, SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider, scanAccepted, scanRefused } from '@loomtiq/mobile-ui';
 import { reply, answer as statusAnswer, networkFailure } from '../testing/field-app-frame';
+import { PASS_CODE, passSheet, unloadingRow } from '../testing/scanned-delivery';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { ScreenProps } from '../navigation/routes';
 import * as builtRoutes from '../navigation/built-routes';
@@ -66,6 +67,29 @@ function serverAnswers(scanResult: ScanResult = emptyScan) {
 
 const scanRequests = (fetchSpy: jest.SpyInstance) =>
   fetchSpy.mock.calls.filter(([url]) => String(url).includes('/inventory/scan'));
+
+/** The board also finds a longer number that holds the one searched for. */
+const otherRow: InboundBoardRow = {
+  ...unloadingRow,
+  expectedReceiptId: '0190a3c4-0000-7000-8000-000000000006',
+  goodsReceiptId: '0190a3c4-0000-7000-8000-000000000007',
+  expectedReceiptNumber: 'ER-00010',
+};
+
+/** The server knows the pass and has `rows` on the inbound board. */
+function serverKnowsPass(rows: readonly InboundBoardRow[], passStatus = 200) {
+  return jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+    const address = String(url);
+    if (address.includes('/gate-passes/lookup')) {
+      const response = { ...answer(passSheet), ok: passStatus < 400, status: passStatus };
+      return Promise.resolve(response as Response);
+    }
+    if (address.includes('/inbound')) {
+      return Promise.resolve(answer({ rows, nextPageToken: null }));
+    }
+    return Promise.resolve(answer(address.includes('/auth/context') ? workingContext : emptyScan));
+  });
+}
 
 function failingScan(status: number) {
   return jest
@@ -499,4 +523,83 @@ describe('#1847 what waits', () => {
     await findFigure('putAway', '12');
     expect(screen.queryByText(translate('floor.home.openInbox'))).toBeNull();
   });
+});
+
+it('#1848 TC1 the gate pass of a delivery being unloaded opens receiving on it', async () => {
+  const fetchSpy = serverKnowsPass([otherRow, unloadingRow]);
+  const { push } = await renderHome();
+  await scanCode(PASS_CODE.toUpperCase());
+  const receiving = { name: 'receiving', goodsReceiptId: unloadingRow.goodsReceiptId };
+  await waitFor(() => expect(push).toHaveBeenCalledWith(receiving));
+  expect(scanAccepted).toHaveBeenCalledTimes(1);
+  expect(scanRequests(fetchSpy)).toHaveLength(0);
+});
+
+const heldAtGate: InboundBoardRow['gateStop'] = {
+  gateStopId: '0190a3c4-0000-7000-8000-000000000008',
+  status: 'held',
+  reasonCode: 'papers',
+  reasonLabel: null,
+  stoppedAt: '2026-12-24T03:00:00.000Z',
+  decidedAt: null,
+};
+const turnedAway: InboundBoardRow['gateStop'] = {
+  ...heldAtGate,
+  status: 'turned_away',
+  decidedAt: '2026-12-24T03:10:00.000Z',
+};
+
+it.each<{ says: string; row: Partial<InboundBoardRow> }>([
+  { says: 'ER-0001 has not arrived yet', row: { stage: 'expected', arrivedAt: null } },
+  {
+    says: 'ER-0001 is held at the gate',
+    row: { stage: 'expected', arrivedAt: null, gateStop: heldAtGate },
+  },
+  {
+    says: 'ER-0001 was turned away at the gate',
+    row: { stage: 'expected', arrivedAt: null, gateStop: turnedAway },
+  },
+  { says: 'ER-0001 is on site. Unloading has not started.', row: { stage: 'expected' } },
+  { says: 'ER-0001 is unloaded and in review', row: { stage: 'in_review' } },
+  {
+    says: 'Part of ER-0001 is received. The rest is still expected.',
+    row: { stage: 'part_received' },
+  },
+  { says: 'ER-0001 is already received', row: { stage: 'confirmed' } },
+])('#1848 TC2 a gate pass says where its delivery stands: $says', async ({ says, row }) => {
+  serverKnowsPass([{ ...unloadingRow, ...row }]);
+  const { push } = await renderHome();
+  await scanCode(PASS_CODE);
+  expect(await screen.findByText(says)).toBeTruthy();
+  expect(scanRefused).toHaveBeenCalledTimes(1);
+  expect(push).not.toHaveBeenCalled();
+});
+
+it('#1848 TC2 a gate pass whose delivery is not on the board says so', async () => {
+  serverKnowsPass([otherRow]);
+  await renderHome();
+  await scanCode(PASS_CODE);
+  expect(
+    await screen.findByText('ER-0001 is not among the deliveries of your branch'),
+  ).toBeTruthy();
+});
+
+it('#1848 TC3 a unit still opens its lookup, and no gate pass is read', async () => {
+  const fetchSpy = serverAnswers({ ...emptyScan, scanned: 'HU-7', references: [unit] });
+  const { push } = await renderHome();
+  await scanCode('HU-7');
+  const lookup = { name: 'lookup', handlingUnitId: UNIT_ID, code: 'HU-7' };
+  await waitFor(() => expect(push).toHaveBeenCalledWith(lookup));
+  const passReads = fetchSpy.mock.calls.filter(([url]) => String(url).includes('/gate-passes/'));
+  expect(passReads).toHaveLength(0);
+});
+
+it.each([
+  [404, `Nothing matches ${PASS_CODE}`],
+  [403, 'You may not see deliveries'],
+] as const)('#1848 TC4 a gate pass the server answers with %i says so', async (status, says) => {
+  serverKnowsPass([unloadingRow], status);
+  await renderHome();
+  await scanCode(PASS_CODE);
+  expect(await screen.findByText(says)).toBeTruthy();
 });

@@ -113,4 +113,12 @@ export const bnGate: Catalogue = {
   'floor.lookup.result.none': 'পরিদর্শন করা হয়নি',
   'floor.lookup.result.forbidden': 'আপনি পরিদর্শনের ফলাফল দেখতে পারবেন না',
   'floor.lookup.result.failed': 'পরিদর্শনের ফলাফল লোড করা যায়নি',
+  'floor.home.scanPass.expected': '{number} এখনও আসেনি',
+  'floor.home.scanPass.held': '{number} গেটে আটকে রাখা হয়েছে',
+  'floor.home.scanPass.turnedAway': '{number} গেট থেকে ফেরত পাঠানো হয়েছে',
+  'floor.home.scanPass.onSite': '{number} চত্বরে আছে। আনলোড শুরু হয়নি।',
+  'floor.home.scanPass.inReview': '{number} আনলোড হয়েছে, পর্যালোচনা চলছে',
+  'floor.home.scanPass.partReceived': '{number}-এর একাংশ গৃহীত হয়েছে। বাকিটা এখনও প্রত্যাশিত।',
+  'floor.home.scanPass.confirmed': '{number} ইতিমধ্যে গৃহীত হয়েছে',
+  'floor.home.scanPass.notListed': '{number} আপনার শাখার ডেলিভারির মধ্যে নেই',
 };

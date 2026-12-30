@@ -97,7 +97,7 @@ export const si: Catalogue = {
   'floor.home.scanForbidden': 'ඔබට තොග සෙවීමට අවසර නැත',
   'floor.home.scanFailed': 'ස්කෑන් එක පරීක්ෂා කළ නොහැකි විය. නැවත උත්සාහ කරන්න.',
   'floor.home.queueWaiting': '{count} රැඳී සිටී > {minutes} මි.',
-  'floor.home.scanAnything.off': 'ගේට් පාස්, වාහන සහ පැකිං ලැයිස්තු තවම සාදා නැත',
+  'floor.home.scanAnything.off': 'වාහන අංක සහ පැකිං ලැයිස්තු තවම සාදා නැත',
   'floor.signIn.off.badgeCard': 'මෙම උපාංගයේ දැන් බැජ් මගින් පිවිසිය නොහැක',
   'floor.signIn.off.tapRow': 'කාඩ්පත ස්පර්ශයෙන් පිවිසීම තවම සක්‍රිය කර නැත',
   'floor.signIn.off.recent': 'මෙම උපාංගයේ දැන් මෑත අය පෙන්විය නොහැක',

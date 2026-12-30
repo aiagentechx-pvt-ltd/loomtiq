@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { inventoryReadPaths, scanResultSchema } from '@loomtiq/contracts';
+import { gatePassCode, inventoryReadPaths, scanResultSchema } from '@loomtiq/contracts';
 import type { MessageKey, MessageValues } from '@loomtiq/i18n';
-import { FieldApiError, FieldApiErrorKind, type Reachability } from '@loomtiq/mobile-kit';
+import {
+  FieldApiError,
+  FieldApiErrorKind,
+  type FieldApi,
+  type Reachability,
+} from '@loomtiq/mobile-kit';
 import { BarcodeCamera } from '@loomtiq/mobile-kit/device';
 import {
   FieldCard,
@@ -15,13 +20,16 @@ import {
 import { useFieldApi } from '../api/field-api-context';
 import type { AppRoute } from '../navigation/routes';
 import { useSessionActivity } from '../sign-in/session-activity';
-import { routeForScan, type ScanMatch } from './scan-route';
+import { routeForGatePass } from './delivery-scan';
+import { routeForScan, type ScanMatch, type ScanOutcome } from './scan-route';
 
 export type ScanNotice =
   | { kind: 'nothing'; code: string }
   | { kind: 'several'; code: string; matches: readonly ScanMatch[] }
+  | Extract<ScanOutcome, { kind: 'stands' }>
   | { kind: 'unavailable' }
   | { kind: 'forbidden' }
+  | { kind: 'deliveryForbidden' }
   | { kind: 'failed' }
   | { kind: 'stockFailed' }
   | { kind: 'cameraRefused' };
@@ -32,6 +40,21 @@ export function noticeForFailure(error: unknown): ScanNotice {
   if (error.kind === FieldApiErrorKind.unreachable) return { kind: 'unavailable' };
   if (error.kind === FieldApiErrorKind.forbidden) return { kind: 'forbidden' };
   return { kind: 'failed' };
+}
+
+/** The gate pass of a delivery leads to its receiving; any other code is looked up in the stock. */
+async function outcomeOf(api: FieldApi, code: string): Promise<ScanOutcome> {
+  const pass = gatePassCode.safeParse(code);
+  if (pass.success) return routeForGatePass(api, pass.data);
+  const path = `${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`;
+  return routeForScan(await api.read(path, scanResultSchema));
+}
+
+/** As `noticeForFailure`, naming the right that is missing for the code that was scanned. */
+function noticeForScanFailure(error: unknown, code: string): ScanNotice {
+  const notice = noticeForFailure(error);
+  const isPass = gatePassCode.safeParse(code).success;
+  return isPass && notice.kind === 'forbidden' ? { kind: 'deliveryForbidden' } : notice;
 }
 
 /** The scan route, then the vibration, then the screen or the refusal. A newer scan or leaving the screen drops an older answer. */
@@ -62,11 +85,14 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
       return;
     }
     try {
-      const path = `${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`;
-      const outcome = routeForScan(await api.read(path, scanResultSchema));
+      const outcome = await outcomeOf(api, code);
       if (mine !== latest.current) return;
       if (outcome.kind === 'none') {
         refuse({ kind: 'nothing', code });
+        return;
+      }
+      if (outcome.kind === 'stands') {
+        refuse(outcome);
         return;
       }
       if (outcome.kind === 'open') {
@@ -77,7 +103,7 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
       scanAccepted();
       setNotice({ kind: 'several', code, matches: outcome.matches });
     } catch (error) {
-      if (mine === latest.current) refuse(noticeForFailure(error));
+      if (mine === latest.current) refuse(noticeForScanFailure(error, code));
     }
   };
 
@@ -105,6 +131,10 @@ function noticeWords(notice: ScanNotice): { key: MessageKey; values?: MessageVal
       return { key: 'floor.off.needsNetwork' };
     case 'forbidden':
       return { key: 'floor.home.scanForbidden' };
+    case 'stands':
+      return { key: notice.messageKey, values: { number: notice.number } };
+    case 'deliveryForbidden':
+      return { key: 'floor.receive.forbidden' };
     case 'failed':
       return { key: 'floor.home.scanFailed' };
     case 'stockFailed':

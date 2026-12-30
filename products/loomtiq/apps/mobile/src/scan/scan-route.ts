@@ -1,4 +1,5 @@
 import type { ScanReference, ScanResult } from '@loomtiq/contracts';
+import type { MessageKey } from '@loomtiq/i18n';
 import type { AppRoute } from '../navigation/routes';
 
 /** One thing a scan matched: the code to show and the route that opens it. */
@@ -7,10 +8,11 @@ export interface ScanMatch {
   route: AppRoute;
 }
 
-/** What a scan asks the screen to do: open one thing, say nothing matched, or let the person pick. */
+/** What a scan asks the screen to do: open one thing, say nothing matched, say where a delivery stands, or let the person pick. */
 export type ScanOutcome =
   | { kind: 'open'; route: AppRoute }
   | { kind: 'none' }
+  | { kind: 'stands'; messageKey: MessageKey; number: string }
   | { kind: 'pick'; matches: readonly ScanMatch[] };
 
 function matchOf(reference: ScanReference): ScanMatch {

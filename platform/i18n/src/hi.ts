@@ -97,7 +97,7 @@ export const hi: Catalogue = {
   'floor.home.scanForbidden': 'आप स्टॉक नहीं देख सकते',
   'floor.home.scanFailed': 'स्कैन की जाँच नहीं हो सकी। फिर कोशिश करें।',
   'floor.home.queueWaiting': '{count} प्रतीक्षा में > {minutes} मिनट',
-  'floor.home.scanAnything.off': 'गेट पास, वाहन और पैकिंग सूची अभी बने नहीं हैं',
+  'floor.home.scanAnything.off': 'वाहन नंबर और पैकिंग सूची अभी बने नहीं हैं',
   'floor.signIn.off.badgeCard': 'इस डिवाइस पर अभी बैज से साइन-इन उपलब्ध नहीं है',
   'floor.signIn.off.tapRow': 'कार्ड छूकर साइन-इन अभी चालू नहीं है',
   'floor.signIn.off.recent': 'इस डिवाइस पर अभी हाल के लोग नहीं दिखाए जा सकते',
