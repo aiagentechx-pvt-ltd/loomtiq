@@ -21,7 +21,6 @@ import { ReviewActionButtons } from './review-actions';
 import { confirmEffects, type Effect, type EffectState } from './review-effects';
 import { confirmModeOf, hasShortage, type ConfirmMode } from './review-decision-rows';
 import type { ReceivingSession } from './receiving-session';
-import { keptOpenQuantities } from './receiving-tolerance';
 import type { WaitingFigures } from './waiting-panel';
 
 type Translate = ReturnType<typeof useMessages>;
@@ -33,6 +32,7 @@ const stateTones: Record<EffectState, ChipTone> = {
   done: 'success',
   notSetUp: 'neutral',
   nothing: 'neutral',
+  noClaim: 'neutral',
 };
 
 function effectLabel(effect: Effect, t: Translate): string {
@@ -54,7 +54,10 @@ function effectLabel(effect: Effect, t: Translate): string {
     case 'stillExpected':
       return t('purchasing.review.effect.stillExpected', { quantities });
     case 'claim':
-      return t('purchasing.review.effect.claim');
+      if (effect.state === 'noClaim') return t('purchasing.review.effect.noClaim');
+      return effect.state === 'done'
+        ? t('purchasing.review.effect.claimDone')
+        : t('purchasing.review.effect.claim');
     case 'connectedSystem':
       return t('purchasing.review.effect.connectedSystem');
     case 'supplierPortal':
@@ -242,8 +245,8 @@ function WhatHappensCard(props: {
   postings: PostingState;
 }) {
   const t = useMessages();
-  const discrepancies = props.session.lines.flatMap((line) => line.discrepancies);
-  const effects = confirmEffects(props.draft, props.waiting, keptOpenQuantities(discrepancies));
+  const decisions = props.session.lines.flatMap((line) => line.discrepancies);
+  const effects = confirmEffects(props.draft, props.waiting, decisions);
   return (
     <SectionCard title={t('purchasing.review.effects.title')}>
       <StatusRows rows={effectRows(effects, props.postings, t)} />

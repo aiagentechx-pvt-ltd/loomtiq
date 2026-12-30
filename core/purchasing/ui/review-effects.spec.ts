@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { keepOpenDisposition, type GoodsReceiptLine } from '@loomtiq/contracts';
 import type { WaitingFigures } from './waiting-panel';
 import { confirmEffects, type EffectDraft } from './review-effects';
 
 const MOVEMENT_ID = '0199b2a0-7c31-7abc-8def-120000000009';
+type Disposition = GoodsReceiptLine['discrepancies'][number]['disposition'];
+
 const NO_VISIT: WaitingFigures = { kind: 'none' };
 
 function draftOf(
@@ -17,6 +20,11 @@ function draftOf(
     lines: accepted.map((value) => ({ acceptedQuantity: { value, unit: 'ROLL' } })),
   };
 }
+
+const decided = (disposition: Disposition, value: string) => ({
+  disposition,
+  quantity: { value, unit: 'ROLL' },
+});
 
 function stateOf(effects: ReturnType<typeof confirmEffects>, key: string) {
   return effects.find((effect) => effect.key === key)?.state;
@@ -57,11 +65,8 @@ describe('what happens on confirm', () => {
   });
 
   it('#2116 TC6 says what stays expected, and only when something is kept open', () => {
-    const keptOpen = [
-      { value: '4', unit: 'ROLL' },
-      { value: '2', unit: 'ROLL' },
-    ];
-    const effects = confirmEffects(draftOf(['40']), NO_VISIT, keptOpen);
+    const decisions = [decided(keepOpenDisposition, '4'), decided(keepOpenDisposition, '2')];
+    const effects = confirmEffects(draftOf(['40']), NO_VISIT, decisions);
 
     expect(effects.find((effect) => effect.key === 'stillExpected')).toMatchObject({
       state: 'onConfirm',
@@ -70,10 +75,33 @@ describe('what happens on confirm', () => {
     expect(stateOf(confirmEffects(draftOf(['40']), NO_VISIT, []), 'stillExpected')).toBeUndefined();
   });
 
+  it('#2471 TC1 records the claim on confirm when a discrepancy is decided as one', () => {
+    const decisions = [decided(keepOpenDisposition, '4'), decided('claim', '2')];
+
+    expect(stateOf(confirmEffects(draftOf(['40']), NO_VISIT, decisions), 'claim')).toBe(
+      'onConfirm',
+    );
+  });
+
+  it('#2471 TC2 has recorded the claim once the receipt is confirmed', () => {
+    const confirmed = draftOf(['40'], { status: 'confirmed', number: 'GRN-0001' });
+
+    expect(stateOf(confirmEffects(confirmed, NO_VISIT, [decided('claim', '2')]), 'claim')).toBe(
+      'done',
+    );
+  });
+
+  it.each([
+    { decisions: [] },
+    { decisions: [decided(keepOpenDisposition, '4'), decided('return', '2')] },
+  ])('#2471 TC3 claims nothing without a discrepancy decided as a claim', ({ decisions }) => {
+    expect(stateOf(confirmEffects(draftOf(['40']), NO_VISIT, decisions), 'claim')).toBe('noClaim');
+  });
+
   it('RCV-U10 TC3 keeps the parts with nothing behind them as slots', () => {
     const effects = confirmEffects(draftOf(['40']), NO_VISIT, []);
 
-    for (const key of ['claim', 'connectedSystem', 'supplierPortal', 'putAway']) {
+    for (const key of ['connectedSystem', 'supplierPortal', 'putAway']) {
       expect(stateOf(effects, key)).toBe('notSetUp');
     }
   });
