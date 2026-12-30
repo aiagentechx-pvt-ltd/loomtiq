@@ -11,6 +11,7 @@ import {
   samplingPlanEdit,
   samplingPlanView,
   standardLimitEdit,
+  supplierPeriodSave,
   standardLimitView,
 } from '../domain/permissions';
 
@@ -29,6 +30,7 @@ describe('quality permissions', () => {
       'quality.standard-limit.edit',
       'quality.sampling-plan.view',
       'quality.sampling-plan.edit',
+      'quality.supplier-period.save',
     ]);
     for (const definition of [
       requestView,
@@ -67,5 +69,9 @@ describe('quality permissions', () => {
     for (const definition of [samplingPlanView, samplingPlanEdit]) {
       expect(definition).toMatchObject({ group: 'setup', menuLabel: 'Sampling plans' });
     }
+  });
+
+  it('#1797 only a system caller can hold the key that writes the supplier figures', () => {
+    expect(supplierPeriodSave.internal).toBe(true);
   });
 });

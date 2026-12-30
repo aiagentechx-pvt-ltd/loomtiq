@@ -298,6 +298,7 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 | A finish or a run read names a measure the standard lacks            | Add the code the error names to the standard's `measures`; for `characteristic_limits`, every characteristic, `units_failed` and `units_within_tolerance`                           |
 | A pack with `characteristic_limits` is refused at start              | The message names the standard and the code: list the characteristic or measure, or give the limits in a unit the characteristic's converts to                                      |
 | The first-pass yield counts fewer decisions than were made           | It leaves out decisions stored before `decided_on` was kept, later requests of a lot (they name a previous request) and lots that did not come in from a supplier                   |
+| A supplier's lots are missing from the supplier figures              | They were judged before the outbox existed, or the projection stopped at an event that does not fit its contract: the API log names it                                              |
 
 ## Finishing a unit and an inspection
 
@@ -315,6 +316,17 @@ Quality keeps an outbox (`outbox_event`, ADR-0026 decision 9). Two events are wr
 - `quality.disposition_posted.v1`: a request was decided, by a decision, by the rejection of its receipt or by `inspect_more`. It holds the action and one part for each stock key.
 
 Both name the request, the first request of the lot's rounds, the supplier, the item and its class at that moment, and the business date. A receipt result writes no event of its own: it decides nothing. The contracts are in `quality-events.ts` of `@loomtiq/contracts`. Events are never changed and never deleted, because the supplier figures are rebuilt from them.
+
+## Supplier figures
+
+`supplier_period_stat` holds the figures of each supplier, item class and month for a branch (ADR-0026 decision 9). It is a read model: `projectSupplierPeriods` adds the events of the outbox to it, and nothing else writes it. `supplier_period_event` names the events it holds, so an event counts once, however often and by however many servers it is projected.
+
+- **Which lots:** incoming lots of a supplier. What production made, a retest and an inspection on request are left out.
+- **Which month:** the business date of the lot's first result. A later decision counts in that same month.
+- **`lots_inspected`:** lots with a result, and lots rejected without one. **`lots_rejected`:** those rejected whole, in whatever round.
+- **`lots_decided`, `lots_passed_first_time`:** lots whose first result was decided, and those of them that this decision released whole.
+- **`lots_scored`, `score_total`:** the headline figures of the first results. A row holds one headline measure, so a total never mixes two.
+- **Left out:** lots received (purchasing writes no event for them yet), concessions (not recorded yet) and rejected quantities (nothing reads them; the events keep them). A lot released without an inspection counts nowhere.
 
 ## Measures for the dashboard
 

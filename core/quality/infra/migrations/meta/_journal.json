@@ -155,6 +155,20 @@
       "when": 1798611903685,
       "tag": "0021_outbox_event_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798612494875,
+      "tag": "0022_supplier_period_stat",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798612495544,
+      "tag": "0023_supplier_period_stat_rls",
+      "breakpoints": true
     }
   ]
 }

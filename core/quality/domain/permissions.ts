@@ -123,6 +123,18 @@ export const samplingPlanEdit = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+/** System key: held by the worker that keeps the supplier figures up to date. No role can carry it. */
+export const supplierPeriodSave = {
+  module: 'quality',
+  menu: 'supplier-period',
+  action: 'save',
+  label: 'Project the supplier quality figures',
+  group: 'transaction',
+  menuLabel: 'Supplier quality figures',
+  moduleLabel: 'Quality',
+  internal: true,
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   requestView,
@@ -137,4 +149,5 @@ export const permissions = [
   standardLimitEdit,
   samplingPlanView,
   samplingPlanEdit,
+  supplierPeriodSave,
 ];
