@@ -71,6 +71,7 @@ describe('route catalogue', () => {
       'quality.disposition.save',
       'quality.inspection.save',
       'quality.inspection.view',
+      'quality.request.view',
       'quality.standard-limit.view',
       'inventory.stock.view',
       'inventory.stock.view',
@@ -165,6 +166,7 @@ describe('route catalogue', () => {
         'quality/requests/*',
         'quality/inspections/*',
         'quality/standards',
+        'quality/suppliers',
         'quality/point-limits',
         'connectors/hub',
         'connectors/setup/*',
@@ -304,7 +306,7 @@ describe('route catalogue', () => {
     expect(groups.slice(0, 4)).toEqual([
       { group: 'Overview', links: ['Executive MIS'] },
       { group: 'Warehouse · GRN', links: ['Inbound control tower'] },
-      { group: 'Inspection', links: ['Worklist'] },
+      { group: 'Inspection', links: ['Worklist', 'Supplier quality'] },
       { group: 'Inventory', links: ['Storekeeper home', 'Stock explorer', 'Stock health'] },
     ]);
     expect(groups.slice(4).map((item) => item.group)).toEqual([

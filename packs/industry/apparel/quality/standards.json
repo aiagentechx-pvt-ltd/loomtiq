@@ -21,6 +21,7 @@
           "required": true
         }
       ],
+      "headlineMeasureCode": "average_points_per_area",
       "measures": [
         {
           "code": "points_total",

@@ -1245,6 +1245,14 @@ export {
 } from './purchasing-events';
 
 export {
+  dispositionPostedEventSchema,
+  lotResultRecordedEventSchema,
+  qualityEventNames,
+  type DispositionPostedEvent,
+  type LotResultRecordedEvent,
+} from './quality-events';
+
+export {
   inventoryEventNames,
   statusChangedEventSchema,
   stockMovedEventSchema,
@@ -1979,6 +1987,24 @@ export {
   qualityMeasuresSchema,
   type QualityMeasures,
 } from './quality-measures';
+export {
+  qualityTrendQuerySchema,
+  qualityTrendSchema,
+  supplierQualityLimits,
+  supplierQualityMonths,
+  supplierQualityPaths,
+  supplierQualityQuerySchema,
+  supplierQualitySchema,
+  type HeadlineMeasure,
+  type LotFigures,
+  type QualityScoreTrend,
+  type QualityTrend,
+  type QualityTrendQuery,
+  type SupplierQuality,
+  type SupplierQualityPeriod,
+  type SupplierQualityQuery,
+  type SupplierQualityRow,
+} from './quality-supplier-measures';
 export {
   countMeasuresSchema,
   inventoryMeasurePaths,

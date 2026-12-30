@@ -70,6 +70,8 @@ export const inspectionStandardSchema = z.object({
   minimumUnits: z.number().int().min(1),
   characteristics: z.array(standardCharacteristicSchema).min(1),
   measures: z.array(standardMeasureSchema),
+  /** The measure of a lot that suppliers are compared by. Left out when the standard names none. */
+  headlineMeasureCode: code.exactOptional(),
   scoringMethodKey: code,
   /** How the sample is picked. Null: the inspector picks at least `minimumUnits`. Null from an older server. */
   sampling: samplingPlanSchema.nullable().default(null),

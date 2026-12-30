@@ -2,6 +2,14 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.18.0
+
+- Quality: new topic `scorecard`, how a supplier is scored out of 100. Lots passed at their first decision weigh 50, the average points per area 30 (0 earns all, 20, the limit of a lot, nothing), and lots not rejected 20. Grades: A from 85, B from 70, C from 60, D below. A change of 3 points or more is a trend. They are examples until the client confirms them. A minor version: only new keys.
+
+## 0.17.0
+
+- Quality: the 4-point standard names the average points per area as its headline measure (`headlineMeasureCode`), the figure suppliers are compared by. A minor version: only a new key.
+
 ## 0.16.0
 
 - Gate: new topic `stop-reasons`. Five reasons to hold a vehicle or turn it away: papers missing, seal broken, not expected, outside receiving hours, other. "Other" needs a note. A minor version: only new keys.

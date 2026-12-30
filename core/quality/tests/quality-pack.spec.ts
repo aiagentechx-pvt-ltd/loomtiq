@@ -148,6 +148,29 @@ describe('the limits of a characteristic_limits standard', () => {
 });
 
 describe('quality pack topics', () => {
+  it('#1795 TC4 refuses a headline measure that the standard does not list', () => {
+    expect(
+      standardsPackSchema.safeParse(standardsWith({ headlineMeasureCode: 'score' })).success,
+    ).toBe(true);
+    const refused = standardsPackSchema.safeParse(standardsWith({ headlineMeasureCode: 'depth' }));
+    expect(refused.error?.issues).toMatchObject([
+      {
+        path: ['standards', 0, 'headlineMeasureCode'],
+        message:
+          'Standard "standard_a" names "depth" as its headline measure, which it does not list.',
+      },
+    ]);
+  });
+
+  it('#1795 TC4 refuses a characteristic as the headline of a standard judged by limits', () => {
+    const refused = standardsPackSchema.safeParse({
+      standards: [{ ...limitsStandard, headlineMeasureCode: 'length' }],
+    });
+    expect(refused.error?.issues).toMatchObject([
+      { path: ['standards', 0, 'headlineMeasureCode'] },
+    ]);
+  });
+
   it('#1387 TC17 a standard naming characteristic_limits is sound, and its parameters pass the registered method', () => {
     const parameters = {
       resultDecimals: 1,

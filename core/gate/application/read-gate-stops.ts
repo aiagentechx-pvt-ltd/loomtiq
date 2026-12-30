@@ -80,13 +80,20 @@ async function withReceiptsAndPhotos(
 
 const readContextOf = ({ ports, now }: GateReadCaller) => ({ ports, asOf: now?.() ?? new Date() });
 
-/** One page of the stops of one status, newest first. Held ones when the query names no status. */
-export async function readGateStops(caller: GateReadCaller, query: unknown): Promise<GateStops> {
+/**
+ * One page of the stops of one status at a branch, newest first. Held ones when the query names no
+ * status.
+ */
+export async function readGateStops(
+  caller: GateReadCaller,
+  branchId: string,
+  query: unknown,
+): Promise<GateStops> {
   const { pageSize, pageToken, status } = parseReadQuery(gateStopsQuerySchema, query);
   const after = decodeStopCursor(pageToken);
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
-    const found = await findStops(tx, { status, after, limit: pageSize + 1 });
-    const total = await countStops(tx, status);
+    const found = await findStops(tx, { branchId, status, after, limit: pageSize + 1 });
+    const total = await countStops(tx, { branchId, status });
     const page = found.slice(0, pageSize);
     const last = page[page.length - 1];
     return gateStopsSchema.parse({

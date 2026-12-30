@@ -37,6 +37,7 @@ import {
 import { findSampleRows } from '../infra/sample-repository';
 import { CaptureRefusal, notFound } from './capture-support';
 import { earlierRoundsOf } from './earlier-rounds';
+import { appendLotResultEvent, readItemClass, type ItemClassPorts } from './quality-events';
 import { currentSample, missingFromSample } from './sample-progress';
 import { measuresOf, scoreLot, scoringOf, type ScoringPorts } from './scoring-support';
 
@@ -47,7 +48,9 @@ const WAITING_STATE = 'awaiting_decision';
 export interface FinishInspectionFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
-  readonly ports: ScoringPorts;
+  /** The branch's business date, for the event of the result. Without one it takes the date of the stamp in UTC. */
+  readonly businessDate?: string;
+  readonly ports: ScoringPorts & ItemClassPorts;
 }
 
 function staleVersion(): WriteError {
@@ -203,6 +206,65 @@ async function storeFinish(
  * inspection and hands the request to the decision. With a sample, every unit of it must be finished.
  * Units never started stay open.
  */
+async function finishInspection(
+  session: CommandSession<FinishInspectionInput>,
+  factory: FinishInspectionFactoryInput,
+): Promise<{ result: StartInspectionResult; auditedRows: readonly AuditedRow[] }> {
+  const { input, tx, scope } = session;
+  if (!scope.branchIds.includes(factory.branchId)) {
+    throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
+  }
+  const lot = await lockOpenLot(tx, input, factory.branchId);
+  const { request, run } = lot;
+  const scoring = scoringOf(factory.ports, run);
+  const units = await lockUnitsOfInspection(tx, run.id);
+  refuseUnfinishedUnits(units);
+  await refuseTooLittleInspected(tx, run, units);
+  const rounds = await earlierRoundsOf(tx, {
+    requestId: request.id,
+    samplingSnapshot: run.samplingSnapshot,
+  });
+  const storedScores = await findStoredUnitScores(tx, [
+    run.id,
+    ...rounds.map((round) => round.inspectionId),
+  ]);
+  const score = scoreLot(scoring, storedScores);
+  const resultId = await storeFinish(session, {
+    lot,
+    score,
+    measures: measuresOf(scoring.standard, score),
+    unitsInspected: storedScores.length,
+  });
+  await appendLotResultEvent(
+    session,
+    {
+      request,
+      earlierRounds: rounds,
+      itemClass: await readItemClass(tx, factory.ports, request.itemId),
+      businessDate: factory.businessDate,
+    },
+    { standard: scoring.standard, score },
+  );
+  const version = request.version + 1;
+  return {
+    result: {
+      commandId: input.commandId,
+      requestId: request.id,
+      inspectionId: run.id,
+      version,
+      state: WAITING_STATE,
+    },
+    auditedRows: auditedFinish({
+      branchId: factory.branchId,
+      resultId,
+      lot,
+      score,
+      unitsInspected: storedScores.length,
+    }),
+  };
+}
+
+/** Finishes an inspection: `finishInspection` says what it stores. */
 export function finishInspectionCommand(
   factory: FinishInspectionFactoryInput,
 ): CommandDefinition<FinishInspectionInput, StartInspectionResult> {
@@ -213,49 +275,6 @@ export function finishInspectionCommand(
     schema: finishInspectionSchema,
     commandId: (input) => input.commandId,
     resultSchema: startInspectionResultSchema,
-    handle: async (session) => {
-      const { input, tx, scope } = session;
-      if (!scope.branchIds.includes(factory.branchId)) {
-        throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
-      }
-      const lot = await lockOpenLot(tx, input, factory.branchId);
-      const { request, run } = lot;
-      const scoring = scoringOf(factory.ports, run);
-      const units = await lockUnitsOfInspection(tx, run.id);
-      refuseUnfinishedUnits(units);
-      await refuseTooLittleInspected(tx, run, units);
-      const rounds = await earlierRoundsOf(tx, {
-        requestId: request.id,
-        samplingSnapshot: run.samplingSnapshot,
-      });
-      const storedScores = await findStoredUnitScores(tx, [
-        run.id,
-        ...rounds.map((round) => round.inspectionId),
-      ]);
-      const score = scoreLot(scoring, storedScores);
-      const resultId = await storeFinish(session, {
-        lot,
-        score,
-        measures: measuresOf(scoring.standard, score),
-        unitsInspected: storedScores.length,
-      });
-      const version = request.version + 1;
-      return {
-        result: {
-          commandId: input.commandId,
-          requestId: request.id,
-          inspectionId: run.id,
-          version,
-          state: WAITING_STATE,
-        },
-        auditedRows: auditedFinish({
-          branchId: factory.branchId,
-          resultId,
-          lot,
-          score,
-          unitsInspected: storedScores.length,
-        }),
-      };
-    },
+    handle: (session) => finishInspection(session, factory),
   };
 }

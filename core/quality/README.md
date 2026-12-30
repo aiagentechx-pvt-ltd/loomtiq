@@ -26,6 +26,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Limit set:** the limits of one characteristic: their `unit`, `min` and `max` (at least one) and a `tolerance` ("0" when left out).
 - **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
+- **Headline measure:** the one measure of a standard that suppliers are compared by (`headlineMeasureCode` in the pack). A standard may name none.
+- **Supplier score:** points out of 100 for a supplier over a period, worked out by the pack's scorecard. Not the score a scoring method gives a unit or a lot.
+- **Supplier grade:** the words of the scorecard band that the supplier score falls in. Not the grade of a unit or a lot.
+- **Supplier trend:** whether the supplier score moved by the scorecard's `trendMargin` or more since the period before.
 - **Minimum units:** how many units must be finished before the lot result can be made (at least 1).
 - **Sampling plan:** how many units of a lot are inspected, and which. The plan an inspection started with is kept in `inspection.sampling_snapshot`; it is null in a first round with no plan.
 - **Target size:** how many units or pieces of a lot the plan asks for, raised after a failed unit when the plan raises.
@@ -207,7 +211,7 @@ The Sampling column says the standard's own rule in words (`sampling-words.ts`);
 
 ## Standards, defects and scoring
 
-The host reads the pack topics `standards`, `defects` and, when the pack has one, `sampling-tables` (`qualityPackTopics`), checks them with `checkQualityPack(standards, defects, tables)` (a problem names the file and the path inside it) and gives quality the resolved lists through the optional ports `standards`, `defectCatalogue` and `scoringMethods`. A repeated method key is refused naming the key; an unknown key is an `unknown_scoring_method` error naming it. `canonicalParams` writes parameters as text with keys sorted and refuses a JavaScript number that is not a whole number, naming its path.
+The host reads the pack topics `standards`, `defects` and, when the pack has one, `sampling-tables` (`qualityPackTopics`), checks them with `checkQualityPack(standards, defects, tables)` (a problem names the file and the path inside it) and gives quality the resolved lists through the optional ports `standards`, `defectCatalogue` and `scoringMethods`. The topic `scorecard` stands on its own and comes through the optional port `scorecard` (see [Supplier score](#supplier-score)). A repeated method key is refused naming the key; an unknown key is an `unknown_scoring_method` error naming it. `canonicalParams` writes parameters as text with keys sorted and refuses a JavaScript number that is not a whole number, naming its path.
 
 A standard that names `characteristic_limits` gives it parameters such as:
 
@@ -300,6 +304,7 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 | A finish or a run read names a measure the standard lacks            | Add the code the error names to the standard's `measures`; for `characteristic_limits`, every characteristic, `units_failed` and `units_within_tolerance`                           |
 | A pack with `characteristic_limits` is refused at start              | The message names the standard and the code: list the characteristic or measure, or give the limits in a unit the characteristic's converts to                                      |
 | The first-pass yield counts fewer decisions than were made           | It leaves out decisions stored before `decided_on` was kept, later requests of a lot (they name a previous request) and lots that did not come in from a supplier                   |
+| A supplier's lots are missing from the supplier figures              | They were judged before the outbox existed, or the projection stopped at an event that does not fit its contract: the API log names it                                              |
 
 ## Finishing a unit and an inspection
 
@@ -309,9 +314,49 @@ The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defe
 
 **Finish the inspection.** The request row is locked, its version checked (conflict), then the inspection row, which must be open (`inspection_not_open`). A unit that has current lines and is not finished stops it with `inspection_unit_not_finished`, the field message naming each label. The finished units must number at least the stored `minimum_units` (`too_few_units_inspected`). The lot is scored from the finished units' stored figures, not from their lines. One `lot_result` row holds the verdict, grade and `units_inspected`, with its measures; the inspection becomes `finished` and the request `awaiting_decision` at its version plus one. Units never started stay open and have no result. The answer has the request's new version. Audit: the `lot_result` insert, the inspection's state and the request's state.
 
+## Events for other readers
+
+Quality keeps an outbox (`outbox_event`, ADR-0026 decision 9). Two events are written, each in the transaction of the command that makes it, so a refused command leaves none and a repeated one adds none:
+
+- `quality.lot_result_recorded.v1`: finishing an inspection stored a lot result. It holds the verdict and the headline measure.
+- `quality.disposition_posted.v1`: a request was decided, by a decision, by the rejection of its receipt or by `inspect_more`. It holds the action and one part for each stock key.
+
+Both name the request, the first request of the lot's rounds, the supplier, the item and its class at that moment, and the business date (the date in UTC from a host that knows no branch dates, as for the stock). A receipt result writes no event of its own: it decides nothing. The contracts are in `quality-events.ts` of `@loomtiq/contracts`. Events are never changed and never deleted, because the supplier figures are rebuilt from them.
+
+## Supplier figures
+
+`supplier_period_stat` holds the figures of each supplier, item class and month for a branch (ADR-0026 decision 9). It is a read model: `projectSupplierPeriods` adds the events of the outbox to it, and nothing else writes it. `supplier_period_event` names the events it holds, so an event counts once, however often and by however many servers it is projected.
+
+- **Which lots:** incoming lots of a supplier. What production made, a retest and an inspection on request are left out.
+- **Which month:** the business date of the lot's first result. A later decision counts in that same month.
+- **`lots_inspected`:** lots with a result, and lots rejected without one. **`lots_rejected`:** those rejected whole, in whatever round.
+- **`lots_decided`, `lots_passed_first_time`:** lots with a decision on their first round, one rejected without a result included, and those of them that this decision released whole.
+- **`lots_scored`, `score_total`:** the headline figures of the first results. A row holds one headline measure, so a total never mixes two.
+- **Inspected again:** a lot that was decided and then inspected again (`isReinspection`) is no second lot: its first decision stays.
+- **Judged before events were kept:** such a lot counts nowhere, also when it is decided later. Its rejection alone would make the supplier look worse.
+- **Left out:** lots received (purchasing writes no event for them yet), concessions (not recorded yet) and rejected quantities (nothing reads them; the events keep them). A lot released without an inspection counts nowhere.
+
+`rebuildSupplierPeriods(caller, stop)` throws the figures of one tenant away and makes them again from every event, for when the rule of a figure changes. It gives the same figures as the live projection. While it runs the figures are partly filled; one that stopped is run again. No command or job of the host calls it yet: a change of a rule brings the script that does. Lots judged before the outbox existed left no event, so no rebuild finds them.
+
+## Supplier score
+
+The pack topic `scorecard` turns the figures of a supplier into a score out of 100, a grade and a trend (`domain/scorecard/supplier-score.ts`). Nothing is stored: `readSupplierQuality` works it out from the figures it has read. Without the topic every score and trend is null.
+
+- **Parts:** `first_pass` (lots passed at their first decision), `accepted_lots` (lots not rejected; one still waiting for its decision counts as not rejected) and `headline` (the average of the headline measure, on a line from `worst`, which earns nothing, to `best`, which earns all). Their weights add up to 100.
+- **A part without data** is left out and the other weights are scaled. With no part there is no score.
+- **The score** is rounded half up to whole points, once, at the end. The headline is taken from its total and count, not from the rounded average that is shown. The grade comes from that rounded score, and an edge belongs to the better band.
+- **The trend** is `improving` or `worsening` when the score moved by `trendMargin` points or more since the period before. It is null when the figures of the branch start later than the start of that period, because months before the first figure are not months without lots.
+- **Left out:** concessions and shade, because neither is recorded yet, and weights of a tenant's own. `best` and `worst` are in the unit of the default standard's headline measure: change them together.
+
 ## Measures for the dashboard
 
 `GET quality/measures?period=` (`quality.request.view`, `readMeasures`) returns the first-pass yield of the active branch: how many lots were decided and how many passed, in the period asked for and in the one before (`reportWindowsOf` of `@loomtiq/periods`). A decision counts by its `decided_on`; one without a stored date counts nowhere. The host must wire `businessDateOf`; the route throws without it.
+
+`GET quality/supplier-quality?months=` (`quality.request.view`, `readSupplierQuality`) returns the figures of each supplier of the branch for 1, 3, 6 or 12 whole months up to the running one, beside the same number of months before. It reads `supplier_period_stat` only, in one statement. A supplier without a lot in either period is left out. The average covers one measure, the headline of the default standard: lots judged by a standard with another one count, but not in the average. `figuresStartOn` is the first month the branch has a figure for. The best score comes first, then the suppliers without one, each by code.
+
+`GET quality/quality-trend?months=&supplierId=` (`quality.request.view`, `readQualityTrend`) returns the weekly mean of the headline measure over twelve weeks, the limit of the newest scored lot, and the five most frequent defects of the months asked for, for one supplier or for all. It reads the events of the lot results, because a lot result stores only an instant and the event has the branch's business date. Lots judged before the outbox existed are therefore not in it.
+
+`SupplierQualityScreen` and `SupplierQualityActions` (`ui/`) show both reads, fed by one `useSupplierQuality` in the page of the host. A chosen supplier gives the tiles, the weeks and the defects its figures; the table keeps every supplier. Each read loads, fails and is tried again on its own. Export is off while a read loads, and a failed one is in the file as "Did not load". When the figures start later than the months chosen, the page and the file say from which month.
 
 `readReceiptReleases(tx, { branchId, goodsReceiptIds })` tells purchasing's host port, for each goods receipt that has requests, how many are still open and when its lots were last released, whole or in part. It is one statement for all the receipts. It reads only requests that name a receipt line, as a goods receipt always does; a request made without a line would be missed.
 

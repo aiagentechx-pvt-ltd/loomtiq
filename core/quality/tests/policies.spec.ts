@@ -64,4 +64,19 @@ describe('quality row level security', () => {
       rowLevelSecuritySql({ schema: 'quality', table: 'receipt_result', ownership: 'branch' }),
     );
   });
+
+  it('#1794 TC1 embeds the branch policy for outbox_event', () => {
+    expect(migrationSql).toContain(
+      rowLevelSecuritySql({ schema: 'quality', table: 'outbox_event', ownership: 'branch' }),
+    );
+  });
+
+  it.each(['supplier_period_stat', 'supplier_period_event'])(
+    '#1797 TC4 embeds the branch policy for %s',
+    (table) => {
+      expect(migrationSql).toContain(
+        rowLevelSecuritySql({ schema: 'quality', table, ownership: 'branch' }),
+      );
+    },
+  );
 });

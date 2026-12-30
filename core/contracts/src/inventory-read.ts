@@ -58,7 +58,7 @@ const decimalMessage = `Enter a number with up to ${inventoryReadLimits.integerD
 
 const unsignedDecimal = z.string().regex(new RegExp(`^${decimalDigits}$`), decimalMessage);
 
-const signedDecimal = z.string().regex(new RegExp(`^-?${decimalDigits}$`), decimalMessage);
+export const signedDecimal = z.string().regex(new RegExp(`^-?${decimalDigits}$`), decimalMessage);
 
 const unitCode = z
   .string()

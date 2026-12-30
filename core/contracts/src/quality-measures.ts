@@ -4,7 +4,7 @@ import { comparedSchema, measureMessages } from './report-period';
 
 export const qualityMeasurePaths = { measures: '/v1/quality/measures' } as const;
 
-const firstPassSchema = z
+export const firstPassSchema = z
   .object({
     /** Incoming lots released whole at their first decision. A partial release has not passed. */
     passed: count,
