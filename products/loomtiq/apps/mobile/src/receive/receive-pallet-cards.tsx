@@ -20,6 +20,8 @@ interface PalletRowProps {
   /** Why recording is off, when it is. */
   offReasonKey: MessageKey | undefined;
   takeAnother: () => void;
+  startBatch: () => void;
+  batchOffKey: MessageKey | undefined;
   /** Present when the branch date could not be read: reading it again is the way out. */
   readAgain: (() => void) | undefined;
 }
@@ -30,6 +32,8 @@ export function PalletRow({
   unitCount,
   offReasonKey,
   takeAnother,
+  startBatch,
+  batchOffKey,
   readAgain,
 }: PalletRowProps) {
   return (
@@ -66,7 +70,14 @@ export function PalletRow({
         <MessageText messageKey="floor.receive.scanPallet" variant="support" />
       )}
       {offReasonKey === undefined && inHand !== undefined && (
-        <FieldButton labelKey="floor.receive.takeAnother" onPress={takeAnother} />
+        <>
+          <FieldButton
+            labelKey="floor.receive.batch.open"
+            onPress={startBatch}
+            offReasonKey={batchOffKey}
+          />
+          <FieldButton labelKey="floor.receive.takeAnother" onPress={takeAnother} />
+        </>
       )}
     </>
   );

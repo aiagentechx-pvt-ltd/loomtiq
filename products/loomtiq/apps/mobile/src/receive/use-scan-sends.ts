@@ -21,7 +21,8 @@ import {
   type SendWords,
 } from '../commands/send-failure';
 
-const RECORDING_WORDS: SendWords = {
+/** The words for a failed recording that the server does not explain itself. */
+export const RECORDING_WORDS: SendWords = {
   forbidden: 'floor.receive.record.forbidden',
   signedOut: 'floor.receive.action.signedOut',
   unknown: 'floor.receive.record.unknown',
@@ -63,12 +64,24 @@ export interface ScanSendEffects {
 const pathOf = (template: string, goodsReceiptId: string) =>
   template.replace(RECEIPT_ID, goodsReceiptId);
 
+/** Whether the server refused because the pallet takes no more units. */
+export const isPalletGone = (error: unknown): boolean =>
+  error instanceof FieldApiError && PALLET_GONE.has(error.code ?? '');
+
+/** Sends the record of one received unit as it is. */
+export function recordUnit(
+  api: FieldApi,
+  command: RecordReceivedUnitInput,
+): Promise<ReceivedUnitResult> {
+  const path = pathOf(receivedUnitPaths.receivedUnits, command.goodsReceiptId);
+  return api.send(path, command, receivedUnitResultSchema);
+}
+
 /** Sends the command as it is and hands its result on. */
 async function sendCommand(api: FieldApi, attempt: ScanSend, effects: ScanSendEffects) {
   const { goodsReceiptId } = attempt.command;
   if (attempt.kind === 'record') {
-    const path = pathOf(receivedUnitPaths.receivedUnits, goodsReceiptId);
-    effects.recorded(await api.send(path, attempt.command, receivedUnitResultSchema));
+    effects.recorded(await recordUnit(api, attempt.command));
     return;
   }
   const path = pathOf(receivedUnitPaths.closePallet, goodsReceiptId);
@@ -90,9 +103,7 @@ function judgeFailure(error: unknown, attempt: ScanSend, judging: Judging): Send
   const failure = sendFailureWith(error, RECORDING_WORDS);
   if (failure.outcome === 'refused') {
     unanswered.delete(goodsReceiptId);
-    if (error instanceof FieldApiError && PALLET_GONE.has(error.code ?? '')) {
-      effects.palletWasClosed();
-    }
+    if (isPalletGone(error)) effects.palletWasClosed();
     effects.judged('refused');
   }
   if (failure.outcome === 'alreadySaved') {

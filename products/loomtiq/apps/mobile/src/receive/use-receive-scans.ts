@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { ReceivedPackages, ReceivedUnits } from '@loomtiq/contracts';
+import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import type { BusinessDateLoad, ReadDateNow } from '../putaway/putaway-queue';
 import { palletTypeChoices, recordingOffReason, sameLabel, unitsOnPallet } from './receive-pallets';
@@ -37,6 +38,36 @@ function unitsInHand(
     return answered.unitCount;
   }
   return unitsOnPallet(units, inHand.code);
+}
+
+/** The batch that is open: what it may take, and what its answers change on the unloading screen. */
+function openBatch(
+  { goodsReceiptId, packages, units, packageTypes, typeLabels, readDateNow, readAgain }: ScanInput,
+  { batchPallet, takeAnother, endBatch }: ReturnType<typeof usePalletInHand>,
+) {
+  if (batchPallet === undefined) return undefined;
+  return {
+    goodsReceiptId,
+    packages,
+    units,
+    packageTypes: packageTypes.kind === 'ready' ? packageTypes.rows : [],
+    typeLabels,
+    pallet: batchPallet,
+    readDateNow,
+    palletWasClosed: takeAnother,
+    judged: () => readAgain('applied'),
+    close: endBatch,
+  };
+}
+
+/** A batch waits for a scan that is being sent or has no answer yet, and is off where recording is off. */
+function batchOffReason(
+  offReasonKey: MessageKey | undefined,
+  busy: 'sending' | 'locked' | undefined,
+): MessageKey | undefined {
+  if (offReasonKey !== undefined) return offReasonKey;
+  if (busy === undefined) return undefined;
+  return busy === 'sending' ? 'floor.receive.off.sending' : 'floor.receive.locked';
 }
 
 /**
@@ -94,6 +125,10 @@ export function useReceiveScans(input: ScanInput) {
       pallet.choosingFor === undefined || choices.kind !== 'choices'
         ? undefined
         : { code: pallet.choosingFor, types: choices.types },
+    /** Why many packages cannot be scanned in one go now. */
+    batchOffKey: batchOffReason(offReasonKey, commands.busy()),
+    /** The batch that the camera scans, while it is open. */
+    batch: openBatch(input, pallet),
     askToClose: () => pallet.setClosing(true),
     keepOpen: () => pallet.setClosing(false),
     closePallet: () => {

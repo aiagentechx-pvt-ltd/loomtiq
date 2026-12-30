@@ -15,6 +15,7 @@ import {
   ProgressCard,
   TurnedOffSlots,
 } from './receive-cards';
+import { ReceiveBatch } from './receive-batch';
 import { PauseReasons, useUnloadingControl } from './receive-control';
 import { failedForNetwork, readFailureKey, rereadFailureKey } from './receive-notices';
 import {
@@ -42,14 +43,19 @@ type Action = ReturnType<typeof useUnloadingAction>;
 
 const NO_VALUE = '—';
 
+/** The clock and the unit of the status strip. */
+function usePlaceText({ device }: Frame): string {
+  const { t } = useMobileUi();
+  return t('floor.frame.status', { time: useMinuteClock(), unit: device.deviceUnitCode });
+}
+
 /** The frame the screen has before the delivery is read, and when it cannot be. */
 function ReceiveFrame({ frame, children }: { frame: Frame; children: ReactNode }) {
-  const { t } = useMobileUi();
-  const time = useMinuteClock();
+  const placeText = usePlaceText(frame);
   return (
     <FloorFrame
       titleKey="floor.home.receive"
-      placeText={t('floor.frame.status', { time, unit: frame.device.deviceUnitCode })}
+      placeText={placeText}
       connection={frame.connection}
       leading={{ kind: 'back', onPress: frame.back }}
     >
@@ -235,6 +241,8 @@ function ReceiveCards({ delivery, scans, flag, readReceiptAgain }: CardsProps) {
           unitCount={scans.unitCount}
           offReasonKey={scans.offReasonKey}
           takeAnother={scans.takeAnother}
+          startBatch={scans.startBatch}
+          batchOffKey={scans.batchOffKey}
           readAgain={isReadFailure(scans.offReasonKey) ? readReceiptAgain : undefined}
         />
       </ProgressCard>
@@ -279,8 +287,7 @@ function DeliveryView({
   readReceiptAgain,
 }: DeliveryProps) {
   const { receipt, freshness } = delivery;
-  const { t } = useMobileUi();
-  const time = useMinuteClock();
+  const placeText = usePlaceText(frame);
   const clock = useWorkedClock(receipt);
   const control = useUnloadingControl({
     state: receipt.unloading.state,
@@ -290,13 +297,14 @@ function DeliveryView({
   });
   const scans = useDeliveryScans({ delivery, readRound, unansweredScans, frame, onJudged });
   const flag = useDeliveryFlag({ delivery, frame, unanswered: unansweredFlags, scans, onJudged });
+  if (scans.batch !== undefined) return <ReceiveBatch {...scans.batch} frame={frame} />;
   return (
     <FloorFrame
       titleKey="floor.receive.title"
       titleValues={{ number: receipt.deliveryNoteRef ?? receipt.number ?? NO_VALUE }}
       subtitleKey="floor.receive.subtitle"
       subtitleValues={{ vehicle: receipt.vehicleRef ?? NO_VALUE, clock }}
-      placeText={t('floor.frame.status', { time, unit: frame.device.deviceUnitCode })}
+      placeText={placeText}
       connection={frame.connection}
       leading={{ kind: 'back', onPress: frame.back }}
       trailing={control.trailing}
