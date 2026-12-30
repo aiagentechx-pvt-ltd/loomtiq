@@ -21,6 +21,7 @@ import { useFieldApi } from '../api/field-api-context';
 import { wordsNotice, type Notice } from '../commands/send-failure';
 import type { AppRoute } from '../navigation/routes';
 import { gateFailureKey } from './gate-failure';
+import { isSameText } from './pass-words';
 
 export type GatePassRoute = Extract<AppRoute, { name: 'gatePass' }>;
 
@@ -49,9 +50,6 @@ async function outboundPassOf(api: FieldApi, code: string): Promise<GatePassRout
   const document = { id: sheet.dispatchId, number: sheet.number };
   return [passRoute({ direction: 'outbound', number: sheet.passNumber, document })];
 }
-
-const isSameText = (one: string, other: string) =>
-  one.trim().toUpperCase() === other.trim().toUpperCase();
 
 /** The passes still open whose number or vehicle is exactly the text; of one that left, only its number. */
 async function passesNamed(api: FieldApi, text: string): Promise<GatePassRoute[]> {

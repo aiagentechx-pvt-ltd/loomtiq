@@ -40,4 +40,23 @@ export const taGate: Catalogue = {
   'floor.gate.check.gateOutAt': 'வெளியேற்றம்',
   'floor.gate.check.sheetForbidden': 'பொதிப் பட்டியலைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
   'floor.gate.check.gone': 'இந்த கேட் பாஸ் இனி பதிவேட்டில் இல்லை',
+  'floor.gate.check.key.seal_intact': 'முத்திரை சிதையவில்லை, எண் பொருந்துகிறது',
+  'floor.gate.check.key.documents_present':
+    'விலைப்பட்டியல், பொதிப் பட்டியல், போக்குவரத்து ஆவணம் உள்ளன',
+  'floor.gate.check.key.vehicle_clean': 'வாகனம் சுத்தமாக உள்ளது, நீர் சேதம் தெரியவில்லை',
+  'floor.gate.check.key.driver_ready': 'ஓட்டுநருக்கு பாதுகாப்பு உபகரணமும் கேட் பாஸும் வழங்கப்பட்டன',
+  'floor.gate.check.platePhoto': 'வாகன எண் பலகையின் புகைப்படம்',
+  'floor.gate.check.rfid': 'நுழைவாயிலில் RFID குறிச்சொற்கள் வாசிப்பு',
+  'floor.gate.check.weighbridge': 'எடைப் பாலம்',
+  'floor.gate.check.scanSeal': 'முத்திரை எண்ணை ஸ்கேன் செய்யவும் அல்லது தட்டச்சு செய்யவும்',
+  'floor.gate.check.sealMatches': 'முத்திரை {scanned} பாஸுடன் பொருந்துகிறது',
+  'floor.gate.check.sealScanned':
+    'முத்திரை {scanned} ஸ்கேன் செய்யப்பட்டது. பாஸில் முத்திரை எதுவும் இல்லை.',
+  'floor.gate.check.sealDiffers': 'வாகனத்தில் முத்திரை {scanned}, பாஸில் {expected}',
+  'floor.gate.check.off.sealDiffers': 'ஸ்கேன் செய்த முத்திரை பாஸில் உள்ளது அல்ல',
+  'floor.gate.check.notASeal': 'இது முத்திரை எண் அல்ல',
+  'floor.gate.check.forbidden': 'உள்நுழைவைப் பதிவு செய்ய உங்களுக்கு அனுமதி இல்லை',
+  'floor.gate.check.reject': 'நிராகரி',
+  'floor.gate.check.hold': 'நிறுத்தி வை',
+  'floor.gate.check.gateIn': 'உள்ளே அனுமதி',
 };

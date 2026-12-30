@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   dispatchPaths,
   dispatchSheetSchema,
@@ -12,16 +13,25 @@ import {
 import { useRead, type ReadResult } from '../lookup/use-read';
 import type { GatePassRoute } from './use-pass-scan';
 
-/** The pass as the register has it now; undefined when the register no longer holds it. */
+/**
+ * The pass as the register has it now; undefined when the register no longer holds it. While it is
+ * read again, also when that fails, the pass read before stays, so the guard's answers stay too.
+ */
 export function usePassRow(
   { direction, number, documentId }: GatePassRoute,
   round: number,
 ): ReadResult<GatePassRegisterRow | undefined> {
   const path = `${gatePassRegisterPaths.register}?direction=${direction}&search=${encodeURIComponent(number)}`;
   const found = useRead(path, round, gatePassRegisterSchema);
-  return found.kind === 'ready'
-    ? { kind: 'ready', value: found.value.rows.find((row) => row.document.id === documentId) }
-    : found;
+  const [lastRow, setLastRow] = useState<GatePassRegisterRow>();
+  const row =
+    found.kind === 'ready'
+      ? found.value.rows.find(({ document }) => document.id === documentId)
+      : lastRow;
+  useEffect(() => {
+    setLastRow(row);
+  }, [row]);
+  return found.kind === 'ready' || row !== undefined ? { kind: 'ready', value: row } : found;
 }
 
 /** What the vehicle carries: the expected receipt of an inbound pass, the dispatch of an outbound one. */

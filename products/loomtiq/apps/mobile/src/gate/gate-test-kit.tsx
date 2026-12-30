@@ -8,7 +8,7 @@ import { PassListScreen } from './pass-list-screen';
 
 /** 11:12 at the branch, on 21 Dec 2026. */
 export const NOW = '2026-12-21T05:42:00.000Z';
-const RECEIPT_ID = '0190a3c4-0000-7000-8000-000000000101';
+export const RECEIPT_ID = '0190a3c4-0000-7000-8000-000000000101';
 const DISPATCH_ID = '0190a3c4-0000-7000-8000-000000000102';
 const SUPPLIER = { id: '0190a3c4-0000-7000-8000-000000000103', code: 'S1', name: 'First Fabrics' };
 const CLERK = {
@@ -196,5 +196,6 @@ export const outboundRoute = {
 } as const satisfies AppRoute;
 
 export async function renderPass(route: AppRoute, connection: Reachability = 'online') {
-  await render(inFieldApp(<PassCheckScreen {...screenPropsFor(route, connection)} />));
+  const view = await render(inFieldApp(<PassCheckScreen {...screenPropsFor(route, connection)} />));
+  return { leave: () => view.unmount() };
 }

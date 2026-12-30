@@ -5,6 +5,10 @@ import { formatAtBranch } from '../clock/branch-format';
 const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
 
+/** Whether two numbers are the same, however a label or a person wrote their letters. */
+export const isSameText = (one: string, other: string): boolean =>
+  one.trim().toUpperCase() === other.trim().toUpperCase();
+
 /** The day of an instant at the branch, only to compare two of them. */
 const branchDay = (instant: Date, timeZone: string | null | undefined) =>
   formatAtBranch(instant, timeZone, { year: 'numeric', month: '2-digit', day: '2-digit' });
