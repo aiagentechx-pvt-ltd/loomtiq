@@ -125,7 +125,7 @@ export function useGateIn(pass: GatePassRegisterRow, employeeCode: string, onJud
       }),
     }));
 
-  return { ...command, setNotice, draft, toggle, scanSeal, confirm };
+  return { ...command, keptUnder, setNotice, draft, toggle, scanSeal, confirm };
 }
 
 export type GateIn = ReturnType<typeof useGateIn>;

@@ -25,7 +25,7 @@ interface QueueFigure {
   text: string;
 }
 
-const isRefused = (read: ReadResult<unknown>): boolean =>
+const isReadForbidden = (read: ReadResult<unknown>): boolean =>
   read.kind === 'failed' && isForbidden(read.error);
 
 /** One figure of the queue; undefined where the person may not see what it counts. */
@@ -35,7 +35,7 @@ function figureOf<T>(
   countOf: (value: T) => number,
 ): QueueFigure | undefined {
   if (read.kind === 'ready') return { labelKey, text: String(countOf(read.value)) };
-  return isRefused(read) ? undefined : { labelKey, text: NO_FIGURE };
+  return isReadForbidden(read) ? undefined : { labelKey, text: NO_FIGURE };
 }
 
 /**
@@ -60,5 +60,5 @@ export function useQueueFigures(connection: Reachability): {
     figureOf('floor.home.queue.putAway', putAway, ({ counts }) => counts.released),
   ].filter((figure) => figure !== undefined);
   // The vehicles on site and the gate passes ask for the same right.
-  return { figures, seesGate: onSite.kind !== 'loading' && !isRefused(onSite) };
+  return { figures, seesGate: onSite.kind !== 'loading' && !isReadForbidden(onSite) };
 }

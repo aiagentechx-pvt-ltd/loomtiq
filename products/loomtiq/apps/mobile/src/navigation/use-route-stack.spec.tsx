@@ -51,6 +51,28 @@ it('APP-FA01 TC2 a Back press that arrives after the stack is back at home is le
   expect(backPress?.()).toBe(false);
 });
 
+it('#2038 TC1 going back to a route that is open closes what was opened from it, and one that is not takes the place of the newest', async () => {
+  const { result } = await renderHook(() => useRouteStack());
+  const pass = {
+    name: 'gatePass',
+    direction: 'inbound',
+    number: 'GP-1',
+    documentId: 'er-1',
+  } as const;
+  const list = { name: 'gatePasses' } as const;
+  await act(async () => result.current.push(list));
+  await act(async () => result.current.push(pass));
+  await act(async () => result.current.backTo(list));
+  expect(result.current.route).toEqual(list);
+  await act(async () => result.current.back());
+  expect(result.current.route).toEqual({ name: 'home' });
+
+  await act(async () => result.current.push(pass));
+  await act(async () => result.current.backTo(list));
+  await act(async () => result.current.back());
+  expect(result.current.route).toEqual({ name: 'home' });
+});
+
 it('APP-FA01 TC3 a reset clears the stack to home', async () => {
   const { result } = await renderHook(() => useRouteStack());
   await act(async () => result.current.push({ name: 'receive' }));

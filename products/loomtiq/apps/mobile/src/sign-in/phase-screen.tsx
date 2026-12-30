@@ -28,7 +28,7 @@ import { TypedSignInAction } from './typed-sign-in-action';
 export interface PhaseScreenProps {
   phase: Phase;
   route: AppRoute;
-  routes: Pick<RouteStack, 'push' | 'back'>;
+  routes: Pick<RouteStack, 'push' | 'back' | 'backTo'>;
   session: SignInSession;
   settings: AppSettings;
   /** The idle time in force on this device. */

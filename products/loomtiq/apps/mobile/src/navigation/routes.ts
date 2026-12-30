@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { GatePassDirection, ScanReference } from '@loomtiq/contracts';
+import type { MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { DispenseScreen } from '../dispense/dispense-screen';
 import { PassCheckScreen } from '../gate/pass-check-screen';
@@ -18,6 +19,12 @@ import type { RouteStack } from './use-route-stack';
 /** The item a scanned lot or variant belongs to, kept with the route so the lookup can name it. */
 type ScanItem = Extract<ScanReference, { kind: 'lot' }>['item'];
 
+/** What was saved, in words that name the vehicle. */
+export interface SavedAtGate {
+  messageKey: MessageKey;
+  vehicle: string;
+}
+
 /** Every place the app can show. Add a route here when its screen task starts. */
 export type AppRoute =
   | { name: 'home' }
@@ -27,7 +34,8 @@ export type AppRoute =
   | { name: 'lookup'; variantId: string; code: string; item: ScanItem }
   | { name: 'lookup'; locationId: string; code: string }
   | { name: 'dispense' }
-  | { name: 'gatePasses' }
+  /** `saved` is what the guard has just done with a vehicle; the list says it. */
+  | { name: 'gatePasses'; saved?: SavedAtGate }
   /** `documentId` is the expected receipt of an inbound pass, the dispatch of an outbound one. */
   | { name: 'gatePass'; direction: GatePassDirection; number: string; documentId: string }
   | { name: 'packOutput' }
@@ -35,7 +43,7 @@ export type AppRoute =
   | { name: 'receive' }
   | { name: 'receiving'; goodsReceiptId: string };
 
-export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
+export interface ScreenProps extends Pick<RouteStack, 'push' | 'back' | 'backTo'> {
   route: AppRoute;
   person: SignedInPerson;
   /** The device's unit and gate, shown in the status strip and under the greeting. */

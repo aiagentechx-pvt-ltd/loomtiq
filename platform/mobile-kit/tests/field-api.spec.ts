@@ -67,6 +67,16 @@ describe('field api', () => {
     expect(error.kind).toBe('failed');
   });
 
+  it('#2038 TC4 reads an answer that has no data envelope, and refuses one of another shape', async () => {
+    const api = apiWith(() => Promise.resolve(json(200, { unitId: 'u1', weight: '1' })));
+    await expect(api.readPlain('/auth/menu', unitSchema)).resolves.toEqual({
+      unitId: 'u1',
+      weight: '1',
+    });
+    const enveloped = apiWith(() => Promise.resolve(json(200, { ['data']: {} })));
+    expect((await failureOf(enveloped.readPlain('/auth/menu', unitSchema))).kind).toBe('failed');
+  });
+
   it.each([
     [401, 'signed-out'],
     [403, 'forbidden'],

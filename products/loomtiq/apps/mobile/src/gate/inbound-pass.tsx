@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { gateCheckKeys, type GatePassRegisterRow } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
-import { ButtonRow, CheckRow, FieldButton, FieldCard, MessageText } from '@loomtiq/mobile-ui';
+import type { Reachability } from '@loomtiq/mobile-kit';
+import { CheckRow, FieldCard, MessageText } from '@loomtiq/mobile-ui';
 import { wordsNotice } from '../commands/send-failure';
 import { ConfirmChange, useStepDate } from '../lookup/confirm-change';
 import { FieldScanDock } from '../scan/scan-handling';
 import { PassPage, type OpenPassProps } from './pass-page';
+import { PassStopSheet, StopButtons, usePassStop } from './pass-stop';
 import { RecordedCard } from './recorded-card';
 import {
   isCheckPassed,
@@ -45,6 +47,16 @@ function SealCard({ pass, gateIn }: { pass: GatePassRegisterRow; gateIn: GateIn 
       />
     </FieldCard>
   );
+}
+
+/** Why the vehicle cannot be stopped now: a gate-in on its way, or no network. */
+function stopOffReason(
+  connection: Reachability,
+  { sending, resend }: GateIn,
+): MessageKey | undefined {
+  if (sending) return 'floor.receive.off.sending';
+  if (resend) return 'floor.gate.check.off.unanswered';
+  return connection === 'offline' ? 'floor.off.needsNetwork' : undefined;
 }
 
 /** Why a check cannot be ticked now, or nothing when it can. */
@@ -97,6 +109,7 @@ export function InboundPass(props: OpenPassProps) {
   const { connection, person } = screen;
   const date = useStepDate(connection);
   const gateIn = useGateIn(row, person.employeeCode, readAgain);
+  const stop = usePassStop(gateIn.keptUnder, connection);
   const [lastCode, setLastCode] = useState<string>();
   const page = { screen, row, round: props.round, notice: gateIn.notice };
   if (row.state !== 'issued') return <PassPage {...page}>{null}</PassPage>;
@@ -106,6 +119,9 @@ export function InboundPass(props: OpenPassProps) {
         <RecordedCard messageKey="floor.gate.check.recorded" readAgain={readAgain} />
       </PassPage>
     );
+  }
+  if (stop.openStop !== undefined) {
+    return <PassStopSheet screen={screen} pass={row} stop={stop} openStop={stop.openStop} />;
   }
   const dock = (
     <FieldScanDock
@@ -122,10 +138,7 @@ export function InboundPass(props: OpenPassProps) {
     <PassPage {...page} dock={dock}>
       <SealCard pass={row} gateIn={gateIn} />
       <ChecksCard pass={row} gateIn={gateIn} />
-      <ButtonRow>
-        <FieldButton labelKey="floor.gate.check.reject" />
-        <FieldButton labelKey="floor.gate.check.hold" />
-      </ButtonRow>
+      <StopButtons stop={stop} offReasonKey={stopOffReason(connection, gateIn)} />
       <ConfirmChange
         words={GATE_IN_WORDS}
         connection={connection}

@@ -1,5 +1,10 @@
 import { render } from '@testing-library/react-native';
-import type { DispatchSheet, GatePassRegisterRow, GatePassSheet } from '@loomtiq/contracts';
+import type {
+  DispatchSheet,
+  GatePassRegisterRow,
+  GatePassSheet,
+  GateStopReason,
+} from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { answer, inFieldApp, reply, screenPropsFor, type Call } from '../testing/field-app-frame';
 import type { AppRoute } from '../navigation/routes';
@@ -137,6 +142,27 @@ interface GateServer {
   /** True when no dispatch has the code that is looked up. */
   isDispatchUnknown: boolean;
   posts: Answers[];
+  /** What the person may do with vehicles stopped at the gate. */
+  stopActions: readonly string[];
+  menu: Answers;
+  reasons: Answers;
+}
+
+export const REASONS: readonly GateStopReason[] = [
+  { code: 'papers_missing', label: 'Papers missing', noteRequired: false },
+  { code: 'not_expected', label: 'Not expected', noteRequired: false },
+  { code: 'other', label: 'Other', noteRequired: true },
+];
+
+/** The reads that every pass makes about stops: the person's rights and the pack's reasons. */
+function stopAnswer(url: string, server: Partial<GateServer>) {
+  const { stopActions = ['view', 'save', 'edit'] } = server;
+  if (url.includes('/auth/menu')) {
+    const menus = [{ module: 'gate', menu: 'stop', actions: stopActions }];
+    return server.menu?.() ?? answer(200, { menus });
+  }
+  if (url.includes('/stop-reasons')) return server.reasons?.() ?? reply(REASONS);
+  return undefined;
 }
 
 function registerAnswer(url: string, rows: readonly GatePassRegisterRow[]) {
@@ -162,6 +188,8 @@ export function gateServer(server: Partial<GateServer> = {}): Call[] {
     if (method === 'POST') {
       return (posts.length > 1 ? posts.shift() : posts[0])?.() ?? answer(500, {});
     }
+    const aboutStops = stopAnswer(url, server);
+    if (aboutStops !== undefined) return aboutStops;
     if (url.includes('/auth/context')) return reply(context);
     if (url.includes('/gate/pass-register')) {
       return server.register?.() ?? registerAnswer(url, rows);
@@ -175,10 +203,13 @@ export function gateServer(server: Partial<GateServer> = {}): Call[] {
   return calls;
 }
 
-export async function renderPassList(connection: Reachability = 'online') {
+export async function renderPassList(
+  connection: Reachability = 'online',
+  route: AppRoute = { name: 'gatePasses' },
+) {
   const opened: AppRoute[] = [];
   const props = {
-    ...screenPropsFor({ name: 'gatePasses' }, connection),
+    ...screenPropsFor(route, connection),
     push: (route: AppRoute) => {
       opened.push(route);
     },
@@ -201,6 +232,14 @@ export const outboundRoute = {
 } as const satisfies AppRoute;
 
 export async function renderPass(route: AppRoute, connection: Reachability = 'online') {
-  const view = await render(inFieldApp(<PassCheckScreen {...screenPropsFor(route, connection)} />));
-  return { leave: () => view.unmount() };
+  /** The routes the screen went back to. */
+  const wentBackTo: AppRoute[] = [];
+  const props = {
+    ...screenPropsFor(route, connection),
+    backTo: (listed: AppRoute) => {
+      wentBackTo.push(listed);
+    },
+  };
+  const view = await render(inFieldApp(<PassCheckScreen {...props} />));
+  return { leave: () => view.unmount(), wentBackTo };
 }

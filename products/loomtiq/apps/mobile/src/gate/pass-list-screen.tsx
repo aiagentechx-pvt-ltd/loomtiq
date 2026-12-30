@@ -106,8 +106,9 @@ function PassTabs({ connection, push }: Pick<ScreenProps, 'connection' | 'push'>
 }
 
 /** The gate passes of the branch, laid out as MOB-GatePassList: by tab, and opened by a tap or a scan. */
-export function PassListScreen({ device, connection, push, back }: ScreenProps) {
+export function PassListScreen({ route, device, connection, push, back }: ScreenProps) {
   const { t } = useMobileUi();
+  const saved = route.name === 'gatePasses' ? route.saved : undefined;
   // The strip's clock draws the screen again each minute, so the waiting times keep up.
   const time = useMinuteClock();
   const { lastCode, outcome, handleScan, noticeCameraRefused } = usePassScan(connection, push);
@@ -128,6 +129,11 @@ export function PassListScreen({ device, connection, push, back }: ScreenProps) 
         />
       }
     >
+      {saved !== undefined && outcome === undefined && (
+        <FieldCard tone="ok">
+          <MessageText messageKey={saved.messageKey} values={{ vehicle: saved.vehicle }} />
+        </FieldCard>
+      )}
       {outcome !== undefined && <ScanOutcomeCard outcome={outcome} open={push} />}
       <PassTabs connection={connection} push={push} />
     </FloorFrame>
