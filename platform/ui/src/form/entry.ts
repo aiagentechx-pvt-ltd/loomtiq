@@ -115,6 +115,7 @@ export {
 } from '../components/feedback';
 export { KpiTile, KpiTiles } from '../components/kpi-tile';
 export { StackedMeter, type StackedMeterSegment } from '../components/stacked-meter';
+export { LengthStrip, type LengthStripMark } from '../components/length-strip';
 export { BarList, type BarListRow } from '../components/bar-list';
 export { ChartLegend, type ChartLegendItem, type SwatchTone } from '../components/chart-legend';
 export { TrendChart, type TrendChartProps, type TrendTarget } from '../components/trend-chart';

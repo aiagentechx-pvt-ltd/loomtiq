@@ -2014,6 +2014,7 @@ export const en = {
   'form.barList.share': '{percent}%',
   'form.chart.other': 'Other',
   'form.chartLegend.label': 'Legend',
+  'form.lengthStrip.place': 'At {place}:',
   'form.tileMap.marked': 'marked',
   'form.trendChart.category': 'Category',
   'form.trendChart.noValue': 'No value',
