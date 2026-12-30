@@ -1,14 +1,20 @@
 import type { QualityTrend, SupplierQuality } from '@loomtiq/contracts';
 import { toCsv } from '@loomtiq/csv';
+import type { MessageKey } from '@loomtiq/ui/shell';
 import {
   averageText,
+  defectsEmptyKey,
   defectShares,
   lateStartText,
   limitText,
+  measuredTiles,
   percentText,
   periodText,
-  qualityTiles,
   scoreText,
+  suppliersEmptyKey,
+  supplierText,
+  waitingTiles,
+  weeksEmptyKey,
   type Messages,
   type QualityTile,
 } from './supplier-quality-figures';
@@ -40,7 +46,9 @@ function tileLines(t: Messages, quality: SupplierQuality, supplierId?: string): 
       t('quality.mis.export.change'),
       t('quality.mis.export.note'),
     ],
-    ...qualityTiles(t, quality, supplierId).map((tile) => tileLine(t, tile)),
+    ...[...measuredTiles(t, quality, supplierId), ...waitingTiles(t)].map((tile) =>
+      tileLine(t, tile),
+    ),
   ];
 }
 
@@ -96,17 +104,25 @@ function defectLines(t: Messages, { defects }: QualityTrend): string[][] {
   ];
 }
 
+interface ExportedCard<Value> {
+  readonly title: MessageKey;
+  readonly part: QualityPart<Value>;
+  readonly linesOf: (value: Value) => string[][];
+  /** The card's words when it has nothing to list. */
+  readonly emptyKeyOf?: (value: Value) => MessageKey | null;
+}
+
 /** The lines of a card under its title. Nothing is exported while a part loads, so one without figures failed. */
 function cardLines<Value>(
   t: Messages,
-  title: string,
-  { part, linesOf }: { part: QualityPart<Value>; linesOf: (value: Value) => string[][] },
+  { title, part, linesOf, emptyKeyOf }: ExportedCard<Value>,
 ): string[][] {
-  return [
-    EMPTY_LINE,
-    [title],
-    ...(part.read.kind === 'ready' ? linesOf(part.read.value) : [[t('quality.mis.export.failed')]]),
-  ];
+  const heading = [EMPTY_LINE, [t(title)]];
+  if (part.read.kind !== 'ready') {
+    return [...heading, [t('quality.mis.export.failed')]];
+  }
+  const emptyKey = emptyKeyOf?.(part.read.value) ?? null;
+  return [...heading, ...(emptyKey === null ? linesOf(part.read.value) : [[t(emptyKey)]])];
 }
 
 /** What the figures cover: the branch, the day, the months and the supplier. */
@@ -116,15 +132,12 @@ function scopeLines(
 ): string[][] {
   const { months, supplierId, suppliers } = report;
   const quality = suppliers.read.kind === 'ready' ? suppliers.read.value : null;
-  const chosen = quality?.suppliers.find(({ supplier }) => supplier.id === supplierId);
-  const noChoice =
-    supplierId === undefined ? t('quality.mis.supplier.all') : t('quality.mis.supplier.noLots');
   const lateStart = quality && lateStartText(t, quality);
   return [
     [t('quality.mis.export.branch'), branchName],
     [t('quality.mis.export.businessDate'), businessDate],
     [t('quality.mis.period'), periodText(t, months)],
-    [t('quality.mis.supplier'), chosen?.supplier.name ?? noChoice],
+    [t('quality.mis.supplier'), supplierText(t, quality, supplierId)],
     ...(lateStart === null ? [] : [[lateStart]]),
   ];
 }
@@ -134,19 +147,26 @@ export function supplierQualityCsv(t: Messages, input: SupplierQualityExport): s
   const { suppliers, trend, supplierId } = input.report;
   const lines = [
     ...scopeLines(t, input),
-    ...cardLines(t, t('quality.mis.export.tiles'), {
+    ...cardLines(t, {
+      title: 'quality.mis.export.tiles',
       part: suppliers,
       linesOf: (quality) => tileLines(t, quality, supplierId),
     }),
-    ...cardLines(t, t('quality.mis.suppliers.title'), {
+    ...cardLines(t, {
+      title: 'quality.mis.suppliers.title',
+      emptyKeyOf: suppliersEmptyKey,
       part: suppliers,
       linesOf: (quality) => supplierLines(t, quality),
     }),
-    ...cardLines(t, t('quality.mis.export.weeks'), {
+    ...cardLines(t, {
+      title: 'quality.mis.export.weeks',
+      emptyKeyOf: weeksEmptyKey,
       part: trend,
       linesOf: (weekly) => weekLines(t, weekly),
     }),
-    ...cardLines(t, t('quality.mis.defects.title'), {
+    ...cardLines(t, {
+      title: 'quality.mis.defects.title',
+      emptyKeyOf: defectsEmptyKey,
       part: trend,
       linesOf: (weekly) => defectLines(t, weekly),
     }),

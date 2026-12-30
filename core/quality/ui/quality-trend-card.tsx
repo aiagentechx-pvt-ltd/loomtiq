@@ -1,7 +1,7 @@
-import type { QualityTrend } from '@loomtiq/contracts';
+import { supplierQualityLimits, type QualityTrend } from '@loomtiq/contracts';
 import { TrendChart } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { averageText, limitText, weekText } from './supplier-quality-figures';
+import { averageText, limitText, weeksEmptyKey, weekText } from './supplier-quality-figures';
 import { QualityCard } from './supplier-quality-card';
 import type { SupplierQualityReport } from './use-supplier-quality';
 
@@ -40,12 +40,10 @@ export function QualityTrendCard({ report: { trend } }: { report: SupplierQualit
   return (
     <QualityCard
       title={t('quality.mis.weeks.title', { measure: measure?.label ?? t('quality.mis.average') })}
-      headerEnd={t('quality.mis.weeks.scope')}
+      headerEnd={t('quality.mis.weeks.scope', { weeks: supplierQualityLimits.trendWeeks })}
       errorKey="quality.mis.weeks.error"
       part={trend}
-      emptyKeyOf={({ weeks }) =>
-        weeks.every(({ average }) => average === null) ? 'quality.mis.weeks.empty' : null
-      }
+      emptyKeyOf={weeksEmptyKey}
     >
       {(value) => <WeekLine trend={value} />}
     </QualityCard>

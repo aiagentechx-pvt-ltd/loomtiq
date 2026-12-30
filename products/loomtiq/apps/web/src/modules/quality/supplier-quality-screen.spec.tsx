@@ -54,7 +54,7 @@ const laurelTrend = {
   weeks: qualityTrendSample.weeks.map((week) => ({ ...week, average: '17.800000' })),
   defects: {
     total: 8,
-    largest: [{ code: 'barre', label: 'Barre', defects: 8 }],
+    largest: [{ code: 'defect_z', label: 'Defect Z', defects: 8 }],
     other: 0,
   },
 };
@@ -108,20 +108,20 @@ describe('Supplier quality screen', () => {
     );
     renderPage(api);
     const defects = await card('Top defects');
-    expect(await within(defects).findByText('Slub')).toBeInTheDocument();
+    expect(await within(defects).findByText('Defect A')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Laurel' }));
 
-    expect(await within(defects).findByText('Barre')).toBeInTheDocument();
-    expect(within(defects).queryByText('Slub')).toBeNull();
+    expect(await within(defects).findByText('Defect Z')).toBeInTheDocument();
+    expect(within(defects).queryByText('Defect A')).toBeNull();
     expect(screen.getByText('25 of 31 decided lots')).toBeInTheDocument();
     expect(screen.getByText('2.0 pts')).toBeInTheDocument();
-    const weeks = await card('Average points per 100 sq yd, by week');
+    const weeks = await card('Average defects per unit, by week');
     expect(within(weeks).getAllByRole('cell', { name: '17.8' })).toHaveLength(12);
 
     await userEvent.click(screen.getByRole('button', { name: 'Laurel' }));
 
-    expect(await within(defects).findByText('Slub')).toBeInTheDocument();
+    expect(await within(defects).findByText('Defect A')).toBeInTheDocument();
     expect(screen.getByText('86 of 95 decided lots')).toBeInTheDocument();
   });
 
@@ -173,7 +173,7 @@ describe('Supplier quality screen', () => {
     const defects = await card('Top defects');
     await userEvent.click(within(defects).getByRole('button'));
 
-    expect(await within(defects).findByText('Slub')).toBeInTheDocument();
+    expect(await within(defects).findByText('Defect A')).toBeInTheDocument();
   });
 
   it('#1803 TC4 keeps the other cards when the suppliers fail, and a tile reads them again', async () => {
@@ -181,15 +181,36 @@ describe('Supplier quality screen', () => {
     vi.spyOn(api, 'supplierQuality').mockRejectedValueOnce(new Error('No answer.'));
     renderPage(api);
 
-    expect(await screen.findByText('Slub')).toBeInTheDocument();
+    expect(await screen.findByText('Defect A')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Lots inspected/ }));
 
     expect(await screen.findByText('88 in the months before')).toBeInTheDocument();
   });
 
+  it('#1803 TC4 the file says "Did not load", not "without lots", when the suppliers fail', async () => {
+    const api = new MemorySupplierQualityApi();
+    vi.spyOn(api, 'supplierQuality').mockRejectedValue(new Error('No answer.'));
+    renderPage(api, LAUREL_ID);
+    await screen.findByText('Defect A');
+
+    expect(screen.queryByText('A supplier without lots here')).toBeNull();
+    const lines = await exportedLines();
+    expect(lines).toContain('Supplier,The chosen supplier');
+    expect(lines).toContain('Did not load');
+  });
+
+  it('#1803 TC5 Export waits until every figure is there', async () => {
+    const api = new MemorySupplierQualityApi();
+    vi.spyOn(api, 'qualityTrend').mockReturnValue(new Promise(() => undefined));
+    renderPage(api);
+
+    await screen.findByText('88 in the months before');
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+  });
+
   it('#1803 TC5 exports what is shown', async () => {
     renderPage(new MemorySupplierQualityApi());
-    await screen.findByText('Slub');
+    await screen.findByText('Defect A');
 
     const lines = await exportedLines();
 
@@ -199,13 +220,13 @@ describe('Supplier quality screen', () => {
         'Supplier,All suppliers',
         'Lots inspected,95,lots,,88 in the months before',
         'First-pass yield,90.5,%,1.9,86 of 95 decided lots',
-        'Average points per 100 sq yd,12.6,,-0.9,of 95 scored lots',
+        'Average defects per unit,12.6,,-0.9,of 95 scored lots',
         'Concessions given,,,,Waits for concessions',
         'Meridian,38,97.4,8.1,0,A · 92,Improving',
         'Laurel,31,80.6,17.8,4,,',
         '2026-11-16,,20',
         '2026-12-21,12.6,20',
-        'Slub,62,31.0',
+        'Defect A,62,31.0',
         'Other,26,13.0',
       ]),
     );
@@ -213,7 +234,7 @@ describe('Supplier quality screen', () => {
 
   it('#1803 TC5 the file of one supplier says so and has its figures', async () => {
     renderPage(new MemorySupplierQualityApi(), LAUREL_ID);
-    await screen.findByText('Slub');
+    await screen.findByText('Defect A');
 
     const lines = await exportedLines();
 
@@ -228,7 +249,7 @@ describe('Supplier quality screen', () => {
     );
 
     expect(await screen.findByText(lateStart)).toBeInTheDocument();
-    await screen.findByText('Slub');
+    await screen.findByText('Defect A');
     expect(await exportedLines()).toContain(lateStart);
   });
 
@@ -236,6 +257,16 @@ describe('Supplier quality screen', () => {
     renderPage(new MemorySupplierQualityApi());
 
     await screen.findByText('88 in the months before');
+    expect(screen.queryByText(/The figures start in/)).toBeNull();
+  });
+
+  it('#1803 TC6 months before the first figure are not compared', async () => {
+    renderPage(
+      new MemorySupplierQualityApi({ ...supplierQualitySample, figuresStartOn: '2026-10-01' }),
+    );
+
+    expect(await screen.findByText('No figures for all of the months before')).toBeInTheDocument();
+    expect(screen.queryByText('1.9 pts')).toBeNull();
     expect(screen.queryByText(/The figures start in/)).toBeNull();
   });
 
@@ -264,14 +295,21 @@ describe('Supplier quality screen', () => {
     );
 
     expect(await screen.findByText('No lot has a result in these months.')).toBeInTheDocument();
-    expect(screen.getByText('No lot was scored in the last 12 weeks.')).toBeInTheDocument();
+    expect(screen.getByText('No lot was scored in the last weeks.')).toBeInTheDocument();
     expect(screen.getByText('No defect was recorded in these months.')).toBeInTheDocument();
     expect(screen.getByText('No measure is set for this edition')).toBeInTheDocument();
+    expect(await exportedLines()).toEqual(
+      expect.arrayContaining([
+        'No lot has a result in these months.',
+        'No lot was scored in the last weeks.',
+        'No defect was recorded in these months.',
+      ]),
+    );
   });
 
   it('#1803 has no accessibility fault', async () => {
     const { container } = renderPage(new MemorySupplierQualityApi(), LAUREL_ID);
-    await screen.findByText('Slub');
+    await screen.findByText('Defect A');
 
     const { violations } = await axe.run(container, { resultTypes: ['violations'] });
     expect(violations.map(({ id }) => id)).toEqual([]);

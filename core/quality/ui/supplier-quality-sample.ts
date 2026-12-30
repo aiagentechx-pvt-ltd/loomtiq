@@ -19,8 +19,8 @@ function lotFigures({ inspected, rejected, passed, average }: SampleLots): LotFi
 }
 
 const headlineMeasure = {
-  code: 'average_points_per_area',
-  label: 'Average points per 100 sq yd',
+  code: 'average_defects',
+  label: 'Average defects per unit',
   decimals: 1,
 };
 
@@ -83,11 +83,11 @@ export const qualityTrendSample: QualityTrend = {
   defects: {
     total: 200,
     largest: [
-      { code: 'slub', label: 'Slub', defects: 62 },
-      { code: 'stain', label: 'Stain', defects: 38 },
-      { code: 'hole', label: 'Hole', defects: 30 },
-      { code: 'missing_end', label: 'Missing end', defects: 24 },
-      { code: 'shade_bar', label: 'Shade bar', defects: 20 },
+      { code: 'defect_a', label: 'Defect A', defects: 62 },
+      { code: 'defect_b', label: 'Defect B', defects: 38 },
+      { code: 'defect_c', label: 'Defect C', defects: 30 },
+      { code: 'defect_d', label: 'Defect D', defects: 24 },
+      { code: 'defect_e', label: 'Defect E', defects: 20 },
     ],
     other: 26,
   },
