@@ -90,13 +90,7 @@ describe('gate pass register', () => {
 
   it('#1812 TC2 shows the selected pass with its document and Print', async () => {
     const onOpenDocument = vi.fn();
-    const onPrint = vi.fn();
-    renderRegister({
-      documentActionsOf: (row) => ({
-        onOpenDocument: () => onOpenDocument(row.document.id),
-        onPrint: () => onPrint(row.number),
-      }),
-    });
+    renderRegister({ openDocumentOf: (row) => () => onOpenDocument(row.number) });
     const table = await screen.findByRole('table', { name: 'Gate passes' });
     fireEvent.click(within(table).getByText('TRK-6610'));
 
@@ -106,16 +100,24 @@ describe('gate pass register', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'DN-00008' }));
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
-    expect(onOpenDocument).toHaveBeenCalledWith(gateSamplePasses[2]?.document.id);
-    expect(onPrint).toHaveBeenCalledWith('GPO-00008');
+    expect(onOpenDocument.mock.calls).toEqual([['GPO-00008'], ['GPO-00008']]);
   });
 
   it('#1812 TC2 offers no link and no Print where the document may not be opened', async () => {
-    renderRegister({ documentActionsOf: () => undefined });
+    renderRegister({ openDocumentOf: () => undefined });
 
     expect(await screen.findByText('GP-00014 · First Supplier')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'ER-7701' })).toBeNull();
+  });
+
+  it('#1812 TC2 offers no Print of a cancelled pass', async () => {
+    renderRegister({ openDocumentOf: () => () => undefined });
+    const table = await screen.findByRole('table', { name: 'Gate passes' });
+    fireEvent.click(within(table).getByText('TRK-0410'));
+
+    expect(await screen.findByRole('button', { name: 'ER-7702' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
   });
 
   it('#1812 TC3 says why a tile is empty', async () => {
@@ -126,14 +128,15 @@ describe('gate pass register', () => {
     expect(tileText('Returnable not back')).toContain('Returnable goods are not built yet');
   });
 
-  it('#1812 TC3 counts the passes issued today, and says when there can be more', async () => {
+  it('#1812 TC3 counts the passes issued today', async () => {
     renderRegister({ api: { passRegister: memoryPassRegister(passesOfToday(5)) } });
     await waitFor(() => {
       expect(tileText('Inbound today')).toContain('3passes');
     });
     expect(tileText('Outbound today')).toContain('2passes');
-    cleanup();
+  });
 
+  it('#1812 TC3 says when more passes can be of today than were read', async () => {
     renderRegister({ api: { passRegister: memoryPassRegister(passesOfToday(502)) } });
     await waitFor(() => {
       expect(tileText('Inbound today')).toContain('250+');
@@ -144,8 +147,9 @@ describe('gate pass register', () => {
     renderRegister({ postings: { kind: 'ready', backlog: { failed: 2, pending: 1 } } });
     await listedNumbers();
     expect(tileText('Connected system')).toContain('2 failed, 1 waiting');
-    cleanup();
+  });
 
+  it('#1812 TC3 says that no system is connected', async () => {
     renderRegister({ postings: { kind: 'not_connected' } });
     await listedNumbers();
     expect(tileText('Connected system')).toContain('No system is connected');
@@ -161,10 +165,12 @@ describe('gate pass register', () => {
       },
     });
     expect(await screen.findByText('The gate passes could not be loaded')).not.toBeNull();
-    expect(tileText('Inbound today')).toContain('could not be loaded');
+    expect(screen.getByText('The passes of today could not be loaded')).not.toBeNull();
 
     isOffline = false;
-    fireEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    for (const retry of screen.getAllByRole('button', { name: /retry|try again/i })) {
+      fireEvent.click(retry);
+    }
 
     expect(await listedNumbers()).toHaveLength(4);
     await waitFor(() => {

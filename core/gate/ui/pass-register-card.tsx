@@ -3,22 +3,16 @@ import { Button, FactList, SectionCard, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { PassStateChip } from './pass-register-table';
 
-/** Where the person can go from a pass. The host answers, because it knows their permissions. */
-export interface PassDocumentActions {
-  onOpenDocument: () => void;
-  onPrint: () => void;
-}
-
 export interface PassRegisterCardProps {
   row: GatePassRegisterRow;
   /** Left out when the person may not open the document of this pass. */
-  documentActions?: PassDocumentActions;
+  onOpenDocument?: () => void;
 }
 
-function PassDocument({ row, documentActions }: PassRegisterCardProps) {
+function PassDocument({ row, onOpenDocument }: PassRegisterCardProps) {
   const number = textOrDash(row.document.number);
-  return documentActions ? (
-    <button type="button" className="lq-code-link" onClick={documentActions.onOpenDocument}>
+  return onOpenDocument ? (
+    <button type="button" className="lq-code-link" onClick={onOpenDocument}>
       {number}
     </button>
   ) : (
@@ -26,7 +20,7 @@ function PassDocument({ row, documentActions }: PassRegisterCardProps) {
   );
 }
 
-function PassFacts({ row, documentActions }: PassRegisterCardProps) {
+function PassFacts({ row, onOpenDocument }: PassRegisterCardProps) {
   const t = useMessages();
   const clock = useBranchClock();
   const documentKey =
@@ -44,7 +38,7 @@ function PassFacts({ row, documentActions }: PassRegisterCardProps) {
         {
           key: 'document',
           label: t(documentKey),
-          value: <PassDocument row={row} documentActions={documentActions} />,
+          value: <PassDocument row={row} onOpenDocument={onOpenDocument} />,
         },
         { key: 'paper', label: t('gate.register.card.paper'), value: textOrDash(row.paperRef) },
         {
@@ -69,16 +63,17 @@ function PassFacts({ row, documentActions }: PassRegisterCardProps) {
 }
 
 /** The selected gate pass beside the register. */
-export function PassRegisterCard({ row, documentActions }: PassRegisterCardProps) {
+export function PassRegisterCard({ row, onOpenDocument }: PassRegisterCardProps) {
   const t = useMessages();
   return (
     <SectionCard
       title={t('gate.register.card.title', { number: row.number, party: row.partyName })}
       headerEnd={<PassStateChip state={row.state} />}
     >
-      <PassFacts row={row} documentActions={documentActions} />
-      {documentActions ? (
-        <Button onClick={documentActions.onPrint}>{t('gate.register.card.print')}</Button>
+      <PassFacts row={row} onOpenDocument={onOpenDocument} />
+      {/* The page of the document prints the pass. A cancelled pass must not look valid on paper. */}
+      {onOpenDocument && row.state !== 'cancelled' ? (
+        <Button onClick={onOpenDocument}>{t('gate.register.card.print')}</Button>
       ) : null}
     </SectionCard>
   );

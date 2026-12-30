@@ -12,10 +12,10 @@ import {
   type PagedState,
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
-import { PassRegisterCard, type PassDocumentActions } from './pass-register-card';
+import { PassRegisterCard } from './pass-register-card';
 import {
   isPassTabKey,
-  passTabKeys,
+  passTabLabelKeys,
   passTabs,
   type PassRegisterFilter,
 } from './pass-register-filter';
@@ -56,7 +56,7 @@ function RegisterToolbar({ filter, onFilterChange }: FilterProps) {
               onFilterChange({ ...filter, tab: key });
             }
           }}
-          items={passTabs.map((tab) => ({ key: tab, label: t(passTabKeys[tab]) }))}
+          items={passTabs.map((tab) => ({ key: tab, label: t(passTabLabelKeys[tab]) }))}
         />
       </div>
       <div style={searchStyle}>
@@ -110,8 +110,8 @@ function shownPass(
 
 export interface PassRegisterScreenProps extends FilterProps {
   api: PassRegisterApi;
-  /** What the person may open from a pass; undefined where they lack the permission. */
-  documentActionsOf?: (row: GatePassRegisterRow) => PassDocumentActions | undefined;
+  /** Opens the document of a pass; undefined where the person lacks the permission. */
+  openDocumentOf?: (row: GatePassRegisterRow) => (() => void) | undefined;
   /** How the branch's documents stand with the connected system. */
   postings?: BranchPostings;
 }
@@ -121,7 +121,7 @@ export function PassRegisterScreen({
   api,
   filter,
   onFilterChange,
-  documentActionsOf,
+  openDocumentOf,
   postings,
 }: PassRegisterScreenProps) {
   const t = useMessages();
@@ -135,7 +135,7 @@ export function PassRegisterScreen({
       titleKey="gate.register.title"
       subtitle={t('gate.register.subtitle')}
     >
-      <PassRegisterTiles newest={newest.state} postings={postings} />
+      <PassRegisterTiles newest={newest.state} onRetryNewest={newest.retry} postings={postings} />
       <MainAside
         main={
           <PlanTableCard
@@ -146,12 +146,7 @@ export function PassRegisterScreen({
             <RegisterRows
               state={list.state}
               hasSearch={filter.search.trim() !== ''}
-              onRetry={() => {
-                list.retry();
-                if (newest.state.kind === 'failed') {
-                  newest.retry();
-                }
-              }}
+              onRetry={list.retry}
               selectedId={selected?.gatePassId ?? null}
               onSelect={setSelectedId}
             />
@@ -159,7 +154,7 @@ export function PassRegisterScreen({
         }
         aside={
           selected === null ? null : (
-            <PassRegisterCard row={selected} documentActions={documentActionsOf?.(selected)} />
+            <PassRegisterCard row={selected} onOpenDocument={openDocumentOf?.(selected)} />
           )
         }
       />

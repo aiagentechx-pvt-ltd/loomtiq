@@ -1,5 +1,5 @@
 import type { GatePassDirection, GatePassRegisterRow } from '@loomtiq/contracts';
-import { KpiTile, KpiTiles, textOrDash, type PagedState } from '@loomtiq/ui/form';
+import { InlineAlert, KpiTile, KpiTiles, textOrDash, type PagedState } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { isBranchToday } from './is-branch-today';
 import type { BranchPostings } from './posting-banner';
@@ -17,13 +17,7 @@ function PassesTodayTile({ newest, direction }: PassesTodayTileProps) {
   const { timeZone } = useBranchClock();
   const label = t(`gate.register.tile.today.${direction}`);
   if (newest.kind !== 'ready') {
-    return (
-      <KpiTile
-        label={label}
-        value={textOrDash(null)}
-        detail={newest.kind === 'failed' ? t('gate.register.tile.today.failed') : undefined}
-      />
-    );
+    return <KpiTile label={label} value={textOrDash(null)} />;
   }
   const now = new Date();
   const today = newest.rows.filter((row) => isBranchToday(row.issuedAt, now, timeZone));
@@ -67,30 +61,51 @@ function ConnectedSystemTile({ postings }: { postings: BranchPostings }) {
   );
 }
 
+/** Says which figure could not be read, with a retry of that read. */
+function TileReadFailed({ title, onRetry }: { title: string; onRetry: () => void }) {
+  const t = useMessages();
+  return (
+    <InlineAlert
+      tone="error"
+      title={title}
+      action={{ label: t('list.error.retry'), button: true, onClick: onRetry }}
+    />
+  );
+}
+
 export interface PassRegisterTilesProps {
   newest: NewestPasses;
+  onRetryNewest: () => void;
   /** Left out where the host does not read the connected system; the tile is then not shown. */
   postings?: BranchPostings;
 }
 
 /** The figures above the register. Two of them wait for approvals and returnable goods. */
-export function PassRegisterTiles({ newest, postings }: PassRegisterTilesProps) {
+export function PassRegisterTiles({ newest, onRetryNewest, postings }: PassRegisterTilesProps) {
   const t = useMessages();
   return (
-    <KpiTiles>
-      <KpiTile
-        label={t('gate.register.tile.approval')}
-        value={textOrDash(null)}
-        detail={t('gate.register.tile.approval.reason')}
-      />
-      <PassesTodayTile newest={newest} direction="inbound" />
-      <PassesTodayTile newest={newest} direction="outbound" />
-      <KpiTile
-        label={t('gate.register.tile.returnable')}
-        value={textOrDash(null)}
-        detail={t('gate.register.tile.returnable.reason')}
-      />
-      {postings ? <ConnectedSystemTile postings={postings} /> : null}
-    </KpiTiles>
+    <>
+      {newest.kind === 'failed' ? (
+        <TileReadFailed title={t('gate.register.tile.today.failed')} onRetry={onRetryNewest} />
+      ) : null}
+      {postings?.kind === 'failed' ? (
+        <TileReadFailed title={t('gate.posting.loadFailed')} onRetry={postings.onRetry} />
+      ) : null}
+      <KpiTiles>
+        <KpiTile
+          label={t('gate.register.tile.approval')}
+          value={textOrDash(null)}
+          detail={t('gate.register.tile.approval.reason')}
+        />
+        <PassesTodayTile newest={newest} direction="inbound" />
+        <PassesTodayTile newest={newest} direction="outbound" />
+        <KpiTile
+          label={t('gate.register.tile.returnable')}
+          value={textOrDash(null)}
+          detail={t('gate.register.tile.returnable.reason')}
+        />
+        {postings ? <ConnectedSystemTile postings={postings} /> : null}
+      </KpiTiles>
+    </>
   );
 }
