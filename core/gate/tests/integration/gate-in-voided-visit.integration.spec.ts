@@ -77,9 +77,13 @@ async function auditedGateOuts(gateVisitId: string) {
   return rows.map((row) => row.afterValue);
 }
 
-async function onSite() {
+async function onSite(branchId = home().branch.id) {
   const caller = await callerWith(home().user);
-  const page = await readOnSiteVisits({ ...caller, ports: optionsFor(receipts).ports }, {});
+  const page = await readOnSiteVisits(
+    { ...caller, ports: optionsFor(receipts).ports },
+    branchId,
+    {},
+  );
   return { visitIds: page.rows.map((row) => row.id), total: page.total };
 }
 
@@ -126,8 +130,9 @@ describe('gate-in of a vehicle whose earlier delivery was voided', () => {
     const { gateVisitId } = await recordGateIn();
 
     const { visitIds, total } = await onSite();
-    expect(total).toBe(3);
-    expect(new Set(visitIds)).toEqual(new Set([gateVisitId, otherVehicle, elsewhere]));
+    expect(total).toBe(2);
+    expect(new Set(visitIds)).toEqual(new Set([gateVisitId, otherVehicle]));
+    expect((await onSite(home().otherBranch.id)).visitIds).toEqual([elsewhere]);
   });
 
   it('#1205 TC4 audits the gate-out once, and a repeat of the command changes nothing', async () => {

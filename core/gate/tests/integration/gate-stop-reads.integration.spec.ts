@@ -4,6 +4,7 @@ import { uuidv7 } from '@loomtiq/db';
 import type { SeededUser } from '@loomtiq/testing';
 import { WriteError } from '@loomtiq/write';
 import { GateController } from '../../api/gate.controller';
+import type { GateRequest } from '../../api/request';
 import { readGateStop, readGateStops } from '../../application/read-gate-stops';
 import type { GateReadCaller } from '../../application/read-gate-visit';
 import { database, ExpectedReceipts, home, storeStop } from './gate-fixture';
@@ -26,6 +27,15 @@ function readerFor(user: SeededUser = home().user, now: Date = NOW): GateReadCal
 
 const stopAt = (stoppedAt: Date, stop: Partial<Parameters<typeof storeStop>[1]> = {}) =>
   storeStop(home().user, { branchId: home().branch.id, stoppedAt, ...stop });
+
+const controllerOf = () =>
+  new GateController({ ...readerFor(), catalogue: new PermissionCatalogue() });
+
+function requestAt(activeBranchId: string): GateRequest {
+  const permissions = new Set(['gate.stop.view']);
+  const { auth } = readerFor();
+  return { accessPrincipal: { loginId: 'guard', permissions, auth, activeBranchId } };
+}
 
 describe('the reads of the stops', () => {
   beforeEach(async () => {
@@ -53,8 +63,12 @@ describe('the reads of the stops', () => {
     const id = await stopAt(new Date(Date.now() - 5 * MILLIS_PER_MINUTE));
     await gateIn(gateInBody([arriving.add('submitted')], { gateStopId: id }));
 
-    const decided = await readGateStop(readerFor(), id);
-    const later = await readGateStop(readerFor(home().user, new Date('2027-12-07T06:00:00Z')), id);
+    const decided = await readGateStop(readerFor(), home().branch.id, id);
+    const later = await readGateStop(
+      readerFor(home().user, new Date('2027-12-07T06:00:00Z')),
+      home().branch.id,
+      id,
+    );
 
     const { decidedAt } = decided.decision ?? {};
     expect(decided.status).toBe('let_in');
@@ -95,9 +109,11 @@ describe('the reads of the stops', () => {
       expect((await readGateStops(readerFor(outsider), home().otherBranch.id, {})).rows).toEqual(
         [],
       );
-      const outcome = await readGateStop(readerFor(outsider), elsewhere).catch(
-        (error: unknown) => error,
-      );
+      const outcome = await readGateStop(
+        readerFor(outsider),
+        home().otherBranch.id,
+        elsewhere,
+      ).catch((error: unknown) => error);
       expect(outcome).toBeInstanceOf(WriteError);
       expect((outcome as WriteError).toBody().code).toBe(gateStopErrors.gateStopNotFound.code);
     }
@@ -107,22 +123,27 @@ describe('the reads of the stops', () => {
     const here = await stopAt(minutesAgo(20));
     const elsewhere = await stopAt(minutesAgo(10), { branchId: home().otherBranch.id });
 
-    const listAt = (activeBranchId: string) => {
-      const reader = readerFor();
-      const controller = new GateController({ ...reader, catalogue: new PermissionCatalogue() });
-      const permissions = new Set(['gate.stop.view']);
-      const { auth } = reader;
-      return controller.stops(
-        { accessPrincipal: { loginId: 'guard', permissions, auth, activeBranchId } },
-        {},
-      );
-    };
+    const listAt = (activeBranchId: string) => controllerOf().stops(requestAt(activeBranchId), {});
 
     expect((await listAt(home().branch.id)).data).toMatchObject({ rows: [{ id: here }], total: 1 });
     expect((await listAt(home().otherBranch.id)).data).toMatchObject({
       rows: [{ id: elsewhere }],
       total: 1,
     });
+  });
+
+  it('#2472 TC2 does not find a stop of another branch by its id', async () => {
+    const { branch, otherBranch } = home();
+    const elsewhere = await stopAt(minutesAgo(10), { branchId: otherBranch.id });
+
+    const found = await controllerOf().stop(requestAt(otherBranch.id), elsewhere);
+    const outcome = await controllerOf()
+      .stop(requestAt(branch.id), elsewhere)
+      .catch((error: unknown) => error);
+
+    expect(found.data.id).toBe(elsewhere);
+    expect(outcome).toBeInstanceOf(WriteError);
+    expect((outcome as WriteError).toBody().code).toBe(gateStopErrors.gateStopNotFound.code);
   });
 
   it('#2466 TC2 leaves the vehicles of another branch out of every page', async () => {
@@ -147,7 +168,7 @@ describe('the reads of the stops', () => {
     const id = await stopAt(minutesAgo(10), { expectedReceiptIds, photoFileIds });
     const known = await receipts.lookup(database.app, expectedReceiptIds);
 
-    const stop = await readGateStop(readerFor(), id);
+    const stop = await readGateStop(readerFor(), home().branch.id, id);
 
     expect(stop.expectedReceipts).toEqual(
       expectedReceiptIds.map((receiptId) => ({

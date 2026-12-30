@@ -66,7 +66,7 @@ describe('gate-in checks and photos', () => {
     const saved = await recordGateIn(gateInBody({ checks: answers }));
 
     const visit = await readGateVisit(readerOf(), saved.data.gateVisitId);
-    const page = await readOnSiteVisits(readerOf(), {});
+    const page = await readOnSiteVisits(readerOf(), home().branch.id, {});
 
     expect(visit.details?.checks).toEqual(answers);
     expect(page.rows[0]?.details?.checks).toEqual(answers);

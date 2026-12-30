@@ -1,12 +1,14 @@
 import { AuthErrorCode, PermissionCatalogue } from '@loomtiq/auth';
 import { gateStopErrors } from '@loomtiq/contracts';
 import { GateController } from '../api/gate.controller';
+import type { GateRequest } from '../api/request';
 import { readGateStop, readGateStops } from '../application/read-gate-stops';
 import type { GateReadCaller } from '../application/read-gate-visit';
 import { readStopReasons } from '../application/read-stop-reasons';
 
 const tenantId = '0199b2a0-7c31-7abc-8def-0000000000a1';
 const userId = '0199b2a0-7c31-7abc-8def-0000000000a2';
+const stopId = '0199b2a0-7c31-7abc-8def-0000000000c1';
 const branchId = '0199b2a0-7c31-7abc-8def-0000000000b1';
 
 const caller: GateReadCaller = {
@@ -33,7 +35,20 @@ describe('the reads of the stops, before the database', () => {
     });
   });
 
-  it('#2466 TC3 refuses the list to a person with no active branch', async () => {
+  it.each<{
+    read: string;
+    readWith: (controller: GateController, request: GateRequest) => unknown;
+  }>([
+    { read: '#2466 TC3 refuses the list', readWith: (gate, request) => gate.stops(request, {}) },
+    {
+      read: '#2472 TC3 refuses a stop by its id',
+      readWith: (gate, request) => gate.stop(request, stopId),
+    },
+    {
+      read: '#2472 TC3 refuses the vehicles on site',
+      readWith: (gate, request) => gate.onSite(request, {}),
+    },
+  ])('$read to a person with no active branch', async ({ readWith }) => {
     const controller = new GateController({ ...caller, catalogue: new PermissionCatalogue() });
     const accessPrincipal = {
       loginId: 'guard',
@@ -42,13 +57,13 @@ describe('the reads of the stops, before the database', () => {
       activeBranchId: null,
     };
 
-    await expect(controller.stops({ accessPrincipal }, {})).rejects.toMatchObject({
+    await expect(readWith(controller, { accessPrincipal })).rejects.toMatchObject({
       code: AuthErrorCode.outsideScope,
     });
   });
 
   it('#2004 TC4 finds no stop under an address that is not an id', async () => {
-    await expect(readGateStop(caller, 'turn-away')).rejects.toMatchObject({
+    await expect(readGateStop(caller, branchId, 'turn-away')).rejects.toMatchObject({
       refusal: gateStopErrors.gateStopNotFound,
     });
   });
