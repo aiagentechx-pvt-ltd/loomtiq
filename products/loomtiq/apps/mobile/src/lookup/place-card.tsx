@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { StockLine } from '@loomtiq/contracts';
-import { BigReadout, DataText, FieldCard, MessageText } from '@loomtiq/mobile-ui';
+import { BigReadout, DataText, FieldButton, FieldCard, MessageText } from '@loomtiq/mobile-ui';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
-import { StockLinesCard, useStock } from './stock-lines-card';
+import { StockLinesCard, StockTotals, useStock } from './stock-lines-card';
 import { itemText, textParts } from './unit-lines';
 
 type PlaceRoute = Extract<AppRoute, { locationId: string }>;
@@ -34,6 +34,11 @@ function placeLineParts({ item, variant, lot, handlingUnit }: StockLine): string
 /** Stock of a variant: its lot, the place it lies in and the unit it is in. */
 function variantLineParts({ lot, location, handlingUnit }: StockLine): string[] {
   return textParts(lot?.code, location.code, handlingUnit?.code);
+}
+
+/** Stock of a lot: the place it lies in and the unit it is in, and its variant. */
+function lotLineParts({ variant, location, handlingUnit }: StockLine): string[] {
+  return textParts(location.code, variant?.label, handlingUnit?.code);
 }
 
 /** A scanned place: its path and the stock lines directly in it. */
@@ -71,13 +76,29 @@ function VariantCard({ route, round, onPick }: ReferenceProps<VariantRoute>) {
   );
 }
 
-/** A scanned lot: its code and item; the stock list is turned off because the stock read has no lot filter. */
-function LotCard({ route }: { route: LotRoute }) {
+/** A scanned lot: its code and item, its stock lines with the place of each, and what they add up to. */
+function LotCard({ route, round, onPick }: ReferenceProps<LotRoute>) {
+  const [retries, setRetries] = useState(0);
+  const stock = useStock({ lotId: route.lotId }, round + retries);
   return (
-    <ReferenceCard code={route.code}>
-      <DataText text={itemText(route.item, null)} />
-      <MessageText messageKey="floor.lookup.off.lotStock" variant="support" />
-    </ReferenceCard>
+    <>
+      <ReferenceCard code={route.code}>
+        <DataText text={itemText(route.item, null)} />
+      </ReferenceCard>
+      <StockTotals stock={stock} />
+      <StockLinesCard
+        stock={stock}
+        describe={lotLineParts}
+        emptyKey="floor.lookup.stockEmptyLot"
+        onPick={onPick}
+      />
+      {stock.kind === 'failed' && (
+        <FieldButton
+          labelKey="floor.receive.tryAgain"
+          onPress={() => setRetries((before) => before + 1)}
+        />
+      )}
+    </>
   );
 }
 
@@ -93,7 +114,7 @@ export function ReferenceView({
 }) {
   if ('locationId' in route) return <PlaceCard route={route} round={round} onPick={onPick} />;
   if ('variantId' in route) return <VariantCard route={route} round={round} onPick={onPick} />;
-  if ('lotId' in route) return <LotCard route={route} />;
+  if ('lotId' in route) return <LotCard route={route} round={round} onPick={onPick} />;
   return (
     <FieldCard>
       <MessageText messageKey="floor.lookup.hint" />
