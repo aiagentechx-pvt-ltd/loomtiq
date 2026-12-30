@@ -113,6 +113,8 @@ export const goodsReceiptLineSchema = z.object({
     .nullable(),
   units: z.array(z.object({ unitId: id, ...receivedUnitShape })),
   discrepancies: z.array(z.object({ discrepancyId: id, ...discrepancyShape })),
+  /** The earlier claims these goods replace. The confirm settles them. */
+  replacesClaims: z.array(claimReplacementSchema).default([]),
   toleranceCheck: toleranceCheckSchema,
   /** True when the line is beyond tolerance and the tolerance rule asks for approval. */
   needsApproval: z.boolean(),
