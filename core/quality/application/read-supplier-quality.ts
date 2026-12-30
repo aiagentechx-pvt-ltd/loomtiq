@@ -12,7 +12,10 @@ import {
   type SupplierScorecard,
 } from '../domain/scorecard/supplier-score';
 import { NO_FIGURES, sumOfFigures, type SupplierPeriodFigures } from '../domain/supplier-period';
-import { supplierQualityPeriodOf } from '../domain/supplier-quality-period';
+import {
+  hasFiguresOfPeriodBefore,
+  supplierQualityPeriodOf,
+} from '../domain/supplier-quality-period';
 import { findSupplierFigures, type StoredSupplierFigures } from '../infra/supplier-period-queries';
 import { headlineMeasureOf } from './headline-measure';
 import { parseQuery } from './parse-query';
@@ -74,7 +77,6 @@ function supplierRowOf(
 const earliestOf = (months: readonly (string | null)[]) =>
   months.filter((month) => month !== null).sort()[0] ?? null;
 
-/** Months before the first figure are not months without lots, so no score is compared with them. */
 const withoutTrend = (row: SupplierRow): SupplierRow => ({ ...row, trend: null });
 
 /** How the lots of each supplier did in the months asked for, beside as many months before. */
@@ -109,13 +111,12 @@ export async function readSupplierQuality(
       .map((figures) => supplierRowOf(figures, suppliers.get(figures.supplierId), scorecard))
       .sort(byScore);
     const figuresStartOn = earliestOf(stored.map(({ firstMonth }) => firstMonth));
-    const isComparable = figuresStartOn !== null && figuresStartOn <= period.previousStartsOn;
     return supplierQualitySchema.parse({
       period,
       figuresStartOn,
       headlineMeasure,
       total: comparedFiguresOf(total),
-      suppliers: isComparable ? rows : rows.map(withoutTrend),
+      suppliers: hasFiguresOfPeriodBefore(period, figuresStartOn) ? rows : rows.map(withoutTrend),
     });
   });
 }

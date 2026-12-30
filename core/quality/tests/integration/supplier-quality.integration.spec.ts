@@ -178,6 +178,7 @@ describe('the quality figures of each supplier', () => {
       lotsPassedFirstTime: 2,
     });
     await storeMonth(BETA, '2026-09-01', { lotsInspected: 1, lotsDecided: 1 });
+    // The branch has figures from before the earlier period, so a trend can be named.
     await storeMonth(GAMMA, '2026-06-01', { lotsInspected: 1 });
 
     const { suppliers } = await read({}, byFirstPass);
