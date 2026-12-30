@@ -39,11 +39,11 @@ const HTTP_BAD_REQUEST = 400;
 /** The server's code for a command id that it has already saved. */
 const ALREADY_SAVED_CODE = inventoryCommandErrors.idempotencyConflict.code;
 
+const fieldSentence = (error: FieldApiError): string => error.fieldMessage ?? error.message;
+
 /** The server's refusal sentence: a 400 carries it in its first field, the general text is in `message`. */
-function refusalSentence(error: FieldApiError, showsRefusedValue = false): string {
-  const isAtField = error.status === HTTP_BAD_REQUEST || showsRefusedValue;
-  return isAtField ? (error.fieldMessage ?? error.message) : error.message;
-}
+const refusalSentence = (error: FieldApiError): string =>
+  error.status === HTTP_BAD_REQUEST ? fieldSentence(error) : error.message;
 
 /**
  * A command that was already saved has the same words on every screen. A refusal shows the server's
@@ -57,7 +57,10 @@ export function sendFailureWith(error: unknown, words: SendWords): SendFailure {
     }
     if (error.kind === FieldApiErrorKind.refused) {
       return {
-        notice: { kind: 'refusal', message: refusalSentence(error, words.showsRefusedValue) },
+        notice: {
+          kind: 'refusal',
+          message: words.showsRefusedValue ? fieldSentence(error) : refusalSentence(error),
+        },
         outcome: 'refused',
       };
     }

@@ -49,13 +49,22 @@ export function sealDiffers(pass: GatePassRegisterRow, { scannedSeal }: GateInDr
   return scannedSeal !== null && pass.sealRef !== null && !isSameText(scannedSeal, pass.sealRef);
 }
 
+/** Whether a check counts as passed: another seal than the pass names fails the seal check, ticked or not. */
+export function isCheckPassed(
+  key: GateCheckKey,
+  pass: GatePassRegisterRow,
+  draft: GateInDraft,
+): boolean {
+  const isWrongSeal = key === 'seal_intact' && sealDiffers(pass, draft);
+  return !isWrongSeal && (draft.ticked?.has(key) ?? false);
+}
+
 /** One answer per check once one was touched, an unticked one as `passed: false`; none before. */
 function checkAnswers(pass: GatePassRegisterRow, draft: GateInDraft): GateCheck[] {
-  const { ticked } = draft;
-  if (ticked === null) return [];
+  if (draft.ticked === null) return [];
   return gateCheckKeys.map((key) => ({
     key,
-    passed: ticked.has(key) && !(key === 'seal_intact' && sealDiffers(pass, draft)),
+    passed: isCheckPassed(key, pass, draft),
   }));
 }
 
@@ -86,7 +95,7 @@ export function useGateIn(pass: GatePassRegisterRow, employeeCode: string, onJud
   };
 
   const scanSeal = (scanned: string) => {
-    if (command.isLocked) {
+    if (command.isLocked || command.isSaved) {
       scanRefused();
       return;
     }

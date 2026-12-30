@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   dispatchPassCode,
   dispatchPaths,
-  dispatchSheetSchema,
+  dispatchLookupSchema,
   gatePassCode,
   gatePassPaths,
   gatePassRegisterPaths,
@@ -46,9 +46,10 @@ async function inboundPassOf(api: FieldApi, code: string): Promise<GatePassRoute
 }
 
 async function outboundPassOf(api: FieldApi, code: string): Promise<GatePassRoute[]> {
-  const sheet = await api.read(codeQuery(dispatchPaths.lookup, code), dispatchSheetSchema);
-  const document = { id: sheet.dispatchId, number: sheet.number };
-  return [passRoute({ direction: 'outbound', number: sheet.passNumber, document })];
+  const { dispatch } = await api.read(codeQuery(dispatchPaths.lookup, code), dispatchLookupSchema);
+  if (dispatch === null) return [];
+  const document = { id: dispatch.dispatchId, number: dispatch.number };
+  return [passRoute({ direction: 'outbound', number: dispatch.passNumber, document })];
 }
 
 /** The passes still open whose number or vehicle is exactly the text; of one that left, only its number. */
@@ -124,7 +125,14 @@ export function usePassScan(connection: Reachability, open: (route: AppRoute) =>
       if (mine === latest.current) settle(scanned, routes);
     } catch (error) {
       if (mine === latest.current)
-        refuse(wordsNotice(gateFailureKey(error, 'floor.gate.list.scanForbidden')));
+        refuse(
+          wordsNotice(
+            gateFailureKey(error, {
+              forbidden: 'floor.gate.list.scanForbidden',
+              failed: 'floor.home.scanFailed',
+            }),
+          ),
+        );
     }
   };
 

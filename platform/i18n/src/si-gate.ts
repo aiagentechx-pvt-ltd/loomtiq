@@ -63,4 +63,9 @@ export const siGate: Catalogue = {
   'floor.gate.tag.ready': 'පිටවීමට සූදානම්',
   'floor.gate.check.party': '{party}',
   'floor.gate.check.units': 'ඒකක',
+  'floor.gate.check.off.unanswered': 'ඇතුළුවීමකට තවම පිළිතුරක් නැත. පළමුව එය නැවත යවන්න.',
+  'floor.gate.check.recorded': 'ඇතුළුවීම සටහන් කළා',
+  'floor.gate.out.recorded': 'පිටවීම සටහන් කළා: යැවීම පිටව ගොස් ඇත',
+  'floor.gate.check.sheetLoading': 'ඇසුරුම් ලැයිස්තුව පූරණය වේ',
+  'floor.gate.check.sheetFailed': 'ඇසුරුම් ලැයිස්තුව පූරණය කළ නොහැකි විය',
 };

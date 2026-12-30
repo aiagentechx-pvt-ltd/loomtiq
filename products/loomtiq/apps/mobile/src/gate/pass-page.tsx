@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { workingContextSchema, type GatePassRegisterRow } from '@loomtiq/contracts';
+import type { GatePassRegisterRow } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import { FloorFrame, StatusTag, TabRow, useMobileUi } from '@loomtiq/mobile-ui';
+import { useBranchTimeZone } from '../clock/use-branch-time-zone';
 import { useMinuteClock } from '../clock/use-minute-clock';
 import { NoticeCard } from '../commands/notice-card';
 import type { Notice } from '../commands/send-failure';
-import { useRead } from '../lookup/use-read';
 import type { ScreenProps } from '../navigation/routes';
-import { AUTH_CONTEXT_PATH } from '../putaway/putaway-queue';
 import { PackingListCard } from './packing-list-card';
 import { FactsCard, HistoryCard } from './pass-facts';
 import { passTag } from './pass-words';
@@ -80,8 +79,9 @@ interface PassPageProps extends Omit<OpenPassProps, 'readAgain'>, Pick<PassFrame
 export function PassPage({ screen, row, round, dock, notice, children }: PassPageProps) {
   const [view, setView] = useState<View>('checks');
   const sheet = usePassSheet(screen.route, round);
-  const context = useRead(AUTH_CONTEXT_PATH, round, workingContextSchema);
-  const timeZone = context.kind === 'ready' ? context.value.timeZone : undefined;
+  const timeZone = useBranchTimeZone(round);
+  // Draws the page again each minute, so the waiting time keeps up.
+  useMinuteClock();
   return (
     <PassFrame screen={screen} party={row.partyName} dock={view === 'checks' ? dock : undefined}>
       <StatusTag {...passTag(row, new Date(), timeZone)} />

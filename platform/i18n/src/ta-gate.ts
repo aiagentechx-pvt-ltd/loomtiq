@@ -66,4 +66,10 @@ export const taGate: Catalogue = {
   'floor.gate.tag.ready': 'புறப்படத் தயார்',
   'floor.gate.check.party': '{party}',
   'floor.gate.check.units': 'அலகுகள்',
+  'floor.gate.check.off.unanswered':
+    'ஒரு உள்நுழைவுக்கு இன்னும் பதில் வரவில்லை. முதலில் அதை மீண்டும் அனுப்பவும்.',
+  'floor.gate.check.recorded': 'உள்நுழைவு பதிவு செய்யப்பட்டது',
+  'floor.gate.out.recorded': 'வெளியேற்றம் பதிவு செய்யப்பட்டது: அனுப்புதல் சென்றுவிட்டது',
+  'floor.gate.check.sheetLoading': 'பொதிப் பட்டியல் ஏற்றப்படுகிறது',
+  'floor.gate.check.sheetFailed': 'பொதிப் பட்டியலை ஏற்ற முடியவில்லை',
 };

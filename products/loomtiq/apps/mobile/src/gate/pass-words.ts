@@ -30,11 +30,11 @@ const branchTime = (instant: string, timeZone: string | null | undefined): strin
     hourCycle: 'h23',
   });
 
-/** The day and time of an instant at the branch, `30 Dec, 09:42`. */
+/** The day and time of an instant at the branch, `30/12, 09:42`. */
 export const branchDateTime = (instant: string, timeZone: string | null | undefined): string =>
   formatAtBranch(new Date(instant), timeZone, {
-    day: 'numeric',
-    month: 'short',
+    day: '2-digit',
+    month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -56,17 +56,23 @@ export function passTag(
   now: Date,
   timeZone: string | null | undefined,
 ): StatusTagProps {
-  if (state === 'on_site' && gateInAt !== null) return waitedTag(gateInAt, now);
-  if (state === 'left' && gateOutAt !== null) {
-    return {
-      tone: 'teal',
-      labelKey: 'floor.gate.tag.left',
-      values: { time: branchTime(gateOutAt, timeZone) },
-    };
+  switch (state) {
+    case 'issued':
+      return {
+        tone: 'blue',
+        labelKey: direction === 'inbound' ? 'floor.gate.tag.issued' : 'floor.gate.tag.ready',
+      };
+    case 'on_site':
+      // The contract gives every vehicle on site its gate-in.
+      return waitedTag(gateInAt ?? now.toISOString(), now);
+    case 'left':
+      return {
+        tone: 'teal',
+        labelKey: 'floor.gate.tag.left',
+        // The contract gives every vehicle that left its gate-out.
+        values: { time: gateOutAt === null ? '' : branchTime(gateOutAt, timeZone) },
+      };
+    case 'cancelled':
+      return { tone: 'neutral', labelKey: 'floor.gate.tag.cancelled' };
   }
-  if (state === 'cancelled') return { tone: 'neutral', labelKey: 'floor.gate.tag.cancelled' };
-  return {
-    tone: 'blue',
-    labelKey: direction === 'inbound' ? 'floor.gate.tag.issued' : 'floor.gate.tag.ready',
-  };
 }

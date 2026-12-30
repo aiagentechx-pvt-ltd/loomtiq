@@ -27,8 +27,8 @@ it('#1849 TC3 an opened inbound pass shows what stands on it, its packing list a
   expect(screen.getByText('5400 m')).toBeTruthy();
   expect(screen.getByText('L-2291 · 120 packages')).toBeTruthy();
   await openTab('History');
-  expect(screen.getByText('20 Dec, 14:30')).toBeTruthy();
-  expect(screen.getByText('21 Dec, 11:00')).toBeTruthy();
+  expect(screen.getByText('20/12, 14:30')).toBeTruthy();
+  expect(screen.getByText('21/12, 11:00')).toBeTruthy();
 });
 
 it('#1849 TC3 an opened outbound pass shows its dispatch and the units on it', async () => {

@@ -134,6 +134,8 @@ interface GateServer {
   register: Answers;
   inbound: Answers;
   outbound: Answers;
+  /** True when no dispatch has the code that is looked up. */
+  isDispatchUnknown: boolean;
   posts: Answers[];
 }
 
@@ -163,6 +165,9 @@ export function gateServer(server: Partial<GateServer> = {}): Call[] {
     if (url.includes('/auth/context')) return reply(context);
     if (url.includes('/gate/pass-register')) {
       return server.register?.() ?? registerAnswer(url, rows);
+    }
+    if (url.includes('/dispatches/lookup')) {
+      return reply({ dispatch: server.isDispatchUnknown ? null : dispatchSheet });
     }
     if (url.includes('/shipping/')) return (server.outbound ?? (() => reply(dispatchSheet)))();
     return (server.inbound ?? (() => reply(inboundSheet)))();

@@ -14,9 +14,13 @@ export function useGateCommand<Command, Work, Result>(
   const [notice, setNotice] = useState<Notice | undefined>(() =>
     target.kept.has(keptUnder) ? wordsNotice(target.words.unknown) : undefined,
   );
+  const [isSaved, setIsSaved] = useState(false);
   const { sending, unanswered, send } = useKeptSend(target, {
     keptUnder,
-    onSaved: onJudged,
+    onSaved: () => {
+      setIsSaved(true);
+      onJudged();
+    },
     onRefused: onJudged,
     setNotice,
   });
@@ -28,6 +32,8 @@ export function useGateCommand<Command, Work, Result>(
     /** An earlier send has no answer: a press sends it again as it was. */
     resend,
     isLocked: sending || resend,
+    /** Saved: its button must not come back, also when the pass cannot be read again. */
+    isSaved,
     send,
   };
 }

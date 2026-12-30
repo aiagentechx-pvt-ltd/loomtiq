@@ -63,4 +63,9 @@ export const hiGate: Catalogue = {
   'floor.gate.tag.ready': 'जाने को तैयार',
   'floor.gate.check.party': '{party}',
   'floor.gate.check.units': 'इकाइयाँ',
+  'floor.gate.check.off.unanswered': 'एक गेट प्रवेश का उत्तर अभी नहीं आया। पहले उसे फिर भेजें।',
+  'floor.gate.check.recorded': 'गेट प्रवेश दर्ज हुआ',
+  'floor.gate.out.recorded': 'गेट निकास दर्ज हुआ: प्रेषण जा चुका है',
+  'floor.gate.check.sheetLoading': 'पैकिंग सूची लोड हो रही है',
+  'floor.gate.check.sheetFailed': 'पैकिंग सूची लोड नहीं हो सकी',
 };

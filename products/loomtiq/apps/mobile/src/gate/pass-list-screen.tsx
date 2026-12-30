@@ -14,7 +14,7 @@ import { useMinuteClock } from '../clock/use-minute-clock';
 import { NoticeCard } from '../commands/notice-card';
 import type { ScreenProps } from '../navigation/routes';
 import { FieldScanDock } from '../scan/scan-handling';
-import { gateFailureKey } from './gate-failure';
+import { REGISTER_FAILURE, gateFailureKey } from './gate-failure';
 import { passTag } from './pass-words';
 import { passTabs, passesByTab, usePassList, type PassTab } from './use-pass-list';
 import { passRoute, usePassScan, type PassScanOutcome } from './use-pass-scan';
@@ -92,7 +92,7 @@ function PassTabs({ connection, push }: Pick<ScreenProps, 'connection' | 'push'>
       {passes.kind === 'loading' && <MessageText messageKey="floor.gate.list.loading" />}
       {passes.kind === 'failed' && (
         <FieldCard tone="error">
-          <MessageText messageKey={gateFailureKey(passes.error, 'floor.gate.list.forbidden')} />
+          <MessageText messageKey={gateFailureKey(passes.error, REGISTER_FAILURE)} />
         </FieldCard>
       )}
       {byTab?.[tab].length === 0 && <MessageText messageKey="floor.gate.list.empty" />}

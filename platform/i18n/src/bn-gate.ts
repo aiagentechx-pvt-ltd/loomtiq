@@ -63,4 +63,9 @@ export const bnGate: Catalogue = {
   'floor.gate.tag.ready': 'যাওয়ার জন্য প্রস্তুত',
   'floor.gate.check.party': '{party}',
   'floor.gate.check.units': 'ইউনিট',
+  'floor.gate.check.off.unanswered': 'একটি গেট প্রবেশের উত্তর এখনও আসেনি। আগে সেটি আবার পাঠান।',
+  'floor.gate.check.recorded': 'গেটে প্রবেশ নথিভুক্ত হয়েছে',
+  'floor.gate.out.recorded': 'গেট থেকে প্রস্থান নথিভুক্ত হয়েছে: প্রেরণটি চলে গেছে',
+  'floor.gate.check.sheetLoading': 'প্যাকিং তালিকা লোড হচ্ছে',
+  'floor.gate.check.sheetFailed': 'প্যাকিং তালিকা লোড করা যায়নি',
 };

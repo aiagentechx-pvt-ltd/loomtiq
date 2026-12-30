@@ -4,6 +4,11 @@ import { quantityText } from '../lookup/quantity-text';
 import { gateFailureKey } from './gate-failure';
 import type { PassSheet } from './use-pass-details';
 
+const SHEET_FAILURE = {
+  forbidden: 'floor.gate.check.sheetForbidden',
+  failed: 'floor.gate.check.sheetFailed',
+} as const;
+
 interface PackedLine {
   key: string;
   item: string;
@@ -51,11 +56,11 @@ function PackedLines({ packed }: { packed: PassSheet }) {
 
 /** What the papers say the vehicle carries, line by line. */
 export function PackingListCard({ sheet }: { sheet: ReadResult<PassSheet> }) {
-  if (sheet.kind === 'loading') return <MessageText messageKey="floor.gate.list.loading" />;
+  if (sheet.kind === 'loading') return <MessageText messageKey="floor.gate.check.sheetLoading" />;
   if (sheet.kind === 'failed') {
     return (
       <FieldCard tone="error">
-        <MessageText messageKey={gateFailureKey(sheet.error, 'floor.gate.check.sheetForbidden')} />
+        <MessageText messageKey={gateFailureKey(sheet.error, SHEET_FAILURE)} />
       </FieldCard>
     );
   }

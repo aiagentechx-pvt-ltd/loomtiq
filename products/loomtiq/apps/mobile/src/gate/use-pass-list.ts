@@ -3,13 +3,12 @@ import {
   gatePassRegisterPaths,
   gatePassRegisterSchema,
   inventoryReadLimits,
-  workingContextSchema,
   type GatePassRegisterRow,
 } from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
+import { useBranchTimeZone } from '../clock/use-branch-time-zone';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import { useRead } from '../lookup/use-read';
-import { AUTH_CONTEXT_PATH } from '../putaway/putaway-queue';
 import { isTodayAtBranch } from './pass-words';
 
 /** One page of the newest passes is read for the list. An older one is opened with a scan. */
@@ -21,7 +20,8 @@ export type PassTab = (typeof passTabs)[number];
 /** The vehicles on site first, the longest waiting at the top, then the passes still expected. */
 function openFirst(rows: readonly GatePassRegisterRow[]): GatePassRegisterRow[] {
   const onSite = rows.filter(({ state }) => state === 'on_site');
-  onSite.sort((one, other) => String(one.gateInAt).localeCompare(String(other.gateInAt)));
+  // The contract gives every vehicle on site its gate-in.
+  onSite.sort((one, other) => (one.gateInAt ?? '').localeCompare(other.gateInAt ?? ''));
   return [...onSite, ...rows.filter(({ state }) => state === 'issued')];
 }
 
@@ -49,8 +49,6 @@ export function usePassList(connection: Reachability) {
   const readAgain = useCallback(() => setRound((before) => before + 1), []);
   useWhenConnectionReturns(connection, readAgain);
   const passes = useRead(REGISTER_PATH, round, gatePassRegisterSchema);
-  // Until it is known, or when it cannot be read, the device's own zone is used.
-  const context = useRead(AUTH_CONTEXT_PATH, round, workingContextSchema);
-  const timeZone = context.kind === 'ready' ? context.value.timeZone : undefined;
+  const timeZone = useBranchTimeZone(round);
   return { passes, timeZone, readAgain };
 }

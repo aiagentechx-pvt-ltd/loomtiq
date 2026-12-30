@@ -150,6 +150,14 @@ it.each([
   expect(opened).toEqual([]);
 });
 
+it('#1849 TC3 refuses the QR of a dispatch pass that the server does not know', async () => {
+  gateServer({ isDispatchUnknown: true });
+  const { opened } = await renderPassList();
+  await scanCode(OUTBOUND_CODE);
+  expect(await screen.findByText(`No gate pass matches ${OUTBOUND_CODE}`)).toBeTruthy();
+  expect(opened).toEqual([]);
+});
+
 it('#1849 TC1 says why the list is empty when it cannot be read, and reads it again', async () => {
   let isRefused = true;
   const calls = gateServer({

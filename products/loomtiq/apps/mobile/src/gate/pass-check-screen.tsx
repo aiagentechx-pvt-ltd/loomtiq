@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { FieldButton, FieldCard, MessageText } from '@loomtiq/mobile-ui';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import type { ScreenProps } from '../navigation/routes';
-import { gateFailureKey } from './gate-failure';
+import { REGISTER_FAILURE, gateFailureKey } from './gate-failure';
 import { InboundPass } from './inbound-pass';
 import { OutboundPass } from './outbound-pass';
 import { PassFrame, type PassScreenProps } from './pass-page';
@@ -35,7 +35,7 @@ function PassCheck(screen: PassScreenProps) {
         <MessageText
           messageKey={
             pass.kind === 'failed'
-              ? gateFailureKey(pass.error, 'floor.gate.list.forbidden')
+              ? gateFailureKey(pass.error, REGISTER_FAILURE)
               : 'floor.gate.check.gone'
           }
         />

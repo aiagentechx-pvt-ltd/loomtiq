@@ -69,6 +69,23 @@ it('#1851 TC1 ships a dispatch once, and the pass says that it left', async () =
   });
 });
 
+it('#1851 TC1 a gate-out that was saved stays said, without its button, when the pass cannot be read again', async () => {
+  let isDown = false;
+  const calls = gateServer({
+    posts: [shipped],
+    register: () =>
+      isDown ? answer(500, {}) : reply({ rows: [outboundRow()], nextPageToken: null }),
+  });
+  await renderPass(outboundRoute);
+  await screen.findByText(translate('floor.gate.out.confirm'));
+  await screen.findByText('44');
+  isDown = true;
+  await press('floor.gate.out.confirm');
+  expect(await screen.findByText(translate('floor.gate.out.recorded'))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.gate.out.confirm'))).toBeNull();
+  expect(postsTo(calls)).toHaveLength(1);
+});
+
 it('#1851 TC2 names the refused unit, and the next confirm is a new command', async () => {
   const { code, message } = dispatchErrors.dispatchUnitChanged;
   const named = `${message} (DS-0019: unit R-0054)`;

@@ -8,9 +8,10 @@ import {
   putAwayQueuePageSchema,
 } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
-import { FieldApiError, FieldApiErrorKind, type Reachability } from '@loomtiq/mobile-kit';
+import type { Reachability } from '@loomtiq/mobile-kit';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import { useRead, type ReadResult } from '../lookup/use-read';
+import { isForbidden } from '../lookup/use-unit-send';
 
 /** Shown for a figure that is being read, or that could not be. */
 export const NO_FIGURE = '—';
@@ -24,10 +25,8 @@ interface QueueFigure {
   text: string;
 }
 
-const isForbidden = (read: ReadResult<unknown>): boolean =>
-  read.kind === 'failed' &&
-  read.error instanceof FieldApiError &&
-  read.error.kind === FieldApiErrorKind.forbidden;
+const isRefused = (read: ReadResult<unknown>): boolean =>
+  read.kind === 'failed' && isForbidden(read.error);
 
 /** One figure of the queue; undefined where the person may not see what it counts. */
 function figureOf<T>(
@@ -36,7 +35,7 @@ function figureOf<T>(
   countOf: (value: T) => number,
 ): QueueFigure | undefined {
   if (read.kind === 'ready') return { labelKey, text: String(countOf(read.value)) };
-  return isForbidden(read) ? undefined : { labelKey, text: NO_FIGURE };
+  return isRefused(read) ? undefined : { labelKey, text: NO_FIGURE };
 }
 
 /**
@@ -61,5 +60,5 @@ export function useQueueFigures(connection: Reachability): {
     figureOf('floor.home.queue.putAway', putAway, ({ counts }) => counts.released),
   ].filter((figure) => figure !== undefined);
   // The vehicles on site and the gate passes ask for the same right.
-  return { figures, seesGate: onSite.kind !== 'loading' && !isForbidden(onSite) };
+  return { figures, seesGate: onSite.kind !== 'loading' && !isRefused(onSite) };
 }

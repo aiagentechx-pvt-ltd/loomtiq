@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { gateCheckKeys, type GatePassRegisterRow } from '@loomtiq/contracts';
+import type { MessageKey } from '@loomtiq/i18n';
 import { ButtonRow, CheckRow, FieldButton, FieldCard, MessageText } from '@loomtiq/mobile-ui';
 import { wordsNotice } from '../commands/send-failure';
 import { ConfirmChange, useStepDate } from '../lookup/confirm-change';
 import { FieldScanDock } from '../scan/scan-handling';
 import { PassPage, type OpenPassProps } from './pass-page';
-import { sealDiffers, useGateIn, type GateIn } from './use-gate-in';
+import { RecordedCard } from './recorded-card';
+import {
+  isCheckPassed,
+  sealDiffers,
+  useGateIn,
+  type GateCheckKey,
+  type GateIn,
+} from './use-gate-in';
 
 const GATE_IN_WORDS = {
   confirm: 'floor.gate.check.gateIn',
@@ -39,24 +47,31 @@ function SealCard({ pass, gateIn }: { pass: GatePassRegisterRow; gateIn: GateIn 
   );
 }
 
+/** Why a check cannot be ticked now, or nothing when it can. */
+function checkOffReason(
+  key: GateCheckKey,
+  pass: GatePassRegisterRow,
+  { draft, sending, resend }: GateIn,
+): MessageKey | undefined {
+  if (sending) return 'floor.receive.off.sending';
+  if (resend) return 'floor.gate.check.off.unanswered';
+  const isWrongSeal = key === 'seal_intact' && sealDiffers(pass, draft);
+  return isWrongSeal ? 'floor.gate.check.off.sealDiffers' : undefined;
+}
+
 /** The guard's checks; the ones that need a device not chosen yet are turned off with their reason. */
 function ChecksCard({ pass, gateIn }: { pass: GatePassRegisterRow; gateIn: GateIn }) {
-  const { draft, isLocked, toggle } = gateIn;
-  const isWrongSeal = sealDiffers(pass, draft);
   return (
     <FieldCard labelKey="floor.gate.check.checks">
-      {gateCheckKeys.map((key) => {
-        const isSealOff = key === 'seal_intact' && isWrongSeal;
-        return (
-          <CheckRow
-            key={key}
-            labelKey={`floor.gate.check.key.${key}`}
-            checked={!isSealOff && (draft.ticked?.has(key) ?? false)}
-            onPress={isLocked ? undefined : () => toggle(key)}
-            offReasonKey={isSealOff ? 'floor.gate.check.off.sealDiffers' : undefined}
-          />
-        );
-      })}
+      {gateCheckKeys.map((key) => (
+        <CheckRow
+          key={key}
+          labelKey={`floor.gate.check.key.${key}`}
+          checked={isCheckPassed(key, pass, gateIn.draft)}
+          onPress={() => gateIn.toggle(key)}
+          offReasonKey={checkOffReason(key, pass, gateIn)}
+        />
+      ))}
       <CheckRow
         labelKey="floor.gate.check.platePhoto"
         checked={false}
@@ -85,6 +100,13 @@ export function InboundPass(props: OpenPassProps) {
   const [lastCode, setLastCode] = useState<string>();
   const page = { screen, row, round: props.round, notice: gateIn.notice };
   if (row.state !== 'issued') return <PassPage {...page}>{null}</PassPage>;
+  if (gateIn.isSaved) {
+    return (
+      <PassPage {...page}>
+        <RecordedCard messageKey="floor.gate.check.recorded" readAgain={readAgain} />
+      </PassPage>
+    );
+  }
   const dock = (
     <FieldScanDock
       onScan={(code) => {

@@ -115,7 +115,7 @@ Turned off, each with its reason: Print label, Report issue, and the inspection 
 
 ## Business date of a command
 
-Put-away, Move to bin, Put on hold, Receive, Dispense and Pack output send the branch's business date. It comes from `GET /auth/context`, never from the device's clock.
+Put-away, Move to bin, Put on hold, Receive, Gate in, Gate out, Dispense and Pack output send the branch's business date. It comes from `GET /auth/context`, never from the device's clock.
 
 - A new command reads the date at the moment it is sent (`readDateNow` of `useBusinessDate`, `src/putaway/putaway-queue.ts`), so a screen left open past the branch's midnight sends the new date.
 - A command sent again after a lost answer goes as it was, with its first `commandId` and date, and reads nothing.
@@ -295,6 +295,11 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Pick list           | The matches of a scan that found several things; the person taps one.                                                                                                          |
 | Flag                | A package issue: a problem reported on one declared package, with a reason from the pack. It changes no quantity.                                                              |
 | Started flag        | A flag with its package and reason chosen, not yet sent or given up.                                                                                                           |
+| Gate pass           | The paper a vehicle shows at the gate: of a delivery (inbound) or of a dispatch (outbound).                                                                                    |
+| Gate-in             | The guard lets a delivery onto the site, with one answer per check.                                                                                                            |
+| Gate-out            | The guard lets a dispatch leave. The server ships it from stock in the same command.                                                                                           |
+| Seal                | The numbered lock on a trailer. Another number than the pass names fails the seal check.                                                                                       |
+| Pass sheet          | The packing list or dispatch note behind a gate pass (`PassSheet`).                                                                                                            |
 
 ## Troubleshooting
 
@@ -341,3 +346,5 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Dispense or Pack says "The answer did not arrive"                | It may be saved or not. Press the same button again: the same `commandId` is sent, so it is never posted twice. Nothing else can be scanned until it is answered.                                                                                                                                                                                |
 | Pack says "is blocked or damaged" or "is on hold"                | None of the lot is available stock. Quality releases a lot on hold; blocked stock is changed on the stock screens.                                                                                                                                                                                                                               |
 | Pack says the loss is not known                                  | The recipe compares by a value the lot does not carry, the one the message names. Record it on the lot.                                                                                                                                                                                                                                          |
+| "The scanned seal is not the one on the pass" at the gate        | The seal check fails. Compare the seal with the pass; scan it again if the wrong code was read.                                                                                                                                                                                                                                                  |
+| "Gate-out recorded" stays on a pass                              | It was saved, but the pass could not be read again. Press Refresh; do not send it a second time.                                                                                                                                                                                                                                                 |
