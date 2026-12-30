@@ -18,6 +18,7 @@ import {
   gateSampleIds,
   gateSampleStopReasons,
 } from './gate-sample';
+import { gateSamplePasses } from './memory-pass-register';
 import { httpGateApi } from './http-gate-api';
 import { MemoryGateApi } from './memory-gate-api';
 
@@ -488,5 +489,20 @@ describe('http gate api', () => {
 
     await expect(api.bookDockSlot(slotBooking)).rejects.toThrow('Failed to fetch');
     await expect(api.bookDockSlot(slotBooking)).rejects.toBeInstanceOf(CommandNotJudgedError);
+  });
+
+  it('#1812 reads the pass register with the tab and the search', async () => {
+    const register = { rows: [...gateSamplePasses], nextPageToken: null };
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ['data']: register }))
+      .mockResolvedValueOnce(reply({}, 503));
+    const api = httpGateApi(fetchImpl);
+
+    expect(await api.passRegister({ direction: 'inbound', search: 'ER 1' })).toEqual(register);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      '/v1/gate/pass-register?direction=inbound&search=ER+1',
+    );
+    await expect(api.passRegister()).rejects.toThrow('The gate passes could not be loaded.');
   });
 });

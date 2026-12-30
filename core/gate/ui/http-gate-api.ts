@@ -7,6 +7,8 @@ import {
   dockSlotReadPaths,
   dockSlotResultSchema,
   dockSlotSchema,
+  gatePassRegisterPaths,
+  gatePassRegisterSchema,
   gateReadPaths,
   gateStopReadPaths,
   gateStopReasonSchema,
@@ -225,6 +227,13 @@ export function httpGateApi(fetchImpl: typeof fetch = fetch): GateApi {
         withPathId(gateCommandPaths.recordGateOut, '{gateVisitId}', command.gateVisitId),
         command,
       ),
+    async passRegister(query) {
+      const response = await send(`${gatePassRegisterPaths.register}${queryString(query)}`);
+      if (!response.ok) {
+        throw new Error('The gate passes could not be loaded.');
+      }
+      return gatePassRegisterSchema.parse(await readWriteSuccessData(response));
+    },
     ...stopCalls(send),
     ...doorCalls(send),
     ...slotCalls(send),
