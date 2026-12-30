@@ -334,6 +334,8 @@ Both name the request, the first request of the lot's rounds, the supplier, the 
 
 `GET quality/measures?period=` (`quality.request.view`, `readMeasures`) returns the first-pass yield of the active branch: how many lots were decided and how many passed, in the period asked for and in the one before (`reportWindowsOf` of `@loomtiq/periods`). A decision counts by its `decided_on`; one without a stored date counts nowhere. The host must wire `businessDateOf`; the route throws without it.
 
+`GET quality/quality-trend?months=&supplierId=` (`quality.request.view`, `readQualityTrend`) returns the weekly mean of the headline measure over twelve weeks, the limit of the newest scored lot, and the five most frequent defects of the months asked for, for one supplier or for all. It reads the events of the lot results, because a lot result stores only an instant and the event has the branch's business date. Lots judged before the outbox existed are therefore not in it.
+
 `readReceiptReleases(tx, { branchId, goodsReceiptIds })` tells purchasing's host port, for each goods receipt that has requests, how many are still open and when its lots were last released, whole or in part. It is one statement for all the receipts. It reads only requests that name a receipt line, as a goods receipt always does; a request made without a line would be missed.
 
 A worklist row in `awaiting_decision` carries `decisionWaitingSince`, the instant its lot result was stored, read for the whole page in one statement; it is null in every other state.
