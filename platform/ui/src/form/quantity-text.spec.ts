@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { quantityText, textOrDash, unitSymbol } from './quantity-text';
+import {
+  amountWithUnit,
+  labelWithUnit,
+  quantityText,
+  textOrDash,
+  unitSymbol,
+} from './quantity-text';
 
 describe('quantity text', () => {
   it('UI-T01 TC1 shows a dash for a null quantity and the value with its unit otherwise', () => {
@@ -13,6 +19,18 @@ describe('quantity text', () => {
     expect(quantityText({ value: '10', unit: 'H87' })).toBe('10 pcs');
     expect(unitSymbol('PCS')).toBe('PCS');
     expect(quantityText({ value: '100.000', unit: 'PCS' })).toBe('100 PCS');
+  });
+
+  it('#1980 shows a reading in its symbol, and one without a unit as the number alone', () => {
+    expect(quantityText({ value: '1000.000000', unit: 'C24' })).toBe('1,000 mPa·s');
+    expect(quantityText({ value: '7.500000', unit: 'C62' })).toBe('7.5');
+    expect(amountWithUnit('0.85', 'C62')).toBe('0.85');
+  });
+
+  it('#1980 puts the unit of an entry in brackets, and leaves them out when there is none', () => {
+    expect(labelWithUnit('Density', 'B35')).toBe('Density (kg/l)');
+    expect(labelWithUnit('Gloss', 'C62')).toBe('Gloss');
+    expect(labelWithUnit('Grade', null)).toBe('Grade');
   });
 
   it('KIT-13 TC1 drops trailing zeros after the point and keeps every non-zero digit', () => {

@@ -1,4 +1,5 @@
 import type { InspectionStandard } from '@loomtiq/contracts';
+import { labelWithUnit } from '@loomtiq/ui/form';
 import type { MessageKey, useMessages } from '@loomtiq/ui/shell';
 
 type Translate = ReturnType<typeof useMessages>;
@@ -30,10 +31,8 @@ export function limitLabel(standard: InspectionStandard, limitCode: string, t: T
 }
 
 /** Every test with its unit, in the pack's order. */
-export function testTexts(standard: InspectionStandard, t: Translate): string[] {
-  return standard.characteristics.map(({ label, unit }) =>
-    t('quality.standards.test', { label, unit }),
-  );
+export function testTexts(standard: InspectionStandard): string[] {
+  return standard.characteristics.map(({ label, unit }) => labelWithUnit(label, unit));
 }
 
 /** Whether the typed text is in the standard's name, its tests or its scoring method. */
@@ -43,7 +42,7 @@ export function isSearchedStandard(
   t: Translate,
 ): boolean {
   const needle = search.trim().toLowerCase();
-  return [standard.label, ...testTexts(standard, t), methodText(standard, t)].some((text) =>
+  return [standard.label, ...testTexts(standard), methodText(standard, t)].some((text) =>
     text.toLowerCase().includes(needle),
   );
 }

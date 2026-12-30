@@ -1,5 +1,5 @@
 import type { StockAttribute } from '@loomtiq/contracts';
-import { textOrDash } from '@loomtiq/ui/form';
+import { textOrDash, unitSymbol } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 export interface AttributeSectionProps {
@@ -27,7 +27,9 @@ export function AttributeSection({ heading, attributes }: AttributeSectionProps)
             <tr key={`${attribute.code}-${attribute.source}`}>
               <td>{attribute.code}</td>
               <td>{attribute.value}</td>
-              <td>{textOrDash(attribute.unit)}</td>
+              <td>
+                {textOrDash(attribute.unit === undefined ? undefined : unitSymbol(attribute.unit))}
+              </td>
               <td>{t(`inventory.source.${attribute.source}`)}</td>
             </tr>
           ))}

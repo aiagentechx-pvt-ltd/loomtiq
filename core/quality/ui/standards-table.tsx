@@ -60,7 +60,7 @@ export function StandardsTable({ standards, selectedCode, onSelect }: StandardsT
                     {standard.label}
                   </button>
                 </td>
-                <td>{testTexts(standard, t).join(', ')}</td>
+                <td>{testTexts(standard).join(', ')}</td>
                 <td>{methodText(standard, t)}</td>
                 <td>{t('quality.standards.version', { version: standard.version })}</td>
               </tr>
