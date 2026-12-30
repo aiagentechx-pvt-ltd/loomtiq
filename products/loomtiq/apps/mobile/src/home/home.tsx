@@ -19,11 +19,10 @@ import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { FieldScanDock, ScanNoticeCard, useScanHandling } from '../scan/scan-handling';
 import { GrantedScreens } from './granted-screens';
 import { greetingKey } from './greeting-key';
+import { NO_FIGURE, useQueueFigures } from './use-queue-figures';
 
 /** The auth routes are the only ones served without the `/v1` prefix. */
 const AUTH_CONTEXT_PATH = '/auth/context';
-/** Shown for a queue count while no inbox gives one. */
-const NO_COUNT = '—';
 
 /** The working context; undefined until it arrives, or if it cannot. */
 function useWorkingContext(): WorkingContext | undefined {
@@ -47,20 +46,18 @@ function useWorkingContext(): WorkingContext | undefined {
   return workingContext;
 }
 
-/** The queue as the mockup draws it. Its counts come with the gate pass inbox, so it is turned off. */
-function QueueCard() {
+/** What waits at the branch. The passes to approve come with the gate pass inbox, so they are turned off. */
+function QueueCard({ connection }: Pick<ScreenProps, 'connection'>) {
   const items = [
-    { labelKey: 'floor.home.queue.gatePasses', text: NO_COUNT },
-    { labelKey: 'floor.home.queue.vehicles', text: NO_COUNT },
-    { labelKey: 'floor.home.queue.arriving', text: NO_COUNT },
-    { labelKey: 'floor.home.queue.gateOut', text: NO_COUNT },
+    { labelKey: 'floor.home.queue.gatePasses', text: NO_FIGURE },
+    ...useQueueFigures(connection),
   ] as const;
   return (
     <FieldCard labelKey="floor.home.queue.title">
       <StatusTag
         tone="neutral"
         labelKey="floor.home.queueWaiting"
-        values={{ count: NO_COUNT, minutes: NO_COUNT }}
+        values={{ count: NO_FIGURE, minutes: NO_FIGURE }}
       />
       <LabelValueGrid items={items} />
       <MessageText messageKey="floor.off.withInbox" variant="support" />
@@ -87,10 +84,13 @@ function ShortcutButton({
 }
 
 /** The queue, the inbox, the four shortcuts and the "Scan anything" card, in the mockup's order. */
-function HomeShortcuts({ open }: { open: (route: AppRoute) => void }) {
+function HomeShortcuts({
+  connection,
+  open,
+}: Pick<ScreenProps, 'connection'> & { open: (route: AppRoute) => void }) {
   return (
     <>
-      <QueueCard />
+      <QueueCard connection={connection} />
       <FieldButton
         labelKey="floor.home.openInbox"
         tone="primary"
@@ -150,7 +150,7 @@ export function Home({ person, device, connection, push, onSignOut }: ScreenProp
         <FieldButton labelKey="shell.user.signOut" onPress={onSignOut} />
       </MenuSheet>
       {notice !== undefined && <ScanNoticeCard notice={notice} onPick={pickMatch} />}
-      <HomeShortcuts open={push} />
+      <HomeShortcuts connection={connection} open={push} />
     </FloorFrame>
   );
 }
