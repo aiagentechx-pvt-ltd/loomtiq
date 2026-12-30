@@ -1,6 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
 import { PlanTableCard, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { claimableShort } from './claim-replacement-logic';
+import { ClaimReplacements } from './claim-replacements';
 import { LotDates } from './lot-dates';
 import {
   CountedCell,
@@ -16,7 +18,7 @@ import {
 } from './receiving-line-cells';
 import type { ReceivingLineState } from './receiving-line';
 import { RecordedDiscrepancies, useDiscrepancyRemoval } from './recorded-discrepancy-list';
-import { countedOfOrderLine, rowKeyOf } from './receiving-lots';
+import { countedOfOrderLine, lotsOfOrderLine, rowKeyOf } from './receiving-lots';
 
 const columns = [
   { word: 'purchasing.receiving.column.poLine' },
@@ -55,6 +57,8 @@ type ReceivingLineRowProps = Omit<ReceivingLinesTableProps, 'lines' | 'expandedR
   line: ReceivingLineState;
   /** What is counted of the order line, over all its lots. */
   orderLineCounted: string;
+  /** What can still be claimed as short of the order line; null while a count is no number. */
+  claimable: string | null;
   expanded: boolean;
 };
 
@@ -119,6 +123,11 @@ function ReceivingLineRow(props: ReceivingLineRowProps) {
           <LotDates line={line} onChange={onChange} />
         </WholeRow>
       ) : null}
+      {line.openClaims.length > 0 || line.replacesClaims.length > 0 ? (
+        <WholeRow>
+          <ClaimReplacements line={line} claimable={props.claimable} onChange={onChange} />
+        </WholeRow>
+      ) : null}
       {hasDetail ? (
         <WholeRow>
           {props.expanded ? <DeclaredUnits line={line} /> : null}
@@ -159,6 +168,7 @@ export function ReceivingLinesTable({ lines, expandedRowKey, ...rest }: Receivin
               key={rowKeyOf(line)}
               line={line}
               orderLineCounted={countedOfOrderLine(lines, line.purchaseOrderLineId)}
+              claimable={claimableShort(lotsOfOrderLine(lines, line.purchaseOrderLineId))}
               expanded={expandedRowKey === rowKeyOf(line)}
               {...rest}
             />

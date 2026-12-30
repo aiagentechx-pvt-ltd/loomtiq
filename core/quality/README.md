@@ -12,6 +12,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **State `ready`:** the state a request is created in. It can be decided from `ready` or `awaiting_decision`; `needs_standard` returns when standards arrive.
 - **Standard:** the named, versioned set of checks an item is inspected against. It comes from the pack, with one standard marked as the default.
 - **Tenant limit:** a limit a tenant set for a standard in place of the pack's (ADR-0026, amendment of 24 Dec 2026). One left out keeps the pack's value.
+- **Sampling numbers:** the numbers of a standard's sampling plan, such as its percentage. A tenant may set its own in place of the pack's; one left out keeps the pack's value.
 - **Worklist `standard` and `inspectionStandard`:** `standard` is the tenant-standard reference (id, name, version) that ADR-0026 D7 leaves out of Phase 1, so it stays null; a started request's pack standard (code and label) is `inspectionStandard`.
 - **Characteristic:** one thing a standard checks, such as a length or a count of defects. A standard lists each with its unit and whether it is required.
 - **Reading:** the measurement of one characteristic of one unit, as the inspector typed it. It is stored as a `characteristic_result` line.

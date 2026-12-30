@@ -338,6 +338,7 @@ describe('the lines of a draft for the next part', () => {
         expected: sample.expectedReceipt,
         orders: new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]),
         draft: null,
+        openClaims: [],
       },
       receivingSampleIds.location,
     );

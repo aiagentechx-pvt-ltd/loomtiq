@@ -36,7 +36,10 @@ interface FormOptions {
 }
 
 /** Opens the page on Standard A. The tenant has no numbers of its own unless a test gives some. */
-async function openForm({ numbers, plan, canEdit = true }: FormOptions = {}) {
+async function openForm(
+  { numbers, plan, canEdit = true }: FormOptions = {},
+  shownFirst: string | RegExp = 'Selection',
+) {
   const samplingNumbers = new MemorySamplingNumbersApi({
     ...samplingNumbersSample,
     current: null,
@@ -54,7 +57,7 @@ async function openForm({ numbers, plan, canEdit = true }: FormOptions = {}) {
       />
     </UiKitProvider>,
   );
-  await screen.findByText('Selection');
+  await screen.findByText(shownFirst);
   return { read, save, clear, user: userEvent.setup() };
 }
 
@@ -149,6 +152,39 @@ describe('form for the numbers of a sampling plan', () => {
     await screen.findByText('The minimum 9 is too high.');
     expect(minimumField()).toHaveAccessibleDescription(/The minimum 9 is too high\./);
     expect(minimumField()).toHaveValue('9');
+  });
+
+  it('#2080 TC3 shows a refusal about a field that is not on the form above the form', async () => {
+    const { save, user } = await openForm();
+    save.mockResolvedValueOnce(
+      refusal('WRITE-001', [{ field: 'numbers.fixedCount', message: 'No fixed count here.' }]),
+    );
+
+    await user.type(minimumField(), '9');
+    await user.click(saveButton());
+
+    expect(await screen.findByText('No fixed count here.')).toBeInTheDocument();
+  });
+
+  it('#2080 TC8 leaves out a number set earlier that the plan no longer has', async () => {
+    const { save, user } = await openForm(
+      {
+        plan: { onUnitFail: { action: 'none' } },
+        numbers: {
+          current: {
+            validFrom: '2026-11-01',
+            validTo: null,
+            version: 2,
+            numbers: { percentage: '15', raisedPercentage: '50' },
+          },
+        },
+      },
+      /^The numbers your company set no longer fit/,
+    );
+
+    await user.click(saveButton());
+
+    expect(save.mock.calls[0]?.[1].numbers).toEqual({ percentage: '15' });
   });
 
   it('#2080 TC4 shows a planned change with its date and takes another once it is cancelled', async () => {

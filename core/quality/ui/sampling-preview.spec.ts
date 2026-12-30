@@ -1,13 +1,16 @@
 import { join } from 'node:path';
 import type { SamplingNumbers, SamplingPlan, SamplingTable } from '@loomtiq/contracts';
 import { describe, expect, it } from 'vitest';
-import { planInForce, previewSample } from './sampling-preview';
+import { numbersFitPlan, planInForce, previewSample } from './sampling-preview';
 
 /** The pure functions a start uses. A screen may not import them, so the test loads them by path. */
 interface ServerSampling {
   planSampleSize: (plan: SamplingPlan, lotSize: number, tableSampleSize?: number) => number;
   raisedSampleSize: (plan: SamplingPlan, lotSize: number, currentSize: number) => number;
-  settableSamplingNumbers: { apply: (plan: SamplingPlan, own: SamplingNumbers) => SamplingPlan };
+  settableSamplingNumbers: {
+    apply: (plan: SamplingPlan, own: SamplingNumbers) => SamplingPlan;
+    problemsWith: (plan: SamplingPlan, own: SamplingNumbers) => readonly unknown[];
+  };
 }
 
 const serverSampling = join(__dirname, '../domain/sampling/index.ts');
@@ -71,6 +74,32 @@ describe('sampling preview', () => {
       expect(planInForce(plan, numbers)).toEqual(
         server.settableSamplingNumbers.apply(plan, numbers),
       );
+    }
+  });
+
+  it('#2079 TC2 says that numbers fit a plan exactly when a start takes them', async () => {
+    const server: ServerSampling = await import(serverSampling);
+    const plans = [
+      planOf({ percentage: '10', minimum: 4, maximum: 6 }),
+      planOf({ percentage: '10', minimum: 4, onUnitFail: { action: 'none' } }),
+      planOf({ method: 'fixed', fixedCount: 5 }),
+      planOf({ method: 'all' }),
+      tablePlan,
+    ];
+    const own: SamplingNumbers[] = [
+      { percentage: '15' },
+      { minimum: 9 },
+      { maximum: 3 },
+      { minimum: 7, maximum: 9 },
+      { fixedCount: 2 },
+      { raisedPercentage: '50' },
+      { flaggedUnitsJoin: false },
+    ];
+    for (const plan of plans) {
+      for (const numbers of own) {
+        const isTaken = server.settableSamplingNumbers.problemsWith(plan, numbers).length === 0;
+        expect(numbersFitPlan(plan, numbers)).toBe(isTaken);
+      }
     }
   });
 

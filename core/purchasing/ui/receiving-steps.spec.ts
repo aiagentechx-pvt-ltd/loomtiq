@@ -24,6 +24,8 @@ const line: ReceivingLineState = {
   expiryDate: null,
   toLocationId: 'loc-1',
   declaredUnits: [],
+  openClaims: [],
+  replacesClaims: [],
   discrepancies: [],
   toleranceResult: 'within',
   needsApproval: false,
