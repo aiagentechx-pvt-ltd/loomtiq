@@ -79,14 +79,14 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.dock.offlineQueue`                            |
 | bn, hi, ta, si                           | `floor.off.notBuilt`                                 |
 | bn, hi, ta, si                           | `floor.off.needsNetwork`                             |
-| bn, hi, ta, si                           | `floor.off.withInbox`                                |
+| bn, hi, ta, si                           | `floor.off.withApprovals`                            |
 | bn, hi, ta, si                           | `floor.off.noHardware`                               |
 | bn, hi, ta, si                           | `floor.idle.signedOut`                               |
 | bn, hi, ta, si                           | `floor.home.queue.title`                             |
 | bn, hi, ta, si                           | `floor.home.queue.gatePasses`                        |
 | bn, hi, ta, si                           | `floor.home.queue.vehicles`                          |
-| bn, hi, ta, si                           | `floor.home.queue.arriving`                          |
-| bn, hi, ta, si                           | `floor.home.queue.gateOut`                           |
+| bn, hi, ta, si                           | `floor.home.queue.expectedToday`                     |
+| bn, hi, ta, si                           | `floor.home.queue.putAway`                           |
 | bn, hi, ta, si                           | `floor.home.openInbox`                               |
 | bn, hi, ta, si                           | `floor.home.receive`                                 |
 | bn, hi, ta, si                           | `floor.home.putaway`                                 |

@@ -57,3 +57,5 @@ export { DataText, type DataTextProps, type DataTextSize } from './data-text/dat
 export { SplitRow, type SplitRowProps } from './split-row/split-row';
 export { HistoryRow, type HistoryRowProps } from './history-row/history-row';
 export { TextField, type TextFieldError, type TextFieldProps } from './text-field/text-field';
+export { TabRow, type TabRowProps, type TabRowTab } from './tab-row/tab-row';
+export { CheckRow, type CheckRowProps } from './check-row/check-row';

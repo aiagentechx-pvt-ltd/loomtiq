@@ -1,6 +1,7 @@
 import type { Catalogue } from './catalogue';
 import { taPackageFlag } from './ta-package-flag';
 import { taProduction } from './ta-production';
+import { taGate } from './ta-gate';
 
 /** Tamil, machine-drafted. Needs native review before go-live. */
 export const ta: Catalogue = {
@@ -78,14 +79,14 @@ export const ta: Catalogue = {
   'floor.textField.count': '{limit} இல் {count} எழுத்துகள்',
   'floor.off.notBuilt': 'இன்னும் உருவாக்கப்படவில்லை',
   'floor.off.needsNetwork': 'நெட்வொர்க் தேவை: ஆஃப்லைன் வரிசை இன்னும் உருவாக்கப்படவில்லை',
-  'floor.off.withInbox': 'கேட் பாஸ் இன்பாக்ஸுடன் வரும்',
+  'floor.off.withApprovals': 'கேட் பாஸ் ஒப்புதல் இன்னும் உருவாக்கப்படவில்லை',
   'floor.off.noHardware': 'இன்னும் வன்பொருள் தேர்ந்தெடுக்கப்படவில்லை',
   'floor.idle.signedOut': '{minutes} நிமிடம் செயலற்று இருந்ததால் வெளியேறப்பட்டது',
   'floor.home.queue.title': 'உங்கள் வரிசை',
   'floor.home.queue.gatePasses': 'ஒப்புதலுக்கான கேட் பாஸ்கள்',
   'floor.home.queue.vehicles': 'தளத்தில் உள்ள வாகனங்கள்',
-  'floor.home.queue.arriving': '1 மணி நேரத்தில் வருகின்றன',
-  'floor.home.queue.gateOut': 'கேட் அவுட் நிலுவையில்',
+  'floor.home.queue.expectedToday': 'இன்று எதிர்பார்ப்பவை',
+  'floor.home.queue.putAway': 'வைக்க வேண்டிய அலகுகள்',
   'floor.home.openInbox': 'கேட் பாஸ் இன்பாக்ஸைத் திற',
   'floor.home.receive': 'பெறு',
   'floor.home.putaway': 'வை',
@@ -381,4 +382,5 @@ export const ta: Catalogue = {
   'floor.step.current': 'இப்போது',
   'floor.step.waiting': 'காத்திருக்கிறது',
   ...taProduction,
+  ...taGate,
 };

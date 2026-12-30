@@ -1,5 +1,6 @@
 import type { Catalogue } from './catalogue';
 import { bnProduction } from './bn-production';
+import { bnGate } from './bn-gate';
 
 /** Bengali (Bangladesh), machine-drafted. Needs native review before go-live. */
 export const bn: Catalogue = {
@@ -73,14 +74,14 @@ export const bn: Catalogue = {
   'floor.textField.count': '{limit}টির মধ্যে {count}টি অক্ষর',
   'floor.off.notBuilt': 'এখনও তৈরি হয়নি',
   'floor.off.needsNetwork': 'নেটওয়ার্ক লাগবে: অফলাইন সারি এখনও তৈরি হয়নি',
-  'floor.off.withInbox': 'গেট পাস ইনবক্সের সঙ্গে আসবে',
+  'floor.off.withApprovals': 'গেট পাস অনুমোদন এখনও তৈরি হয়নি',
   'floor.off.noHardware': 'এখনও কোনো হার্ডওয়্যার বাছাই হয়নি',
   'floor.idle.signedOut': '{minutes} মিনিট নিষ্ক্রিয় থাকায় সাইন আউট হয়েছে',
   'floor.home.queue.title': 'আপনার সারি',
   'floor.home.queue.gatePasses': 'অনুমোদনের অপেক্ষায় গেট পাস',
   'floor.home.queue.vehicles': 'সাইটে থাকা যানবাহন',
-  'floor.home.queue.arriving': '1 ঘণ্টার মধ্যে আসছে',
-  'floor.home.queue.gateOut': 'গেট আউট বাকি',
+  'floor.home.queue.expectedToday': 'আজ আসার কথা',
+  'floor.home.queue.putAway': 'রাখার জন্য ইউনিট',
   'floor.home.openInbox': 'গেট পাস ইনবক্স খুলুন',
   'floor.home.receive': 'গ্রহণ',
   'floor.home.putaway': 'রাখা',
@@ -381,4 +382,5 @@ export const bn: Catalogue = {
   'floor.step.current': 'এখন',
   'floor.step.waiting': 'অপেক্ষায়',
   ...bnProduction,
+  ...bnGate,
 };

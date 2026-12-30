@@ -76,12 +76,12 @@ it('MUI-FA01 TC4 a trailing button with an off reason is not pressable and reads
       labelKey: 'floor.frame.notifications',
       count: 3,
       onPress,
-      offReasonKey: 'floor.off.withInbox',
+      offReasonKey: 'floor.off.withApprovals',
     },
   });
   const button = screen.getByLabelText(translate('floor.frame.notifications'));
   expect(button.props.accessibilityState).toMatchObject({ disabled: true });
-  expect(button.props.accessibilityHint).toBe(translate('floor.off.withInbox'));
+  expect(button.props.accessibilityHint).toBe(translate('floor.off.withApprovals'));
   await fireEvent.press(button);
   expect(onPress).not.toHaveBeenCalled();
 });
