@@ -11,7 +11,11 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition, WriteStamp } from '@loomtiq/write';
 import { acceptedQuantity } from '../domain/accepted-quantity';
 import { goodsReceiptSave } from '../domain/permissions';
-import { removedDiscrepancies } from '../domain/removed-discrepancies';
+import {
+  removalFields,
+  removedDiscrepancies,
+  type AuditedRemoval,
+} from '../domain/removed-discrepancies';
 import {
   findExpectedReceiptForUpdate,
   type ExpectedReceiptStatus,
@@ -136,7 +140,7 @@ function discrepanciesOf(line: DraftInput['lines'][number]): NewGoodsReceiptLine
     reasonCode: entry.reasonCode,
     disposition: entry.disposition,
     note: entry.note,
-    photoFileIds: entry.photoFileIds,
+    photoFileIds: [...new Set(entry.photoFileIds)],
   }));
 }
 
@@ -238,14 +242,14 @@ async function persistDraftOrRefuse(
 }
 
 /**
- * The discrepancies this save takes off the stored draft, each with its order and line number, as the
- * receiving page names the line. Read before the lines are replaced.
+ * The discrepancies this save takes off the stored draft or changes, each with its order and line
+ * number, as the receiving page names the line. Read before the lines are replaced.
  */
 async function removedBySave(
   tx: AppDatabase,
   goodsReceiptId: string | null,
   lines: readonly NewGoodsReceiptLine[],
-): Promise<string[]> {
+): Promise<AuditedRemoval[]> {
   if (goodsReceiptId === null) {
     return [];
   }
@@ -263,10 +267,14 @@ async function removedBySave(
     tx,
     removed.map((entry) => entry.purchaseOrderLineId),
   );
-  const names = new Map(
-    heads.map((head) => [head.id, `${head.orderNumber} line ${head.lineNumber}`]),
-  );
-  return removed.map((entry) => `${names.get(entry.purchaseOrderLineId)}: ${entry.text}`);
+  return removed.map(({ purchaseOrderLineId, ...entry }) => {
+    const head = heads.find(({ id }) => id === purchaseOrderLineId);
+    return {
+      orderNumber: head?.orderNumber ?? null,
+      orderLineNumber: head?.lineNumber ?? null,
+      ...entry,
+    };
+  });
 }
 
 /**
@@ -275,16 +283,14 @@ async function removedBySave(
  */
 function auditedFields(
   input: DraftInput,
-  save: { businessDate: string; removed: readonly string[] },
+  save: { businessDate: string; removed: readonly AuditedRemoval[] },
 ) {
   return [
     { field: 'supplier_id', after: input.supplierId },
     { field: 'business_date', after: save.businessDate },
     { field: 'line_count', after: input.lines.length },
     ...(input.note === undefined ? [] : [{ field: 'note', after: input.note }]),
-    ...(save.removed.length === 0
-      ? []
-      : [{ field: 'removed_discrepancies', after: save.removed.join('; ') }]),
+    ...removalFields(save.removed),
   ];
 }
 

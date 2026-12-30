@@ -13,8 +13,9 @@ export { needsInspectionHold } from './inspection-hold';
 export {
   checkReceiptTolerance,
   checkClosedShortageTolerance,
-  checkDamagedOrWrongTolerance,
+  checkLossTolerance,
   checkTolerance,
+  checkUsableTolerance,
   receiptTolerance,
   type ReceiptToleranceInput,
   type ToleranceCheck,

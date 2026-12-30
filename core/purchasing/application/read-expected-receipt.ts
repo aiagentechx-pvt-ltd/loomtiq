@@ -1,8 +1,10 @@
 import { expectedReceiptDetailSchema, type ExpectedReceiptDetail } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { findGatePassByExpectedReceipt } from '../infra/gate-pass-queries';
+import { findConfirmedPartsOf } from '../infra/line-progress-facts';
 import { findOpenDraftId } from '../infra/goods-receipt-repository';
 import { expectedReceiptParts } from './expected-receipt-parts';
+import { damagedOrWrongOfParts } from './closed-shortages';
 import { readStillExpected } from './line-progress';
 import { stockAttributeOf } from './package-attribute-check';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -55,24 +57,36 @@ function packagesGrouped(found: DeclaredPackages) {
 }
 
 /**
- * What is declared, still expected and closed on each line, by the id of the line. A supplier user is
- * not told what was closed: the supplier portal does not show the parts of a delivery.
+ * What is declared, still expected, closed and damaged or wrong on each line, by the id of the line. A
+ * supplier user is not told the last two: the supplier portal does not show the parts of a delivery.
  */
 async function progressByLine(
   tx: AppDatabase,
-  expectedReceiptId: string,
-  partyId: PurchasingReadCaller['partyId'],
+  expected: {
+    expectedReceiptId: string;
+    lines: readonly { id: string; purchaseOrderLineId: string }[];
+    partyId: PurchasingReadCaller['partyId'];
+  },
 ) {
-  const { lines } = await readStillExpected(tx, expectedReceiptId);
+  const { expectedReceiptId, lines, partyId } = expected;
+  const stored = await readStillExpected(tx, expectedReceiptId);
+  const parts = partyId ? [] : await findConfirmedPartsOf(tx, expectedReceiptId);
   return new Map(
-    lines.map(({ expectedReceiptLineId, declared, stillExpected, closed, unit }) => [
-      expectedReceiptLineId,
-      {
+    lines.flatMap(({ id, purchaseOrderLineId }) => {
+      const progress = stored.lines.find((line) => line.expectedReceiptLineId === id);
+      if (!progress) return [];
+      const { declared, stillExpected, closed, unit } = progress;
+      const damagedOrWrong = damagedOrWrongOfParts(parts, purchaseOrderLineId);
+      const toldToStaff = {
+        closed: quantityOf(closed, unit),
+        damagedOrWrong: quantityOf(damagedOrWrong, unit),
+      };
+      const toldToAll = {
         declared: quantityOf(declared, unit),
         stillExpected: quantityOf(stillExpected, unit),
-        ...(!partyId && { closed: quantityOf(closed, unit) }),
-      },
-    ]),
+      };
+      return [[id, partyId ? toldToAll : { ...toldToAll, ...toldToStaff }] as const];
+    }),
   );
 }
 
@@ -87,7 +101,11 @@ export async function readExpectedReceipt(
     const items = await caller.ports.lookupItems(tx, itemIds);
     const trackedByLot = await caller.ports.itemsTrackedByLot(tx, itemIds);
     const suppliers = await caller.ports.lookupSuppliers(tx, [receipt.supplierId]);
-    const progress = await progressByLine(tx, id, caller.partyId);
+    const progress = await progressByLine(tx, {
+      expectedReceiptId: id,
+      lines,
+      partyId: caller.partyId,
+    });
     const newestVisit = (await caller.ports.findGateArrivals(tx, [id])).get(id);
     return expectedReceiptDetailSchema.parse({
       id: receipt.id,

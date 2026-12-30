@@ -26,6 +26,7 @@ import {
   claimableShortageValue,
   claimedArrivalsValue,
   claimedShortageValue,
+  damagedOrWrongValue,
   dueValue,
   needsSecondPerson,
   recordableExcessValue,
@@ -93,14 +94,21 @@ export function progressAfterPart(
   const before = stillExpectedOf(line);
   const { unit } = line.quantity;
   const alreadyClosed = line.progress?.closed ?? { value: '0', unit };
+  const damagedOrWrongBefore = line.progress?.damagedOrWrong ?? { value: '0', unit };
   if (counts.length === 0) {
-    return { declared: line.quantity, stillExpected: before, closed: alreadyClosed };
+    return {
+      declared: line.quantity,
+      stillExpected: before,
+      closed: alreadyClosed,
+      damagedOrWrong: damagedOrWrongBefore,
+    };
   }
   const missing = counts.reduce(
     (left, { countedQuantity }) => subtractDecimal(left, countedQuantity.value),
     before.value,
   );
-  const keptOpen = keptOpenValue(counts.flatMap(({ discrepancies }) => discrepancies));
+  const discrepancies = counts.flatMap((row) => row.discrepancies);
+  const keptOpen = keptOpenValue(discrepancies);
   const shortage = ExactDecimal.max(0, parseDecimal(missing));
   const left = ExactDecimal.min(shortage, parseDecimal(keptOpen));
   const closing = shortage.minus(left);
@@ -108,6 +116,10 @@ export function progressAfterPart(
     declared: line.quantity,
     stillExpected: { value: plainString(left), unit },
     closed: { value: addDecimal(alreadyClosed.value, plainString(closing)), unit },
+    damagedOrWrong: {
+      value: addDecimal(damagedOrWrongBefore.value, damagedOrWrongValue(discrepancies)),
+      unit,
+    },
   };
 }
 
@@ -134,11 +146,13 @@ function judgedNow(
   const stillExpected = expectedLine ? stillExpectedOf(expectedLine) : null;
   const expectedQuantity = stillExpected ?? openQuantity;
   const discrepancies = lots.flatMap((lot) => lot.discrepancies);
+  const closedBefore = expectedLine ? closedBeforeOf(expectedLine) : null;
+  const countedValue = sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value));
   const result = partToleranceResult({
     orderLineOpen: openQuantity,
     stillExpected,
-    closedBefore: expectedLine ? closedBeforeOf(expectedLine) : null,
-    countedValue: sumOfCounts(lots.map(({ countedQuantity }) => countedQuantity.value)),
+    closedBefore,
+    countedValue,
     discrepancies,
   });
   return {
@@ -154,6 +168,8 @@ function judgedNow(
       countResult: result,
       expectedQuantity,
       openQuantity,
+      closedBefore,
+      countedValue,
       discrepancies,
     }),
   };

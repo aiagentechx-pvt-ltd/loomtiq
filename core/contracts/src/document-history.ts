@@ -41,7 +41,10 @@ export const documentHistoryRowSchema = z.object({
   action: z.enum(historyActions),
   /** The stored field name, such as `state`. Screens put it into words. */
   fieldName: z.string(),
-  /** The value as text for showing, never parsed back. Null: that side has no value. */
+  /**
+   * The value as text for showing. A value stored in parts comes as JSON text, which a screen may put
+   * into words. Null: that side has no value.
+   */
   before: z.string().nullable(),
   after: z.string().nullable(),
 });

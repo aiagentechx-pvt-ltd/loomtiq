@@ -24,7 +24,7 @@ import {
   type AcceptedLine,
 } from './accepted-lines';
 import type { ClosedShortages } from './closed-shortages';
-import { invalid } from './errors';
+import { invalid, refuseWith } from './errors';
 import { assertKeptOpenFits } from './kept-open-check';
 import { checkLineTolerance } from './line-tolerance';
 import type { StillExpectedByOrderLine } from './still-expected';
@@ -88,8 +88,9 @@ export function assertConfirmable(
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
     assertExcessAndClaimFit(line, count, `${field}.discrepancies`);
-    if (checkLineTolerance(line, { entries: lines, closedShortages }).needsApproval) {
-      assertApproved(field, approval);
+    const { approvalCause } = checkLineTolerance(line, { entries: lines, closedShortages });
+    if (approvalCause !== null) {
+      assertApproved(field, approval, approvalCause);
     }
   });
 }
@@ -158,9 +159,9 @@ function losesPartOfReturn(
   );
 }
 
-function assertApproved(field: string, approval: Approval): void {
+function assertApproved(field: string, approval: Approval, cause: string): void {
   if (!approval.granted.has(APPROVE)) {
-    throw invalid(field, purchasingCommandErrors.approvalRequired.message);
+    refuseWith(purchasingCommandErrors.approvalRequired, field, cause);
   }
   if (approval.actorId === approval.lastSavedBy) {
     throw invalid(field, purchasingCommandErrors.samePersonApproval.message);

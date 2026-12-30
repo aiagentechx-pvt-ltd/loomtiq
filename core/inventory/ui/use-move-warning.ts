@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MoveWarning } from './move-stock-dialog';
-import type { ChosenStock } from './stock-change-commands';
+import { linesTakenWith, type ChosenStock } from './stock-change-commands';
 import type { StockChanger } from './use-stock-change';
 
 /**
@@ -16,10 +16,8 @@ export type MoveWarningRead = (stockKeyIds: readonly string[]) => Promise<MoveWa
  */
 const WARNING_BACKSTOP_MS = 10000;
 
-/** A handling unit moves whole: its own lines and those of the units nested in it. */
-function stockKeysMovedWith({ line, unit }: ChosenStock): string[] {
-  const unitLines = unit === null ? [] : [...unit.contents, ...unit.nestedContents];
-  return [...new Set([line, ...unitLines].map((moved) => moved.stockKeyId))];
+function stockKeysMovedWith(stock: ChosenStock): string[] {
+  return [...new Set(linesTakenWith(stock).map((line) => line.stockKeyId))];
 }
 
 /**

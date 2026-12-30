@@ -1,38 +1,9 @@
 import { useRef, useState } from 'react';
-import { keepOpenDisposition } from '@loomtiq/contracts';
-import { Button, ConfirmDialog, quantityText } from '@loomtiq/ui/form';
-import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { Button, ConfirmDialog } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
+import { discrepancyText } from './discrepancy-words';
 import { rowName } from './receiving-line-cells';
 import type { ReceivingLineState } from './receiving-line';
-
-type RecordedDiscrepancy = ReceivingLineState['discrepancies'][number];
-type Translate = ReturnType<typeof useMessages>;
-
-const kindWords = {
-  short: 'purchasing.receiving.kind.short',
-  excess: 'purchasing.receiving.kind.excess',
-  damaged: 'purchasing.receiving.kind.damaged',
-  wrong_item: 'purchasing.receiving.kind.wrong_item',
-} as const satisfies Record<RecordedDiscrepancy['kind'], MessageKey>;
-
-const dispositionWords = new Map<string, MessageKey>([
-  ['accept', 'purchasing.receiving.disposition.accept'],
-  ['return', 'purchasing.receiving.disposition.return'],
-  ['claim', 'purchasing.receiving.disposition.claim'],
-  ['inspect', 'purchasing.receiving.disposition.inspect'],
-  [keepOpenDisposition, 'purchasing.receiving.disposition.keep_open'],
-]);
-
-/** The word of a decision, or its key when a newer server sends one this screen has no word for. */
-function dispositionText(disposition: string, t: Translate): string {
-  const word = dispositionWords.get(disposition);
-  return word === undefined ? disposition : t(word);
-}
-
-/** A discrepancy as the page names it: its kind, quantity and decision. */
-function discrepancyText({ kind, quantity, disposition }: RecordedDiscrepancy, t: Translate) {
-  return `${t(kindWords[kind])} · ${quantityText(quantity)} · ${dispositionText(disposition, t)}`;
-}
 
 /** The discrepancies a line holds, each with a button to remove it. */
 export function RecordedDiscrepancies(props: {

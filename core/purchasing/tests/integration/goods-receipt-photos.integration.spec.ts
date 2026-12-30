@@ -172,7 +172,7 @@ describe('purchasing goods receipt photos', () => {
       fields: [
         {
           field: 'lines.0.discrepancies.1.photoFileIds',
-          message: expect.stringContaining(photo) as string,
+          message: `Photo ${photo} is named in more than one place in this save.`,
         },
       ],
     });
@@ -191,7 +191,21 @@ describe('purchasing goods receipt photos', () => {
     });
   });
 
-  it('#2388 TC3 names the removed discrepancy in the history, by its order line, once', async () => {
+  it('#2392 TC2 takes a photo once that one list names twice', async () => {
+    const own = await uploadPhoto(home().user);
+    const evidence = await uploadPhoto(home().user);
+    const twice = {
+      ...draftWithDiscrepancies([damaged([evidence, evidence])]),
+      photoFileIds: [own, own],
+    };
+
+    const receipt = await read((await saveDraft(twice)).data.goodsReceiptId);
+
+    expect(receipt.photoFileIds).toEqual([own]);
+    expect(receipt.lines[0]?.discrepancies[0]?.photoFileIds).toEqual([evidence]);
+  });
+
+  it('#2388 TC3 #2392 TC3 keeps the parts of the removed discrepancy in the history, by its order line, once', async () => {
     // Only the second line of the order came, so it is the first line of the goods receipt.
     const draftOfSecondLine = (discrepancies: object[], overrides = {}) => {
       const base = draftBody(parties, lineIds, overrides);
@@ -204,8 +218,46 @@ describe('purchasing goods receipt photos', () => {
     await saveDraft(draftOfSecondLine([kept], nextSaveOf(resaved)));
 
     expect(await auditedValues(home().user, saved.goodsReceiptId, 'removed_discrepancies')).toEqual(
-      [expect.stringMatching(/^\S+ line 2: damaged 2 KG, broken, return$/)],
+      [
+        [
+          {
+            orderNumber: expect.any(String),
+            orderLineNumber: 2,
+            kind: 'damaged',
+            quantity: { value: '2', unit: 'KG' },
+            reasonCode: 'broken',
+            disposition: 'return',
+          },
+        ],
+      ],
     );
+  });
+
+  it('#2392 TC3 keeps the parts of 60 discrepancies whose decision one save changes', async () => {
+    const many = Array.from({ length: 20 }, () => damaged([]));
+    const draftWith = (disposition: string, overrides = {}) => {
+      const base = draftBody(parties, lineIds, overrides);
+      const discrepancies = many.map((entry) => ({ ...entry, disposition }));
+      const [firstLine] = base.lines;
+      const lots = ['A', 'B', 'C'].map((supplierLotCode) => ({
+        ...firstLine,
+        supplierLotCode,
+        discrepancies,
+      }));
+      return { ...base, lines: lots };
+    };
+    const { data: saved } = await saveDraft(draftWith('return'));
+
+    await saveDraft(draftWith('claim', nextSaveOf(saved)));
+
+    const lastTen = await auditedValues(
+      home().user,
+      saved.goodsReceiptId,
+      'removed_discrepancies_6',
+    );
+    expect(lastTen).toHaveLength(1);
+    expect(lastTen[0]).toHaveLength(10);
+    expect(lastTen[0]).toContainEqual(expect.objectContaining({ disposition: 'return' }));
   });
 
   it('#66 TC5 refuses another tenant’s file', async () => {

@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray, sum } from 'drizzle-orm';
-import { keepOpenDisposition } from '@loomtiq/contracts';
+import { and, asc, eq, inArray, sum, type SQL } from 'drizzle-orm';
+import { keepOpenDisposition, unpostedDiscrepancyKinds } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   expectedReceiptLine,
@@ -15,10 +15,14 @@ interface DeclaredLine {
   quantityUnit: string;
 }
 
-/** What one part counted and kept open for an order line, over all its goods receipt lines. */
+/**
+ * What one part counted, kept open and recorded as damaged or wrong for an order line, over all its
+ * goods receipt lines.
+ */
 interface PartQuantity {
   countedValue: string;
   keptOpenValue: string;
+  damagedOrWrongValue: string;
 }
 
 /** A confirmed goods receipt of an expected receipt. */
@@ -53,8 +57,8 @@ export function findDeclaredLinesOf(
  * The parts of an expected receipt, in the order they were confirmed. A discarded goods receipt is
  * never a part. `updated_by` of a confirmed goods receipt is the person who confirmed it, because
  * the row is not updated again. A supplier session cannot read discrepancies, so this gives
- * `keptOpenValue` `'0'` there: recompute only in the buyer's command, never in a supplier read.
- * A supplier read uses the stored progress.
+ * `keptOpenValue` and `damagedOrWrongValue` `'0'` there: recompute only in the buyer's command, never
+ * in a supplier read. A supplier read uses the stored progress.
  */
 export async function findConfirmedPartsOf(
   tx: AppDatabase,
@@ -96,23 +100,15 @@ export async function findConfirmedPartsOf(
   });
 }
 
-/** Two queries, because a line's discrepancies would repeat its counted quantity in one. */
-async function findPartQuantities(
+const orderLineOfPart = [goodsReceiptLine.goodsReceiptId, goodsReceiptLine.purchaseOrderLineId];
+
+/** The discrepancies of these parts that `which` picks, summed for each part and order line. */
+async function sumDiscrepancies(
   tx: AppDatabase,
   goodsReceiptIds: readonly string[],
-): Promise<Map<string, Map<string, PartQuantity>>> {
-  const linesOfTheParts = inArray(goodsReceiptLine.goodsReceiptId, [...goodsReceiptIds]);
-  const orderLineOfPart = [goodsReceiptLine.goodsReceiptId, goodsReceiptLine.purchaseOrderLineId];
-  const counted = await tx
-    .select({
-      goodsReceiptId: goodsReceiptLine.goodsReceiptId,
-      orderLineId: goodsReceiptLine.purchaseOrderLineId,
-      value: sum(goodsReceiptLine.countedValue),
-    })
-    .from(goodsReceiptLine)
-    .where(linesOfTheParts)
-    .groupBy(...orderLineOfPart);
-  const keptOpen = await tx
+  which: SQL,
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await tx
     .select({
       goodsReceiptId: goodsReceiptLine.goodsReceiptId,
       orderLineId: goodsReceiptLine.purchaseOrderLineId,
@@ -123,16 +119,44 @@ async function findPartQuantities(
       goodsReceiptLine,
       eq(goodsReceiptLine.id, goodsReceiptDiscrepancy.goodsReceiptLineId),
     )
-    .where(and(linesOfTheParts, eq(goodsReceiptDiscrepancy.disposition, keepOpenDisposition)))
+    .where(and(inArray(goodsReceiptLine.goodsReceiptId, [...goodsReceiptIds]), which))
     .groupBy(...orderLineOfPart);
-  const keptOpenByLine = new Map(
-    keptOpen.map((row) => [`${row.goodsReceiptId}:${row.orderLineId}`, row.value]),
+  return new Map(rows.map((row) => [`${row.goodsReceiptId}:${row.orderLineId}`, row.value ?? '0']));
+}
+
+/** The counts are summed apart, because a line's discrepancies would repeat its counted quantity. */
+async function findPartQuantities(
+  tx: AppDatabase,
+  goodsReceiptIds: readonly string[],
+): Promise<Map<string, Map<string, PartQuantity>>> {
+  const counted = await tx
+    .select({
+      goodsReceiptId: goodsReceiptLine.goodsReceiptId,
+      orderLineId: goodsReceiptLine.purchaseOrderLineId,
+      value: sum(goodsReceiptLine.countedValue),
+    })
+    .from(goodsReceiptLine)
+    .where(inArray(goodsReceiptLine.goodsReceiptId, [...goodsReceiptIds]))
+    .groupBy(...orderLineOfPart);
+  const keptOpen = await sumDiscrepancies(
+    tx,
+    goodsReceiptIds,
+    eq(goodsReceiptDiscrepancy.disposition, keepOpenDisposition),
+  );
+  const damagedOrWrong = await sumDiscrepancies(
+    tx,
+    goodsReceiptIds,
+    inArray(goodsReceiptDiscrepancy.kind, [...unpostedDiscrepancyKinds]),
   );
   const quantities = new Map<string, Map<string, PartQuantity>>();
   for (const { goodsReceiptId, orderLineId, value } of counted) {
     const ofPart = quantities.get(goodsReceiptId) ?? new Map<string, PartQuantity>();
-    const keptOpenValue = keptOpenByLine.get(`${goodsReceiptId}:${orderLineId}`) ?? '0';
-    ofPart.set(orderLineId, { countedValue: value ?? '0', keptOpenValue });
+    const lineOfPart = `${goodsReceiptId}:${orderLineId}`;
+    ofPart.set(orderLineId, {
+      countedValue: value ?? '0',
+      keptOpenValue: keptOpen.get(lineOfPart) ?? '0',
+      damagedOrWrongValue: damagedOrWrong.get(lineOfPart) ?? '0',
+    });
     quantities.set(goodsReceiptId, ofPart);
   }
   return quantities;

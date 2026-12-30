@@ -9,6 +9,7 @@ import {
   type GoodsReceiptLine,
   type Quantity,
 } from '@loomtiq/contracts';
+import { parseDecimal } from '@loomtiq/decimal';
 import { FormDialog, Select, TextField } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { PhotoPicker, usePhotoList } from './photo-picker';
@@ -133,7 +134,8 @@ function validateDiscrepancy(args: {
   }
   const quantity = { value: args.quantityValue.trim(), unit: args.unit };
   // The page adds up what is recorded at once, before any save, so it can only take an exact number.
-  if (!quantitySchema.safeParse(quantity).success) {
+  // Nothing is not a discrepancy, and the server refuses it.
+  if (!quantitySchema.safeParse(quantity).success || parseDecimal(quantity.value).isZero()) {
     const { value } = quantity;
     return { error: args.t('purchasing.receiving.discrepancy.quantityInvalid', { value }) };
   }

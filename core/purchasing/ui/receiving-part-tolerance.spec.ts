@@ -43,10 +43,20 @@ interface PartCase {
   keptOpen: string;
   /** What earlier parts closed of the 100 declared. */
   closed?: string;
+  /** What earlier parts recorded as damaged of the 100 declared. */
+  damagedBefore?: string;
+  /** What this part records as damaged. */
+  damaged?: string;
 }
 
-/** What the in-memory server answers for the same part. */
-function memoryResult(part: PartCase) {
+/** The discrepancies of a part: what it keeps open, and what it sends back as damaged. */
+function discrepanciesOf({ keptOpen, damaged = '0' }: PartCase): DiscrepancyDraft[] {
+  const damagedGoods: DiscrepancyDraft = { ...shortOf(damaged, 'return'), kind: 'damaged' };
+  return [shortOf(keptOpen, 'keep_open'), damagedGoods];
+}
+
+/** The line as the in-memory server judges the same part. */
+function memoryLine(part: PartCase) {
   const sample = createPurchasingReceivingSample();
   const [orderLine] = sample.purchaseOrder.lines;
   const [expectedLine] = sample.expectedReceipt.lines;
@@ -57,6 +67,7 @@ function memoryResult(part: PartCase) {
       declared: pieces('100'),
       stillExpected: pieces(part.stillExpected),
       closed: pieces(part.closed ?? '0'),
+      damagedOrWrong: pieces(part.damagedBefore ?? '0'),
     };
   }
   const lineInput = {
@@ -66,9 +77,9 @@ function memoryResult(part: PartCase) {
     countedQuantity: pieces(part.counted),
     lot: null,
     units: [],
-    discrepancies: [shortOf(part.keptOpen, 'keep_open')],
+    discrepancies: discrepanciesOf(part),
   };
-  const line = draftLineFromInput({
+  return draftLineFromInput({
     lineInput,
     draftLines: [lineInput],
     index: 0,
@@ -77,14 +88,17 @@ function memoryResult(part: PartCase) {
     nextDiscrepancy: () => 1,
     nextLine: () => 1,
   });
-  return line.toleranceCheck.result;
 }
 
 function mirrorResult(part: PartCase) {
   return partToleranceResult({
     orderLineOpen: pieces(part.orderLineOpen),
     stillExpected: part.stillExpected === null ? null : pieces(part.stillExpected),
-    closedBefore: { declared: pieces('100'), closed: pieces(part.closed ?? '0') },
+    closedBefore: {
+      declared: pieces('100'),
+      closed: pieces(part.closed ?? '0'),
+      damagedOrWrong: pieces(part.damagedBefore ?? '0'),
+    },
     countedValue: part.counted,
     discrepancies: [shortOf(part.keptOpen, 'keep_open')],
   });
@@ -160,7 +174,11 @@ describe('how the receiving screen judges a part', () => {
 
   it('#2182 asks for a second person when the shortages of earlier parts add up beyond the tolerance', () => {
     const second = { expectedQuantity: pieces('80'), countedValue: '77' };
-    const closedBefore = { declared: pieces('100'), closed: pieces('3') };
+    const closedBefore = {
+      declared: pieces('100'),
+      closed: pieces('3'),
+      damagedOrWrong: pieces('0'),
+    };
 
     expect(screenLine({ ...second, closedBefore })).toMatchObject({ needsApproval: true });
     expect(screenLine({ ...second, closedBefore: null })).toMatchObject({ needsApproval: false });
@@ -217,7 +235,98 @@ describe('how the receiving screen judges a part', () => {
       const part = { orderLineOpen, stillExpected, counted, keptOpen, closed };
 
       expect(mirrorResult(part)).toBe(result);
-      expect(memoryResult(part)).toBe(result);
+      expect(memoryLine(part).toleranceCheck.result).toBe(result);
+    },
+  );
+
+  it.each([
+    {
+      situation: '4 short and 4 damaged of 86',
+      stillExpected: '86',
+      counted: '82',
+      damaged: '4',
+      needsApproval: true,
+    },
+    {
+      situation: '2 short and 2 damaged of 86',
+      stillExpected: '86',
+      counted: '84',
+      damaged: '2',
+      needsApproval: false,
+    },
+    {
+      situation: '4 kept open and 4 damaged of 86',
+      stillExpected: '86',
+      counted: '82',
+      keptOpen: '4',
+      damaged: '4',
+      needsApproval: false,
+    },
+    {
+      situation: '3 damaged after 3 of 100',
+      stillExpected: '75',
+      counted: '75',
+      damaged: '3',
+      damagedBefore: '3',
+      needsApproval: true,
+    },
+    {
+      situation: '3 damaged after 2 of 100',
+      stillExpected: '75',
+      counted: '75',
+      damaged: '3',
+      damagedBefore: '2',
+      needsApproval: false,
+    },
+    {
+      situation: '3 damaged after 3 short of 100',
+      stillExpected: '80',
+      counted: '80',
+      damaged: '3',
+      closed: '3',
+      needsApproval: true,
+    },
+    {
+      situation: 'nothing lost after 10 damaged',
+      stillExpected: '50',
+      counted: '50',
+      damagedBefore: '10',
+      needsApproval: false,
+    },
+    {
+      situation: '1 short after 5 damaged of 100',
+      stillExpected: '50',
+      counted: '49',
+      damagedBefore: '5',
+      needsApproval: true,
+    },
+  ])(
+    '#2390 TC5 page and server alike, $situation needs a second person: $needsApproval',
+    ({ needsApproval, keptOpen = '0', ...rest }) => {
+      const part = { orderLineOpen: rest.stillExpected, keptOpen, ...rest };
+      const onPage = screenLine({
+        openQuantity: pieces(part.orderLineOpen),
+        expectedQuantity: pieces(part.stillExpected),
+        countedValue: part.counted,
+        discrepancies: discrepanciesOf(part),
+        closedBefore: {
+          declared: pieces('100'),
+          closed: pieces(part.closed ?? '0'),
+          damagedOrWrong: pieces(part.damagedBefore ?? '0'),
+        },
+      });
+
+      expect(onPage.needsApproval).toBe(needsApproval);
+      expect(memoryLine(part).needsApproval).toBe(needsApproval);
+    },
+  );
+
+  it.each(['abc', '1,5', ''])(
+    '#2390 TC5 does not fail on the count "%s" of a line with damaged goods',
+    (countedValue) => {
+      const damaged: DiscrepancyDraft = { ...shortOf('6', 'return'), kind: 'damaged' };
+
+      expect(() => screenLine({ countedValue, discrepancies: [damaged] })).not.toThrow();
     },
   );
 });
