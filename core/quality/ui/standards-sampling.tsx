@@ -16,7 +16,7 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { SamplingNumbersApi } from './sampling-numbers-api';
-import { planInForce, previewSample } from './sampling-preview';
+import { numbersFitPlan, planInForce, previewSample, settableNumberKeys } from './sampling-preview';
 import {
   lotSizeText,
   numbersOfPlan,
@@ -25,7 +25,6 @@ import {
   samplingNumberText,
   samplingRuleText,
   selectionText,
-  settableNumberKeys,
 } from './sampling-words';
 
 /** The lot the preview counts for. */
@@ -168,7 +167,11 @@ function PlanCard({
         {state.kind === 'failed' ? (
           <InlineAlert tone="warning" title={t('quality.standards.sampling.numbers.error')} />
         ) : null}
-        <RuleFacts plan={plan} own={own} standard={standard} />
+        {numbersFitPlan(plan, own) ? (
+          <RuleFacts plan={plan} own={own} standard={standard} />
+        ) : (
+          <InlineAlert tone="error" title={t('quality.standards.sampling.numbers.doNotFit')} />
+        )}
         <NumberFacts plan={plan} own={own} />
         {samplingTable === null ? null : (
           <BandsTable table={samplingTable} classes={severityClasses} />

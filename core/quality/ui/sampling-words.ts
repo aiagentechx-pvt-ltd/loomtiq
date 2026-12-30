@@ -6,38 +6,10 @@ import type {
 } from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import type { MessageKey, useMessages } from '@loomtiq/ui/shell';
-import type { SamplePreview } from './sampling-preview';
+import type { SamplePreview, SamplingNumberKey } from './sampling-preview';
 
 type Translate = ReturnType<typeof useMessages>;
 type SampledStandard = Pick<InspectionStandard, 'sampling' | 'samplingTable' | 'minimumUnits'>;
-
-/** The numbers a tenant may set, in the order the screen shows them. */
-export const samplingNumberKeys = [
-  'percentage',
-  'minimum',
-  'maximum',
-  'fixedCount',
-  'raisedPercentage',
-  'flaggedUnitsJoin',
-] as const satisfies readonly (keyof SamplingNumbers)[];
-export type SamplingNumberKey = (typeof samplingNumberKeys)[number];
-
-const numbersOfMethod: Record<SamplingPlan['method'], readonly SamplingNumberKey[]> = {
-  all: [],
-  fixed: ['fixedCount'],
-  percentage: ['percentage', 'minimum', 'maximum'],
-  acceptance_table: [],
-};
-
-/** The numbers this plan lets a tenant set. The server refuses any other. */
-export function settableNumberKeys({ method, onUnitFail }: SamplingPlan): SamplingNumberKey[] {
-  return samplingNumberKeys.filter(
-    (key) =>
-      key === 'flaggedUnitsJoin' ||
-      numbersOfMethod[method].includes(key) ||
-      (key === 'raisedPercentage' && onUnitFail.action === 'raise'),
-  );
-}
 
 /** The numbers the plan itself has. */
 export function numbersOfPlan(plan: SamplingPlan): SamplingNumbers {
@@ -46,7 +18,13 @@ export function numbersOfPlan(plan: SamplingPlan): SamplingNumbers {
   return { percentage, minimum, maximum, fixedCount, raisedPercentage, flaggedUnitsJoin };
 }
 
-const percentText = (percentage = '0') => plainString(parseDecimal(percentage));
+const percentText = (percentage: string) => plainString(parseDecimal(percentage));
+
+/** The plan's schema refuses a plan without the numbers its method needs. */
+function needed<Entry>(entry: Entry | undefined, name: string): Entry {
+  if (entry === undefined) throw new Error(`The sampling plan has no ${name}.`);
+  return entry;
+}
 
 /** A number of the plan in words; null when it is not set. */
 export function samplingNumberText(
@@ -73,16 +51,23 @@ export function samplingRuleText(
   t: Translate,
 ): string {
   if (plan === null) return t('quality.standards.sampling.none', { count: minimumUnits });
-  const { method, basis, percentage, minimum = 0, maximum, fixedCount = 0 } = plan;
+  const { method, basis, percentage, minimum, maximum, fixedCount, tableCode } = plan;
   switch (method) {
     case 'all':
       return t(`quality.standards.sampling.all.${basis}`);
     case 'fixed':
-      return t('quality.standards.sampling.fixed', { sample: countText(fixedCount, plan, t) });
+      return t('quality.standards.sampling.fixed', {
+        sample: countText(needed(fixedCount, 'fixedCount'), plan, t),
+      });
     case 'acceptance_table':
-      return t('quality.standards.sampling.table', { table: samplingTable?.label ?? '' });
+      return t('quality.standards.sampling.table', {
+        table: samplingTable?.label ?? needed(tableCode, 'tableCode'),
+      });
     case 'percentage': {
-      const limits = { percentage: percentText(percentage), minimum };
+      const limits = {
+        percentage: percentText(needed(percentage, 'percentage')),
+        minimum: needed(minimum, 'minimum'),
+      };
       return maximum === undefined
         ? t(`quality.standards.sampling.percentage.${basis}`, limits)
         : t(`quality.standards.sampling.percentageToMaximum.${basis}`, { ...limits, maximum });
@@ -104,7 +89,9 @@ export function selectionText({ selection }: SamplingPlan, t: Translate): string
 export function onUnitFailText({ onUnitFail }: SamplingPlan, t: Translate): string {
   const { action, raisedPercentage } = onUnitFail;
   return action === 'raise'
-    ? t('quality.standards.sampling.ifFails.raise', { percentage: percentText(raisedPercentage) })
+    ? t('quality.standards.sampling.ifFails.raise', {
+        percentage: percentText(needed(raisedPercentage, 'raisedPercentage')),
+      })
     : t(`quality.standards.sampling.ifFails.${action}`);
 }
 

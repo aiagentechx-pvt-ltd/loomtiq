@@ -6,6 +6,34 @@ import { parseDecimal } from '@loomtiq/decimal';
 
 const WHOLE_LOT_PERCENTAGE = '100';
 
+/** The numbers a tenant may set, in the order the screen shows them. */
+export const samplingNumberKeys = [
+  'percentage',
+  'minimum',
+  'maximum',
+  'fixedCount',
+  'raisedPercentage',
+  'flaggedUnitsJoin',
+] as const satisfies readonly (keyof SamplingNumbers)[];
+export type SamplingNumberKey = (typeof samplingNumberKeys)[number];
+
+const numbersOfMethod: Record<SamplingPlan['method'], readonly SamplingNumberKey[]> = {
+  all: [],
+  fixed: ['fixedCount'],
+  percentage: ['percentage', 'minimum', 'maximum'],
+  acceptance_table: [],
+};
+
+/** The numbers this plan lets a tenant set. The server refuses any other. */
+export function settableNumberKeys({ method, onUnitFail }: SamplingPlan): SamplingNumberKey[] {
+  return samplingNumberKeys.filter(
+    (key) =>
+      key === 'flaggedUnitsJoin' ||
+      numbersOfMethod[method].includes(key) ||
+      (key === 'raisedPercentage' && onUnitFail.action === 'raise'),
+  );
+}
+
 /** The plan with the tenant's numbers in place. A number left out keeps the plan's own. */
 export function planInForce(
   plan: SamplingPlan,
@@ -22,6 +50,19 @@ export function planInForce(
   };
 }
 
+/**
+ * Whether a start takes these numbers. Numbers a tenant set earlier may not fit a newer version of
+ * the pack's plan, and a start is then refused until they are changed.
+ */
+export function numbersFitPlan(plan: SamplingPlan, own: SamplingNumbers): boolean {
+  const settable = settableNumberKeys(plan);
+  const { minimum = 0, maximum = minimum } = planInForce(plan, own);
+  return (
+    samplingNumberKeys.every((key) => own[key] === undefined || settable.includes(key)) &&
+    maximum >= minimum
+  );
+}
+
 /** This percentage of the lot, rounded up, within the plan's minimum and maximum and the lot. */
 function sizeByPercentage(
   percentage: string,
@@ -32,10 +73,10 @@ function sizeByPercentage(
   return Math.min(Math.max(share.toNumber(), minimum), maximum ?? lotSize, lotSize);
 }
 
-type SampledStandard = Pick<InspectionStandard, 'samplingTable'>;
+type StandardWithTable = Pick<InspectionStandard, 'samplingTable'>;
 
 /** The sample size of the table's row for this lot size; undefined when no row covers it. */
-function tableSize({ samplingTable }: SampledStandard, lotSize: number): number | undefined {
+function tableSize({ samplingTable }: StandardWithTable, lotSize: number): number | undefined {
   return samplingTable?.bands.find(
     ({ lotSizeFrom, lotSizeTo }) => lotSizeFrom <= lotSize && lotSize <= (lotSizeTo ?? lotSize),
   )?.sampleSize;
@@ -43,7 +84,7 @@ function tableSize({ samplingTable }: SampledStandard, lotSize: number): number 
 
 function firstSize(
   plan: SamplingPlan,
-  standard: SampledStandard,
+  standard: StandardWithTable,
   lotSize: number,
 ): number | undefined {
   const { method, percentage, fixedCount } = plan;
@@ -73,7 +114,7 @@ export interface SamplePreview {
 /** What the plan samples from a lot of this size; null when the standard's table has no row for it. */
 export function previewSample(
   plan: SamplingPlan,
-  standard: SampledStandard,
+  standard: StandardWithTable,
   lotSize: number,
 ): SamplePreview | null {
   const size = firstSize(plan, standard, lotSize);
