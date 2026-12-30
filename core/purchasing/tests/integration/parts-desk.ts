@@ -55,6 +55,8 @@ export interface CountedLine {
   damagedAndClaimed?: string;
   /** Goods of another item that the supplier is asked for. */
   wrongAndClaimed?: string;
+  /** The earlier claims these goods replace. Left out: the save says nothing about claims. */
+  replaces?: readonly { claimId: string; quantity: string }[];
 }
 
 export interface Declared {
@@ -150,6 +152,28 @@ function discrepanciesOf(line: CountedLine) {
   }));
 }
 
+/** A counted line as the save command takes it. */
+export function draftLineOf(line: CountedLine) {
+  const [counted] = countedLines(
+    parties,
+    [line.orderLineId],
+    [{ value: line.counted, unit: 'EA' }],
+  );
+  if (!counted) {
+    throw new Error('the counted line is missing');
+  }
+  return {
+    ...counted,
+    discrepancies: discrepanciesOf(line),
+    ...(line.replaces && {
+      replacesClaims: line.replaces.map(({ claimId, quantity }) => ({
+        claimId,
+        quantity: { value: quantity, unit: 'EA' },
+      })),
+    }),
+  };
+}
+
 /** Saves a new draft that counts these lines, as the given user or else the corporate one. */
 export async function saveCount(
   expectedReceiptId: string | null,
@@ -167,10 +191,7 @@ export async function saveCount(
       vehicleRef: null,
       goodsReceiptId: null,
       expectedVersion: null,
-      lines: lines.map((line) => ({
-        ...countedLines(parties, [line.orderLineId], [{ value: line.counted, unit: 'EA' }])[0],
-        discrepancies: discrepanciesOf(line),
-      })),
+      lines: lines.map(draftLineOf),
     },
   );
   return saved.data.goodsReceiptId;

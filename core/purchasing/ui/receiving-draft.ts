@@ -1,9 +1,12 @@
+import { z } from 'zod';
 import {
+  claimReplacementSchema,
   quantitySchema,
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
   type PurchaseOrderDetail,
   type SaveGoodsReceiptDraftInput,
+  type SupplierClaim,
 } from '@loomtiq/contracts';
 import { compareDecimal, parseDecimal } from '@loomtiq/decimal';
 import { nullIfBlank } from './new-expected-receipt-logic';
@@ -30,10 +33,11 @@ export function startingLines(
     expected: ExpectedReceiptDetail;
     orders: PurchaseOrders;
     draft: GoodsReceiptDetail | null;
+    openClaims: readonly SupplierClaim[];
   },
   defaultLocationId: string,
 ): ReceivingLineState[] {
-  const { expected, orders, draft } = opened;
+  const { expected, orders, draft, openClaims } = opened;
   const savedLineIds = draft?.lines.map((line) => line.purchaseOrderLineId) ?? [];
   const lines = expected.lines.filter(
     (line) =>
@@ -41,10 +45,16 @@ export function startingLines(
       savedLineIds.includes(line.purchaseOrderLineId),
   );
   const fromExpected = linesFromExpected({ ...expected, lines }, orders, defaultLocationId);
-  if (draft === null) return fromExpected;
-  return applyDraft(fromExpected, draft).map((line) => ({
+  const opening =
+    draft === null
+      ? fromExpected
+      : applyDraft(fromExpected, draft).map((line) => ({
+          ...line,
+          lineNumber: orderLineOf(orders, line.purchaseOrderLineId)?.lineNumber ?? null,
+        }));
+  return opening.map((line) => ({
     ...line,
-    lineNumber: orderLineOf(orders, line.purchaseOrderLineId)?.lineNumber ?? null,
+    openClaims: lotsOfOrderLine(openClaims, line.purchaseOrderLineId),
   }));
 }
 
@@ -77,6 +87,8 @@ export function linesFromExpected(
       toLocationId: defaultLocationId,
       declaredUnits: line.units,
       discrepancies: [],
+      openClaims: [],
+      replacesClaims: [],
     };
     return withTolerance(row, [row]);
   });
@@ -104,6 +116,7 @@ function linesFromDraftOnly(
       closedBefore: null,
       trackedByLot: hasLotDates(saved),
       declaredUnits: [],
+      openClaims: [],
       lotPosition: null,
       ...savedCountOf(saved),
     }));
@@ -143,6 +156,10 @@ function savedCountOf(saved: GoodsReceiptDetail['lines'][number]) {
       disposition: discrepancy.disposition,
       note: discrepancy.note,
       photoFileIds: discrepancy.photoFileIds,
+    })),
+    replacesClaims: saved.replacesClaims.map(({ claimId, quantity }) => ({
+      claimId,
+      quantityValue: quantity.value,
     })),
     toleranceResult: saved.toleranceCheck.result,
     needsApproval: saved.needsApproval,
@@ -271,6 +288,16 @@ function draftLotOf(line: ReceivingLineState): SaveGoodsReceiptDraftInput['lines
   };
 }
 
+/** The claims these goods replace, as the save sends them. */
+function replacementsOf({ replacesClaims, expectedQuantity }: ReceivingLineState) {
+  return z.array(claimReplacementSchema).safeParse(
+    replacesClaims.map(({ claimId, quantityValue }) => ({
+      claimId,
+      quantity: { value: quantityValue.trim(), unit: expectedQuantity.unit },
+    })),
+  );
+}
+
 export function buildDraftCommand(args: {
   lines: ReceivingLineState[];
   expected: ExpectedReceiptDetail;
@@ -291,6 +318,8 @@ export function buildDraftCommand(args: {
       unit: line.expectedQuantity.unit,
     });
     if (!counted.success) return { error: args.invalidQuantity };
+    const replaced = replacementsOf(line);
+    if (!replaced.success) return { error: args.invalidQuantity };
     if (!hasLotDatesInOrder(line)) return { error: args.expiryBeforeManufacture };
     parsedLines.push({
       lineId: line.lineId,
@@ -300,6 +329,7 @@ export function buildDraftCommand(args: {
       lot: draftLotOf(line),
       units: [],
       discrepancies: line.discrepancies,
+      replacesClaims: replaced.data,
     });
   }
   return {

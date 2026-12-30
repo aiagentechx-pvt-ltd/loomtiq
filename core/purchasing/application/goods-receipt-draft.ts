@@ -32,6 +32,7 @@ import {
 import { findOrderLines } from '../infra/purchase-order-repository';
 import { findOrderLineHeads } from '../infra/read-queries';
 import { openQuantities } from './accepted-lines';
+import { replacementsOfDraft } from './claim-replacement';
 import { assertBranchInScope, invalid } from './errors';
 import { loadDraft, loadOpenDraft, staleDraft } from './goods-receipt-load';
 import { assertExpectedReceiptKept } from './goods-receipt-draft-units';
@@ -163,6 +164,7 @@ async function checkedLines(
   const orderLineIds = input.lines.map((line) => line.purchaseOrderLineId);
   const orderLines = await findOrderLines(tx, options.branchId, orderLineIds);
   const open = await openQuantities(tx, orderLines);
+  const replacements = await replacementsOfDraft(tx, { ...input, branchId: options.branchId });
   return input.lines.map((line, index) => {
     assertSupportedLine(line, index);
     assertDiscrepancyUnits(line, index);
@@ -195,6 +197,7 @@ async function checkedLines(
       lotManufactureDate: line.lot?.manufactureDate ?? null,
       lotExpiryDate: line.lot?.expiryDate ?? null,
       discrepancies,
+      replacements: replacements[index] ?? [],
     };
   });
 }
@@ -278,18 +281,20 @@ async function removedBySave(
 }
 
 /**
- * The note is audited only by a save that carries one, because any other leaves it as it is. Removed
- * discrepancies are audited only when there are some.
+ * The note is audited only by a save that carries one, because any other leaves it as it is. Replaced
+ * claims and removed discrepancies are audited only when there are some.
  */
 function auditedFields(
   input: DraftInput,
   save: { businessDate: string; removed: readonly AuditedRemoval[] },
 ) {
+  const namedClaims = input.lines.flatMap((line) => line.replacesClaims ?? []).length;
   return [
     { field: 'supplier_id', after: input.supplierId },
     { field: 'business_date', after: save.businessDate },
     { field: 'line_count', after: input.lines.length },
     ...(input.note === undefined ? [] : [{ field: 'note', after: input.note }]),
+    ...(namedClaims === 0 ? [] : [{ field: 'replaced_claim_count', after: namedClaims }]),
     ...removalFields(save.removed),
   ];
 }

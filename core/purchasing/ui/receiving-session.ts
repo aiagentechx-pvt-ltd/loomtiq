@@ -4,8 +4,10 @@ import {
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
   type PurchaseOrderDetail,
+  type SupplierClaim,
 } from '@loomtiq/contracts';
 import { useMessages } from '@loomtiq/ui/shell';
+import { readReplaceableClaims } from './claim-replacement-logic';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import {
@@ -25,6 +27,7 @@ import type { DraftPackageIssues } from './use-flag-package-issue';
 import type { ShortLifeRefusal } from './short-life-refusal';
 import { useReceivingUiState, type ReceivingView } from './receiving-ui-state';
 import { useReviewState } from './receiving-view-effects';
+import type { SupplierClaimsApi } from './supplier-claims-api';
 import type { ConfirmMode, DiscrepancyDisposition } from './review-decision-rows';
 
 type ReceivingLoadState =
@@ -38,6 +41,8 @@ type ReceivingLoadState =
         orders: Map<string, PurchaseOrderDetail>;
         /** The draft the expected receipt already has open, if any. */
         draft: GoodsReceiptDetail | null;
+        /** The supplier's claims that goods can still settle. */
+        openClaims: readonly SupplierClaim[];
       };
     };
 
@@ -110,11 +115,12 @@ export interface ReceivingSession {
   reload: () => void;
 }
 
-function useLoadedReceiving(
-  api: PurchasingReceivingApi,
-  expectedReceiptId: string,
-  defaultLocationId: string,
-) {
+function useLoadedReceiving({
+  api,
+  expectedReceiptId,
+  defaultLocationId,
+  claimsApi,
+}: ReceivingSessionArgs) {
   const load = useCallback(async () => {
     const expected = await api.expectedReceipt(expectedReceiptId);
     if (!expected) return null;
@@ -130,8 +136,11 @@ function useLoadedReceiving(
       const order = await api.purchaseOrder(orderId);
       if (order) orders.set(orderId, order);
     }
-    return { expected, orders, draft };
-  }, [api, expectedReceiptId]);
+    const openClaims = claimsApi
+      ? await readReplaceableClaims(claimsApi, expected.supplier.id)
+      : [];
+    return { expected, orders, draft, openClaims };
+  }, [api, claimsApi, expectedReceiptId]);
 
   const [loadState, setLoadState] = useState<ReceivingLoadState>({ kind: 'loading' });
   const [lines, setLines] = useState<ReceivingLineState[]>([]);
@@ -338,18 +347,22 @@ function discardDialogOf(ui: ReturnType<typeof useReceivingUiState>) {
   return { discardOpen, setDiscardOpen, discardReason, setDiscardReason };
 }
 
-export function useReceivingSession(args: {
+interface ReceivingSessionArgs {
   api: PurchasingReceivingApi;
+  /** Without it the page offers no earlier claims. */
+  claimsApi?: Pick<SupplierClaimsApi, 'claims'>;
   expectedReceiptId: string;
   defaultLocationId: string;
   onConfirmed: (goodsReceiptId: string) => void;
   /** Controls the view from outside, such as the page's address; without it the screen keeps its own. */
   view?: ReceivingView;
   onViewChange?: (view: ReceivingView) => void;
-}): ReceivingSession {
+}
+
+export function useReceivingSession(args: ReceivingSessionArgs): ReceivingSession {
   const t = useMessages();
   const ui = useReceivingUiState();
-  const loaded = useLoadedReceiving(args.api, args.expectedReceiptId, args.defaultLocationId);
+  const loaded = useLoadedReceiving(args);
   const { view, setView, savedDraft, reviewShown } = useReceivingViewState(ui, loaded, args);
   const photos = useSessionPhotos({ api: args.api, loaded, ui, savedDraft });
   const note = useReceiptNote(loaded.draft);

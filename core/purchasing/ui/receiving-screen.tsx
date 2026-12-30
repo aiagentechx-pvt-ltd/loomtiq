@@ -30,6 +30,7 @@ import { ReceivingSideColumn } from './receiving-side-column';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
 import type { ReceivingView } from './receiving-ui-state';
 import { useHeadingFocusOnViewChange } from './receiving-view-effects';
+import type { SupplierClaimsApi } from './supplier-claims-api';
 import { UnloadingScanCard } from './unloading-scan-card';
 import { useReceivedPackages, type ReceivedPackagesView } from './use-received-packages';
 import { useUnloadingTimer, type UnloadingTimer } from './use-unloading-timer';
@@ -43,6 +44,8 @@ export interface ReceivingScreenProps {
   reasonOptions: readonly { code: string; label: string }[];
   canApprove: boolean;
   onConfirmed: (goodsReceiptId: string) => void;
+  /** Without it the page offers no earlier claims that the goods could replace. */
+  claimsApi?: Pick<SupplierClaimsApi, 'claims'>;
   /** Without it the screen shows no history. */
   historyApi?: DocumentHistoryApi;
   /** A confirmed goods receipt the page names; the open draft is used when there is one. */
@@ -384,6 +387,7 @@ export function ReceivingScreen({
   reasonOptions,
   canApprove,
   onConfirmed,
+  claimsApi,
   onPrintLabels,
   postings,
   view,
@@ -395,6 +399,7 @@ export function ReceivingScreen({
     expectedReceiptId,
     defaultLocationId,
     onConfirmed,
+    claimsApi,
     view,
     onViewChange,
   });

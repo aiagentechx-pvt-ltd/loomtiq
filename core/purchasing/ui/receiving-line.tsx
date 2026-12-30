@@ -1,6 +1,12 @@
-import type { ExpectedReceiptDetail, Quantity } from '@loomtiq/contracts';
+import type { ExpectedReceiptDetail, Quantity, SupplierClaim } from '@loomtiq/contracts';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import type { ClosedBefore } from './receiving-tolerance';
+
+/** How much of a claim these goods replace, as typed so far. */
+export interface TypedReplacement {
+  claimId: string;
+  quantityValue: string;
+}
 
 /** One order line of the delivery, or one lot of it, as the receiving screen edits it. */
 export interface ReceivingLineState {
@@ -28,6 +34,10 @@ export interface ReceivingLineState {
   toLocationId: string;
   declaredUnits: ExpectedReceiptDetail['lines'][number]['units'];
   discrepancies: DiscrepancyDraft[];
+  /** The earlier claims of the order line that goods can still settle; the same on each of its lots. */
+  openClaims: readonly SupplierClaim[];
+  /** The claims these goods replace, each with the quantity as typed. */
+  replacesClaims: readonly TypedReplacement[];
   toleranceResult: 'within' | 'over' | 'under';
   needsApproval: boolean;
 }
