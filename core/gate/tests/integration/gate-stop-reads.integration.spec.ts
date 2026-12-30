@@ -1,7 +1,9 @@
+import { PermissionCatalogue } from '@loomtiq/auth';
 import { gateStopErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import type { SeededUser } from '@loomtiq/testing';
 import { WriteError } from '@loomtiq/write';
+import { GateController } from '../../api/gate.controller';
 import { readGateStop, readGateStops } from '../../application/read-gate-stops';
 import type { GateReadCaller } from '../../application/read-gate-visit';
 import { database, ExpectedReceipts, home, storeStop } from './gate-fixture';
@@ -34,7 +36,7 @@ describe('the reads of the stops', () => {
     const held = await stopAt(minutesAgo(40));
     await stopAt(minutesAgo(30), { status: 'turned_away' });
 
-    const { rows, total } = await readGateStops(readerFor(), {});
+    const { rows, total } = await readGateStops(readerFor(), home().branch.id, {});
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -69,8 +71,8 @@ describe('the reads of the stops', () => {
       await stopAt(minutesAgo(10)),
     ];
 
-    const first = await readGateStops(readerFor(), { pageSize: 2 });
-    const second = await readGateStops(readerFor(), {
+    const first = await readGateStops(readerFor(), home().branch.id, { pageSize: 2 });
+    const second = await readGateStops(readerFor(), home().branch.id, {
       pageSize: 2,
       pageToken: first.nextPageToken,
     });
@@ -90,13 +92,53 @@ describe('the reads of the stops', () => {
 
     expect(outsiders).toHaveLength(2);
     for (const outsider of outsiders) {
-      expect((await readGateStops(readerFor(outsider), {})).rows).toEqual([]);
+      expect((await readGateStops(readerFor(outsider), home().otherBranch.id, {})).rows).toEqual(
+        [],
+      );
       const outcome = await readGateStop(readerFor(outsider), elsewhere).catch(
         (error: unknown) => error,
       );
       expect(outcome).toBeInstanceOf(WriteError);
       expect((outcome as WriteError).toBody().code).toBe(gateStopErrors.gateStopNotFound.code);
     }
+  });
+
+  it('#2466 TC1 lists and counts the held vehicles of the active branch only', async () => {
+    const here = await stopAt(minutesAgo(20));
+    const elsewhere = await stopAt(minutesAgo(10), { branchId: home().otherBranch.id });
+
+    const listAt = (activeBranchId: string) => {
+      const reader = readerFor();
+      const controller = new GateController({ ...reader, catalogue: new PermissionCatalogue() });
+      const permissions = new Set(['gate.stop.view']);
+      const { auth } = reader;
+      return controller.stops(
+        { accessPrincipal: { loginId: 'guard', permissions, auth, activeBranchId } },
+        {},
+      );
+    };
+
+    expect((await listAt(home().branch.id)).data).toMatchObject({ rows: [{ id: here }], total: 1 });
+    expect((await listAt(home().otherBranch.id)).data).toMatchObject({
+      rows: [{ id: elsewhere }],
+      total: 1,
+    });
+  });
+
+  it('#2466 TC2 leaves the vehicles of another branch out of every page', async () => {
+    const older = await stopAt(minutesAgo(30));
+    await stopAt(minutesAgo(20), { branchId: home().otherBranch.id });
+    const newer = await stopAt(minutesAgo(10));
+
+    const first = await readGateStops(readerFor(), home().branch.id, { pageSize: 1 });
+    const second = await readGateStops(readerFor(), home().branch.id, {
+      pageSize: 1,
+      pageToken: first.nextPageToken,
+    });
+
+    expect(first.rows.map((row) => row.id)).toEqual([newer]);
+    expect(second.rows.map((row) => row.id)).toEqual([older]);
+    expect(second.nextPageToken).toBeNull();
   });
 
   it('#2004 TC5 gives the receipt numbers and the photos in the order recorded', async () => {
@@ -120,7 +162,7 @@ describe('the reads of the stops', () => {
     const unseen = uuidv7();
     await stopAt(minutesAgo(10), { expectedReceiptIds: [unseen] });
 
-    const { rows } = await readGateStops(readerFor(), {});
+    const { rows } = await readGateStops(readerFor(), home().branch.id, {});
 
     expect(rows[0]?.expectedReceipts).toEqual([{ id: unseen, number: null }]);
   });

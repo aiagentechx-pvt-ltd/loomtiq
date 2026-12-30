@@ -102,6 +102,14 @@ export function findStopsByIds(
     .where(inArray(gateStop.id, [...gateStopIds]));
 }
 
+interface StopFilter {
+  readonly branchId: string;
+  readonly status: GateStopStatus;
+}
+
+const hasStatusAtBranch = ({ branchId, status }: StopFilter) =>
+  and(eq(gateStop.branchId, branchId), eq(gateStop.status, status));
+
 /** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
 function startsAfter(cursor: StopCursor | undefined) {
   if (cursor === undefined) {
@@ -118,27 +126,26 @@ function startsAfter(cursor: StopCursor | undefined) {
   );
 }
 
-/** The stops of one status, newest first; the id breaks a tie (UUIDv7 grows with time). */
+/** The stops of one status at a branch, newest first; the id breaks a tie (UUIDv7 grows with time). */
 export function findStops(
   tx: AppDatabase,
-  page: { status: GateStopStatus; after: StopCursor | undefined; limit: number },
+  page: StopFilter & { after: StopCursor | undefined; limit: number },
 ): Promise<StopRow[]> {
   return tx
     .select()
     .from(gateStop)
-    .where(and(eq(gateStop.status, page.status), startsAfter(page.after)))
+    .where(and(hasStatusAtBranch(page), startsAfter(page.after)))
     .orderBy(desc(gateStop.stoppedAt), desc(gateStop.id))
     .limit(page.limit);
 }
 
-/** How many stops of one status the caller's scope has, whatever page is being read. One query. */
-export async function countStops(tx: AppDatabase, status: GateStopStatus): Promise<number> {
-  const [row] = await tx
-    .select({ stops: count() })
-    .from(gateStop)
-    .where(eq(gateStop.status, status));
+/** How many stops of one status the branch has, whatever page is being read. One query. */
+export async function countStops(tx: AppDatabase, wanted: StopFilter): Promise<number> {
+  const [row] = await tx.select({ stops: count() }).from(gateStop).where(hasStatusAtBranch(wanted));
   if (!row) {
-    throw new Error(`The count of stops with status ${status} was not read.`);
+    throw new Error(
+      `The count of stops with status ${wanted.status} at branch ${wanted.branchId} was not read.`,
+    );
   }
   return row.stops;
 }
