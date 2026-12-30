@@ -19,8 +19,17 @@ const networkDropped = new Error('The network dropped.');
 const NOT_KNOWN = /^The server did not answer, so it is not known whether the draft is saved/;
 const SAVED_UNREAD = /^The draft is saved, but it could not be read again/;
 
+const screenProps = {
+  expectedReceiptId: receivingSampleIds.expectedReceipt,
+  defaultLocationId: receivingSampleIds.location,
+  locations: receivingSampleLocations,
+  reasonOptions: receivingSampleReasons,
+  canApprove: false,
+  onConfirmed: vi.fn(),
+};
+
 /** Stores each save, and can lose its answer or fail the reads after it. */
-class UnsteadyApi extends MemoryPurchasingApi {
+class UnsteadySaveApi extends MemoryPurchasingApi {
   readonly saves: SaveGoodsReceiptDraftInput[] = [];
   lostWith: Error | null = null;
   failsReads = false;
@@ -54,18 +63,10 @@ const press = (name: string) => {
 
 /** Opens the receiving page and counts 99 of the 100 expected. */
 async function openCounted() {
-  const api = new UnsteadyApi({ currentUserId: receivingSamplePeople.counter.id });
+  const api = new UnsteadySaveApi({ currentUserId: receivingSamplePeople.counter.id });
   const { container } = render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
-      <ReceivingScreen
-        api={api}
-        expectedReceiptId={receivingSampleIds.expectedReceipt}
-        defaultLocationId={receivingSampleIds.location}
-        locations={receivingSampleLocations}
-        reasonOptions={receivingSampleReasons}
-        canApprove={false}
-        onConfirmed={vi.fn()}
-      />
+      <ReceivingScreen api={api} {...screenProps} />
     </UiKitProvider>,
   );
   await screen.findByRole('button', { name: 'Save draft' });
@@ -130,7 +131,7 @@ describe('a draft save on the receiving page without an answer', () => {
     expect(saved?.commandId).not.toBe(refused?.commandId);
   });
 
-  it('#2481 TC3 says that the draft is saved when it cannot be read again, and saves on', async () => {
+  it('#2481 TC3 says that the draft is saved when it cannot be read again, and changes that same draft next', async () => {
     const { api } = await openCounted();
     api.failsReads = true;
     press('Review & confirm GRN');
@@ -145,6 +146,39 @@ describe('a draft save on the receiving page without an answer', () => {
     expect(await screen.findByRole('button', { name: 'Confirm GRN' })).toBeEnabled();
     expect(api.saves[1]).toMatchObject({ expectedVersion: 1 });
     expect(api.saves[1]?.goodsReceiptId).not.toBeNull();
+  });
+
+  it('#2481 TC3 saves a count that is typed back after a save that could not be read', async () => {
+    const { api } = await openCounted();
+    press('Save draft');
+    await screen.findByText(/^Saved /);
+    api.failsReads = true;
+    fireEvent.change(countField(), { target: { value: '98.000' } });
+    press('Save draft');
+    await screen.findByText(SAVED_UNREAD);
+    api.failsReads = false;
+    fireEvent.change(countField(), { target: { value: '99.000' } });
+
+    press('Review & confirm GRN');
+
+    await screen.findByRole('button', { name: 'Confirm GRN' });
+    expect(api.saves).toHaveLength(3);
+    expect(api.saves[2]).toMatchObject({ expectedVersion: 2 });
+  });
+
+  it('#2481 TC4 gives the reason when an earlier send was saved, and a new command id next', async () => {
+    const { api } = await openCounted();
+    const reason = 'This command was already used with different data.';
+    api.lostWith = new CommandNotJudgedError(409, reason, 'alreadySaved');
+    press('Save draft');
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+
+    press('Save draft');
+
+    await waitFor(() => {
+      expect(api.saves).toHaveLength(2);
+    });
+    expect(api.saves[1]?.commandId).not.toBe(api.saves[0]?.commandId);
   });
 
   it('#2481 TC4 gives the reason when the server turned the save away', async () => {

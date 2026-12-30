@@ -249,7 +249,8 @@ describe('a confirm whose answer is lost', () => {
     await openReceiving(api);
     fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
-    const notKnown = /^The server did not answer, so it is not known/;
+    const notKnown =
+      /^The server did not answer, so it is not known whether the goods receipt is confirmed/;
     expect(await screen.findByText(notKnown)).toBeInTheDocument();
 
     vi.setSystemTime(afterMidnight);

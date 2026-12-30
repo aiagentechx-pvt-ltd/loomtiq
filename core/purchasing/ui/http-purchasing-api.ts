@@ -100,7 +100,7 @@ function goodsReceiptPath(path: string, goodsReceiptId: string): string {
   return withPathId(path, '{goodsReceiptId}', goodsReceiptId);
 }
 
-/** Keeps its command id until it is judged: an answer that does not judge it throws. */
+/** Posts a save or a confirm, whose command id the screen keeps: throws when the answer does not judge it. */
 async function postHeldReceipt(
   send: Send,
   path: string,

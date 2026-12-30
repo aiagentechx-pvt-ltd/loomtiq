@@ -18,7 +18,8 @@ afterEach(cleanup);
 const COUNTED = 'Counted, line 1, ITEM-001';
 const CONFIRMED_UNREAD = 'The goods receipt is confirmed. Its number could not be read.';
 const networkDropped = new Error('The network dropped.');
-const NOT_KNOWN = /^The server did not answer, so it is not known/;
+const NOT_KNOWN =
+  /^The server did not answer, so it is not known whether the goods receipt is confirmed/;
 
 /** Can lose the answer to the next confirm, and fail each read of a confirmed goods receipt. */
 class UnsteadyApi extends MemoryPurchasingApi {

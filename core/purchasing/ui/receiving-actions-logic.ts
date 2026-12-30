@@ -92,6 +92,7 @@ function draftCommandOf(handles: DraftHandles) {
     note: handles.note,
   });
   if ('error' in command) return command;
+  // Without the id made above: it is new each time, so no repeated save would match.
   const content = JSON.stringify({ ...command, commandId: null });
   return { ...command, commandId: handles.saveIntent.commandIdFor(content) };
 }
@@ -101,7 +102,7 @@ function refusalReason(failure: WriteFailureBody): string {
   return failure.fields?.[0]?.message ?? failure.message;
 }
 
-/** The server's own words when it says what became of the command, else `unknownText`. */
+/** The server's own words when it turned the command away or had saved it already, else `unknownText`. */
 function unansweredText(error: unknown, unknownText: string): string {
   return error instanceof CommandNotJudgedError && error.outcome !== 'unknown'
     ? error.message
@@ -117,6 +118,7 @@ async function sendSave(
   try {
     answer = await handles.api.saveGoodsReceiptDraft(command);
   } catch (error) {
+    // That id is used up: sending it again would only give the same answer.
     if (isAlreadySaved(error)) handles.saveIntent.finish();
     handles.setActionError(unansweredText(error, handles.saveUnanswered));
     return null;
@@ -183,11 +185,14 @@ async function confirmRefusalText(
 }
 
 function unsavedOn(handles: DraftHandles): boolean {
+  const { savedDraft, version } = handles;
+  // A later save that could not be read again: what the server holds is not on the page.
+  if (savedDraft !== null && savedDraft.version !== version) return true;
   return hasUnsavedChanges({
     lines: handles.lines,
     photoFileIds: handles.photoFileIds,
     noteText: handles.note.text,
-    saved: handles.savedDraft,
+    saved: savedDraft,
   });
 }
 
