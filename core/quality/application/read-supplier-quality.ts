@@ -5,6 +5,12 @@ import {
   type SupplierQuality,
 } from '@loomtiq/contracts';
 import { meanOf } from '../domain/mean';
+import {
+  byScore,
+  scoreTrendOf,
+  supplierScoreOf,
+  type SupplierScorecard,
+} from '../domain/scorecard/supplier-score';
 import { NO_FIGURES, sumOfFigures, type SupplierPeriodFigures } from '../domain/supplier-period';
 import { supplierQualityPeriodOf } from '../domain/supplier-quality-period';
 import { findSupplierFigures, type StoredSupplierFigures } from '../infra/supplier-period-queries';
@@ -24,6 +30,7 @@ function lotFiguresOf(stored: SupplierPeriodFigures): LotFigures {
   };
 }
 
+type SupplierRow = SupplierQuality['suppliers'][number];
 type BothPeriods = Pick<StoredSupplierFigures, 'current' | 'previous'>;
 
 const comparedFiguresOf = ({ current, previous }: BothPeriods) => ({
@@ -34,11 +41,24 @@ const comparedFiguresOf = ({ current, previous }: BothPeriods) => ({
 const hasLots = ({ current, previous }: BothPeriods) =>
   current.lotsInspected + previous.lotsInspected > 0;
 
+function scoreAndTrendOf(
+  scorecard: SupplierScorecard | undefined,
+  { current, previous }: BothPeriods,
+): Pick<SupplierRow, 'score' | 'trend'> {
+  if (!scorecard) {
+    return { score: null, trend: null };
+  }
+  const score = supplierScoreOf(scorecard, current);
+  return { score, trend: scoreTrendOf(scorecard, score, supplierScoreOf(scorecard, previous)) };
+}
+
 function supplierRowOf(
   stored: StoredSupplierFigures,
   supplier: NamedRecord | undefined,
-): SupplierQuality['suppliers'][number] {
+  scorecard: SupplierScorecard | undefined,
+): SupplierRow {
   const { supplierId } = stored;
+
   return {
     supplier: {
       id: supplierId,
@@ -46,8 +66,7 @@ function supplierRowOf(
       name: supplier?.name ?? supplierId,
     },
     figures: comparedFiguresOf(stored),
-    score: null,
-    trend: null,
+    ...scoreAndTrendOf(scorecard, stored),
   };
 }
 
@@ -64,6 +83,7 @@ export async function readSupplierQuality(
   const { months } = parseQuery(supplierQualityQuerySchema, rawQuery);
   const period = supplierQualityPeriodOf(months, businessDate);
   const headlineMeasure = headlineMeasureOf(reader.ports);
+  const scorecard = reader.ports.scorecard?.();
   return inTenantScope(reader, async (tx) => {
     const stored = await findSupplierFigures(tx, reader.branchId, {
       period,
@@ -88,8 +108,8 @@ export async function readSupplierQuality(
       headlineMeasure,
       total: comparedFiguresOf(total),
       suppliers: withLots
-        .map((figures) => supplierRowOf(figures, suppliers.get(figures.supplierId)))
-        .sort((left, right) => (left.supplier.code < right.supplier.code ? -1 : 1)),
+        .map((figures) => supplierRowOf(figures, suppliers.get(figures.supplierId), scorecard))
+        .sort(byScore),
     });
   });
 }

@@ -349,6 +349,7 @@ function qualityPorts(
     ...(qualityPack && {
       standards: () => qualityPack.standards,
       defectCatalogue: () => qualityPack.defectCatalogue,
+      scorecard: () => qualityPack.scorecard,
     }),
     ...(floorPush && { inspectionRequested: tellInspectors(floorPush) }),
     lookupItems: itemLookup(),

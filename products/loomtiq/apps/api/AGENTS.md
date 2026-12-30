@@ -94,7 +94,7 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 ## Quality files of a pack
 
-`src/modules/quality-pack.ts` reads `quality/standards.json`, `defects.json` and, when the pack has one, `sampling-tables.json`. It checks each file, then the files with each other (`checkQualityPack`), then each standard's parameters. A wrong sampling plan or table stops the start, naming the file. The parameters of a standard with a table are checked with a row of the table in place, as an inspection keeps them.
+`src/modules/quality-pack.ts` reads `quality/standards.json`, `defects.json` and, when the pack has them, `sampling-tables.json` and `scorecard.json`. It checks each file, then the files with each other (`checkQualityPack`), then each standard's parameters. A wrong sampling plan or table stops the start, naming the file. The parameters of a standard with a table are checked with a row of the table in place, as an inspection keeps them.
 
 ## Measured values from quality to inventory
 
