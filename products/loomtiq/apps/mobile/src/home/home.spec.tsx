@@ -577,6 +577,43 @@ it.each<{ says: string; row: Partial<InboundBoardRow> }>([
   expect(push).not.toHaveBeenCalled();
 });
 
+const RECEIVING_STARTED = '2026-12-24T04:00:00.000Z';
+const partReceivedRow = (row: Partial<InboundBoardRow>): InboundBoardRow => ({
+  ...unloadingRow,
+  stage: 'part_received',
+  receivingStartedAt: RECEIVING_STARTED,
+  confirmedAt: '2026-12-24T09:00:00.000Z',
+  ...row,
+});
+
+it.each<{ test: string; says: string; row: Partial<InboundBoardRow> }>([
+  {
+    test: '#2476 TC1 the next vehicle has arrived, also while the first part was in review',
+    says: 'Part of ER-0001 is received. The next vehicle has arrived. Its unloading has not started.',
+    row: { arrivedAt: '2026-12-24T08:00:00.000Z' },
+  },
+  {
+    test: '#2476 TC2 the rest is still expected when no vehicle came in since the first part',
+    says: 'Part of ER-0001 is received. The rest is still expected.',
+    row: { arrivedAt: '2026-12-24T03:00:00.000Z' },
+  },
+  {
+    test: '#2476 TC2 the rest is still expected when no gate-in was recorded',
+    says: 'Part of ER-0001 is received. The rest is still expected.',
+    row: { arrivedAt: null },
+  },
+  {
+    test: '#2476 TC3 a turned away next vehicle is named first',
+    says: 'ER-0001 was turned away at the gate',
+    row: { arrivedAt: '2026-12-24T08:00:00.000Z', gateStop: turnedAway },
+  },
+])('$test', async ({ says, row }) => {
+  serverKnowsPass([partReceivedRow(row)]);
+  await renderHome();
+  await scanCode(PASS_CODE);
+  expect(await screen.findByText(says)).toBeTruthy();
+});
+
 it('#1848 TC2 a part-received delivery whose next vehicle is held says so', async () => {
   serverKnowsPass([{ ...unloadingRow, stage: 'part_received', gateStop: heldAtGate }]);
   await renderHome();

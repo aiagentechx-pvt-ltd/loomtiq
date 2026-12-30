@@ -16,11 +16,22 @@ const GATE_STOP_KEYS = {
   let_in: undefined,
 } as const;
 
+/**
+ * True when the vehicle with the rest has come in: its gate-in is newer than the start of the part
+ * received last. It is not compared with the confirm, because the next vehicle can come in while that
+ * part is in review.
+ */
+function hasNextVehicleArrived({ arrivedAt, receivingStartedAt }: InboundBoardRow): boolean {
+  if (arrivedAt === null || receivingStartedAt === null) return false;
+  return Date.parse(arrivedAt) > Date.parse(receivingStartedAt);
+}
+
 /** Where a delivery that is not being unloaded stands. */
 function standingKey(
   stage: Exclude<InboundBoardRow['stage'], 'unloading'>,
-  { gateStop, arrivedAt }: InboundBoardRow,
+  row: InboundBoardRow,
 ): MessageKey {
+  const { gateStop, arrivedAt } = row;
   const stopKey = gateStop ? GATE_STOP_KEYS[gateStop.status] : undefined;
   switch (stage) {
     case 'in_review':
@@ -29,7 +40,10 @@ function standingKey(
       return 'floor.home.scanPass.confirmed';
     case 'part_received':
       // The rest comes with the same pass, so its vehicle can be stopped too.
-      return stopKey ?? 'floor.home.scanPass.partReceived';
+      if (stopKey !== undefined) return stopKey;
+      return hasNextVehicleArrived(row)
+        ? 'floor.home.scanPass.restArrived'
+        : 'floor.home.scanPass.partReceived';
     case 'expected':
       if (stopKey !== undefined) return stopKey;
       return arrivedAt === null ? 'floor.home.scanPass.expected' : 'floor.home.scanPass.arrived';
