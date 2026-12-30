@@ -21,17 +21,21 @@ export function useLastResult(unitCode: string, round: number): LastResultRead {
   return useRead(path, round, unitLastResultsSchema);
 }
 
-/** The figures in the words of the standard, the grade beside the first; without figures, the grade or the verdict. */
+const VERDICT_KEYS = {
+  pass: 'inspection.capture.verdict.pass',
+  within_tolerance: 'inspection.capture.verdict.within_tolerance',
+  fail: 'inspection.capture.verdict.fail',
+} as const satisfies Record<UnitLastResult['verdict'], MessageKey>;
+
+/** The verdict with its grade in capitals, as a label writes it, then the figures in the words of the standard. */
 function resultCells({ measures, grade, verdict }: UnitLastResult, t: Translate): LabelValue[] {
-  if (measures.length === 0) {
-    const text = grade ?? t(`inspection.capture.verdict.${verdict}`);
-    return [{ labelKey: 'floor.lookup.inspection', text }];
-  }
-  return measures.map(({ label, value, decimals }, index) => {
-    const figure = roundDecimal(value, decimals, 'half-up');
-    const hasGrade = index === 0 && grade !== null;
-    return { labelText: label, text: hasGrade ? `${figure} · ${grade}` : figure };
-  });
+  const verdictText = t(VERDICT_KEYS[verdict]);
+  const text = grade === null ? verdictText : `${verdictText} · ${grade.toUpperCase()}`;
+  const figures = measures.map(({ label, value, decimals }) => ({
+    labelText: label,
+    text: roundDecimal(value, decimals, 'half-up'),
+  }));
+  return [{ labelKey: 'floor.lookup.inspection', text }, ...figures];
 }
 
 /** The cells of the card for the unit's last inspection. */

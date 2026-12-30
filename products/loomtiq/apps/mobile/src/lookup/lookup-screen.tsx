@@ -86,7 +86,7 @@ function SavedChangeCard({ doneKey, wasAlreadySaved }: SavedCardChange) {
 }
 
 /** The stock lookup of the field app, laid out as MOB-Lookup, for a scanned unit, place, variant or lot. */
-export function LookupScreen({ route, device, connection, push, back }: ScreenProps) {
+export function LookupScreen({ route, device, connection, back }: ScreenProps) {
   const { t } = useMobileUi();
   const time = useMinuteClock();
   const [target, setTarget] = useState<Target>({ route, round: 0 });
@@ -96,8 +96,6 @@ export function LookupScreen({ route, device, connection, push, back }: ScreenPr
   const { notice, lastCode, setNotice, handleScan, pickMatch, dropScan } = useScanHandling(
     connection,
     (opened) => {
-      // A gate pass leads to receiving, a screen of its own; what the lookup shows replaces its card.
-      if (opened.name !== 'lookup') return push(opened);
       actions.cardChanged();
       setTarget((before) => ({ route: opened, round: before.round + 1 }));
     },

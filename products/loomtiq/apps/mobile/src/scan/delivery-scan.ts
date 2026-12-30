@@ -1,6 +1,4 @@
 import {
-  gatePassPaths,
-  gatePassSheetSchema,
   inboundBoardPageSchema,
   inventoryReadLimits,
   purchasingReadPaths,
@@ -8,24 +6,28 @@ import {
 } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import { FieldApiError, FieldApiErrorKind, type FieldApi } from '@loomtiq/mobile-kit';
+import { readPassSheet } from '../gate/read-pass-sheet';
 import type { ScanOutcome } from './scan-route';
 
-/** Where a delivery that cannot be received now stands; undefined while it is being unloaded. */
-function standingKey({ stage, gateStop, arrivedAt }: InboundBoardRow): MessageKey | undefined {
-  switch (stage) {
-    case 'unloading':
-      return undefined;
-    case 'in_review':
-      return 'floor.home.scanPass.inReview';
-    case 'part_received':
-      return 'floor.home.scanPass.partReceived';
-    case 'confirmed':
-      return 'floor.home.scanPass.confirmed';
-    case 'expected':
-      if (gateStop?.status === 'held') return 'floor.home.scanPass.held';
-      if (gateStop?.status === 'turned_away') return 'floor.home.scanPass.turnedAway';
-      return arrivedAt === null ? 'floor.home.scanPass.expected' : 'floor.home.scanPass.onSite';
-  }
+/** What keeps a vehicle that is still to be unloaded from the dock, if anything does. */
+const GATE_STOP_KEYS = {
+  held: 'floor.home.scanPass.held',
+  turned_away: 'floor.home.scanPass.turnedAway',
+  let_in: undefined,
+} as const;
+
+/** Where a delivery that is not being unloaded stands. */
+function standingKey(
+  stage: Exclude<InboundBoardRow['stage'], 'unloading'>,
+  { gateStop, arrivedAt }: InboundBoardRow,
+): MessageKey {
+  if (stage === 'in_review') return 'floor.home.scanPass.inReview';
+  if (stage === 'confirmed') return 'floor.home.scanPass.confirmed';
+  // The rest of a part-received delivery comes with the same pass, so its vehicle can be stopped too.
+  const stopKey = gateStop ? GATE_STOP_KEYS[gateStop.status] : undefined;
+  if (stopKey !== undefined) return stopKey;
+  if (stage === 'part_received') return 'floor.home.scanPass.partReceived';
+  return arrivedAt === null ? 'floor.home.scanPass.expected' : 'floor.home.scanPass.arrived';
 }
 
 /** The delivery's row on the inbound board, which says how far its receiving is. */
@@ -37,20 +39,22 @@ async function boardRowOf(api: FieldApi, receipt: { id: string; number: string }
 }
 
 async function deliveryOutcome(api: FieldApi, passCode: string): Promise<ScanOutcome> {
-  const path = `${gatePassPaths.lookup}?code=${encodeURIComponent(passCode)}`;
-  const { expectedReceipt } = await api.read(path, gatePassSheetSchema);
-  const { id, number } = expectedReceipt;
-  // Only a submitted receipt gets a pass, and it has its number by then.
-  if (number === null) return { kind: 'none' };
+  const sheet = await readPassSheet(api, passCode);
+  if (sheet === undefined) return { kind: 'none' };
+  const { id, number, status } = sheet.expectedReceipt;
+  if (number === null) throw new Error(`Expected receipt ${id} has a gate pass but no number.`);
+  const refused = (messageKey: MessageKey): ScanOutcome => ({
+    kind: 'refused',
+    messageKey,
+    values: { number },
+  });
+  if (status === 'voided') return refused('floor.home.scanPass.cancelled');
   const row = await boardRowOf(api, { id, number });
-  if (row === undefined) {
-    return { kind: 'stands', messageKey: 'floor.home.scanPass.notListed', number };
-  }
-  const messageKey = standingKey(row);
-  if (messageKey !== undefined) return { kind: 'stands', messageKey, number };
-  const { goodsReceiptId } = row;
+  if (row === undefined) return refused('floor.home.scanPass.notListed');
+  const { stage, goodsReceiptId } = row;
+  if (stage !== 'unloading') return refused(standingKey(stage, row));
   return goodsReceiptId === null
-    ? { kind: 'stands', messageKey: 'floor.receive.off.noReceipt', number }
+    ? refused('floor.receive.off.noReceipt')
     : { kind: 'open', route: { name: 'receiving', goodsReceiptId } };
 }
 
@@ -59,8 +63,9 @@ export async function routeForGatePass(api: FieldApi, passCode: string): Promise
   try {
     return await deliveryOutcome(api, passCode);
   } catch (error) {
-    const isUnknown = error instanceof FieldApiError && error.kind === FieldApiErrorKind.notFound;
-    if (isUnknown) return { kind: 'none' };
+    const isForbidden =
+      error instanceof FieldApiError && error.kind === FieldApiErrorKind.forbidden;
+    if (isForbidden) return { kind: 'refused', messageKey: 'floor.receive.forbidden' };
     throw error;
   }
 }

@@ -77,12 +77,14 @@ const otherRow: InboundBoardRow = {
 };
 
 /** The server knows the pass and has `rows` on the inbound board. */
-function serverKnowsPass(rows: readonly InboundBoardRow[], passStatus = 200) {
+function serverKnowsPass(
+  rows: readonly InboundBoardRow[],
+  { passStatus = 200, sheet = passSheet } = {},
+) {
   return jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
     const address = String(url);
     if (address.includes('/gate-passes/lookup')) {
-      const response = { ...answer(passSheet), ok: passStatus < 400, status: passStatus };
-      return Promise.resolve(response as Response);
+      return Promise.resolve(statusAnswer(passStatus, { ['data']: sheet }));
     }
     if (address.includes('/inbound')) {
       return Promise.resolve(answer({ rows, nextPageToken: null }));
@@ -559,11 +561,15 @@ it.each<{ says: string; row: Partial<InboundBoardRow> }>([
     says: 'ER-0001 was turned away at the gate',
     row: { stage: 'expected', arrivedAt: null, gateStop: turnedAway },
   },
-  { says: 'ER-0001 is on site. Unloading has not started.', row: { stage: 'expected' } },
+  { says: 'ER-0001 has arrived. Unloading has not started.', row: { stage: 'expected' } },
   { says: 'ER-0001 is unloaded and in review', row: { stage: 'in_review' } },
   {
     says: 'Part of ER-0001 is received. The rest is still expected.',
     row: { stage: 'part_received' },
+  },
+  {
+    says: 'ER-0001 is held at the gate',
+    row: { stage: 'part_received', gateStop: heldAtGate },
   },
   { says: 'ER-0001 is already received', row: { stage: 'confirmed' } },
 ])('#1848 TC2 a gate pass says where its delivery stands: $says', async ({ says, row }) => {
@@ -573,6 +579,14 @@ it.each<{ says: string; row: Partial<InboundBoardRow> }>([
   expect(await screen.findByText(says)).toBeTruthy();
   expect(scanRefused).toHaveBeenCalledTimes(1);
   expect(push).not.toHaveBeenCalled();
+});
+
+it('#1848 TC2 the gate pass of a cancelled delivery says that it was cancelled', async () => {
+  const expectedReceipt = { ...passSheet.expectedReceipt, status: 'voided' as const };
+  serverKnowsPass([], { sheet: { ...passSheet, expectedReceipt } });
+  await renderHome();
+  await scanCode(PASS_CODE);
+  expect(await screen.findByText('ER-0001 was cancelled')).toBeTruthy();
 });
 
 it('#1848 TC2 a gate pass whose delivery is not on the board says so', async () => {
@@ -598,7 +612,7 @@ it.each([
   [404, `Nothing matches ${PASS_CODE}`],
   [403, 'You may not see deliveries'],
 ] as const)('#1848 TC4 a gate pass the server answers with %i says so', async (status, says) => {
-  serverKnowsPass([unloadingRow], status);
+  serverKnowsPass([unloadingRow], { passStatus: status });
   await renderHome();
   await scanCode(PASS_CODE);
   expect(await screen.findByText(says)).toBeTruthy();

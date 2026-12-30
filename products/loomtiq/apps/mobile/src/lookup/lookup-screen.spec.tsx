@@ -11,7 +11,6 @@ import {
 import { translate } from '@loomtiq/i18n';
 import type { SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
-import { PASS_CODE, passSheet, unloadingRow } from '../testing/scanned-delivery';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { LookupScreen } from './lookup-screen';
@@ -286,10 +285,10 @@ const lastResultOf = (overrides: Partial<UnitLastResult> = {}) => {
   const result: UnitLastResult = {
     handlingUnitCode: 'R-0054',
     measures: [
-      { code: 'points', label: '4-point', decimals: 1, value: '18.700000' },
-      { code: 'width', label: 'Width', decimals: 0, value: '148.000000' },
+      { code: 'points_total', label: 'Total points', decimals: 0, value: '20.000000' },
+      { code: 'points_per_area', label: 'Points per 100 sq yd', decimals: 1, value: '18.700000' },
     ],
-    grade: 'B',
+    grade: 'b',
     verdict: 'pass',
     finishedAt: '2026-11-19T08:00:00.000Z',
     ...overrides,
@@ -300,19 +299,20 @@ const lastResultOf = (overrides: Partial<UnitLastResult> = {}) => {
 it('#1844 TC1 a unit shows the figures and the grade of its last inspection in the words of the standard', async () => {
   const fetchSpy = serverAnswers({ units: [roll], resultAnswer: lastResultOf() });
   await renderLookup(lookupOf(roll));
-  expect(await screen.findByText('18.7 · B')).toBeTruthy();
-  expect(screen.getByText('4-point')).toBeTruthy();
-  expect(screen.getByText('Width')).toBeTruthy();
-  expect(screen.getByText('148')).toBeTruthy();
+  expect(await screen.findByText('Pass · B')).toBeTruthy();
+  expect(screen.getByText('Total points')).toBeTruthy();
+  expect(screen.getByText('Points per 100 sq yd')).toBeTruthy();
+  expect(screen.getByText('20')).toBeTruthy();
+  expect(screen.getByText('18.7')).toBeTruthy();
   const [url] = callsTo(fetchSpy, '/unit-last-results')[0] ?? [];
   expect(String(url)).toContain('/v1/quality/unit-last-results?handlingUnitCodes=R-0054');
 });
 
-it('#1844 TC1 a result with no figure and no grade shows its verdict', async () => {
-  const resultAnswer = lastResultOf({ measures: [], grade: null, verdict: 'within_tolerance' });
+it('#1844 TC1 a unit that failed without a grade says so', async () => {
+  const resultAnswer = lastResultOf({ grade: null, verdict: 'fail' });
   serverAnswers({ units: [roll], resultAnswer });
   await renderLookup(lookupOf(roll));
-  expect(await screen.findByText('Within tolerance')).toBeTruthy();
+  expect(await screen.findByText('Fail')).toBeTruthy();
 });
 
 it('#1844 TC2 a unit without a result says that it was not inspected', async () => {
@@ -964,22 +964,4 @@ it('APP-FA06 a unit scanned after a unit shows loading, not the first unit, unti
   expect(await screen.findByText(translate('floor.lookup.loading'))).toBeTruthy();
   expect(unitCardRenders).not.toHaveBeenCalled();
   expect(screen.queryByText('R-0054')).toBeNull();
-});
-
-it('#1848 TC1 the gate pass of a delivery being unloaded opens receiving from the lookup too', async () => {
-  const fetchSpy = serverAnswers({ units: [roll] });
-  const answered = fetchSpy.getMockImplementation();
-  fetchSpy.mockImplementation((url, init) => {
-    const address = String(url);
-    if (address.includes('/gate-passes/lookup')) return Promise.resolve(reply(200, passSheet));
-    if (address.includes('/inbound-board')) {
-      return Promise.resolve(reply(200, { rows: [unloadingRow], nextPageToken: null }));
-    }
-    return answered?.(url, init) ?? Promise.reject(new Error(`No answer for ${address}`));
-  });
-  const { push } = await renderLookup(lookupOf(roll));
-  await scanCode(PASS_CODE);
-  const receiving = { name: 'receiving', goodsReceiptId: unloadingRow.goodsReceiptId };
-  await waitFor(() => expect(push).toHaveBeenCalledWith(receiving));
-  expect(screen.getByText('F-B07-03')).toBeTruthy();
 });

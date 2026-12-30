@@ -26,10 +26,9 @@ import { routeForScan, type ScanMatch, type ScanOutcome } from './scan-route';
 export type ScanNotice =
   | { kind: 'nothing'; code: string }
   | { kind: 'several'; code: string; matches: readonly ScanMatch[] }
-  | Extract<ScanOutcome, { kind: 'stands' }>
+  | Extract<ScanOutcome, { kind: 'refused' }>
   | { kind: 'unavailable' }
   | { kind: 'forbidden' }
-  | { kind: 'deliveryForbidden' }
   | { kind: 'failed' }
   | { kind: 'stockFailed' }
   | { kind: 'cameraRefused' };
@@ -42,23 +41,27 @@ export function noticeForFailure(error: unknown): ScanNotice {
   return { kind: 'failed' };
 }
 
-/** The gate pass of a delivery leads to its receiving; any other code is looked up in the stock. */
-async function outcomeOf(api: FieldApi, code: string): Promise<ScanOutcome> {
-  const pass = gatePassCode.safeParse(code);
-  if (pass.success) return routeForGatePass(api, pass.data);
+/** How a screen reads a scanned code. */
+export type CodeReader = (api: FieldApi, code: string) => Promise<ScanOutcome>;
+
+/** Looks the code up in the stock. */
+async function routeForStockCode(api: FieldApi, code: string): Promise<ScanOutcome> {
   const path = `${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`;
   return routeForScan(await api.read(path, scanResultSchema));
 }
 
-/** As `noticeForFailure`, naming the right that is missing for the code that was scanned. */
-function noticeForScanFailure(error: unknown, code: string): ScanNotice {
-  const notice = noticeForFailure(error);
-  const isPass = gatePassCode.safeParse(code).success;
-  return isPass && notice.kind === 'forbidden' ? { kind: 'deliveryForbidden' } : notice;
-}
+/** As the home reads it: the gate pass of a delivery leads to its receiving, any other code to the stock. */
+export const routeForAnyCode: CodeReader = (api, code) => {
+  const pass = gatePassCode.safeParse(code);
+  return pass.success ? routeForGatePass(api, pass.data) : routeForStockCode(api, code);
+};
 
 /** The scan route, then the vibration, then the screen or the refusal. A newer scan or leaving the screen drops an older answer. */
-export function useScanHandling(connection: Reachability, openRoute: (route: AppRoute) => void) {
+export function useScanHandling(
+  connection: Reachability,
+  openRoute: (route: AppRoute) => void,
+  readCode: CodeReader = routeForStockCode,
+) {
   const api = useFieldApi();
   const [notice, setNotice] = useState<ScanNotice>();
   const [lastCode, setLastCode] = useState<string>();
@@ -85,13 +88,13 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
       return;
     }
     try {
-      const outcome = await outcomeOf(api, code);
+      const outcome = await readCode(api, code);
       if (mine !== latest.current) return;
       if (outcome.kind === 'none') {
         refuse({ kind: 'nothing', code });
         return;
       }
-      if (outcome.kind === 'stands') {
+      if (outcome.kind === 'refused') {
         refuse(outcome);
         return;
       }
@@ -103,7 +106,7 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
       scanAccepted();
       setNotice({ kind: 'several', code, matches: outcome.matches });
     } catch (error) {
-      if (mine === latest.current) refuse(noticeForScanFailure(error, code));
+      if (mine === latest.current) refuse(noticeForFailure(error));
     }
   };
 
@@ -131,10 +134,8 @@ function noticeWords(notice: ScanNotice): { key: MessageKey; values?: MessageVal
       return { key: 'floor.off.needsNetwork' };
     case 'forbidden':
       return { key: 'floor.home.scanForbidden' };
-    case 'stands':
-      return { key: notice.messageKey, values: { number: notice.number } };
-    case 'deliveryForbidden':
-      return { key: 'floor.receive.forbidden' };
+    case 'refused':
+      return { key: notice.messageKey, values: notice.values };
     case 'failed':
       return { key: 'floor.home.scanFailed' };
     case 'stockFailed':

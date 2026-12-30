@@ -125,10 +125,14 @@ export const taGate: Catalogue = {
   'floor.home.scanPass.expected': '{number} இன்னும் வரவில்லை',
   'floor.home.scanPass.held': '{number} வாயிலில் நிறுத்தி வைக்கப்பட்டுள்ளது',
   'floor.home.scanPass.turnedAway': '{number} வாயிலில் திருப்பி அனுப்பப்பட்டது',
-  'floor.home.scanPass.onSite': '{number} வளாகத்தில் உள்ளது. இறக்குதல் தொடங்கவில்லை.',
+  'floor.home.scanPass.arrived': '{number} வந்துவிட்டது. இறக்குதல் தொடங்கவில்லை.',
   'floor.home.scanPass.inReview': '{number} இறக்கப்பட்டு மதிப்பாய்வில் உள்ளது',
   'floor.home.scanPass.partReceived':
     '{number} இன் ஒரு பகுதி பெறப்பட்டது. மீதி இன்னும் எதிர்பார்க்கப்படுகிறது.',
   'floor.home.scanPass.confirmed': '{number} ஏற்கனவே பெறப்பட்டது',
   'floor.home.scanPass.notListed': '{number} உங்கள் கிளையின் விநியோகங்களில் இல்லை',
+  'floor.home.scanPass.cancelled': '{number} ரத்து செய்யப்பட்டது',
+  'inspection.capture.verdict.pass': 'தேர்ச்சி',
+  'inspection.capture.verdict.within_tolerance': 'அனுமதிக்கப்பட்ட வரம்பிற்குள்',
+  'inspection.capture.verdict.fail': 'தோல்வி',
 };
