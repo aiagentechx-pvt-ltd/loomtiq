@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
 import { MobileUiProvider } from '../provider/mobile-ui-provider';
 import { BatchScanner } from './batch-scanner';
@@ -12,6 +12,9 @@ function judge(code: string): BatchVerdict {
   return { kind: 'taken', name: code === 'SUP-71' ? 'R-0071' : code };
 }
 
+/** A code that the camera of the screen on show reads. */
+let readLate: (code: string) => void = () => undefined;
+
 /** A screen whose camera reads a list of codes with each press, all before it is drawn again. */
 function Screen({
   codes,
@@ -21,6 +24,7 @@ function Screen({
   onDone: (taken: readonly string[]) => void;
 }) {
   const batch = useBatchScan(judge);
+  readLate = batch.read;
   return (
     <BatchScanner batch={batch} onDone={onDone}>
       <Pressable accessibilityRole="button" onPress={() => codes.forEach(batch.read)}>
@@ -74,6 +78,16 @@ it('#1845 TC3 Done hands over the taken codes in the order they were read', asyn
   const { onDone } = await renderReading(['R-0073', 'X-9', 'R-0071', 'R-0073', 'R-0072']);
   await fireEvent.press(doneButton(3));
   expect(onDone).toHaveBeenCalledWith(['R-0073', 'R-0071', 'R-0072']);
+});
+
+it('#1845 TC3 Done also hands over a code read just before the press', async () => {
+  const { onDone } = await renderReading(['R-0071']);
+  const done = doneButton(1);
+  await act(async () => {
+    readLate('R-0072');
+    done.props.onClick();
+  });
+  expect(onDone).toHaveBeenCalledWith(['R-0071', 'R-0072']);
 });
 
 it('#1845 TC4 words say what became of each read, and a screen reader hears them', async () => {

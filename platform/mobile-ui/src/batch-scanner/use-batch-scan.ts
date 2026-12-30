@@ -19,7 +19,8 @@ export interface BatchScan {
   taken: readonly string[];
   /** Judges a code, adds it, and says what it came to. */
   read: (code: string) => BatchRead;
-  clear: () => void;
+  /** The names taken up to now, also by a read that is not drawn yet. */
+  takenNow: () => readonly string[];
 }
 
 function readOf(earlier: readonly BatchRead[], code: string, verdict: BatchVerdict): BatchRead {
@@ -29,24 +30,24 @@ function readOf(earlier: readonly BatchRead[], code: string, verdict: BatchVerdi
   return { kind: isRepeated ? 'repeated' : 'new', name };
 }
 
+const namesTaken = (reads: readonly BatchRead[]): string[] =>
+  reads.flatMap((read) => (read.kind === 'new' ? [read.name] : []));
+
 /** The codes of one batch. The screen holds it, so that it knows what is lost when the person leaves. */
 export function useBatchScan(judge: (code: string) => BatchVerdict): BatchScan {
   const [reads, setReads] = useState<readonly BatchRead[]>([]);
   // A camera can give two codes before the screen is drawn again.
   const latest = useRef(reads);
-  const keep = (next: readonly BatchRead[]) => {
-    latest.current = next;
-    setReads(next);
-  };
   return {
     reads,
-    taken: reads.flatMap((read) => (read.kind === 'new' ? [read.name] : [])),
+    taken: namesTaken(reads),
+    takenNow: () => namesTaken(latest.current),
     read: (scanned) => {
       const code = scanned.trim();
       const read = readOf(latest.current, code, judge(code));
-      keep([...latest.current, read]);
+      latest.current = [...latest.current, read];
+      setReads(latest.current);
       return read;
     },
-    clear: () => keep([]),
   };
 }
