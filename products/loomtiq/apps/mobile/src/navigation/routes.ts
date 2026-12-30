@@ -1,7 +1,9 @@
 import type { ComponentType } from 'react';
-import type { ScanReference } from '@loomtiq/contracts';
+import type { GatePassDirection, ScanReference } from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { DispenseScreen } from '../dispense/dispense-screen';
+import { PassCheckScreen } from '../gate/pass-check-screen';
+import { PassListScreen } from '../gate/pass-list-screen';
 import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
 import { LookupScreen } from '../lookup/lookup-screen';
@@ -25,6 +27,9 @@ export type AppRoute =
   | { name: 'lookup'; variantId: string; code: string; item: ScanItem }
   | { name: 'lookup'; locationId: string; code: string }
   | { name: 'dispense' }
+  | { name: 'gatePasses' }
+  /** `documentId` is the expected receipt of an inbound pass, the dispatch of an outbound one. */
+  | { name: 'gatePass'; direction: GatePassDirection; number: string; documentId: string }
   | { name: 'packOutput' }
   | { name: 'putaway' }
   | { name: 'receive' }
@@ -42,6 +47,8 @@ export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
 /** The built screens. Each later screen task adds one line; a route that is not listed is not built. */
 const builtScreens: Record<BuiltRouteName, ComponentType<ScreenProps>> = {
   dispense: DispenseScreen,
+  gatePass: PassCheckScreen,
+  gatePasses: PassListScreen,
   home: Home,
   lookup: LookupScreen,
   packOutput: PackOutputScreen,

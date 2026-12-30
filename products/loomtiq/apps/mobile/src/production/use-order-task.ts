@@ -77,7 +77,7 @@ export function useOrderTask<Work extends OrderWork, Command, Result>(
   );
   const [lastSaved, setLastSaved] = useState<LastSaved<Command, Work, Result>>();
   const { isSending, sending, unanswered, send } = useKeptSend(task, {
-    employeeCode,
+    keptUnder: employeeCode,
     onSaved: (sent, result) => {
       setLastSaved({ sent, result });
       setWork((now) => task.afterSaved(now, result));

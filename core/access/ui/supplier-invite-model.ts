@@ -12,7 +12,7 @@ import type { IdentityCheckDraft } from './user-screen';
 
 export type SupplierInviteApi = Pick<
   UserAdminApi,
-  'inviteSupplierUser' | 'listRoles' | 'listPlaces'
+  'inviteSupplierUser' | 'resetPassword' | 'listRoles' | 'listPlaces'
 >;
 
 /** One supplier the buyer may invite a person at. The host supplies the list. */

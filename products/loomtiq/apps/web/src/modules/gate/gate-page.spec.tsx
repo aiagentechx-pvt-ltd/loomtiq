@@ -99,6 +99,7 @@ describe('gate page', () => {
     ).toEqual([
       'Overview / Executive MIS',
       'Warehouse · GRN / Gate entry',
+      'Warehouse · GRN / Gate passes',
       'Warehouse · GRN / Inbound control tower',
     ]);
   });

@@ -18,6 +18,7 @@ const BRANCHES = 'Branches the supplier delivers to';
 function inviteApi(invite: SupplierInviteApi['inviteSupplierUser']): SupplierInviteApi {
   return {
     inviteSupplierUser: invite,
+    resetPassword: vi.fn(async () => ({ ok: true as const, ['data']: null })),
     listRoles: vi.fn(async () => ({
       ok: true as const,
       ['data']: {
@@ -57,10 +58,16 @@ const issuedResult = {
   },
 };
 
-function renderDialog(api: SupplierInviteApi, onClose = vi.fn()) {
+function renderDialog(api: SupplierInviteApi, onClose = vi.fn(), canResetPassword = false) {
   const view = render(
     <UiKitProvider timeZone="Asia/Kolkata">
-      <SupplierInviteDialog open api={api} suppliers={SUPPLIERS} onClose={onClose} />
+      <SupplierInviteDialog
+        open
+        api={api}
+        suppliers={SUPPLIERS}
+        canResetPassword={canResetPassword}
+        onClose={onClose}
+      />
     </UiKitProvider>,
   );
   return { ...view, onClose };
@@ -149,6 +156,7 @@ describe('SUP-W04 supplier invite dialog', () => {
           open={open}
           api={inviteApi(invite)}
           suppliers={SUPPLIERS}
+          canResetPassword={false}
           onClose={onClose}
         />
       </UiKitProvider>
@@ -224,7 +232,7 @@ describe('SUP-W04 supplier invite dialog', () => {
     expect(first).toEqual(second);
   });
 
-  it('SUP-W04 TC3 says the password was shown before on a repeat and sends the buyer to the Users screen to reset it', async () => {
+  it('SUP-W04 TC3 says the password was shown before on a repeat and why the buyer may not reset it', async () => {
     const invite = vi.fn(async () => ({
       ok: true as const,
       ['data']: { ...issuedResult.data, issued: null },
@@ -238,7 +246,7 @@ describe('SUP-W04 supplier invite dialog', () => {
       ),
     ).toBeTruthy();
     const reason = screen.getByText(
-      'To reset the password, use Reset password on the Users screen.',
+      'You may not reset a password. Ask a corporate user who may edit users.',
     );
     const reset = screen.getByRole('button', { name: 'Reset password' });
     expect(reset).toHaveProperty('disabled', true);
@@ -265,7 +273,7 @@ describe('SUP-W04 supplier invite dialog', () => {
     await submit();
     const reset = await screen.findByRole('button', { name: 'Reset password' });
     const reason = screen.getByText(
-      'To reset the password, use Reset password on the Users screen.',
+      'You may not reset a password. Ask a corporate user who may edit users.',
     );
     expect(reset).toHaveProperty('disabled', true);
     expect(reset.getAttribute('aria-describedby')).toBe(reason.id);
@@ -499,6 +507,7 @@ describe('SUP-W04 supplier invite dialog', () => {
           open
           api={inviteApi(vi.fn(async () => issuedResult))}
           suppliers={suppliers}
+          canResetPassword={false}
           onClose={vi.fn()}
         />
       </UiKitProvider>,
@@ -517,6 +526,146 @@ describe('SUP-W04 supplier invite dialog', () => {
     await fillForm();
     const dialog = screen.getByRole('dialog');
     const results = await axe.run(dialog, { resultTypes: ['violations'] });
+    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  });
+});
+
+describe('#1818 reset password for a person who was invited before', () => {
+  const NEW_PASSWORD = 'the second password';
+  const newPassword = {
+    ok: true as const,
+    ['data']: { temporaryPassword: NEW_PASSWORD, expiresAt: '2026-12-19T10:00:00.000Z' },
+  };
+  type Reset = SupplierInviteApi['resetPassword'];
+
+  /** The answer to a repeated invitation, with the reset the test is about. */
+  async function openRepeat(reset: Reset, canResetPassword = true) {
+    const repeat = vi.fn(async () => ({
+      ok: true as const,
+      ['data']: { ...issuedResult.data, issued: null },
+    }));
+    const view = renderDialog(
+      { ...inviteApi(repeat), resetPassword: reset },
+      vi.fn(),
+      canResetPassword,
+    );
+    await fillForm();
+    await submit();
+    await screen.findByRole('button', { name: 'Reset password' });
+    return view;
+  }
+
+  async function openCheck() {
+    fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+    await choose('How identity was checked', 'Video call');
+    type('Checked by', 'Ravi');
+  }
+
+  const issueButton = () => screen.getByRole('button', { name: /Issue temporary password$/ });
+
+  it('#1818 TC1 resets after the identity check', async () => {
+    const reset = vi.fn<Reset>(async () => newPassword);
+    await openRepeat(reset);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+    fireEvent.click(issueButton());
+    expect((await screen.findByRole('alert')).textContent).toMatch(/\S/);
+    expect(reset).not.toHaveBeenCalled();
+
+    await choose('How identity was checked', 'Video call');
+    type('Checked by', 'Ravi');
+    fireEvent.click(issueButton());
+
+    expect(await screen.findAllByText(NEW_PASSWORD)).toHaveLength(1);
+    expect(reset).toHaveBeenCalledExactlyOnceWith(USER_ID, {
+      commandId: expect.any(String),
+      identityCheck: { checkedBy: 'Ravi', method: 'video-call', checkedAt: expect.any(String) },
+    });
+    expect(screen.queryByRole('button', { name: /Issue temporary password$/ })).toBeNull();
+  });
+
+  it('#1818 TC2 needs the reset permission', async () => {
+    const reset = vi.fn<Reset>(async () => newPassword);
+    await openRepeat(reset, false);
+    const button = screen.getByRole('button', { name: 'Reset password' });
+    const reason = screen.getByText(
+      'You may not reset a password. Ask a corporate user who may edit users.',
+    );
+
+    expect(button).toHaveProperty('disabled', true);
+    expect(button.getAttribute('aria-describedby')).toBe(reason.id);
+  });
+
+  it('#1818 TC3 resets once when the answer was lost', async () => {
+    const reset = vi
+      .fn<Reset>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: true, ['data']: null })
+      .mockResolvedValueOnce(newPassword);
+    await openRepeat(reset);
+    await openCheck();
+    fireEvent.click(issueButton());
+    await screen.findByText('No password came back. Try again.');
+    fireEvent.click(issueButton());
+    await screen.findByText(/may already have been issued/);
+
+    const [first, second] = reset.mock.calls.map(([, body]) => body);
+    expect(second).toEqual(first);
+
+    fireEvent.click(issueButton());
+    await screen.findByText(NEW_PASSWORD);
+    expect(reset.mock.calls[2]?.[1]).not.toMatchObject({
+      commandId: (first as { commandId: string }).commandId,
+    });
+  });
+
+  it('#1818 TC3 stays open while a password is on its way', async () => {
+    let answer: (value: typeof newPassword) => void = () => undefined;
+    const { onClose } = await openRepeat(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await openCheck();
+    fireEvent.click(issueButton());
+    fireEvent.click(issueButton());
+    fireEvent.click(footerClose()[0]);
+    expect(onClose).not.toHaveBeenCalled();
+
+    answer(newPassword);
+    expect(await screen.findByText(NEW_PASSWORD)).toBeTruthy();
+  });
+
+  it('#1818 TC4 forgets the password', async () => {
+    const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => undefined),
+    );
+    const { onClose, rerender } = await openRepeat(async () => newPassword);
+    await openCheck();
+    fireEvent.click(issueButton());
+    await screen.findByText(NEW_PASSWORD);
+    fireEvent.click(footerClose()[0]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    rerender(<UiKitProvider timeZone="Asia/Kolkata">{null}</UiKitProvider>);
+
+    const kept = [
+      window.location.href,
+      JSON.stringify(window.history.state),
+      JSON.stringify({ ...window.localStorage }),
+      JSON.stringify({ ...window.sessionStorage }),
+      ...logs.flatMap((log) => log.mock.calls.map((call) => call.join(' '))),
+      document.body.textContent,
+    ];
+    for (const log of logs) {
+      log.mockRestore();
+    }
+    expect(kept.filter((text) => text?.includes(NEW_PASSWORD))).toEqual([]);
+  });
+
+  it('#1818 the identity check has no axe violations', async () => {
+    await openRepeat(async () => newPassword);
+    await openCheck();
+    const results = await axe.run(screen.getByRole('dialog'), { resultTypes: ['violations'] });
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
   });
 });

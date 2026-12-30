@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DisabledReason, FormDialog, InlineAlert, useIntentCommandId } from '@loomtiq/ui/form';
+import { FormDialog, useIntentCommandId } from '@loomtiq/ui/form';
 import { translate, useBranchClock } from '@loomtiq/ui/shell';
 import type { InviteSupplierUserResult } from '@loomtiq/contracts';
 import { BranchFields, CheckFields, WhoFields } from './supplier-invite-fields';
@@ -12,7 +12,7 @@ import {
   type SupplierChoice,
   type SupplierInviteApi,
 } from './supplier-invite-model';
-import { TemporaryPasswordPanel } from './user-screen';
+import { SupplierInviteOutcome } from './supplier-invite-outcome';
 
 export type { SupplierChoice, SupplierInviteApi };
 
@@ -20,14 +20,10 @@ export interface SupplierInviteDialogProps {
   open: boolean;
   api: SupplierInviteApi;
   suppliers: readonly SupplierChoice[];
+  /** Whether the person may issue a new password to someone who was invited before. */
+  canResetPassword: boolean;
   onClose: () => void;
 }
-
-type InviteView =
-  | { kind: 'form'; errors: Errors; summary: string | null }
-  | { kind: 'done'; result: InviteSupplierUserResult };
-
-const EDITING: InviteView = { kind: 'form', errors: {}, summary: null };
 
 /**
  * A buyer invites a person at a supplier and sees the temporary password once. Closed, it renders
@@ -37,20 +33,53 @@ export function SupplierInviteDialog({ open, ...props }: SupplierInviteDialogPro
   return open ? <InviteDialog {...props} /> : null;
 }
 
-function InviteDialog({ api, suppliers, onClose }: Omit<SupplierInviteDialogProps, 'open'>) {
+/** The form, then the answer to it. Each part starts empty when the other is shown. */
+function InviteDialog({
+  api,
+  suppliers,
+  canResetPassword,
+  onClose,
+}: Omit<SupplierInviteDialogProps, 'open'>) {
+  const [invited, setInvited] = useState<InviteSupplierUserResult | null>(null);
+  if (invited) {
+    return (
+      <SupplierInviteOutcome
+        title={translate('access.supplierInvite.title')}
+        invited={invited}
+        api={api}
+        canResetPassword={canResetPassword}
+        onClose={() => {
+          setInvited(null);
+          onClose();
+        }}
+      />
+    );
+  }
+  return <InviteForm api={api} suppliers={suppliers} onInvited={setInvited} onClose={onClose} />;
+}
+
+interface Refusal {
+  errors: Errors;
+  summary: string | null;
+}
+
+const NOT_REFUSED: Refusal = { errors: {}, summary: null };
+
+function InviteForm({
+  api,
+  suppliers,
+  onInvited,
+  onClose,
+}: Pick<SupplierInviteDialogProps, 'api' | 'suppliers' | 'onClose'> & {
+  onInvited: (result: InviteSupplierUserResult) => void;
+}) {
   const lookups = useLookups(api);
   const intent = useIntentCommandId();
   const { timeZone } = useBranchClock();
   const form = useInviteDraft(suppliers, timeZone);
-  const [view, setView] = useState<InviteView>(EDITING);
+  const [refusal, setRefusal] = useState(NOT_REFUSED);
   const [busy, setBusy] = useState(false);
 
-  const close = () => {
-    form.reset();
-    setView(EDITING);
-    intent.finish();
-    onClose();
-  };
   const submit = async () => {
     setBusy(true);
     const sent = await sendInvite(api, form.draft, {
@@ -60,31 +89,26 @@ function InviteDialog({ api, suppliers, onClose }: Omit<SupplierInviteDialogProp
     setBusy(false);
     if (sent.kind === 'done') {
       intent.finish();
-      setView(sent);
+      onInvited(sent.result);
     } else {
-      setView({ kind: 'form', errors: sent.errors, summary: sent.summary });
+      setRefusal({ errors: sent.errors, summary: sent.summary });
     }
   };
-
   const closeUnlessSending = () => {
     // A send in flight must finish: closing now would drop the password it is about to return.
-    if (!busy) {
-      close();
+    if (busy) {
+      return;
     }
+    form.reset();
+    setRefusal(NOT_REFUSED);
+    intent.finish();
+    onClose();
   };
-  const title = translate('access.supplierInvite.title');
 
-  if (view.kind === 'done') {
-    return (
-      <FormDialog open title={title} onCancel={closeUnlessSending}>
-        <InviteOutcomePanel result={view.result} />
-      </FormDialog>
-    );
-  }
   return (
     <FormDialog
       open
-      title={title}
+      title={translate('access.supplierInvite.title')}
       confirmLabel={translate('access.supplierInvite.submit')}
       busy={busy}
       confirmDisabled={lookups.kind !== 'ready'}
@@ -93,32 +117,8 @@ function InviteDialog({ api, suppliers, onClose }: Omit<SupplierInviteDialogProp
       }}
       onCancel={closeUnlessSending}
     >
-      <FormBody
-        {...{ lookups, busy, suppliers, form }}
-        errors={view.errors}
-        summary={view.summary}
-      />
+      <FormBody {...{ lookups, busy, suppliers, form }} {...refusal} />
     </FormDialog>
-  );
-}
-
-function InviteOutcomePanel({ result }: { result: InviteSupplierUserResult }) {
-  if (result.issued) {
-    return <TemporaryPasswordPanel view={{ name: result.loginId, issue: result.issued }} />;
-  }
-  return (
-    <>
-      <h3>{result.loginId}</h3>
-      <InlineAlert
-        tone="info"
-        title={translate('access.supplierInvite.repeat')}
-        end={
-          <DisabledReason reason={translate('access.supplierInvite.resetElsewhere')}>
-            {translate('access.person.reset')}
-          </DisabledReason>
-        }
-      />
-    </>
   );
 }
 

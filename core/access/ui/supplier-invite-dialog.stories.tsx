@@ -38,7 +38,13 @@ class RefusedInviteApi extends MemoryAdminApi {
 const meta = {
   title: 'Administration/Supplier invite',
   component: SupplierInviteDialog,
-  args: { open: true, api: new MemoryAdminApi(), suppliers, onClose: () => {} },
+  args: {
+    open: true,
+    api: new MemoryAdminApi(),
+    suppliers,
+    canResetPassword: true,
+    onClose: () => {},
+  },
 } satisfies Meta<typeof SupplierInviteDialog>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -109,6 +115,23 @@ export const Repeat: Story = {
   args: { api: new RepeatInviteApi() },
   play: async ({ canvasElement }) => {
     await sendFilledInvite(canvasElement);
+  },
+};
+
+/** The same repeat for a person who may not reset a password. */
+export const RepeatWithoutRight: Story = {
+  ...Repeat,
+  args: { ...Repeat.args, canResetPassword: false },
+};
+
+/** The identity check that is asked before a new password is issued. */
+export const ResetCheck: Story = {
+  args: Repeat.args,
+  play: async ({ canvasElement }) => {
+    await sendFilledInvite(canvasElement);
+    await userEvent.click(
+      await pageOf(canvasElement).findByRole('button', { name: 'Reset password' }),
+    );
   },
 };
 

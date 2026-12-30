@@ -541,8 +541,9 @@ describe('route stack in the session', () => {
           : ({ ok: true } as Response),
       ),
     );
+    // The home reads the board too, for its count of the deliveries expected today.
     const boardReads = () =>
-      board.mock.calls.filter(([address]) => String(address).includes('/inbound-board')).length;
+      board.mock.calls.filter(([address]) => String(address).includes('stage=unloading')).length;
     await renderWithTaps(signedInSession());
     expect(await screen.findByText(signedInText())).toBeTruthy();
 
