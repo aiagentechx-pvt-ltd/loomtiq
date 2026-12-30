@@ -30,10 +30,15 @@ async function countOf(
   return saveCount(expectedReceiptId, [{ orderLineId: orderLineIds[0] ?? '', ...line }]);
 }
 
-/** The refusal of the last saver who holds the approve permission (#2399 TC2). */
+/** The refusal of the last saver who holds the approve permission. Its cause follows the message. */
 const samePersonRefused = {
   refusalCode: purchasingCommandErrors.samePersonApproval.code,
-  fields: [{ field: 'lines.0', message: purchasingCommandErrors.samePersonApproval.message }],
+  fields: [
+    {
+      field: 'lines.0',
+      message: expect.stringContaining(purchasingCommandErrors.samePersonApproval.message),
+    },
+  ],
 };
 
 /** The refusal of a clerk alone. Its cause follows the message. */
@@ -85,7 +90,7 @@ describe('the tolerance of a part', () => {
     expect((await confirmAsClerk(inventory, id)).data.status).toBe('confirmed');
   });
 
-  it('#2399 TC2 answers the last saver who may approve with 422 and a code of its own', async () => {
+  it('#2399 TC2 #2403 TC1 answers the last saver who may approve with 422, its own code and the cause', async () => {
     const id = await countOf(
       { declared: '86' },
       { counted: '70', shorts: [{ quantity: '16', disposition: 'claim' }] },
@@ -97,7 +102,15 @@ describe('the tolerance of a part', () => {
     if (!(refused instanceof PurchasingRefusal)) return;
     expect(httpWriteFailure(refused)).toMatchObject({
       status: 422,
-      body: { code: purchasingCommandErrors.samePersonApproval.code },
+      body: {
+        code: purchasingCommandErrors.samePersonApproval.code,
+        fields: [
+          {
+            field: 'lines.0',
+            message: `${purchasingCommandErrors.samePersonApproval.message} (the count: 70 EA counted, 86 EA expected)`,
+          },
+        ],
+      },
     });
   });
 

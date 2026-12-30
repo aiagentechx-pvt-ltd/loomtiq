@@ -17,3 +17,7 @@ The handhelds (Zebra TC26 and TC21) and the DS2208 desk scanner run DataWedge in
 ## Text
 
 `TextField` is the one-line field for words a person types, such as a pause reason: at least 48px high, with the scan dock field's radius and border. The border is the control border, and the negative colour while there is an error. Enter does not submit it: a scanner pulled while the field has the focus types its code and Enter there, so sending always takes a button press. A screen that shows one next to a `ScanDock` sets the dock's `focusLent` while the field is open, so the scan field takes the focus back when it closes; without it the next scan has no field to go to.
+
+## Tabs and checks
+
+`TabRow` is the mockups' `.modes` row over a list (`MOB-GatePassList`): equal-width 48px tabs, 13px at weight 900, the chosen one filled with the primary colour. `CheckRow` is the mockups' `.chk` row (`MOB-GatePass`) for a check a person ticks: a 28px mark, a green tick when ticked and a grey dot when not, and the whole 48px row takes the press. `StepList` stays for steps that the app ticks by itself.

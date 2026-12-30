@@ -54,6 +54,8 @@ export interface FieldApiInput {
 export interface FieldApi {
   /** GET `path`, unwrap `{ data }` and parse it with `schema`. */
   read<T>(path: string, schema: z.ZodType<T>): Promise<T>;
+  /** GET `path` and parse the whole answer with `schema`, for a read that has no `{ data }`, such as `/auth/menu`. */
+  readPlain<T>(path: string, schema: z.ZodType<T>): Promise<T>;
   /** POST `body` as JSON to `path`, unwrap `{ data }` and parse it with `schema`. */
   send<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T>;
   /**
@@ -78,6 +80,12 @@ export function createFieldApi(input: FieldApiInput): FieldApi {
   return {
     read: (path, schema) =>
       request(input, { path, method: 'GET', timeoutMs: READ_TIMEOUT_MS }, schema),
+    readPlain: (path, schema) =>
+      request(
+        input,
+        { path, method: 'GET', timeoutMs: READ_TIMEOUT_MS, hasNoEnvelope: true },
+        schema,
+      ),
     send,
     upload: createFileUpload({ send, sendBytes: (request) => sendBytes(input, request) }),
   };
@@ -88,6 +96,8 @@ interface RequestOptions {
   method: string;
   body?: string;
   timeoutMs: number;
+  /** The answer is the value itself, not `{ data }`. */
+  hasNoEnvelope?: true;
 }
 
 /** One request to our own API, with the person's token. */
@@ -187,7 +197,9 @@ async function answered<T>(
   if (!response.ok) {
     throw await failureOf(options.path, response);
   }
-  return parseData(options.path, response, schema);
+  const body = await readJson(response);
+  const answer = { path: options.path, status: response.status };
+  return parsedWith(schema, options.hasNoEnvelope ? body : unwrapped(body, answer), answer);
 }
 
 /** The bearer token; a sign-in that has ended is signed-out, never a network failure. */
@@ -225,16 +237,24 @@ async function call(input: FieldApiInput, options: ApiCall): Promise<Response> {
   }
 }
 
-async function parseData<T>(path: string, response: Response, schema: z.ZodType<T>): Promise<T> {
-  const envelope = envelopeSchema.safeParse(await readJson(response));
+function unwrapped(body: unknown, { path, status }: { path: string; status: number }): unknown {
+  const envelope = envelopeSchema.safeParse(body);
   if (!envelope.success) {
-    throw failed(path, response.status, 'the response has no data envelope');
+    throw failed(path, status, 'the response has no data envelope');
   }
-  const parsed = schema.safeParse(envelope.data['data']);
+  return envelope.data['data'];
+}
+
+function parsedWith<T>(
+  schema: z.ZodType<T>,
+  value: unknown,
+  { path, status }: { path: string; status: number },
+): T {
+  const parsed = schema.safeParse(value);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const where = issue?.path.join('.') || 'data';
-    throw failed(path, response.status, `the response does not match at ${where}`);
+    throw failed(path, status, `the response does not match at ${where}`);
   }
   return parsed.data;
 }

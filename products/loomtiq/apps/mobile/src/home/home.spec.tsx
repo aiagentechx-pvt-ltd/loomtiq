@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ScanResult } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import type { Reachability, SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider, scanAccepted, scanRefused } from '@loomtiq/mobile-ui';
+import { reply, answer as statusAnswer, networkFailure } from '../testing/field-app-frame';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { ScreenProps } from '../navigation/routes';
 import * as builtRoutes from '../navigation/built-routes';
@@ -175,8 +176,8 @@ it('APP-FA04 TC2 every mockup element is drawn, the gate under the greeting', as
     'floor.home.queue.title',
     'floor.home.queue.gatePasses',
     'floor.home.queue.vehicles',
-    'floor.home.queue.arriving',
-    'floor.home.queue.gateOut',
+    'floor.home.queue.expectedToday',
+    'floor.home.queue.putAway',
     'floor.home.openInbox',
     'floor.home.receive',
     'floor.home.putaway',
@@ -195,16 +196,13 @@ it('APP-FA04 TC2 every mockup element is drawn, the gate under the greeting', as
   expect(screen.getByLabelText(translate('floor.frame.notifications'))).toBeTruthy();
 });
 
-it('APP-FA04 TC2 the queue card, inbox, notifications and RFID sweep show their reasons', async () => {
+it('APP-FA04 TC2 the queue card, notifications and RFID sweep show their reasons', async () => {
   serverAnswers();
   await renderHome();
-  // The queue card and the inbox button both say it; notifications carry it as their hint.
-  expect(
-    screen.getAllByText(translate('floor.off.withInbox'), { includeHiddenElements: true }).length,
-  ).toBeGreaterThanOrEqual(2);
+  expect(screen.getByText(translate('floor.off.withApprovals'))).toBeTruthy();
   expect(
     screen.getByLabelText(translate('floor.frame.notifications')).props.accessibilityHint,
-  ).toBe(translate('floor.off.withInbox'));
+  ).toBe(translate('floor.off.withApprovals'));
   const rfidButton = screen.getByText(translate('floor.home.rfidSweep')).parent;
   expect(rfidButton?.props.accessibilityHint).toBe(translate('floor.off.noHardware'));
   expect(
@@ -295,7 +293,7 @@ it('APP-FA04 a newer scan wins over an older answer that arrives late', async ()
   const bin = { ...emptyScan, scanned: 'B', references: [place] };
   let scans = 0;
   jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-    if (String(url).includes('/auth/context')) return Promise.resolve(answer(workingContext));
+    if (!String(url).includes('/inventory/scan')) return Promise.resolve(answer(workingContext));
     scans += 1;
     return scans === 1 ? first.response : Promise.resolve(answer(bin));
   });
@@ -418,4 +416,87 @@ it('APP-FA05 the Stock lookup shortcut opens the lookup with no unit named', asy
   await fireEvent.press(screen.getByText(translate('floor.home.stockLookup')));
   expect(push).toHaveBeenCalledWith({ name: 'lookup' });
   expect(builtRoutes.isBuilt('lookup')).toBe(true);
+});
+
+describe('#1847 what waits', () => {
+  const noFigure = '—';
+  const inboundSummary = {
+    businessDate: '2026-12-24',
+    expectedToday: 3,
+    overdue: 0,
+    unloading: 0,
+    openGoodsReceipts: 0,
+    openWithDiscrepancies: 0,
+    unloadingAverageMinutes: null,
+    activeTotal: 3,
+    nextSevenDaysTotal: 3,
+  };
+  const figureReads: Record<string, () => Promise<Response>> = {
+    '/v1/gate/visits/on-site': () => reply({ rows: [], nextPageToken: null, total: 4 }),
+    '/v1/purchasing/inbound-board/summary': () => reply(inboundSummary),
+    '/v1/inventory/put-away-queue': () =>
+      reply({
+        rows: [],
+        nextPageToken: null,
+        counts: { released: 12, to_inspection: 5, qc_hold: 1 },
+      }),
+  };
+
+  function serverWith(changed: Record<string, () => Promise<Response>> = {}) {
+    const reads = { ...figureReads, ...changed };
+    return jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const path = Object.keys(reads).find((known) => String(url).includes(known));
+      return path === undefined ? reply(workingContext) : (reads[path] ?? networkFailure)();
+    });
+  }
+
+  /** Waits until the cell of the queue card with this label shows the figure. */
+  const findFigure = (label: 'vehicles' | 'expectedToday' | 'putAway', text: string) =>
+    waitFor(() => {
+      const cell = screen
+        .getAllByTestId('label-value-cell')
+        .find((one) => within(one).queryByText(translate(`floor.home.queue.${label}`)) !== null);
+      expect(cell && within(cell).queryByText(text)).toBeTruthy();
+    });
+
+  it('#1847 TC1 shows the figures', async () => {
+    serverWith();
+    await renderHome();
+
+    await findFigure('vehicles', '4');
+    await findFigure('expectedToday', '3');
+    await findFigure('putAway', '12');
+  });
+
+  it('#1847 TC2 draws only what the person may see', async () => {
+    serverWith({ '/v1/gate/visits/on-site': () => statusAnswer(403, {}) });
+    await renderHome();
+
+    await findFigure('putAway', '12');
+    expect(screen.queryByText(translate('floor.home.queue.vehicles'))).toBeNull();
+  });
+
+  it('#1847 TC3 keeps the other figures when one read fails', async () => {
+    serverWith({ '/v1/purchasing/inbound-board/summary': () => statusAnswer(500, {}) });
+    await renderHome();
+
+    await findFigure('vehicles', '4');
+    await findFigure('expectedToday', noFigure);
+  });
+
+  it('#1849 TC4 opens the gate pass inbox for a person who may see the gate', async () => {
+    serverWith();
+    const { push } = await renderHome();
+
+    await fireEvent.press(await screen.findByText(translate('floor.home.openInbox')));
+    expect(push).toHaveBeenCalledWith({ name: 'gatePasses' });
+  });
+
+  it('#1849 TC4 needs the gate permission: without it the inbox is not there', async () => {
+    serverWith({ '/v1/gate/visits/on-site': () => statusAnswer(403, {}) });
+    await renderHome();
+
+    await findFigure('putAway', '12');
+    expect(screen.queryByText(translate('floor.home.openInbox'))).toBeNull();
+  });
 });

@@ -17,6 +17,9 @@ export {
   type ExpectedReceiptLookup,
 } from './application/expected-receipt-lookup';
 export { closeExpectedReceiptRestCommand } from './application/expected-receipt-close-rest';
+export { settleSupplierClaimCommand } from './application/supplier-claim-settle';
+export { withdrawSupplierClaimCommand } from './application/supplier-claim-withdraw';
+export { readSupplierClaim, readSupplierClaims } from './application/read-supplier-claims';
 export { voidExpectedReceiptCommand } from './application/expected-receipt-void';
 export { confirmGoodsReceiptCommand } from './application/goods-receipt-confirm';
 export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-discard';
@@ -93,5 +96,6 @@ export {
 export { readPackageWeightFindings } from './application/read-package-weight-findings';
 export { issueGatePassCommand } from './application/gate-pass';
 export { readGoodsReceipt } from './application/read-goods-receipt';
+export { listGatePasses, type InboundGatePassEntry } from './application/list-gate-passes';
 export { readGatePassByCode, readGatePassSheet } from './application/read-gate-pass';
 export { readSupplierPortalHome } from './application/read-supplier-portal-home';

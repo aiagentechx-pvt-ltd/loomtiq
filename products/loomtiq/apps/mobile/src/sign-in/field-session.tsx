@@ -137,7 +137,7 @@ function signInWays(options: SignInWaysOptions) {
 export function FieldSession(props: FieldSessionProps) {
   const { session, settings, deviceStore } = props;
   const { connection, report } = useConnection(settings.apiBaseUrl);
-  const { route, push: openRoute, back: backRoute, reset: resetRoutes } = useRouteStack();
+  const { route, push: openRoute, back, backTo, reset: resetRoutes } = useRouteStack();
   const { phase, changePhase, push } = useSessionPhase(props, {
     push: openRoute,
     reset: resetRoutes,
@@ -175,7 +175,7 @@ export function FieldSession(props: FieldSessionProps) {
       <PhaseScreen
         phase={phase}
         route={route}
-        routes={{ push: openRoute, back: backRoute }}
+        routes={{ push: openRoute, back, backTo }}
         session={session}
         settings={settings}
         idleMinutes={limits.idleMinutes}

@@ -11,6 +11,7 @@ import {
   purchasingCommandErrors,
   receivedUnitErrors,
   shelfLifeErrors,
+  type supplierClaimErrors,
   supplierPortalErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
@@ -34,6 +35,7 @@ type PurchasingCommandError =
   | (typeof receivedUnitErrors)[keyof typeof receivedUnitErrors]
   | (typeof entryDecimalsErrors)[keyof typeof entryDecimalsErrors]
   | (typeof closeRestErrors)[keyof typeof closeRestErrors]
+  | (typeof supplierClaimErrors)[keyof typeof supplierClaimErrors]
   | (typeof documentNumberErrors)[keyof typeof documentNumberErrors]
   | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser']
   | (typeof trackingErrors)[

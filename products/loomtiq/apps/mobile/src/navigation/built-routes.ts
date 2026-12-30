@@ -7,6 +7,9 @@ import type { AppRoute } from './routes';
  */
 const builtRouteNames = [
   'dispense',
+  'gatePass',
+  'gatePasses',
+  'heldStop',
   'home',
   'lookup',
   'packOutput',

@@ -68,7 +68,7 @@ export async function datedCommandOptions(
 export function assertSameDocument(
   urlId: string,
   body: unknown,
-  idField: 'expectedReceiptId' | 'goodsReceiptId' | 'purchaseOrderId',
+  idField: 'claimId' | 'expectedReceiptId' | 'goodsReceiptId' | 'purchaseOrderId',
 ): void {
   const bodyId = typeof body === 'object' && body !== null ? Reflect.get(body, idField) : undefined;
   if (bodyId !== urlId) {

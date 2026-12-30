@@ -116,3 +116,6 @@ export {
   SupplierGatePassScreen,
   type SupplierGatePassScreenProps,
 } from './supplier-gate-pass-screen';
+export type { SupplierClaimsApi, SupplierClaimWriteResult } from './supplier-claims-api';
+export { httpSupplierClaimsApi } from './http-supplier-claims-api';
+export { SupplierClaimList, type SupplierClaimListProps } from './supplier-claim-list';

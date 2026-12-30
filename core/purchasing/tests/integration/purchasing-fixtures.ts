@@ -47,7 +47,7 @@ export function writerAt(tenant: SeededTenant, branchIndex: 0 | 1): Writer {
   return { tenant, branchId: branch.id };
 }
 
-function stamp({ tenant, branchId }: Writer) {
+export function stamp({ tenant, branchId }: Writer) {
   const actor = tenant.users.corporate.id;
   return { tenantId: tenant.id, branchId, createdBy: actor, updatedBy: actor };
 }

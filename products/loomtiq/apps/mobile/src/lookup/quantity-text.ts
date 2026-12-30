@@ -18,7 +18,13 @@ function shortDecimal(value: string): string {
 /** A unit as a person reads it: "m". One the catalogue does not list shows its code. */
 export const unitText = (unit: string): string => unitSymbols.get(unit) ?? unit;
 
+/** An amount with its unit: "1000 mPa·s". A reading without a unit (C62) shows the amount alone. */
+export function amountWithUnit(amount: string, unit: string): string {
+  const symbol = unitText(unit);
+  return symbol === '' ? amount : `${amount} ${symbol}`;
+}
+
 /** A quantity as a person reads it: "90.8 m". The value stays a string. */
 export function quantityText({ value, unit }: { value: string; unit: string }): string {
-  return `${shortDecimal(value)} ${unitText(unit)}`;
+  return amountWithUnit(shortDecimal(value), unit);
 }

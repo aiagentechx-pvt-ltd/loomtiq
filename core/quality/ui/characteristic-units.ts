@@ -1,5 +1,6 @@
 import { isKnownUnit, unitInfo, UNITS } from '@loomtiq/quantity';
 import { unitSymbol } from '@loomtiq/ui/form';
+import { translate } from '@loomtiq/ui/shell';
 
 /** The unit codes a reading may be typed in: the characteristic's own first, then those that convert to it. */
 function acceptedUnitCodes(characteristicUnit: string): string[] {
@@ -20,6 +21,7 @@ function acceptedUnitCodes(characteristicUnit: string): string[] {
 export function unitOptions(characteristicUnit: string): { value: string; label: string }[] {
   return acceptedUnitCodes(characteristicUnit).map((code) => ({
     value: code,
-    label: unitSymbol(code),
+    // C62 has an empty symbol, and an option needs words to be picked by.
+    label: unitSymbol(code) || translate('form.quantity.noUnit'),
   }));
 }

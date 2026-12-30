@@ -60,6 +60,7 @@ export function screenPropsFor(route: AppRoute, connection: Reachability): Scree
     route,
     push: () => undefined,
     back: () => undefined,
+    backTo: () => undefined,
     person: { employeeCode: 'E0042' },
     device: { deviceUnitCode: 'P03', deviceGateName: 'Main gate' },
     connection,

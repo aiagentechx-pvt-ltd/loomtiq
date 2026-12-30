@@ -90,7 +90,12 @@ function close(expected: ExpectedReceiptWithLines, closing: Closing) {
   return readAs(home().user, (tx) =>
     assertRestClosable(
       tx,
-      { expectedReceiptId: expected.id, lines, reasons: closing.reasons ?? REASONS },
+      {
+        expectedReceiptId: expected.id,
+        branchId: home().branch.id,
+        lines,
+        reasons: closing.reasons ?? REASONS,
+      },
       { granted: new Set(granted), actorId: closer.id },
     ),
   );

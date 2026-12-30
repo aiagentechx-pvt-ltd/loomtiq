@@ -15,6 +15,7 @@ describe('gate routes check their own action', () => {
     ['assignDockDoor', 'gate.visit.edit'],
     ['onSite', 'gate.visit.view'],
     ['visit', 'gate.visit.view'],
+    ['passRegister', 'gate.visit.view'],
     ['holdVehicle', 'gate.stop.save'],
     ['turnVehicleAway', 'gate.stop.edit'],
     ['turnHeldVehicleAway', 'gate.stop.edit'],
@@ -29,7 +30,7 @@ describe('gate routes check their own action', () => {
     ['dockSlot', 'gate.dock-slot.view'],
     ['dockSchedule', 'gate.dock-slot.view'],
   ])(
-    'PICK-08 TC5 #1999 TC9 #2000 TC6 #2004 TC9 #2018 TC7 #2019 TC5 #2020 TC8 #2029 TC9 #2030 TC10 #2032 TC11 %s requires %s, a registered key',
+    'PICK-08 TC5 #1999 TC9 #2000 TC6 #2004 TC9 #2018 TC7 #2019 TC5 #2020 TC8 #2029 TC9 #2030 TC10 #2032 TC11 #1810 TC5 %s requires %s, a registered key',
     (method, key) => {
       expect(requiredKey(method)).toBe(key);
       expect(permissions.map(permissionKey)).toContain(key);

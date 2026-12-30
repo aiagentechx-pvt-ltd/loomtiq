@@ -8,7 +8,7 @@ import {
   PlanTableCard,
   quantityText,
   StatusChip,
-  unitSymbol,
+  amountWithUnit,
   useLoaded,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
@@ -30,10 +30,10 @@ function signedVarianceText(line: ReviewLine): string {
   }
   const { value, unit } = line.variance;
   if (compareDecimal(value, '0') === 0) {
-    return `0 ${unitSymbol(unit)}`;
+    return amountWithUnit('0', unit);
   }
   const amount = value.startsWith('-') ? `${MINUS}${value.slice(1)}` : `+${value}`;
-  return `${amount} ${unitSymbol(unit)}`;
+  return amountWithUnit(amount, unit);
 }
 
 function varianceTone(line: ReviewLine): 'negative' | 'positive' | 'neutral' {

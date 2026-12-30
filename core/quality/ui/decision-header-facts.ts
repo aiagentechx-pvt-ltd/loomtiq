@@ -1,6 +1,6 @@
 import { formatDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import type { InspectionRun, InspectionUnitView, Score, WorklistRow } from '@loomtiq/contracts';
-import { formatPlainDate, quantityText, unitSymbol } from '@loomtiq/ui/form';
+import { formatPlainDate, quantityText, amountWithUnit } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
 
 const SUBTITLE_SEPARATOR = ' · ';
@@ -78,7 +78,7 @@ export function unitsInspected(run: InspectionRun): number {
 /** A measure as the standard shows it: its decimals, then its unit when it has one. */
 export function measureText(measure: Score['measures'][number]): string {
   const figure = formatDecimal(measure.value, DISPLAY_LOCALE, measure.decimals);
-  return measure.unit === null ? figure : `${figure} ${unitSymbol(measure.unit)}`;
+  return measure.unit === null ? figure : amountWithUnit(figure, measure.unit);
 }
 
 /** A limit as it was set, without the zeros the store adds: 40, or 28.5. */

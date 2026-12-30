@@ -83,9 +83,25 @@ These are timers in the app, not a security control: the sign-in service has its
 
 `src/home/home.tsx` draws `MOB-Home`: the greeting with the person's name (`GET /auth/context`, `employee.name`; until it answers, or if it fails, the employee code from the access token's `login_id` claim), the gate under it, the queue card, the gate pass inbox button, Receive, Putaway, Stock lookup, RFID sweep, the "Scan anything" card and the scan dock. The menu button (first in the header) opens a sheet over the screen with the employee code and Sign out; sign-out still stops push before it clears the session. Role and shift are not drawn: nothing provides them. A failed scan says "Needs the network" only when the server was unreachable, "You may not look up stock" on a refusal of rights, and "The scan could not be checked" otherwise. The status strip clock changes on the minute. The greeting is morning before 12:00, afternoon before 17:00 and evening after, as on the web home (`src/home/greeting-key.ts`), by the branch's `timeZone` from the same answer; until it arrives, or without a zone this device knows, by the device's clock, which the strip always shows.
 
-Turned off, each with its reason: the queue card and the inbox button ("Comes with the gate pass inbox"), the notifications button (no inbox), RFID sweep ("No hardware chosen yet"), and any shortcut whose screen is not built ("Not built yet"; it turns on by itself when the route gets a screen in `src/navigation/routes.ts`).
+Turned off, each with its reason: the passes to approve and the notifications button ("Gate pass approvals are not built yet"), RFID sweep ("No hardware chosen yet"), and any shortcut whose screen is not built ("Not built yet"; it turns on by itself when the route gets a screen in `src/navigation/routes.ts`).
 
 A scan calls `GET /v1/inventory/scan?scanned=...`, then vibrates, then acts (`src/scan/scan-route.ts`): one match opens the lookup route with that reference (a unit, place, variant or lot, each with the code and item the scan found); none shows "Nothing matches {code}"; several are listed to pick from. Offline, the scan is refused with "Needs the network" and no call is made.
+
+The queue card counts the vehicles on site, the deliveries expected today and the units to put away (`src/home/use-queue-figures.ts`), each read on its own when the home opens and when the connection returns. A figure whose read is refused for rights is not drawn; one that is loading or failed shows a dash. The gate pass inbox button shows only to a person who may see the gate.
+
+## Gate passes
+
+`src/gate/pass-list-screen.tsx` draws `MOB-GatePassList` from the gate pass register (`GET /v1/gate/pass-register`): Inbound (vehicles on site first, the longest waiting at the top, then the expected ones), Outbound (not yet left) and Done today (left on the branch's day). One page of the newest passes is read; when the branch has older ones the counts carry a "+" and a line says so. A scan opens any pass: the QR of an inbound pass (`gp-`) or of a dispatch (`dp-`), a pass number, or the vehicle of a pass that is still open. "To approve" and its tags wait for gate pass approvals.
+
+`src/gate/pass-check-screen.tsx` draws `MOB-GatePass` for one pass: what stands on it, its packing list and its history. The register gives its state each time it opens; the papers come from the expected receipt or the dispatch, and a person who may not see those still sees the pass.
+
+A pass whose vehicle has not come yet takes the guard's checks. A scan in the dock is the seal on the vehicle: the screen says whether it is the one on the pass, and with another one it shows both numbers and turns the seal check off. "Gate in" sends one `POST /v1/gate/visits` with the pass's vehicle, driver and expected receipt, the scanned seal and the answers (none while no check was touched). A gate-in with no answer is kept for that person and pass (`src/gate/use-gate-command.ts`), also after leaving the screen; nothing can be changed until it was sent again as it was. The outbound pass of a dispatch that has not left takes "Confirm gate-out" (`src/gate/use-dispatch-gate-out.ts`): one `POST /v1/shipping/dispatches/gate-out`, which takes its stock out of the branch, kept and repeated in the same way. A refusal shows the sentence that names the unit. The pass then says when the vehicle left.
+
+Hold and Reject show for a person who has the right (`gate.stop.save`, `gate.stop.edit`, read from `GET /auth/menu`). Each opens `src/gate/stop-sheet.tsx`: one of the pack's reasons (`GET /v1/gate/stop-reasons`), a note where the reason needs one, and Send, which posts one `POST /v1/gate/stops` or `/v1/gate/stops/turn-away` with the pass's vehicle, driver and expected receipt. After it the list opens and says what was saved. A stop with no answer opens again by itself on that pass and goes again as it was. Photos are added on the web.
+
+The Held tab (`src/gate/held-list.tsx`) shows for a person with `gate.stop.view`: the vehicles held in the branch from `GET /v1/gate/stops`, the newest first, with the time held as the server counts it. `src/gate/held-stop-screen.tsx` opens one: with `gate.stop.edit` the guard lets it in (a gate-in with the same checks that names the stop) or turns it away with a reason (`POST /v1/gate/stops/{id}/turn-away`). A stop without an expected receipt is let in on the web. When somebody else decided meanwhile, the screen says so.
+
+Turned off, each with its reason: the plate photo, RFID and the weighbridge.
 
 ## Stock lookup
 
@@ -103,7 +119,7 @@ Turned off, each with its reason: Print label, Report issue, and the inspection 
 
 ## Business date of a command
 
-Put-away, Move to bin, Put on hold, Receive, Dispense and Pack output send the branch's business date. It comes from `GET /auth/context`, never from the device's clock.
+Put-away, Move to bin, Put on hold, Receive, Gate in, Gate out, Dispense and Pack output send the branch's business date. It comes from `GET /auth/context`, never from the device's clock.
 
 - A new command reads the date at the moment it is sent (`readDateNow` of `useBusinessDate`, `src/putaway/putaway-queue.ts`), so a screen left open past the branch's midnight sends the new date.
 - A command sent again after a lost answer goes as it was, with its first `commandId` and date, and reads nothing.
@@ -283,6 +299,14 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Pick list           | The matches of a scan that found several things; the person taps one.                                                                                                          |
 | Flag                | A package issue: a problem reported on one declared package, with a reason from the pack. It changes no quantity.                                                              |
 | Started flag        | A flag with its package and reason chosen, not yet sent or given up.                                                                                                           |
+| Gate pass           | The paper a vehicle shows at the gate: of a delivery (inbound) or of a dispatch (outbound).                                                                                    |
+| Gate-in             | The guard lets a delivery onto the site, with one answer per check once one was touched.                                                                                       |
+| Gate-out            | The guard lets a dispatch leave. The server ships it from stock in the same command.                                                                                           |
+| Seal                | The numbered lock on a vehicle. Another number than the pass names fails the seal check.                                                                                       |
+| Pass sheet          | The packing list or dispatch note behind a gate pass (`PassSheet`).                                                                                                            |
+| Stop                | A vehicle that the guard did not let in: held or turned away, with a reason of the pack.                                                                                       |
+| Held vehicle        | A stop that waits for somebody to let it in or turn it away. It is not stock on hold.                                                                                          |
+| Turn away           | The vehicle leaves without a gate-in. The button on a pass says Reject.                                                                                                        |
 
 ## Troubleshooting
 
@@ -329,3 +353,5 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Dispense or Pack says "The answer did not arrive"                | It may be saved or not. Press the same button again: the same `commandId` is sent, so it is never posted twice. Nothing else can be scanned until it is answered.                                                                                                                                                                                |
 | Pack says "is blocked or damaged" or "is on hold"                | None of the lot is available stock. Quality releases a lot on hold; blocked stock is changed on the stock screens.                                                                                                                                                                                                                               |
 | Pack says the loss is not known                                  | The recipe compares by a value the lot does not carry, the one the message names. Record it on the lot.                                                                                                                                                                                                                                          |
+| "The scanned seal is not the one on the pass" at the gate        | The seal check fails. Compare the seal with the pass; scan it again if the wrong code was read.                                                                                                                                                                                                                                                  |
+| "Gate-out recorded" stays on a pass                              | It was saved, but the pass could not be read again. Press Refresh; do not send it a second time.                                                                                                                                                                                                                                                 |

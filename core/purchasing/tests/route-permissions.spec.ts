@@ -6,6 +6,7 @@ import { MeasuresController } from '../api/measures.controller';
 import { PurchaseOrderController } from '../api/purchase-order.controller';
 import { PurchasingController } from '../api/purchasing.controller';
 import { ReceivingDepthController } from '../api/receiving-depth.controller';
+import { SupplierClaimController } from '../api/supplier-claim.controller';
 import { SupplierPortalController } from '../api/supplier-portal.controller';
 
 function requiredKey(method: string): unknown {
@@ -102,6 +103,20 @@ describe('purchase order command routes check their own action', () => {
     const handler = PurchaseOrderController.prototype[method];
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
+  });
+});
+
+describe('claim routes check their own action', () => {
+  it.each([
+    ['claims', 'purchasing.goods-receipt.view'],
+    ['claim', 'purchasing.goods-receipt.view'],
+    ['settle', 'purchasing.goods-receipt.approve'],
+    ['withdraw', 'purchasing.goods-receipt.approve'],
+  ] as const)('#2415 TC5 %s requires %s, a key no supplier user holds', (method, key) => {
+    const handler = SupplierClaimController.prototype[method];
+    expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+    expect(supplierPortalRouteKeys).not.toContain(key);
   });
 });
 
