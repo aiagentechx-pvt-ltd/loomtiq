@@ -284,9 +284,9 @@ async function confirmDraft(args: ConfirmArgs, draft: GoodsReceiptDetail): Promi
     return false;
   }
   const { status, version, movementId } = answer.receipt;
-  const isRead = await settleIfStoredAsConfirmed(args, draft.id);
+  const isSettled = await settleIfStoredAsConfirmed(args, draft.id);
   // What the answer says is known without the read; only the number is not.
-  if (!isRead) settleConfirmed(args, { ...draft, status, version, movementId });
+  if (!isSettled) settleConfirmed(args, { ...draft, status, version, movementId });
   return true;
 }
 

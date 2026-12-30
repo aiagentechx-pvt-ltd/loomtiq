@@ -11,7 +11,7 @@ import {
   receivingSampleReasons,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
-import { CommandNotJudgedError } from '@loomtiq/write/envelope';
+import { CommandNotJudgedError, writeRefusal } from '@loomtiq/write/envelope';
 
 afterEach(cleanup);
 
@@ -150,7 +150,7 @@ describe('the receiving page after a confirm', () => {
 
   it('#2478 TC3 shows the number once the receipt can be read again', async () => {
     const api = newApi();
-    await confirmWithFailedRead(api);
+    const { show } = await confirmWithFailedRead(api);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Back to receiving' })).toBeEnabled();
@@ -163,6 +163,10 @@ describe('the receiving page after a confirm', () => {
     const confirmed = await screen.findByText(/^Confirmed as GRN-/);
     expect(document.activeElement).toContainElement(confirmed);
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    show('work');
+    expect(
+      await screen.findByRole('group', { name: 'Recorded waiting charge' }),
+    ).toBeInTheDocument();
   });
 
   it('#2478 TC4 shows a confirm that went through although its answer was lost', async () => {
@@ -205,9 +209,25 @@ describe('the receiving page after a confirm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
 
     await screen.findByText(/^Confirmed as GRN-/);
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.getByText('Nothing is still expected on this expected receipt.'),
+    ).toBeInTheDocument();
     expect(onConfirmed).toHaveBeenCalledOnce();
     expect(api.confirms).toHaveLength(1);
+  });
+
+  it('#2478 TC4 shows the receipt as confirmed when a press after a lost confirm is refused', async () => {
+    const { api, onConfirmed } = await confirmWithNothingKnown(networkDropped);
+    await screen.findByText(NOT_KNOWN);
+    api.failsConfirmedReads = false;
+    const changed = { code: 'WRITE-003', message: 'The record changed. Reload and try again.' };
+    vi.spyOn(api, 'confirmGoodsReceipt').mockResolvedValue(writeRefusal(changed));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    await screen.findByText(/^Confirmed as GRN-/);
+    expect(onConfirmed).toHaveBeenCalledOnce();
+    expect(screen.queryByText(changed.message)).toBeNull();
   });
 
   it('#2478 TC4 gives the reason when the server turned the confirm away', async () => {
