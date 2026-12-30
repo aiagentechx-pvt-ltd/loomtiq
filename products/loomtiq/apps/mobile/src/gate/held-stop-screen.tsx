@@ -117,8 +117,8 @@ function HeldDecision(props: HeldDecisionProps) {
 
   const hasReceipt = arrival.expectedReceiptIds.length > 0;
   // A let-in with no answer can go again also while the rights cannot be read.
-  const isRightKnown = choices.canDecide && (!choices.areRightsUnread || gateIn.resend);
-  const canLetIn = isRightKnown && hasReceipt;
+  const mayLetIn = choices.canDecide && (!choices.areRightsUnread || gateIn.resend);
+  const canLetIn = mayLetIn && hasReceipt;
   const letIn = canLetIn ? (
     <>
       <GateInChecks arrival={arrival} gateIn={gateIn} />

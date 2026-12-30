@@ -116,4 +116,5 @@ export const taGate: Catalogue = {
   'floor.gate.stop.off.rights': 'உங்கள் அனுமதிகளைப் படிக்க முடியவில்லை',
   'floor.gate.held.otherBranch':
     'இந்த வாகனம் உங்கள் கிளையில் நிறுத்தப்படவில்லை. அதன் சொந்தக் கிளையில் முடிவு செய்யவும்.',
+  'floor.gate.check.otherBranch': 'எதிர்பார்க்கப்படும் ரசீது உங்கள் கிளையில் இல்லை',
 };

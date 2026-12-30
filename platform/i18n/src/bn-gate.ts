@@ -107,4 +107,5 @@ export const bnGate: Catalogue = {
   'floor.gate.stop.off.forbidden': 'আপনি কারণগুলি দেখতে পারবেন না',
   'floor.gate.stop.off.rights': 'আপনার অধিকারগুলি পড়া যায়নি',
   'floor.gate.held.otherBranch': 'এই গাড়িটি আপনার শাখায় আটকে নেই। এর নিজের শাখায় সিদ্ধান্ত নিন।',
+  'floor.gate.check.otherBranch': 'প্রত্যাশিত রসিদটি আপনার শাখার নয়',
 };

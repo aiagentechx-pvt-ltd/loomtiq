@@ -3,6 +3,7 @@ import {
   dispatchPassCode,
   gateCheckKeys,
   gatePassCode,
+  gateCommandErrors,
   gateStopErrors,
   gateVisitDetailsInputSchema,
   gateVisitResultSchema,
@@ -53,6 +54,7 @@ const gateIn: SendTarget<RecordGateInInput, GateInDraft, GateVisitResult> = {
     unknown: 'floor.receive.action.unknown',
     refusals: {
       [gateStopErrors.gateStopNotHeld.code]: 'floor.gate.held.decided',
+      [gateCommandErrors.expectedReceiptNotFound.code]: 'floor.gate.check.otherBranch',
       [gateStopErrors.gateStopNotFound.code]: 'floor.gate.held.otherBranch',
       [gateStopErrors.gateStopEditRequired.code]: 'floor.gate.held.mayNotLetIn',
     },

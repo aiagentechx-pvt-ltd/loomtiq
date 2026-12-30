@@ -108,4 +108,5 @@ export const hiGate: Catalogue = {
   'floor.gate.stop.off.rights': 'आपके अधिकार पढ़े नहीं जा सके',
   'floor.gate.held.otherBranch':
     'यह वाहन आपकी शाखा में नहीं रोका गया है। इसका निर्णय इसकी अपनी शाखा में लें।',
+  'floor.gate.check.otherBranch': 'अपेक्षित रसीद आपकी शाखा की नहीं है',
 };

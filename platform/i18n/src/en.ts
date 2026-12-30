@@ -4690,6 +4690,7 @@ export const en = {
   'floor.gate.stop.off.rights': 'Your rights could not be read',
   'floor.gate.held.otherBranch':
     'This vehicle is not held in your branch. Decide it in its own branch.',
+  'floor.gate.check.otherBranch': 'The expected receipt is not in your branch',
   'floor.receive.chooseDelivery': 'Choose a delivery',
   'floor.receive.empty': 'Nothing is being unloaded',
   'floor.receive.loading': 'Loading deliveries',

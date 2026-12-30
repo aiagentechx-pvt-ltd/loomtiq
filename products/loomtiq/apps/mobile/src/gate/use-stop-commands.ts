@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  gateCommandErrors,
   gateStopErrors,
   gateStopReadPaths,
   gateStopResultSchema,
@@ -29,6 +30,7 @@ const STOP_WORDS: SendWords = {
   refusals: {
     [gateStopErrors.expectedReceiptHeld.code]: 'floor.gate.stop.alreadyHeld',
     [gateStopErrors.gateStopNotHeld.code]: 'floor.gate.held.decided',
+    [gateCommandErrors.expectedReceiptNotFound.code]: 'floor.gate.check.otherBranch',
     [gateStopErrors.gateStopNotFound.code]: 'floor.gate.held.otherBranch',
   },
 };
