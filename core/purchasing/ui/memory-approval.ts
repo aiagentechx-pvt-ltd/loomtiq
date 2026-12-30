@@ -6,7 +6,6 @@ import {
   type Quantity,
 } from '@loomtiq/contracts';
 import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
-import { fail } from './memory-receiving-helpers';
 import type { PurchasingWriteResult } from './purchasing-read-api';
 import { lotsOfOrderLine, sumOfCounts } from './receiving-lots';
 import { closedBeforeOf, keptOpenValue, toleranceResult } from './receiving-tolerance';
@@ -77,9 +76,11 @@ function approvalCause(
   return `short, damaged and wrong goods: ${textOf(lostInAllValue(count, closedBefore), unit)} ${ofDeclared}`;
 }
 
-/** The refusal of a clerk alone, as the server sends it: the cause follows the message in the field row. */
-function approvalRequiredRefusal(field: string, cause: string): PurchasingWriteResult {
-  const { code, message } = purchasingCommandErrors.approvalRequired;
+/** A refusal as the server sends it: the cause follows the message in the field row. */
+function refusalWithCause(
+  { code, message }: { code: string; message: string },
+  { field, cause }: { field: string; cause: string },
+): PurchasingWriteResult {
   return {
     ok: false,
     failure: { code, message, fields: [{ field, message: `${message} (${cause})` }] },
@@ -95,11 +96,11 @@ export function approvalFailure(
   const index = receipt.lines.findIndex((line) => line.needsApproval);
   const line = receipt.lines[index];
   if (line === undefined) return null;
-  const field = `lines.${index}`;
+  const refused = { field: `lines.${index}`, cause: approvalCause(receipt, line, expected) };
   if (!actor.canApprove) {
-    return approvalRequiredRefusal(field, approvalCause(receipt, line, expected));
+    return refusalWithCause(purchasingCommandErrors.approvalRequired, refused);
   }
   return receipt.lastSavedBy.id === actor.id
-    ? fail(purchasingCommandErrors.samePersonApproval, field)
+    ? refusalWithCause(purchasingCommandErrors.samePersonApproval, refused)
     : null;
 }

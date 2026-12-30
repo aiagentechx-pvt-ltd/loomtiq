@@ -274,7 +274,7 @@ describe('a delivery received in parts, in memory', () => {
     );
   });
 
-  it('#2399 TC2 refuses the last saver who may approve with a code of its own', async () => {
+  it('#2399 TC2 #2403 TC2 refuses the last saver who may approve with a code of its own and the cause', async () => {
     const api = apiWithDeliveryOf86();
     const short = { value: '16', disposition: 'claim' } as const;
     const id = await saveCount(api, { counted: '70', short });
@@ -285,7 +285,12 @@ describe('a delivery received in parts, in memory', () => {
       ok: false,
       failure: {
         code: purchasingCommandErrors.samePersonApproval.code,
-        fields: [{ field: 'lines.0', message: purchasingCommandErrors.samePersonApproval.message }],
+        fields: [
+          {
+            field: 'lines.0',
+            message: `${purchasingCommandErrors.samePersonApproval.message} (the count: 70 PCS counted, 86 PCS expected)`,
+          },
+        ],
       },
     });
   });
