@@ -55,6 +55,7 @@ export interface QualityReader {
     | 'standards'
     | 'scoringMethods'
     | 'defectCatalogue'
+    | 'scorecard'
   >;
 }
 

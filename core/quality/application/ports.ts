@@ -10,6 +10,7 @@ import type { Quantity } from '@loomtiq/quantity';
 import type { CommandSession, WriteStamp } from '@loomtiq/write';
 import type { ScoringLimits, ScoringParameters } from '../domain/scoring/method';
 import type { ScoringRegistry } from '../domain/scoring/registry';
+import type { SupplierScorecard } from '../domain/scorecard/supplier-score';
 
 /** A master record the request names. Quality never imports master-data; the host looks it up. */
 export interface NamedRecord {
@@ -245,6 +246,11 @@ export interface QualityPorts {
    */
   readonly defectCatalogue?: () => Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'> &
     Partial<Pick<InspectionSetup, 'unitRemovalReasons'>>;
+  /**
+   * How the pack scores suppliers, with the words of its grades resolved. Without it, no supplier
+   * has a score.
+   */
+  readonly scorecard?: () => SupplierScorecard;
   /** The scoring methods the host registered. Without it, nothing can be scored. */
   readonly scoringMethods?: ScoringRegistry;
 }
