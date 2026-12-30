@@ -3,10 +3,12 @@ import { openOrderSuppliersSchema, purchasingReadPaths } from '@loomtiq/contract
 import { Button, translate } from '@loomtiq/ui/shell';
 import {
   SupplierInviteDialog,
+  accessScreenActions,
   createHttpAdminApi,
   readResult,
   type SupplierChoice,
 } from '@loomtiq/access/ui';
+import { useSession } from '../../session/session';
 import { PageActions } from '../../shell/layout';
 
 /**
@@ -32,6 +34,7 @@ type SupplierState =
 
 /** Route chunk: a buyer invites a person at a supplier. */
 export default function SupplierInvitePage() {
+  const { menu } = useSession();
   const api = useMemo(() => createHttpAdminApi(), []);
   const [suppliers, setSuppliers] = useState<SupplierState>({ kind: 'loading' });
   const [open, setOpen] = useState(false);
@@ -72,6 +75,7 @@ export default function SupplierInvitePage() {
         open={open}
         api={api}
         suppliers={rows}
+        canResetPassword={accessScreenActions(menu?.menus ?? [], 'users').update}
         onClose={() => {
           setOpen(false);
         }}

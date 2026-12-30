@@ -1058,8 +1058,8 @@ export const en = {
     'Day, month name, year, then the time in branch time, such as 26 Oct 2026, 09:14',
   'access.supplierInvite.repeat':
     'This person was invited before. The password was shown then and is not stored.',
-  'access.supplierInvite.resetElsewhere':
-    'To reset the password, use Reset password on the Users screen.',
+  'access.supplierInvite.resetNotAllowed':
+    'You may not reset a password. Ask someone who may edit users.',
   'access.supplierInvite.loadFailed': 'The roles and branches could not be loaded.',
   'access.supplierInvite.failed': 'The invitation was not sent. Try again.',
   'access.supplierInvite.suppliersFailed': 'The suppliers could not be loaded.',
