@@ -133,6 +133,7 @@ describe('purchase order pages', () => {
     ).toEqual([
       'Overview / Executive MIS',
       'Warehouse · GRN / Gate entry',
+      'Warehouse · GRN / Gate passes',
       'Warehouse · GRN / Purchase orders',
       'Warehouse · GRN / Inbound control tower',
     ]);
