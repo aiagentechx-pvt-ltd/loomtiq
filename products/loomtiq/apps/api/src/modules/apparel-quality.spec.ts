@@ -52,6 +52,33 @@ describe('#963 apparel quality pack', () => {
     expect(pack?.standards.map((entry) => entry.standard.packVersion)).toEqual([version]);
   });
 
+  it('#1802 TC1 serves the scorecard of the pack, with its grades in English', () => {
+    const scorecard = loadQualityPack(registryWithFourPoint())?.scorecard;
+
+    expect(scorecard?.parts.map(({ figure, weight }) => [figure, weight])).toEqual([
+      ['first_pass', '50'],
+      ['headline', '30'],
+      ['accepted_lots', '20'],
+    ]);
+    expect(scorecard?.bands.map(({ from, label }) => [from, label])).toEqual([
+      ['85', 'A'],
+      ['70', 'B'],
+      ['60', 'C'],
+      ['0', 'D'],
+    ]);
+  });
+
+  it('#1802 TC2 a pack without a scorecard loads, and scores nobody', () => {
+    const packRoot = editedApparelPack([]);
+    packRoots.push(packRoot);
+    rmSync(join(packRoot, 'quality/scorecard.json'));
+
+    const pack = loadQualityPack(registryWithFourPoint(), packRoot);
+
+    expect(pack?.standards).toHaveLength(1);
+    expect(pack?.scorecard).toBeUndefined();
+  });
+
   it('#963 TC1 a parameter that is a JSON number stops the load, naming the file and the field', () => {
     const packRoot = apparelPackWithStandardsEdited(
       '"lotAverageLimit": "20"',
