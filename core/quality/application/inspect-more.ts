@@ -20,6 +20,7 @@ import type { NewRequestFactoryInput } from './create-request';
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock } from './disposition-support';
 import { createFollowUpRequest } from './follow-up-request';
+import { appendDecisionEvent, readItemClass, type ItemClassPorts } from './quality-events';
 import { conflict, INSPECTED_STATE, earlierRoundsToDecide, loadRequest } from './request-to-decide';
 
 const RECORDED_STATE = 'recorded';
@@ -29,6 +30,7 @@ export interface InspectMoreFactoryInput extends NewRequestFactoryInput {
   readonly businessDate?: string;
   /** Whether the person holds `quality.inspection.approve`, which a failed lot needs. */
   readonly mayApprove?: boolean;
+  readonly ports: NewRequestFactoryInput['ports'] & ItemClassPorts;
 }
 
 /** Units are asked for only while enough of the lot has no result in any round. */
@@ -64,11 +66,16 @@ async function refuseWithoutSecondPerson(
   }
 }
 
+interface DecidableLot {
+  readonly request: RequestToDecide;
+  readonly earlierRounds: readonly EarlierRound[];
+}
+
 /** Refuses a request without a finished inspection, too many units, and a failed lot without a second person. */
 async function loadToInspectMore(
   session: CommandSession<InspectMoreDecisionInput>,
   factory: InspectMoreFactoryInput,
-): Promise<RequestToDecide> {
+): Promise<DecidableLot> {
   const { tx, input } = session;
   const request = await loadRequest(tx, factory.branchId, input);
   if (request.state !== INSPECTED_STATE) {
@@ -83,7 +90,7 @@ async function loadToInspectMore(
     const inspectionIds = own ? [own.id, ...earlierIds] : earlierIds;
     await refuseWithoutSecondPerson(session, factory, inspectionIds);
   }
-  return request;
+  return { request, earlierRounds: rounds };
 }
 
 /** Stores the decision, with a line for each stock key, and marks the request decided. */
@@ -145,8 +152,22 @@ export async function inspectMore(
   session: CommandSession<InspectMoreDecisionInput>,
   factory: InspectMoreFactoryInput,
 ): Promise<{ result: DispositionResult; auditedRows: readonly AuditedRow[] }> {
-  const request = await loadToInspectMore(session, factory);
+  const lot = await loadToInspectMore(session, factory);
+  const { request } = lot;
   const { dispositionId, auditedRows } = await storeDecision(session, factory, request);
+  await appendDecisionEvent(
+    session,
+    {
+      ...lot,
+      itemClass: await readItemClass(session.tx, factory.ports, request.itemId),
+      businessDate: factory.businessDate,
+    },
+    {
+      dispositionId,
+      action: inspectMoreAction,
+      parts: heldStock(request).map(({ quantity }) => ({ action: inspectMoreAction, quantity })),
+    },
+  );
   const followUp = await createFollowUpRequest(session, factory, request.id);
   return {
     result: {

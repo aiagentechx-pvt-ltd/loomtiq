@@ -66,11 +66,20 @@ describe('quality routes check their own action', () => {
     expect(Object.getOwnPropertyNames(MeasuresController.prototype)).toEqual([
       'constructor',
       'measures',
+      'qualityTrend',
+      'supplierQuality',
+      'businessDateOf',
     ]);
-    expect(Reflect.getMetadata(REQUIRED_PERMISSION, MeasuresController.prototype.measures)).toBe(
-      'quality.request.view',
-    );
   });
+
+  it.each(['measures', 'qualityTrend', 'supplierQuality'] as const)(
+    '#1274 TC6 #1792 #1798 %s is read behind the request view permission',
+    (route) => {
+      expect(Reflect.getMetadata(REQUIRED_PERMISSION, MeasuresController.prototype[route])).toBe(
+        'quality.request.view',
+      );
+    },
+  );
 
   it('#2052 TC10 removeSampleUnit requires quality.inspection.save', () => {
     expect(permissionOf('removeSampleUnit')).toBe('quality.inspection.save');

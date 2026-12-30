@@ -162,6 +162,10 @@ export interface RequestToStart {
   readonly branchId: string;
   readonly version: number;
   readonly state: string;
+  readonly kind: string;
+  readonly previousRequestId: string | null;
+  readonly supplierId: string | null;
+  readonly itemId: string;
   readonly stockKeyId: string | null;
   readonly lotCode: string;
   readonly lotValue: string;
@@ -183,6 +187,10 @@ export async function lockRequestToStart(
       branchId: inspectionRequest.branchId,
       version: inspectionRequest.version,
       state: inspectionRequest.state,
+      kind: inspectionRequest.kind,
+      previousRequestId: inspectionRequest.previousRequestId,
+      supplierId: inspectionRequest.supplierId,
+      itemId: inspectionRequest.itemId,
       stockKeyId: inspectionRequest.stockKeyId,
       lotCode: inspectionRequest.lotCode,
       lotValue: inspectionRequest.lotValue,

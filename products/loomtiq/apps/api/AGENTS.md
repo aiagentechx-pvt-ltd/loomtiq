@@ -36,6 +36,12 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 - A second reader of outbox events must add the ids it still needs to `neededEventIds` in `outboxTenantPruner`, beside those of `readNeededEventIds`, or they are deleted before it reads them.
 - Each batch writes one audit row, so never change the actor id.
 
+## Supplier figures
+
+`src/system/supplier-period-providers.ts` brings every tenant's supplier figures up to date each minute, with `projectSupplierPeriods` (`@loomtiq/quality`) and the purpose `supplier figures` (internal key `quality.supplier-period.save`), while `BACKGROUND_WORKERS` is not `off`. It is there only when the edition's pack has quality standards. A tenant that fails is logged and tried again a minute later. It reads quality's own outbox, which is never pruned.
+
+- Each batch writes one audit row, so never change the actor id.
+
 ## Session pass
 
 `src/system/session-end-providers.ts` runs access's `SessionEndPass` every hour, and at API start, while `BACKGROUND_WORKERS` is not `off`, on its own pool. The pass ends sessions past their longest time that nobody used again, and the refresh tokens IAM did not end. Its audit rows name the system actor `system: session end`, and the person in `user_id`. It writes only session rows, which need no permission key, so it has no `systemPurpose`. `PassWorker` (`pass-worker.ts`) is the timer: use it for the next job of this kind.
@@ -54,7 +60,7 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 ## Background workers in specs
 
-A pass that reads while `database.reset()` empties the tables can deadlock with it. So a spec that empties tables starts no worker: it passes no `employmentExit.tenants`, and sets `BACKGROUND_WORKERS: 'off'` when it does not inject `access.identity`. `employmentExit.intervalMs: 0` stops only the exit timer; the session, receipt, outbox and stock check passes still run at start (`integration.stockCheckIntervalMs: 0` stops the last). A test that needs the consumer takes it from a second host that is never started. A test of the worker itself starts its own host and closes it before the test ends.
+A pass that reads while `database.reset()` empties the tables can deadlock with it. So a spec that empties tables starts no worker: it passes no `employmentExit.tenants`, and sets `BACKGROUND_WORKERS: 'off'` when it does not inject `access.identity`. `employmentExit.intervalMs: 0` stops only the exit timer; the session, receipt, outbox, supplier figures and stock check passes still run at start (`integration.stockCheckIntervalMs: 0` stops the last). A test that needs the consumer takes it from a second host that is never started. A test of the worker itself starts its own host and closes it before the test ends.
 
 ## Seats, sites and the access-request mark
 

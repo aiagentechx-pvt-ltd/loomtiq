@@ -351,9 +351,14 @@ export class QualityController {
   ) {
     const principal = signedInWithBranch(request);
     requireSameRequestId(body, requestId);
+    const businessDate = await this.deps.businessDateOf?.(principal.branchId);
     return executeCommand(
       await this.callerOf(principal),
-      finishInspectionCommand({ branchId: principal.branchId, ports: this.deps.ports }),
+      finishInspectionCommand({
+        branchId: principal.branchId,
+        ports: this.deps.ports,
+        ...(businessDate === undefined ? {} : { businessDate }),
+      }),
       body,
     );
   }

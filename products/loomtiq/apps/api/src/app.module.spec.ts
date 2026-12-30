@@ -1,6 +1,7 @@
 import { Logger, type DynamicModule } from '@nestjs/common';
 import { QualityModule } from '@loomtiq/quality';
 import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { AppModule, EMPLOYMENT_EXIT_WORKER } from './app.module';
 import { loadEnv } from './env';
 import { apparelEditionAt, editedApparelPack } from './modules/edited-pack-support';
@@ -10,6 +11,7 @@ import { OUTBOX_PRUNE_WORKER } from './system/outbox-prune-providers';
 import { RECEIPT_PRUNE_WORKER } from './system/receipt-prune-providers';
 import { SESSION_END_WORKER } from './system/session-end-providers';
 import { SIGN_IN_EVENT_WORKER } from './system/sign-in-event-providers';
+import { SUPPLIER_PERIOD_WORKER } from './system/supplier-period-providers';
 
 const settings = {
   DATABASE_URL: 'postgresql://loomtiq:loomtiq@localhost:5432/loomtiq',
@@ -95,6 +97,25 @@ describe('AppModule outbox pruning', () => {
     );
     expect(on).toContain(OUTBOX_PRUNE_WORKER);
     expect(off).not.toContain(OUTBOX_PRUNE_WORKER);
+  });
+});
+
+describe('AppModule supplier figures', () => {
+  it('#1805 TC3 runs only with quality, and not when BACKGROUND_WORKERS is off', () => {
+    const packRoot = editedApparelPack([]);
+    try {
+      rmSync(join(packRoot, 'quality'), { recursive: true });
+      const withoutQuality = { edition: apparelEditionAt(packRoot) };
+      const workersOff = loadEnv({ ...settings, BACKGROUND_WORKERS: 'off' });
+
+      expect(providerKeys(AppModule.register(loadEnv(settings)))).toContain(SUPPLIER_PERIOD_WORKER);
+      expect(providerKeys(AppModule.register(loadEnv(settings), withoutQuality))).not.toContain(
+        SUPPLIER_PERIOD_WORKER,
+      );
+      expect(providerKeys(AppModule.register(workersOff))).not.toContain(SUPPLIER_PERIOD_WORKER);
+    } finally {
+      rmSync(packRoot, { recursive: true, force: true });
+    }
   });
 });
 

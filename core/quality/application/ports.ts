@@ -19,6 +19,12 @@ export interface NamedRecord {
   readonly active: boolean;
 }
 
+/** An item, with the class that a report groups it by. */
+export interface ItemRecord extends NamedRecord {
+  /** Left out by a host that knows no classes; null for an item without one. */
+  readonly itemClass?: string | null;
+}
+
 /** A variant of an item, as the host looks it up in master data. */
 export interface ItemVariantRecord {
   readonly id: string;
@@ -130,7 +136,7 @@ export interface QualityPorts {
   readonly lookupItems: (
     tx: AppDatabase,
     itemIds: readonly string[],
-  ) => Promise<ReadonlyMap<string, NamedRecord>>;
+  ) => Promise<ReadonlyMap<string, ItemRecord>>;
   readonly lookupSuppliers: (
     tx: AppDatabase,
     supplierIds: readonly string[],

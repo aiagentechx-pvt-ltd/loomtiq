@@ -58,6 +58,7 @@
           "attributeCode": "voc"
         }
       ],
+      "headlineMeasureCode": "units_failed",
       "measures": [
         {
           "code": "viscosity",
