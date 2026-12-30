@@ -1,8 +1,7 @@
-import { createInterface } from 'node:readline/promises';
 import { createDatabase, createPool, loadDotEnv } from '@loomtiq/db';
 import { createDatabase as createIamDatabase, listOrganizationIds } from '@loomtiq/iam';
 import { orgScopeResolver } from '@loomtiq/org';
-import { describeTarget } from '../system/backfill-plan-allocations';
+import { confirm, describeTarget, terminalIo, type CommandIo } from '../system/tenant-command';
 import { PACKS_ROOT, startingEdition, type Edition } from '../modules/edition';
 import { resolveSeedActor, seedDemo, SEED_INDUSTRY_ID, type SeedDemoInput } from './seed';
 import { PAINTS_INDUSTRY_ID, seedPaints } from './seed-paints';
@@ -48,14 +47,8 @@ export function parseSeedArgs(argv: readonly string[]): SeedCliArgs {
   return { tenantId, userId, yes };
 }
 
-interface SeedCliIo {
-  readonly isTTY: boolean;
-  log(line: string): void;
-  ask(question: string): Promise<string>;
-}
-
 /** The seed whose data fits the edition; for any other edition the command stops. */
-function seedOf(edition: Edition): (input: SeedDemoInput, io: SeedCliIo) => Promise<void> {
+function seedOf(edition: Edition): (input: SeedDemoInput, io: CommandIo) => Promise<void> {
   if (edition.industry.id === PAINTS_INDUSTRY_ID) {
     return async (input, io) => {
       const seeded = await seedPaints(input);
@@ -76,7 +69,7 @@ function seedOf(edition: Edition): (input: SeedDemoInput, io: SeedCliIo) => Prom
 export async function runSeedCli(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
-  io: SeedCliIo = defaultIo(),
+  io: CommandIo = terminalIo(),
 ): Promise<void> {
   const args = parseSeedArgs(argv);
   const { edition } = startingEdition(env.EDITION, PACKS_ROOT);
@@ -111,18 +104,12 @@ function requireDatabaseUrl(env: NodeJS.ProcessEnv): string {
   return databaseUrl;
 }
 
-async function confirmTarget(io: SeedCliIo, yes: boolean, databaseUrl: string): Promise<void> {
+async function confirmTarget(io: CommandIo, yes: boolean, databaseUrl: string): Promise<void> {
   io.log(`Target: ${describeTarget(databaseUrl)}`);
   if (yes) {
     return;
   }
-  if (!io.isTTY) {
-    throw new Error('Not run: no terminal to confirm on. Check the target above and pass --yes.');
-  }
-  const answer = await io.ask('Seed the demo tenant? Type "yes" to continue: ');
-  if (answer.trim().toLowerCase() !== 'yes') {
-    throw new Error('Not run.');
-  }
+  await confirm(io, 'Seed the demo tenant?');
 }
 
 async function listIamOrganisations(env: NodeJS.ProcessEnv): Promise<readonly string[]> {
@@ -152,7 +139,7 @@ async function withAppDatabase(
   }
 }
 
-function logSeedResult(io: SeedCliIo, result: Awaited<ReturnType<typeof seedDemo>>): void {
+function logSeedResult(io: CommandIo, result: Awaited<ReturnType<typeof seedDemo>>): void {
   io.log(`Organisation: ${result.organisationId}`);
   io.log(`Company:      ${result.companyId}`);
   io.log(`Branch:       ${result.branchId}`);
@@ -161,23 +148,6 @@ function logSeedResult(io: SeedCliIo, result: Awaited<ReturnType<typeof seedDemo
   }
   io.log(`Purchase orders: ${result.purchaseOrderIds.join(', ')}`);
   io.log(`Expected receipts: ${result.expectedReceiptIds.join(', ')}`);
-}
-
-function defaultIo(): SeedCliIo {
-  return {
-    isTTY: Boolean(process.stdin.isTTY && process.stdout.isTTY),
-    log: (line) => {
-      process.stdout.write(`${line}\n`);
-    },
-    ask: async (question) => {
-      const prompt = createInterface({ input: process.stdin, output: process.stdout });
-      try {
-        return await prompt.question(question);
-      } finally {
-        prompt.close();
-      }
-    },
-  };
 }
 
 function isDirectRun(): boolean {

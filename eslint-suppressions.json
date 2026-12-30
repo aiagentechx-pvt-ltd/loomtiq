@@ -2592,9 +2592,6 @@
   "products/loomtiq/apps/api/src/system/backfill-plan-allocations.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-console": {
-      "count": 2
     }
   },
   "products/loomtiq/apps/api/src/system/employment-exit-consumer.ts": {

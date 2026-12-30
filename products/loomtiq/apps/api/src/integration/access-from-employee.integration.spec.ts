@@ -43,7 +43,8 @@ import { orgScopeResolver } from '@loomtiq/org';
 import { AppModule, EMPLOYMENT_EXIT_CONSUMER } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
 import { PRODUCT_KEY } from '../plan-resources';
-import { PLAN_BACKFILL_ACTOR_ID, runBackfillCli } from '../system/backfill-plan-allocations';
+import { PLAN_BACKFILL_ACTOR_ID, planBackfillCommand } from '../system/backfill-plan-allocations';
+import { runTenantCommand } from '../system/tenant-command';
 import type { SystemEnv } from '../system/system-caller';
 import type { AppEnv } from '../env';
 import { ACCESS_REQUEST_ACTOR_ID, accessRequestMarker } from '../system/access-request-marker';
@@ -1141,9 +1142,9 @@ describe('giving access from the employee record', () => {
       const branches = Number(counted[0]?.n);
 
       const first = backfillDeps();
-      const [result] = await runBackfillCli(
-        ['--tenant', home().id, '--yes'],
-        backfillEnv,
+      const [result] = await runTenantCommand(
+        planBackfillCommand,
+        { argv: ['--tenant', home().id, '--yes'], env: backfillEnv },
         first.deps,
       );
       expect(result).toEqual({
@@ -1156,9 +1157,9 @@ describe('giving access from the employee record', () => {
       expect(await openUnits('named-user')).toBe(2);
       expect(await openUnits('site')).toBe(branches);
 
-      const again = await runBackfillCli(
-        ['--tenant', home().id, '--yes'],
-        backfillEnv,
+      const again = await runTenantCommand(
+        planBackfillCommand,
+        { argv: ['--tenant', home().id, '--yes'], env: backfillEnv },
         backfillDeps().deps,
       );
       expect(again[0]).toMatchObject({ users: { reserved: 0 }, sites: { reserved: 0 } });
@@ -1184,9 +1185,13 @@ describe('giving access from the employee record', () => {
         [home().id],
       );
       const run = backfillDeps();
-      await expect(runBackfillCli(['--tenant', home().id], backfillEnv, run.deps)).rejects.toThrow(
-        /no terminal to confirm on/,
-      );
+      await expect(
+        runTenantCommand(
+          planBackfillCommand,
+          { argv: ['--tenant', home().id], env: backfillEnv },
+          run.deps,
+        ),
+      ).rejects.toThrow(/no terminal to confirm on/);
       expect(run.lines.join('\n')).toContain('Target:');
       expect(await openUnits('named-user')).toBe(0);
     });
@@ -1199,7 +1204,11 @@ describe('giving access from the employee record', () => {
       );
       await plan({ site: 0 });
       await expect(
-        runBackfillCli(['--tenant', home().id, '--yes'], backfillEnv, backfillDeps().deps),
+        runTenantCommand(
+          planBackfillCommand,
+          { argv: ['--tenant', home().id, '--yes'], env: backfillEnv },
+          backfillDeps().deps,
+        ),
       ).rejects.toMatchObject({ code: 'ENT-001' });
       expect(await openUnits('named-user')).toBe(0);
       expect(await openUnits('site')).toBe(0);

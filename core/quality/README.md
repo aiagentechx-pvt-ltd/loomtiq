@@ -336,7 +336,7 @@ Both name the request, the first request of the lot's rounds, the supplier, the 
 - **Judged before events were kept:** such a lot counts nowhere, also when it is decided later. Its rejection alone would make the supplier look worse.
 - **Left out:** lots received (purchasing writes no event for them yet), concessions (not recorded yet) and rejected quantities (nothing reads them; the events keep them). A lot released without an inspection counts nowhere.
 
-`rebuildSupplierPeriods(caller, stop)` throws the figures of one tenant away and makes them again from every event, for when the rule of a figure changes. It gives the same figures as the live projection. While it runs the figures are partly filled; one that stopped is run again. No command or job of the host calls it yet: a change of a rule brings the script that does. Lots judged before the outbox existed left no event, so no rebuild finds them.
+`rebuildSupplierPeriods(caller, stop)` throws the figures of one tenant away and makes them again from every event, for when the rule of a figure changes. It gives the same figures as the live projection. While it runs the figures are partly filled; one that stopped is run again. The API host's command `rebuild-supplier-figures` starts it (see its `AGENTS.md`). The regular projection may run at the same time: both lock the rows in one order. Lots judged before the outbox existed left no event, so no rebuild finds them.
 
 ## Supplier score
 

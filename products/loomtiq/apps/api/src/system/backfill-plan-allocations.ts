@@ -1,71 +1,17 @@
-import { createInterface } from 'node:readline/promises';
-import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
-import { createDatabase, createPool, loadDotEnv, type AppDatabase } from '@loomtiq/db';
+import { type PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { reserve } from '@loomtiq/entitlements';
-import { createDatabase as createIamDatabase, listOrganizationIds } from '@loomtiq/iam';
-import { withScopedTransaction, type ScopeResolver } from '@loomtiq/tenancy';
+import { withScopedTransaction } from '@loomtiq/tenancy';
 import { executeWrite, type WriteCommand } from '@loomtiq/write';
 import { z } from 'zod';
 import { allocationBackfillEdit, listActiveUserIds, NAMED_USER } from '@loomtiq/access';
-import { listActiveBranchIds, orgScopeResolver } from '@loomtiq/org';
+import { listActiveBranchIds } from '@loomtiq/org';
 import { orgBusinessToday } from '../business-date';
 import { PRODUCT_KEY, SITE_RESOURCE } from '../plan-resources';
-import { registeredPermissions } from '../permissions';
 import { systemContext, systemPurpose, systemWriteCaller, type SystemEnv } from './system-caller';
+import { runWhenStarted, type TenantCommand } from './tenant-command';
 
 /** The audit actor id of the plan backfill. Never change it: audit rows name it. */
 export const PLAN_BACKFILL_ACTOR_ID = '019e0000-0000-7000-8000-0000000e2120';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const USAGE = 'Usage: backfill-plan-allocations (--tenant <tenant uuid> | --all) [--yes]';
-
-export interface BackfillArgs {
-  readonly tenantId: string | null;
-  readonly all: boolean;
-  readonly yes: boolean;
-}
-
-export function parseBackfillArgs(argv: readonly string[]): BackfillArgs {
-  let tenantId: string | null = null;
-  let all = false;
-  let yes = false;
-  for (let at = 0; at < argv.length; at += 1) {
-    const arg = argv[at] ?? '';
-    if (arg === '--all') {
-      all = true;
-    } else if (arg === '--yes') {
-      yes = true;
-    } else if (arg === '--tenant') {
-      const value = argv[at + 1];
-      if (value === undefined || !UUID.test(value)) {
-        throw new Error(`--tenant needs the tenant uuid.\n${USAGE}`);
-      }
-      tenantId = value;
-      at += 1;
-    } else {
-      throw new Error(`Unknown argument ${arg}.\n${USAGE}`);
-    }
-  }
-  if ((tenantId === null) === !all) {
-    throw new Error(`Give exactly one of --tenant or --all.\n${USAGE}`);
-  }
-  return { tenantId, all, yes };
-}
-
-/** Where the command will write, with the password masked. */
-export function describeTarget(connectionString: string): string {
-  let url: URL;
-  try {
-    url = new URL(connectionString);
-  } catch {
-    throw new Error('DATABASE_URL is not a valid connection URL.');
-  }
-  const database = decodeURIComponent(url.pathname.replace(/^\//, '')) || '(default)';
-  const user = decodeURIComponent(url.username) || '(default)';
-  const password = url.password ? ':****' : '';
-  return `host ${url.host}, database ${database}, user ${user}${password}`;
-}
 
 export interface BackfillCounts {
   /** Active users, each of whom should hold a named-user seat. */
@@ -182,127 +128,17 @@ export async function backfillTenant(env: SystemEnv, tenantId: string): Promise<
   return written.data as BackfillResult;
 }
 
-export interface BackfillIo {
-  readonly isTTY: boolean;
-  log(line: string): void;
-  ask(question: string): Promise<string>;
-}
+export const planBackfillCommand: TenantCommand<BackfillResult> = {
+  name: 'backfill-plan-allocations',
+  question: 'Write these allocations?',
+  preview: async (system, tenantId) => {
+    const counts = await countBackfillTargets(system, tenantId);
+    return `${counts.users} active users, ${counts.sites} active branches to count`;
+  },
+  run: backfillTenant,
+  describeResult: ({ users, sites }) =>
+    `reserved ${users.reserved} of ${users.targets} named-user, ` +
+    `${sites.reserved} of ${sites.targets} site`,
+};
 
-export interface BackfillDeps {
-  readonly io: BackfillIo;
-  /** Opens the app database and the resolver, runs the callback, and closes them. */
-  withDatabase<T>(connectionString: string, run: (env: SystemEnv) => Promise<T>): Promise<T>;
-  /** Every tenant: the IAM organisations. */
-  allTenants(iamUrl: string): Promise<string[]>;
-}
-
-/** The command: name the target and the counts, ask (or take `--yes`), then write each tenant. */
-export async function runBackfillCli(
-  argv: readonly string[],
-  env: NodeJS.ProcessEnv,
-  deps: BackfillDeps = defaultDeps(),
-): Promise<BackfillResult[]> {
-  const args = parseBackfillArgs(argv);
-  const databaseUrl = env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error('DATABASE_URL is required. The command connects as the app role.');
-  }
-  let tenants: string[];
-  if (args.tenantId) {
-    tenants = [args.tenantId];
-  } else {
-    const iamUrl = env.IAM_DATABASE_URL;
-    if (!iamUrl) {
-      throw new Error('IAM_DATABASE_URL is required for --all: tenants are the IAM organisations.');
-    }
-    tenants = await deps.allTenants(iamUrl);
-  }
-  return deps.withDatabase(databaseUrl, async (system) => {
-    deps.io.log(`Target:  ${describeTarget(databaseUrl)}`);
-    deps.io.log(`Tenants: ${tenants.length}`);
-    for (const tenantId of tenants) {
-      const counts = await countBackfillTargets(system, tenantId);
-      deps.io.log(
-        `  ${tenantId}: ${counts.users} active users, ${counts.sites} active branches to count`,
-      );
-    }
-    if (!args.yes) {
-      if (!deps.io.isTTY) {
-        throw new Error(
-          'Not run: no terminal to confirm on. Check the target above and pass --yes.',
-        );
-      }
-      const answer = await deps.io.ask('Write these allocations? Type "yes" to continue: ');
-      if (answer.trim().toLowerCase() !== 'yes') {
-        throw new Error('Not run.');
-      }
-    }
-    const results: BackfillResult[] = [];
-    for (const tenantId of tenants) {
-      const result = await backfillTenant(system, tenantId);
-      results.push(result);
-      deps.io.log(
-        `  ${tenantId}: reserved ${result.users.reserved} of ${result.users.targets} named-user, ` +
-          `${result.sites.reserved} of ${result.sites.targets} site`,
-      );
-    }
-    return results;
-  });
-}
-
-function defaultDeps(): BackfillDeps {
-  return {
-    io: {
-      isTTY: Boolean(process.stdin.isTTY && process.stdout.isTTY),
-      log: (line) => {
-        console.log(line);
-      },
-      ask: async (question) => {
-        const prompt = createInterface({ input: process.stdin, output: process.stdout });
-        try {
-          return await prompt.question(question);
-        } finally {
-          prompt.close();
-        }
-      },
-    },
-    withDatabase: async (connectionString, run) => {
-      const pool = createPool(connectionString);
-      try {
-        const db: AppDatabase = createDatabase(pool);
-        const resolver: ScopeResolver = orgScopeResolver(db);
-        const catalogue = new PermissionCatalogue();
-        catalogue.register(registeredPermissions);
-        return await run({ db, catalogue, resolver });
-      } finally {
-        await pool.end();
-      }
-    },
-    allTenants: async (iamUrl) => {
-      const { pool, db } = createIamDatabase(iamUrl);
-      try {
-        return await listOrganizationIds(db);
-      } finally {
-        await pool.end();
-      }
-    },
-  };
-}
-
-function isDirectRun(): boolean {
-  const entry = process.argv[1];
-  return Boolean(entry && /backfill-plan-allocations\.(ts|js|mjs|cjs)$/.test(entry));
-}
-
-if (isDirectRun()) {
-  loadDotEnv();
-  void runBackfillCli(process.argv.slice(2), process.env).then(
-    () => {
-      process.exit(0);
-    },
-    (error: unknown) => {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exit(1);
-    },
-  );
-}
+runWhenStarted(planBackfillCommand);
