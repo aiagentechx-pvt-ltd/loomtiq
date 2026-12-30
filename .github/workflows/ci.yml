@@ -18,8 +18,6 @@
 name: CI
 
 on:
-  push:
-    branches: ['feature/*-split-ci-job']
   pull_request:
     branches: [main]
     # GitHub's default types, plus ready_for_review: without it, marking a draft ready runs nothing.
@@ -42,13 +40,9 @@ permissions:
 jobs:
   ci:
     name: Lint, typecheck, test and build
-    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        base: [81373beae31e481f60891b2a2486cd0e0cef5819, e4260d12ba17ae885efc8616389e6f8b7a5e5d1a]
     env:
       CI: 'true'
       NX_NO_CLOUD: 'true'
@@ -131,16 +125,16 @@ jobs:
           path: |
             .nx/cache
             .nx/workspace-data
-          key: nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-trial-${{ matrix.base }}-${{ github.sha }}
+          key: nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.head_ref }}-${{ github.sha }}
           restore-keys: |
-            nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-trial-${{ matrix.base }}-
+            nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.head_ref }}-
             nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       # Readability baselines may only shrink (R01). ESLint suppressions apply inside lint below.
       - name: Readability baselines
         run: |
           set -euo pipefail
-          pnpm readability:check "${{ matrix.base }}"
+          pnpm readability:check "${{ github.event.pull_request.base.sha }}"
           pnpm readability:knip-jscpd
 
       # Tests run at most two projects at a time: more starves the UI tests on a 4-CPU runner.
@@ -150,8 +144,8 @@ jobs:
         env:
           LMTQ_PERF_BUDGET_SCALE: '3'
           LMTQ_SKIP_PERF_TESTS: '1'
-          NX_BASE: ${{ matrix.base }}
-          NX_HEAD: a3c629c3c6646e09f96e02ae52c6e86cd9801995
+          NX_BASE: ${{ github.event.pull_request.base.sha }}
+          NX_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           if [ -z "${NX_BASE}" ] || [ -z "${NX_HEAD}" ]; then
@@ -183,13 +177,9 @@ jobs:
 
   database:
     name: Database
-    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        base: [81373beae31e481f60891b2a2486cd0e0cef5819, e4260d12ba17ae885efc8616389e6f8b7a5e5d1a]
     env:
       CI: 'true'
       NX_NO_CLOUD: 'true'
@@ -254,8 +244,8 @@ jobs:
         env:
           MIGRATION_DATABASE_URL: postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq
           DATABASE_URL: postgresql://loomtiq_app:loomtiq_app@127.0.0.1:5432/loomtiq
-          NX_BASE: ${{ matrix.base }}
-          NX_HEAD: a3c629c3c6646e09f96e02ae52c6e86cd9801995
+          NX_BASE: ${{ github.event.pull_request.base.sha }}
+          NX_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           affected=(pnpm exec nx affected -t integration-test --base="${NX_BASE}" --head="${NX_HEAD}")
@@ -270,7 +260,7 @@ jobs:
   # goes in pnpm-workspace.yaml. It reads only the lockfile, so it installs nothing.
   dependency-audit:
     name: Dependency audit
-    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
