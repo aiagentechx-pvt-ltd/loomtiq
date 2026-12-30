@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import { Button, InlineAlert, Stack, StatusChip } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb, type PageFrameProps } from '@loomtiq/ui/shell';
+import { settlesClaims } from './claim-replacement-logic';
 import type { PostingState } from './inbound-tile-ports';
 import { ReceivingActionError, SavedStamp } from './receiving-actions';
 import type { ReceivingSession } from './receiving-session';
@@ -17,11 +18,19 @@ export type ReceivingHeading = Pick<PageFrameProps, 'crumbs' | 'titleVars' | 'su
 
 const reviewCrumb: Crumb = { labelKey: 'purchasing.receiving.review.crumb' };
 
-/** Tells a clerk without the approve permission why a line beyond tolerance will be refused. */
+/** Tells a clerk without the approve permission why the confirm will be refused: a line beyond tolerance, or a claim it settles. */
 export function ReceivingApprovalHint(props: { session: ReceivingSession; canApprove: boolean }) {
   const t = useMessages();
-  const needed = props.session.lines.some((line) => line.needsApproval);
-  return needed && !props.canApprove ? <p>{t('purchasing.receiving.approvalHint')}</p> : null;
+  if (props.canApprove) return null;
+  const { lines } = props.session;
+  return (
+    <>
+      {lines.some((line) => line.needsApproval) ? (
+        <p>{t('purchasing.receiving.approvalHint')}</p>
+      ) : null}
+      {settlesClaims(lines) ? <p>{t('purchasing.receiving.claims.approvalHint')}</p> : null}
+    </>
+  );
 }
 
 /** The confirmed receipt's number, on both pages. A ref lets the review move focus to it. */

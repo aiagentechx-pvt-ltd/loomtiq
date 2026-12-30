@@ -14,6 +14,7 @@ import {
   type StatusRowsRow,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { settlesClaims } from './claim-replacement-logic';
 import { NOT_CONNECTED, type PostingState } from './inbound-tile-ports';
 import { ReceiptNoteField } from './receipt-note';
 import { ReviewActionButtons } from './review-actions';
@@ -162,7 +163,11 @@ function ApprovalInset({
           <p className="lq-section-note">{t('purchasing.review.approval.needed')}</p>
         </>
       ) : (
-        <p className="lq-section-note">{t('purchasing.review.approval.notNeeded')}</p>
+        <p className="lq-section-note">
+          {settlesClaims(session.lines)
+            ? t('purchasing.review.approval.settlesClaims')
+            : t('purchasing.review.approval.notNeeded')}
+        </p>
       )}
     </SectionCard>
   );

@@ -248,6 +248,7 @@ export function draftLineFromInput(args: {
       ...unit,
     })),
     discrepancies,
+    replacesClaims: lineInput.replacesClaims ?? [],
     ...judgedNow(lots, found, expected),
   };
 }
