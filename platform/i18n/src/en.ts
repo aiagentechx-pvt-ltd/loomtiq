@@ -4525,7 +4525,6 @@ export const en = {
   'floor.lookup.stockEmptyPlace': 'No stock directly in this place',
   'floor.lookup.stockFailed': 'Stock could not be loaded',
   'floor.lookup.stockMore': 'Showing the first {count} lines. More stock is not shown here',
-  'floor.lookup.off.lotStock': 'Stock by lot is not shown yet',
   'floor.putaway.title': 'Putaway · {position} of {total}',
   'floor.putaway.take': 'Take',
   'floor.putaway.putIn': 'Put it in',
@@ -4691,6 +4690,8 @@ export const en = {
   'floor.gate.held.otherBranch':
     'This vehicle is not held in your branch. Decide it in its own branch.',
   'floor.gate.check.otherBranch': 'The expected receipt is not in your branch',
+  'floor.lookup.stockEmptyLot': 'No stock of this lot',
+  'floor.lookup.stockTotal': 'Total',
   'floor.receive.chooseDelivery': 'Choose a delivery',
   'floor.receive.empty': 'Nothing is being unloaded',
   'floor.receive.loading': 'Loading deliveries',

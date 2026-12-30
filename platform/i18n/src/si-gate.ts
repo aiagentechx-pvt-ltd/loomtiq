@@ -108,4 +108,6 @@ export const siGate: Catalogue = {
   'floor.gate.stop.off.rights': 'ඔබගේ අවසර කියවිය නොහැකි විය',
   'floor.gate.held.otherBranch': 'මෙම වාහනය ඔබගේ ශාඛාවේ රඳවා නැත. එහි තීරණය එහිම ශාඛාවේ ගන්න.',
   'floor.gate.check.otherBranch': 'අපේක්ෂිත ලැබීම ඔබගේ ශාඛාවේ නොවේ',
+  'floor.lookup.stockEmptyLot': 'මෙම තොගයේ ගබඩා තොග නැත',
+  'floor.lookup.stockTotal': 'එකතුව',
 };

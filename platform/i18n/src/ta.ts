@@ -231,7 +231,6 @@ export const ta: Catalogue = {
   'floor.lookup.stockFailed': 'இருப்பை ஏற்ற முடியவில்லை',
   'floor.lookup.stockMore':
     'முதல் {count} வரிகள் காட்டப்படுகின்றன. மீதமுள்ள இருப்பு இங்கே காட்டப்படவில்லை',
-  'floor.lookup.off.lotStock': 'லாட் வாரியான இருப்பு இன்னும் காட்டப்படவில்லை',
   'floor.putaway.title': 'வைத்தல் · {total} இல் {position}',
   'floor.putaway.take': 'எடுக்கவும்',
   'floor.putaway.putIn': 'இதில் வைக்கவும்',

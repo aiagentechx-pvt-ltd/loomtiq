@@ -697,13 +697,56 @@ it('APP-FA06 TC2 a variant whose stock read is refused still shows its code and 
   expect(screen.getByText('TW-2/1-140 Twill')).toBeTruthy();
 });
 
-it('APP-FA06 TC3 a lot shows its code and item and turns the stock list off with its reason', async () => {
-  const fetchSpy = serverAnswers();
+it('#1843 TC1 a lot shows its stock in each place with its state, and a total per unit of measure', async () => {
+  const inBin = (code: string) => ({ ...stockLine(STOCK_KEY_ID).location, code });
+  const lines = [
+    stockLine(STOCK_KEY_ID, { onHand: { value: '90.8', unit: 'MTR' } }),
+    stockLine(SECOND_KEY_ID, {
+      location: inBin('F-B08-01'),
+      status: 'blocked',
+      onHand: { value: '0.35', unit: 'MTR' },
+    }),
+    stockLine('0190a3c4-0000-7000-8000-000000000033', { onHand: { value: '2', unit: 'ROLL' } }),
+  ];
+  const fetchSpy = serverAnswers({
+    stockAnswer: () => Promise.resolve(reply(200, stockPage(lines))),
+  });
   await renderLookup(lotRoute);
-  expect(await screen.findByText('L-2291')).toBeTruthy();
+  expect(await screen.findByText('F-B07-03 · Navy · 90.8 m')).toBeTruthy();
+  expect(screen.getByText('F-B08-01 · Navy · 0.35 m')).toBeTruthy();
+  expect(screen.getByText(translate('floor.lookup.status.blocked'))).toBeTruthy();
+  expect(screen.getByText('91.15 m')).toBeTruthy();
+  expect(screen.getByText('2 ROLL')).toBeTruthy();
   expect(screen.getByText('TW-2/1-140 Twill')).toBeTruthy();
-  expect(screen.getByText(translate('floor.lookup.off.lotStock'))).toBeTruthy();
-  expect(stockCalls(fetchSpy)).toHaveLength(0);
+  const [url] = stockCalls(fetchSpy)[0] ?? [];
+  expect(String(url)).toContain(`/v1/inventory/stock?lotId=${LOT_ID}&pageSize=50`);
+});
+
+it('#1843 TC1 a lot with more stock than the first page shows no total', async () => {
+  const paged = stockPage([stockLine(STOCK_KEY_ID)], 'next');
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, paged)) });
+  await renderLookup(lotRoute);
+  expect(await screen.findByText(translate('floor.lookup.stockMore', { count: 1 }))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.lookup.stockTotal'))).toBeNull();
+});
+
+it('#1843 TC2 a lot without stock says so', async () => {
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, stockPage([]))) });
+  await renderLookup(lotRoute);
+  expect(await screen.findByText('No stock of this lot')).toBeTruthy();
+});
+
+it('#1843 TC3 a stock read of a lot that fails can be tried again', async () => {
+  let isDown = true;
+  serverAnswers({
+    stockAnswer: () => (isDown ? networkDown() : Promise.resolve(reply(200, stockPage()))),
+  });
+  await renderLookup(lotRoute);
+  const retry = await screen.findByText(translate('floor.receive.tryAgain'));
+  isDown = false;
+  await fireEvent.press(retry);
+  expect(await screen.findByText(translate('floor.lookup.stock'))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.receive.tryAgain'))).toBeNull();
 });
 
 it('APP-FA06 TC4 several references are listed to pick from and a tap opens the one tapped', async () => {
@@ -714,7 +757,7 @@ it('APP-FA06 TC4 several references are listed to pick from and a tap opens the 
     await screen.findByText(translate('floor.home.severalMatches', { code: 'X' })),
   ).toBeTruthy();
   await fireEvent.press(screen.getByText('L-2291'));
-  expect(screen.getByText(translate('floor.lookup.off.lotStock'))).toBeTruthy();
+  expect(await screen.findByText('F-B07-03 · Navy · 90.8 m')).toBeTruthy();
   expect(screen.queryByText(translate('floor.home.severalMatches', { code: 'X' }))).toBeNull();
 });
 

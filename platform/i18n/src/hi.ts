@@ -219,7 +219,6 @@ export const hi: Catalogue = {
   'floor.lookup.stockFailed': 'स्टॉक लोड नहीं हो सका',
   'floor.lookup.stockMore':
     'पहली {count} पंक्तियाँ दिखाई जा रही हैं। बाकी स्टॉक यहाँ नहीं दिखाया गया',
-  'floor.lookup.off.lotStock': 'लॉट के अनुसार स्टॉक अभी नहीं दिखाया जाता',
   'floor.putaway.title': 'रखना · {total} में से {position}',
   'floor.putaway.take': 'उठाएँ',
   'floor.putaway.putIn': 'इसमें रखें',

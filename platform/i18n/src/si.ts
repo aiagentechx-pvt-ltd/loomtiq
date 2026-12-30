@@ -216,7 +216,6 @@ export const si: Catalogue = {
   'floor.lookup.stockEmptyPlace': 'මෙම ස්ථානයේ කෙලින්ම තොග නැත',
   'floor.lookup.stockFailed': 'තොග පූරණය කළ නොහැකි විය',
   'floor.lookup.stockMore': 'පළමු පේළි {count} පෙන්වයි. ඉතිරි තොග මෙහි නොපෙන්වයි',
-  'floor.lookup.off.lotStock': 'ලොට් අනුව තොග තවම නොපෙන්වයි',
   'floor.putaway.title': 'තැබීම · {total} න් {position}',
   'floor.putaway.take': 'ගන්න',
   'floor.putaway.putIn': 'මෙයට දමන්න',

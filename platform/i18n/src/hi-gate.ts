@@ -109,4 +109,6 @@ export const hiGate: Catalogue = {
   'floor.gate.held.otherBranch':
     'यह वाहन आपकी शाखा में नहीं रोका गया है। इसका निर्णय इसकी अपनी शाखा में लें।',
   'floor.gate.check.otherBranch': 'अपेक्षित रसीद आपकी शाखा की नहीं है',
+  'floor.lookup.stockEmptyLot': 'इस लॉट का कोई स्टॉक नहीं है',
+  'floor.lookup.stockTotal': 'कुल',
 };

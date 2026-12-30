@@ -212,7 +212,6 @@ export const bn: Catalogue = {
   'floor.lookup.stockEmptyPlace': 'এই জায়গায় সরাসরি কোনো স্টক নেই',
   'floor.lookup.stockFailed': 'স্টক লোড করা যায়নি',
   'floor.lookup.stockMore': 'প্রথম {count}টি লাইন দেখানো হচ্ছে। বাকি স্টক এখানে দেখানো হয়নি',
-  'floor.lookup.off.lotStock': 'লট অনুযায়ী স্টক এখনো দেখানো হয় না',
   'floor.putaway.title': 'রাখা · {total}-এর মধ্যে {position}',
   'floor.putaway.take': 'নিন',
   'floor.putaway.putIn': 'এখানে রাখুন',
