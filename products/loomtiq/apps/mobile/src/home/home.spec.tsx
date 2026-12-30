@@ -567,10 +567,6 @@ it.each<{ says: string; row: Partial<InboundBoardRow> }>([
     says: 'Part of ER-0001 is received. The rest is still expected.',
     row: { stage: 'part_received' },
   },
-  {
-    says: 'ER-0001 is held at the gate',
-    row: { stage: 'part_received', gateStop: heldAtGate },
-  },
   { says: 'ER-0001 is already received', row: { stage: 'confirmed' } },
 ])('#1848 TC2 a gate pass says where its delivery stands: $says', async ({ says, row }) => {
   serverKnowsPass([{ ...unloadingRow, ...row }]);
@@ -579,6 +575,13 @@ it.each<{ says: string; row: Partial<InboundBoardRow> }>([
   expect(await screen.findByText(says)).toBeTruthy();
   expect(scanRefused).toHaveBeenCalledTimes(1);
   expect(push).not.toHaveBeenCalled();
+});
+
+it('#1848 TC2 a part-received delivery whose next vehicle is held says so', async () => {
+  serverKnowsPass([{ ...unloadingRow, stage: 'part_received', gateStop: heldAtGate }]);
+  await renderHome();
+  await scanCode(PASS_CODE);
+  expect(await screen.findByText('ER-0001 is held at the gate')).toBeTruthy();
 });
 
 it('#1848 TC2 the gate pass of a cancelled delivery says that it was cancelled', async () => {

@@ -21,13 +21,19 @@ function standingKey(
   stage: Exclude<InboundBoardRow['stage'], 'unloading'>,
   { gateStop, arrivedAt }: InboundBoardRow,
 ): MessageKey {
-  if (stage === 'in_review') return 'floor.home.scanPass.inReview';
-  if (stage === 'confirmed') return 'floor.home.scanPass.confirmed';
-  // The rest of a part-received delivery comes with the same pass, so its vehicle can be stopped too.
   const stopKey = gateStop ? GATE_STOP_KEYS[gateStop.status] : undefined;
-  if (stopKey !== undefined) return stopKey;
-  if (stage === 'part_received') return 'floor.home.scanPass.partReceived';
-  return arrivedAt === null ? 'floor.home.scanPass.expected' : 'floor.home.scanPass.arrived';
+  switch (stage) {
+    case 'in_review':
+      return 'floor.home.scanPass.inReview';
+    case 'confirmed':
+      return 'floor.home.scanPass.confirmed';
+    case 'part_received':
+      // The rest comes with the same pass, so its vehicle can be stopped too.
+      return stopKey ?? 'floor.home.scanPass.partReceived';
+    case 'expected':
+      if (stopKey !== undefined) return stopKey;
+      return arrivedAt === null ? 'floor.home.scanPass.expected' : 'floor.home.scanPass.arrived';
+  }
 }
 
 /** The delivery's row on the inbound board, which says how far its receiving is. */

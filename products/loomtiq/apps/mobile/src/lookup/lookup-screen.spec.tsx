@@ -11,6 +11,7 @@ import {
 import { translate } from '@loomtiq/i18n';
 import type { SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
+import { PASS_CODE } from '../testing/scanned-delivery';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { LookupScreen } from './lookup-screen';
@@ -964,4 +965,13 @@ it('APP-FA06 a unit scanned after a unit shows loading, not the first unit, unti
   expect(await screen.findByText(translate('floor.lookup.loading'))).toBeTruthy();
   expect(unitCardRenders).not.toHaveBeenCalled();
   expect(screen.queryByText('R-0054')).toBeNull();
+});
+
+it('#1848 TC3 the lookup keeps to stock: a gate pass is not read and the card stays', async () => {
+  const fetchSpy = serverAnswers({ units: [roll] });
+  await renderLookup(lookupOf(roll));
+  await scanCode(PASS_CODE);
+  expect(await screen.findByText(`Nothing matches ${PASS_CODE}`)).toBeTruthy();
+  expect(callsTo(fetchSpy, '/gate-passes/')).toHaveLength(0);
+  expect(screen.getByText('F-B07-03')).toBeTruthy();
 });
