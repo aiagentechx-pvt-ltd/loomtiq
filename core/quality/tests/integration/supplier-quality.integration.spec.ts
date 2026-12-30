@@ -66,7 +66,7 @@ describe('the quality figures of each supplier', () => {
     const ports = {
       ...reader.ports,
       ...finishPorts({ headlineMeasureCode: 'score' }),
-      ...(scorecard && { scorecard: () => scorecard }),
+      scorecard: () => scorecard,
       lookupSuppliers: async (_tx: unknown, ids: readonly string[]) =>
         new Map(
           ids.flatMap((id) => {
@@ -184,6 +184,14 @@ describe('the quality figures of each supplier', () => {
       ['S-BETA', { value: '100', grade: 'A' }, 'improving'],
       ['S-ALPHA', { value: '0', grade: 'B' }, null],
       [GAMMA, null, null],
+    ]);
+  });
+
+  it('#1802 TC2 works without weights: the figures are read, and nobody has a score', async () => {
+    await storeMonth(ALPHA, '2026-12-01', { lotsInspected: 1, lotsDecided: 1 });
+    await storeMonth(ALPHA, '2026-09-01', { lotsInspected: 1, lotsDecided: 1 });
+    expect((await read()).suppliers).toMatchObject([
+      { supplier: { code: 'S-ALPHA' }, score: null, trend: null },
     ]);
   });
 
