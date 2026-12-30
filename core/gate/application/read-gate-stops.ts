@@ -107,14 +107,19 @@ export async function readGateStops(
   });
 }
 
-/** The stop by id, whatever its status. */
-export async function readGateStop(caller: GateReadCaller, id: string): Promise<GateStop> {
+/** The stop of this branch by id, whatever its status. */
+export async function readGateStop(
+  caller: GateReadCaller,
+  branchId: string,
+  id: string,
+): Promise<GateStop> {
   if (!z.uuid().safeParse(id).success) {
     throw new GateRefusal(gateStopErrors.gateStopNotFound, 'gateStopId', id);
   }
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
     const stop = await findStopById(tx, id);
-    const [read] = await withReceiptsAndPhotos(tx, readContextOf(caller), stop ? [stop] : []);
+    const stopsHere = stop?.branchId === branchId ? [stop] : [];
+    const [read] = await withReceiptsAndPhotos(tx, readContextOf(caller), stopsHere);
     if (!read) {
       throw new GateRefusal(gateStopErrors.gateStopNotFound, 'gateStopId', id);
     }

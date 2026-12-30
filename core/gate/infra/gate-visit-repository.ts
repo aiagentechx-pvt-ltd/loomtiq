@@ -209,27 +209,27 @@ function startsAfter(cursor: OnSiteCursor | undefined) {
   );
 }
 
-/** The visits that have not left, newest gate-in first; the id breaks a tie (UUIDv7 grows with time). */
+const isOnSiteAt = (branchId: string) =>
+  and(eq(gateVisit.branchId, branchId), isNull(gateVisit.gateOutAt));
+
+/** The visits of a branch that have not left, newest gate-in first; the id breaks a tie (UUIDv7 grows with time). */
 export function findOnSiteVisits(
   tx: AppDatabase,
-  page: { after: OnSiteCursor | undefined; limit: number },
+  page: { branchId: string; after: OnSiteCursor | undefined; limit: number },
 ): Promise<VisitRow[]> {
   return tx
     .select(visitColumns)
     .from(gateVisit)
-    .where(and(isNull(gateVisit.gateOutAt), startsAfter(page.after)))
+    .where(and(isOnSiteAt(page.branchId), startsAfter(page.after)))
     .orderBy(desc(gateVisit.gateInAt), desc(gateVisit.id))
     .limit(page.limit);
 }
 
-/** How many visits are on site in the caller's scope, whatever page is being read. One query. */
-export async function countOnSiteVisits(tx: AppDatabase): Promise<number> {
-  const [row] = await tx
-    .select({ onSite: count() })
-    .from(gateVisit)
-    .where(isNull(gateVisit.gateOutAt));
+/** How many visits are on site at a branch, whatever page is being read. One query. */
+export async function countOnSiteVisits(tx: AppDatabase, branchId: string): Promise<number> {
+  const [row] = await tx.select({ onSite: count() }).from(gateVisit).where(isOnSiteAt(branchId));
   if (!row) {
-    throw new Error('The count of visits on site was not read.');
+    throw new Error(`The count of visits on site at branch ${branchId} was not read.`);
   }
   return row.onSite;
 }

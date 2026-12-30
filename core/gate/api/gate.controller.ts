@@ -137,7 +137,8 @@ export class GateController {
   @Get('visits/on-site')
   @RequirePermission(permissionKey(gateVisitView))
   async onSite(@Req() request: GateRequest, @Query() query: unknown) {
-    return { ['data']: await readOnSiteVisits(this.reader(request), query) };
+    const branchId = activeBranch(signedIn(request));
+    return { ['data']: await readOnSiteVisits(this.reader(request), branchId, query) };
   }
 
   @Get('visits/:id')
@@ -201,7 +202,8 @@ export class GateController {
   @Get('stops/:id')
   @RequirePermission(permissionKey(gateStopView))
   async stop(@Req() request: GateRequest, @Param('id') id: string) {
-    return { ['data']: await readGateStop(this.reader(request), id) };
+    const branchId = activeBranch(signedIn(request));
+    return { ['data']: await readGateStop(this.reader(request), branchId, id) };
   }
 
   @Get('stop-reasons')
