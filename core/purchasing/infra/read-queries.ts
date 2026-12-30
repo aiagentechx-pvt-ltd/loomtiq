@@ -52,7 +52,7 @@ export interface BoardPage extends BoardFilter {
 const LIKE_SPECIALS = /[\\%_]/g;
 
 /** The text as a contains-pattern, with the characters LIKE treats as special taken literally. */
-function containsPattern(text: string): string {
+export function containsPattern(text: string): string {
   return `%${text.replace(LIKE_SPECIALS, '\\$&')}%`;
 }
 
