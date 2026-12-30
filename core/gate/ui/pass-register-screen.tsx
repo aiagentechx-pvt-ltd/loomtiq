@@ -128,6 +128,7 @@ export function PassRegisterScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { list, newest } = usePassRegister(api, filter);
   const selected = shownPass(list.state, selectedId);
+  const hasNextPage = list.state.kind === 'ready' && list.state.nextPageToken !== null;
 
   return (
     <PageFrame
@@ -141,7 +142,11 @@ export function PassRegisterScreen({
           <PlanTableCard
             label={t('gate.register.title')}
             toolbar={<RegisterToolbar filter={filter} onFilterChange={onFilterChange} />}
-            footer={<PagedLoadMore state={list.state} onLoadMore={list.loadMore} />}
+            footer={
+              hasNextPage ? (
+                <PagedLoadMore state={list.state} onLoadMore={list.loadMore} />
+              ) : undefined
+            }
           >
             <RegisterRows
               state={list.state}
