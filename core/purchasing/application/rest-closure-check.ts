@@ -34,6 +34,8 @@ interface Closer {
   readonly actorId: string;
 }
 
+const acceptRest = 'Accept this rest instead of claiming it.';
+
 /** A line of the closing with what is stored about its rest. */
 interface MatchedLine {
   readonly field: string;
@@ -168,7 +170,7 @@ async function assertRestsClaimable(
       openClaims: openClaimed,
     });
     if (compareDecimal(claimed, claimable) > 0) {
-      const refusal = claimsTooMuch({ claimed, claimable, openClaimed, unit });
+      const refusal = claimsTooMuch({ claimed, claimable, openClaimed, unit, advice: acceptRest });
       throw invalid(`${field}.decision`, refusal);
     }
   }

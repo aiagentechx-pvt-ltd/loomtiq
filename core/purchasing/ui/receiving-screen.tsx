@@ -7,7 +7,6 @@ import {
 } from '@loomtiq/contracts';
 import { ErrorState, LoadingState, MainAside, SectionCard, Stack } from '@loomtiq/ui/form';
 import { PageFrame, translate, useMessages, type Crumb } from '@loomtiq/ui/shell';
-import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
 import type { DocumentHistoryApi } from './document-history-api';
 import { ReceivingHistory } from './document-history-section';
 import type { PostingState } from './inbound-tile-ports';
@@ -16,9 +15,9 @@ import { PackageWeightsSection } from './package-weights-section';
 import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActionError, ReceivingHeaderActions } from './receiving-actions';
+import { ReceivingDiscrepancyDialog } from './receiving-discrepancy-dialog';
 import { receivingSubtitle } from './receiving-header-facts';
 import { ReceivingLinesTable } from './receiving-lines-table';
-import { rowKeyOf } from './receiving-lots';
 import { ReceivingProgress } from './receiving-progress';
 import {
   ReceivingApprovalHint,
@@ -30,6 +29,7 @@ import { ReceivingSideColumn } from './receiving-side-column';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
 import type { ReceivingView } from './receiving-ui-state';
 import { useHeadingFocusOnViewChange } from './receiving-view-effects';
+import type { SupplierClaimsApi } from './supplier-claims-api';
 import { UnloadingScanCard } from './unloading-scan-card';
 import { useReceivedPackages, type ReceivedPackagesView } from './use-received-packages';
 import { useUnloadingTimer, type UnloadingTimer } from './use-unloading-timer';
@@ -43,6 +43,8 @@ export interface ReceivingScreenProps {
   reasonOptions: readonly { code: string; label: string }[];
   canApprove: boolean;
   onConfirmed: (goodsReceiptId: string) => void;
+  /** Without it the page offers no earlier claims that the goods could replace. */
+  claimsApi?: Pick<SupplierClaimsApi, 'claims'>;
   /** Without it the screen shows no history. */
   historyApi?: DocumentHistoryApi;
   /** A confirmed goods receipt the page names; the open draft is used when there is one. */
@@ -149,31 +151,6 @@ function ReceivingPhotos(props: { session: ReceivingSession }) {
         }
       />
     </SectionCard>
-  );
-}
-
-function ReceivingDiscrepancyDialog(props: {
-  api: PurchasingReceivingApi;
-  session: ReceivingSession;
-  reasonOptions: readonly { code: string; label: string }[];
-}) {
-  const { session } = props;
-  const discrepancyLine = session.lines.find(
-    (line) => rowKeyOf(line) === session.discrepancyRowKey,
-  );
-  if (!discrepancyLine) return null;
-  return (
-    <DiscrepancyForm
-      open
-      unit={discrepancyLine.expectedQuantity.unit}
-      reasonOptions={props.reasonOptions}
-      uploadPhoto={(file) => props.api.uploadPhoto(file)}
-      photoLimit={session.discrepancyPhotoLimit}
-      onCancel={() => session.setDiscrepancyRowKey(null)}
-      onAdd={(discrepancy: DiscrepancyDraft) => {
-        session.addDiscrepancy(rowKeyOf(discrepancyLine), discrepancy);
-      }}
-    />
   );
 }
 
@@ -384,6 +361,7 @@ export function ReceivingScreen({
   reasonOptions,
   canApprove,
   onConfirmed,
+  claimsApi,
   onPrintLabels,
   postings,
   view,
@@ -395,6 +373,7 @@ export function ReceivingScreen({
     expectedReceiptId,
     defaultLocationId,
     onConfirmed,
+    claimsApi,
     view,
     onViewChange,
   });

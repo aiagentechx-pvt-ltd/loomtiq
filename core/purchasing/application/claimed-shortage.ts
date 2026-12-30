@@ -9,11 +9,13 @@ export function claimsTooMuch(short: {
   claimable: string;
   openClaimed: string;
   unit: string;
+  /** What the person can do instead of claiming all of it. */
+  advice: string;
 }): string {
-  const { claimed, claimable, openClaimed, unit } = short;
+  const { claimed, claimable, openClaimed, unit, advice } = short;
   const inEarlierClaims =
     compareDecimal(openClaimed, '0') > 0
       ? ` Earlier claims for this order line are still open for ${plainString(parseDecimal(openClaimed))} ${unit}. If those goods came or will not come, settle or withdraw the claims first.`
       : '';
-  return `More is claimed as short than is missing now: ${claimed} ${unit} claimed, at most ${claimable} ${unit} possible. Accept that shortage instead of claiming it, then claim only what is still missing.${inEarlierClaims}`;
+  return `More is claimed as short than is missing now: ${claimed} ${unit} claimed, at most ${claimable} ${unit} possible. ${advice}${inEarlierClaims}`;
 }

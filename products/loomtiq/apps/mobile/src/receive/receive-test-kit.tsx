@@ -135,6 +135,7 @@ export function receiptOf(
         lot: null,
         units: [...unitsOf('roll', unitsReceived), ...unitsOf('carton', cartons)],
         discrepancies: [],
+        replacesClaims: [],
         toleranceCheck: {
           openQuantity: quantity('120', 'EA'),
           overPercent: '10',

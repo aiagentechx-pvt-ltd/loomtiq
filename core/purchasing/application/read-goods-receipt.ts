@@ -8,6 +8,10 @@ import {
   findGoodsReceiptLines,
   type GoodsReceiptLineRecord,
 } from '../infra/goods-receipt-repository';
+import {
+  findReplacements,
+  type ClaimReplacementRecord,
+} from '../infra/claim-replacement-repository';
 import { findPackageIssues } from '../infra/package-issue-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
@@ -84,6 +88,7 @@ interface Lookups {
   readonly items: ReadonlyMap<string, NamedRecord>;
   readonly locations: ReadonlyMap<string, { readonly id: string; readonly code: string }>;
   readonly discrepancyPhotos: ReadonlyMap<string, readonly string[]>;
+  readonly replacements: readonly ClaimReplacementRecord[];
   readonly unitsOfLine: Awaited<ReturnType<typeof receivedUnitsOfLines>>;
 }
 
@@ -120,6 +125,12 @@ function lineView(entry: AcceptedLine, check: ToleranceCheck | undefined, lookup
     lot: lotView(line),
     units: lookups.unitsOfLine.get(line.id) ?? [],
     discrepancies: discrepancyViews(entry, lookups.discrepancyPhotos),
+    replacesClaims: lookups.replacements
+      .filter(({ goodsReceiptLineId }) => goodsReceiptLineId === line.id)
+      .map(({ supplierClaimId, quantityValue }) => ({
+        claimId: supplierClaimId,
+        quantity: quantityOf(quantityValue, line.unit),
+      })),
     toleranceCheck: toleranceView(entry, check),
     needsApproval: check.needsApproval,
   };
@@ -165,6 +176,18 @@ async function judgedLines(
   }
   const stillExpected = await readStillExpectedByOrderLine(tx, receipt.expectedReceiptId);
   return withQuantitiesOfNow(tx, stored, { orderLines: heads, stillExpected });
+}
+
+/** The units received on the lines, and the claims their goods replace. */
+async function unitsAndReplacements(
+  tx: AppDatabase,
+  goodsReceiptId: string,
+  lines: readonly GoodsReceiptLineRecord[],
+): Promise<Pick<Lookups, 'unitsOfLine' | 'replacements'>> {
+  return {
+    unitsOfLine: await receivedUnitsOfLines(tx, goodsReceiptId, lines),
+    replacements: await findReplacements(tx, goodsReceiptId),
+  };
 }
 
 /** The tolerance check of each line, in line order. */
@@ -214,8 +237,8 @@ export async function readGoodsReceipt(
       stored.map((line) => line.toLocationId),
     );
     const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
-    const unitsOfLine = await receivedUnitsOfLines(tx, id, stored);
-    const lookups = { heads, items, locations, discrepancyPhotos, unitsOfLine };
+    const ofLines = await unitsAndReplacements(tx, id, stored);
+    const lookups = { heads, items, locations, discrepancyPhotos, ...ofLines };
     const checks = await toleranceChecksOf(tx, receipt, entries);
     return goodsReceiptDetailSchema.parse({
       id: receipt.id,
