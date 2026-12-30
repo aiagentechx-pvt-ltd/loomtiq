@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AccessDenied } from '@loomtiq/ui/shell';
-import { httpInspectionApi, httpStandardLimitsReads, StandardsScreen } from '@loomtiq/quality/ui';
+import {
+  httpInspectionApi,
+  httpSamplingNumbersApi,
+  httpStandardLimitsReads,
+  StandardsScreen,
+} from '@loomtiq/quality/ui';
 import type { MenuResponse } from '../../session/menu';
 import { useSession } from '../../session/session';
 import { allows, assignmentAllows, routeAllowed, webRoutes } from '../registry';
@@ -19,12 +24,18 @@ function canReadLimits(menu: MenuResponse): boolean {
   );
 }
 
+/** One set of numbers holds for the whole tenant, so the server shows it only to a person assigned to all of it. */
+function canReadSamplingNumbers(menu: MenuResponse): boolean {
+  return menu.assignment?.level === 'corporate' && allows(menu, 'quality.sampling-plan.view');
+}
+
 /** Route chunk for the standards of the pack. */
 export default function StandardsPage() {
   const { menu } = useSession();
   const navigate = useNavigate();
   const [api] = useState(() => httpInspectionApi());
   const [limitsReads] = useState(() => httpStandardLimitsReads());
+  const [samplingNumbers] = useState(() => httpSamplingNumbersApi());
   if (!menu || !allows(menu, 'quality.inspection.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
@@ -35,6 +46,8 @@ export default function StandardsPage() {
       api={api}
       limitsReads={readsLimits ? limitsReads : undefined}
       onChangeLimits={changesLimits ? () => void navigate(`/${LIMITS_PATH}`) : undefined}
+      samplingNumbers={canReadSamplingNumbers(menu) ? samplingNumbers : undefined}
+      canEditSamplingNumbers={allows(menu, 'quality.sampling-plan.edit')}
     />
   );
 }
