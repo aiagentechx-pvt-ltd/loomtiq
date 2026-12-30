@@ -16,6 +16,7 @@ import { MeasuresController } from './measures.controller';
 import { PurchaseOrderController } from './purchase-order.controller';
 import { PurchasingController } from './purchasing.controller';
 import { ReceivingDepthController } from './receiving-depth.controller';
+import { SupplierClaimController } from './supplier-claim.controller';
 import { SupplierPortalController } from './supplier-portal.controller';
 import { PURCHASING_DEPS, PURCHASING_OWNS_POOL, PURCHASING_POOL } from './tokens';
 
@@ -56,6 +57,7 @@ export class PurchasingModule {
         PurchaseOrderController,
         PurchasingController,
         ReceivingDepthController,
+        SupplierClaimController,
         SupplierPortalController,
       ],
       providers: [

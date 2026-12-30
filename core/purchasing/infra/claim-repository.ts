@@ -1,7 +1,9 @@
-import { and, gt, inArray, ne, sum } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne, sum } from 'drizzle-orm';
+import type { settledWithGoods, settledWithoutGoods } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
-import { supplierClaim } from './claim-schema';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import type { ClaimBalance } from '../domain/supplier-claim';
+import { supplierClaim, supplierClaimEntry } from './claim-schema';
 
 /** What was claimed, and the one record that claimed it. */
 export interface NewClaim {
@@ -70,4 +72,44 @@ export async function sumOpenClaims(
     )
     .groupBy(supplierClaim.purchaseOrderLineId);
   return new Map(rows.map((row) => [row.orderLineId, row.open ?? '0']));
+}
+
+/** The claim, held until the transaction ends, so two people cannot both take the same open quantity. */
+export async function lockClaim(tx: AppDatabase, id: string): Promise<ClaimRecord | null> {
+  const rows = await tx.select().from(supplierClaim).where(eq(supplierClaim.id, id)).for('update');
+  return rows[0] ?? null;
+}
+
+/** What was settled or withdrawn of a claim: with a goods receipt, or for a reason. */
+export type NewClaimEntry = { quantityValue: string; enteredByName: string } & (
+  | { kind: typeof settledWithGoods; goodsReceiptId: string }
+  | { kind: typeof settledWithoutGoods | 'withdrawn'; reason: string }
+);
+
+/** Stores what is left of a held claim and adds the entry that says why. */
+export async function storeClaimChange(
+  tx: AppDatabase,
+  change: {
+    claim: ClaimRecord;
+    left: ClaimBalance;
+    entry: NewClaimEntry;
+    stamp: WriteStamp;
+  },
+): Promise<void> {
+  const { claim, left, entry, stamp } = change;
+  await tx
+    .update(supplierClaim)
+    .set({
+      openValue: left.open,
+      status: left.status,
+      ...stampUpdate({ ...stamp, version: claim.version + 1 }),
+    })
+    .where(eq(supplierClaim.id, claim.id));
+  await tx.insert(supplierClaimEntry).values({
+    ...stampInsert({ ...stamp, version: 1 }),
+    ...entry,
+    id: uuidv7(),
+    branchId: claim.branchId,
+    supplierClaimId: claim.id,
+  });
 }

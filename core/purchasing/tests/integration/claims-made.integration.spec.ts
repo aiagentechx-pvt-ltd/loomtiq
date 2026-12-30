@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import type { SeededUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
@@ -23,40 +23,17 @@ import {
   hostOptions,
   parties,
   saveCount,
-  type CountedLine,
 } from './parts-desk';
+import {
+  claimedShort,
+  orderWithOpenClaim,
+  receive,
+  replacementOf,
+  settle,
+  storedClaims,
+  withGoodsOf,
+} from './claims-desk';
 import { closingOf, partlyReceived, REST_REASON } from './rest-fixture';
-
-const claims = () =>
-  readAs(home().user, (tx) => tx.select().from(supplierClaim).orderBy(asc(supplierClaim.id)));
-
-/** Counts a delivery and has a second person confirm it. */
-async function receive(
-  expectedReceiptId: string,
-  line: CountedLine,
-  commandId = uuidv7(),
-): Promise<string> {
-  const goodsReceiptId = await saveCount(expectedReceiptId, [line]);
-  await confirmCount(goodsReceiptId, { user: approver(), commandId });
-  return goodsReceiptId;
-}
-
-const claimed = (quantity: string) => [{ quantity, disposition: 'claim' as const }];
-
-/** An order of 100 whose first delivery of 50 brings 40 and claims 10. */
-async function orderWithOpenClaim(line: Omit<CountedLine, 'orderLineId'> | null = null) {
-  const { expectedReceiptId, orderLineIds } = await declareDelivery(['50'], ['100']);
-  const [orderLineId = ''] = orderLineIds;
-  const counted = line ?? { counted: '40', shorts: claimed('10') };
-  const goodsReceiptId = await receive(expectedReceiptId, { orderLineId, ...counted });
-  return { orderLineId, goodsReceiptId };
-}
-
-function settleAll(): Promise<unknown> {
-  return readAs(home().user, (tx) =>
-    tx.update(supplierClaim).set({ openValue: '0', status: 'settled' }),
-  );
-}
 
 /** Someone who counted and confirmed nothing in these specs. */
 function whoLeftNothingOpen(): SeededUser {
@@ -97,12 +74,12 @@ describe('claims made by a confirm', () => {
   it('#2414 TC1 makes one open claim for each discrepancy decided as claim', async () => {
     const { orderLineId, goodsReceiptId } = await orderWithOpenClaim({
       counted: '45',
-      shorts: [{ quantity: '2', disposition: 'accept' }, ...claimed('3')],
+      shorts: [{ quantity: '2', disposition: 'accept' }, ...claimedShort('3')],
       damaged: '1',
       damagedAndClaimed: '4',
     });
 
-    const made = await claims();
+    const made = await storedClaims();
 
     const common = {
       supplierId: parties.supplierId,
@@ -135,16 +112,16 @@ describe('claims made by a confirm', () => {
     const { expectedReceiptId, orderLineIds } = await declareDelivery(['50']);
     const [orderLineId = ''] = orderLineIds;
     const goodsReceiptId = await saveCount(expectedReceiptId, [
-      { orderLineId, counted: '40', shorts: claimed('10') },
+      { orderLineId, counted: '40', shorts: claimedShort('10') },
     ]);
 
     await expect(confirmCount(goodsReceiptId)).rejects.toThrow();
-    expect(await claims()).toEqual([]);
+    expect(await storedClaims()).toEqual([]);
 
     const commandId = uuidv7();
     await confirmCount(goodsReceiptId, { user: approver(), commandId });
     await confirmCount(goodsReceiptId, { user: approver(), commandId });
-    expect(await claims()).toHaveLength(1);
+    expect(await storedClaims()).toHaveLength(1);
   });
 });
 
@@ -154,11 +131,11 @@ describe('what earlier claims leave to claim', () => {
     const last = await declareMore(orderLineId, '60');
 
     await expect(
-      receive(last, { orderLineId, counted: '50', shorts: claimed('10') }),
+      receive(last, { orderLineId, counted: '50', shorts: claimedShort('10') }),
     ).rejects.toMatchObject(
       refusedFor('lines.0.discrepancies', 'at most 0 EA possible', 'still open for 10 EA'),
     );
-    expect(await claims()).toHaveLength(1);
+    expect(await storedClaims()).toHaveLength(1);
   });
 
   it('#2414 TC3 lets the goods missing beside the earlier claim be claimed', async () => {
@@ -168,27 +145,27 @@ describe('what earlier claims leave to claim', () => {
     await receive(last, {
       orderLineId,
       counted: '45',
-      shorts: [...claimed('5'), { quantity: '10', disposition: 'accept' }],
+      shorts: [...claimedShort('5'), { quantity: '10', disposition: 'accept' }],
     });
 
-    expect((await claims()).map(({ quantityValue }) => quantityValue)).toEqual([
+    expect((await storedClaims()).map(({ quantityValue }) => quantityValue)).toEqual([
       '10.000000',
       '5.000000',
     ]);
   });
 
   it('#2414 TC4 lets goods be claimed after the replacement settled the first claim', async () => {
-    const { orderLineId } = await orderWithOpenClaim();
-    await receive(await declareMore(orderLineId, '10'), { orderLineId, counted: '10' });
+    const { orderLineId, claim } = await orderWithOpenClaim();
+    const replacement = await replacementOf(orderLineId, '10');
     const last = await declareMore(orderLineId, '50');
-    const short = { orderLineId, counted: '45', shorts: claimed('5') };
+    const short = { orderLineId, counted: '45', shorts: claimedShort('5') };
 
     await expect(receive(last, short)).rejects.toThrow();
-    await settleAll();
+    await settle(claim, '10', withGoodsOf(replacement));
     const draft = await readAs(home().user, (tx) => findOpenDraftId(tx, last));
     await confirmCount(draft ?? '', { user: approver() });
 
-    expect((await claims()).map(({ status }) => status)).toEqual(['settled', 'open']);
+    expect((await storedClaims()).map(({ status }) => status)).toEqual(['settled', 'open']);
   });
 
   it('#2414 TC5 counts an earlier claim for damaged goods', async () => {
@@ -196,7 +173,7 @@ describe('what earlier claims leave to claim', () => {
     const last = await declareMore(orderLineId, '60');
 
     await expect(
-      receive(last, { orderLineId, counted: '50', shorts: claimed('10') }),
+      receive(last, { orderLineId, counted: '50', shorts: claimedShort('10') }),
     ).rejects.toMatchObject(refusedFor('lines.0.discrepancies', 'still open for 10 EA'));
   });
 
@@ -210,9 +187,9 @@ describe('what earlier claims leave to claim', () => {
     );
     const last = await declareMore(orderLineId, '60');
 
-    await receive(last, { orderLineId, counted: '50', shorts: claimed('10') });
+    await receive(last, { orderLineId, counted: '50', shorts: claimedShort('10') });
 
-    expect(await claims()).toHaveLength(2);
+    expect(await storedClaims()).toHaveLength(2);
   });
 
   it('#2414 TC7 lets damaged and wrong goods be claimed beside earlier claims', async () => {
@@ -226,7 +203,7 @@ describe('what earlier claims leave to claim', () => {
       wrongAndClaimed: '4',
     });
 
-    expect((await claims()).map(({ kind }) => kind).sort()).toEqual([
+    expect((await storedClaims()).map(({ kind }) => kind).sort()).toEqual([
       'damaged',
       'short',
       'wrong_item',
@@ -240,7 +217,7 @@ describe('claims made by closing a rest', () => {
 
     await closeRest(expectedReceiptId, '6', 'claim');
 
-    expect(await claims()).toEqual([
+    expect(await storedClaims()).toEqual([
       expect.objectContaining({
         supplierId: parties.supplierId,
         purchaseOrderLineId: orderLineId,
@@ -260,7 +237,7 @@ describe('claims made by closing a rest', () => {
 
     await closeRest(expectedReceiptId, '6', 'accept');
 
-    expect(await claims()).toEqual([]);
+    expect(await storedClaims()).toEqual([]);
   });
 
   it('#2414 TC6 refuses to claim a rest that an earlier claim asks for, and lets it be accepted', async () => {
@@ -276,6 +253,6 @@ describe('claims made by closing a rest', () => {
       refusedFor('lines.0.decision', 'at most 0 EA possible', 'still open for 10 EA'),
     );
     await closeRest(last, '10', 'accept');
-    expect(await claims()).toHaveLength(1);
+    expect(await storedClaims()).toHaveLength(1);
   });
 });
