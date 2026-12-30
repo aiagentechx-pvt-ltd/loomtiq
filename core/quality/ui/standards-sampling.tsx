@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import type {
   InspectionSetup,
   InspectionStandard,
@@ -12,10 +12,12 @@ import {
   LoadingState,
   SectionCard,
   Stack,
+  StatusToast,
   useLoaded,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { SamplingNumbersApi } from './sampling-numbers-api';
+import { SamplingNumbersForm, SamplingNumbersFormOff } from './sampling-numbers-form';
 import { planInForce, previewSample } from './sampling-preview';
 import {
   lotSizeText,
@@ -143,18 +145,26 @@ function BandsTable({ table, classes }: { table: SamplingTable; classes: Severit
 
 export interface StandardSamplingCardProps {
   samplingNumbers: SamplingNumbersApi;
+  canEditNumbers: boolean;
   standard: InspectionStandard;
   /** The classes of the setup: a table's bands name them by code. */
   severityClasses: SeverityClasses;
 }
 
-/** The plan of a standard that has one. The plan still shows when the tenant's numbers cannot be read. */
-function PlanCard({
+type PlanCardProps = StandardSamplingCardProps & { plan: SamplingPlan };
+
+/** What happened to the last change of the numbers. */
+type ChangeNotice = 'saved' | 'stale';
+
+/** The plan as last read. It still shows when the tenant's numbers cannot be read. */
+function PlanAsRead({
   plan,
   samplingNumbers,
+  canEditNumbers,
   standard,
   severityClasses,
-}: StandardSamplingCardProps & { plan: SamplingPlan }) {
+  onSettled,
+}: PlanCardProps & { onSettled: (notice: ChangeNotice) => void }) {
   const t = useMessages();
   const { code, samplingTable } = standard;
   const state = useLoaded(useCallback(() => samplingNumbers.read(code), [samplingNumbers, code]));
@@ -163,18 +173,57 @@ function PlanCard({
   }
   const own = state.kind === 'ready' ? (state.value.current?.numbers ?? {}) : {};
   return (
-    <SectionCard title={t('quality.standards.sampling')} variant="inset">
-      <Stack>
-        {state.kind === 'failed' ? (
-          <InlineAlert tone="warning" title={t('quality.standards.sampling.numbers.error')} />
-        ) : null}
-        <RuleFacts plan={plan} own={own} standard={standard} />
-        <NumberFacts plan={plan} own={own} />
-        {samplingTable === null ? null : (
-          <BandsTable table={samplingTable} classes={severityClasses} />
-        )}
-      </Stack>
-    </SectionCard>
+    <>
+      <SectionCard title={t('quality.standards.sampling')} variant="inset">
+        <Stack>
+          {state.kind === 'failed' ? (
+            <InlineAlert tone="warning" title={t('quality.standards.sampling.numbers.error')} />
+          ) : null}
+          <RuleFacts plan={plan} own={own} standard={standard} />
+          <NumberFacts plan={plan} own={own} />
+          {samplingTable === null ? null : (
+            <BandsTable table={samplingTable} classes={severityClasses} />
+          )}
+          {canEditNumbers ? null : <SamplingNumbersFormOff />}
+        </Stack>
+      </SectionCard>
+      {canEditNumbers && state.kind === 'ready' ? (
+        <SamplingNumbersForm
+          api={samplingNumbers}
+          plan={plan}
+          numbers={state.value}
+          onSaved={() => onSettled('saved')}
+          onStale={() => onSettled('stale')}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** Reads the numbers again after each change, and after one that somebody else made first. */
+function PlanCard(props: PlanCardProps) {
+  const t = useMessages();
+  const [{ settledCount, notice }, setRound] = useState<{
+    settledCount: number;
+    notice: ChangeNotice | null;
+  }>({ settledCount: 0, notice: null });
+  return (
+    <>
+      {notice === 'stale' ? (
+        <InlineAlert tone="warning" title={t('quality.standards.sampling.edit.stale')} />
+      ) : null}
+      <PlanAsRead
+        key={settledCount}
+        onSettled={(settled) => setRound({ settledCount: settledCount + 1, notice: settled })}
+        {...props}
+      />
+      <StatusToast
+        open={notice === 'saved'}
+        onClose={() => setRound({ settledCount, notice: null })}
+      >
+        {t('quality.standards.sampling.edit.saved')}
+      </StatusToast>
+    </>
   );
 }
 
@@ -187,6 +236,6 @@ export function StandardSamplingCard(props: StandardSamplingCardProps) {
       {samplingRuleText(standard, t)}
     </SectionCard>
   ) : (
-    <PlanCard plan={standard.sampling} {...props} />
+    <PlanCard key={standard.code} plan={standard.sampling} {...props} />
   );
 }

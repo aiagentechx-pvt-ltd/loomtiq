@@ -1,7 +1,7 @@
 export { InspectorWorklist, type InspectorWorklistProps } from './inspector-worklist';
 export { StandardsScreen, type StandardsScreenProps } from './standards-screen';
 export { httpStandardLimitsReads, memoryStandardLimitsReads } from './standard-limits-reads';
-export type { SamplingNumbersApi } from './sampling-numbers-api';
+export type { SamplingNumbersApi, SamplingNumbersOutcome } from './sampling-numbers-api';
 export { httpSamplingNumbersApi } from './http-sampling-numbers-api';
 export { MemorySamplingNumbersApi } from './memory-sampling-numbers-api';
 export {

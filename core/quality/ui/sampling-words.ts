@@ -62,6 +62,15 @@ export function samplingNumberText(
   return typeof entry === 'string' ? percentText(entry) : String(entry);
 }
 
+/** The numbers that are set, by name, in one line. */
+export function numbersText(numbers: SamplingNumbers, t: Translate): string {
+  const named = samplingNumberKeys.flatMap((key) => {
+    const number = samplingNumberText(numbers, key, t);
+    return number === null ? [] : [`${t(`quality.standards.sampling.number.${key}`)}: ${number}`];
+  });
+  return `${named.join(', ')}.`;
+}
+
 function countText(count: number, { basis }: SamplingPlan, t: Translate): string {
   const key = `quality.standards.sampling.count.${basis}` as const;
   return count === 1 ? t(`${key}.one`) : t(key, { count });

@@ -29,6 +29,8 @@ export interface StandardsScreenProps {
   onChangeLimits?: () => void;
   /** Left out when the person may not see the numbers of the sampling plans. */
   samplingNumbers?: SamplingNumbersApi;
+  /** The person may change those numbers for the whole company. */
+  canEditSamplingNumbers?: boolean;
 }
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.quality' }, { labelKey: 'quality.standards.title' }];
@@ -46,6 +48,7 @@ function StandardDetail({
   limitsReads,
   onChangeLimits,
   samplingNumbers,
+  canEditSamplingNumbers = false,
 }: StandardDetailProps) {
   const t = useMessages();
   return (
@@ -82,6 +85,7 @@ function StandardDetail({
       {samplingNumbers === undefined ? null : (
         <StandardSamplingCard
           samplingNumbers={samplingNumbers}
+          canEditNumbers={canEditSamplingNumbers}
           standard={standard}
           severityClasses={severityClasses}
         />

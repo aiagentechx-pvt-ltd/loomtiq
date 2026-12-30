@@ -46,3 +46,25 @@ export const Sampling: Story = {
     samplingNumbers: new MemorySamplingNumbersApi(samplingNumbersSample),
   },
 };
+
+/** The person may change the numbers of the first standard. */
+export const EditSampling: Story = {
+  args: { ...Sampling.args, canEditSamplingNumbers: true },
+};
+
+/** A change of the numbers starts later. */
+export const PlannedSampling: Story = {
+  args: {
+    ...Sampling.args,
+    canEditSamplingNumbers: true,
+    samplingNumbers: new MemorySamplingNumbersApi({
+      ...samplingNumbersSample,
+      planned: {
+        numbers: { percentage: '20', minimum: 5 },
+        validFrom: '2027-01-04',
+        validTo: null,
+        version: 3,
+      },
+    }),
+  },
+};
