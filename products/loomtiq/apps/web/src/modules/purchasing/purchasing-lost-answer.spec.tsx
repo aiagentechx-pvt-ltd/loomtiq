@@ -258,3 +258,23 @@ describe('a confirm whose answer is lost', () => {
     await expectSentTwiceAlike(fetchImpl);
   });
 });
+
+describe('a draft save whose answer is lost', () => {
+  it('#2481 TC1 TC2 a press after a gateway timeout sends the same body', async () => {
+    const fetchImpl = lostAnswers();
+    const { saveGoodsReceiptDraft } = httpPurchasingApi(fetchImpl);
+    const api = Object.assign(
+      new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
+      { saveGoodsReceiptDraft },
+    );
+    await openReceiving(api);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    const notKnown = /^The server did not answer, so it is not known whether the draft is saved/;
+    expect(await screen.findByText(notKnown)).toBeInTheDocument();
+
+    vi.setSystemTime(afterMidnight);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await expectSentTwiceAlike(fetchImpl);
+  });
+});
