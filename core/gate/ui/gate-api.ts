@@ -11,6 +11,8 @@ import type {
   DockScheduleQuery,
   DockSlot,
   DockSlotResult,
+  GatePassRegister,
+  GatePassRegisterQuery,
   GateStop,
   GateStopReason,
   GateStopResult,
@@ -80,4 +82,6 @@ export interface GateApi {
   bookDockSlot(command: BookDockSlotInput): Promise<DockSlotWriteResult>;
   changeDockSlot(command: ChangeDockSlotInput): Promise<DockSlotWriteResult>;
   cancelDockSlot(command: CancelDockSlotInput): Promise<DockSlotWriteResult>;
+  /** One page of the branch's gate passes of both directions, newest issued first. */
+  passRegister(query?: GatePassRegisterQuery): Promise<GatePassRegister>;
 }

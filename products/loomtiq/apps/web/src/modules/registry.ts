@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
 import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
-import { gateRoutes } from './gate-routes';
+import { gatePassRoutes, gateRoutes } from './gate-routes';
 import { integrationRoutes } from './integration-routes';
 import { inventoryRoutes } from './inventory-routes';
 import { labellingRoutes } from './labelling-routes';
@@ -127,6 +127,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./gate/gate-page'),
   },
+  ...gatePassRoutes,
   ...gateOutRoutes,
   {
     path: 'purchasing/purchase-orders',
