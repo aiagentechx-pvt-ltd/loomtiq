@@ -96,4 +96,4 @@ The api uses `DATABASE_URL` (`loomtiq_app`). Start it after the first migrate. `
 
 `pnpm test` does not need Postgres. `pnpm integration-test` does. It checks ownership, DML, the app role's inability to run DDL, the three timeouts, a full rollback, and the compiled runner's exit code.
 
-CI (pull requests) starts PostgreSQL 18 in the existing 10-minute job and always runs `pnpm db:migrate`, `pnpm db:migrate:check`, and `pnpm db:rls:check`. Integration tests run with `nx affected -t integration-test` on the same base and head as lint, typecheck, test, and build, so a pull request that does not touch the database skips them. See `.github/workflows/ci.yml`.
+CI (pull requests) starts PostgreSQL 18 in its own database job and always runs `pnpm db:migrate`, `pnpm db:migrate:check`, and `pnpm db:rls:check`. Integration tests run with `nx affected -t integration-test` on the same base and head as lint, typecheck, test, and build, so a pull request that does not touch the database skips them. See `.github/workflows/ci.yml`.

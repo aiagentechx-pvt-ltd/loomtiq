@@ -1,14 +1,14 @@
 # Pull-request CI.
 #
-# The main job has a 75-minute timeout: a change to the root package or the lockfile marks
-# every project affected, and that full run took 43 min 32 s on 2026-12-23 (PR 1114).
-# It checks that the Nx workspace files exist, installs
-# with pnpm (store and local Nx cache are cached between runs), starts a
-# PostgreSQL 18 service, and runs lint, typecheck, test, and build with
-# nx affected (base is the PR base SHA, head is the PR head). It then runs
-# db:migrate, db:migrate:check, and db:rls:check, and runs integration-test with
-# nx affected so a pull request that does not touch the database skips it.
-# A second job audits the production dependencies, so an advisory never hides the results above.
+# Two jobs share the work and run at the same time. As one job it took 70 min 28 s of its
+# 75-minute limit on 2026-12-30 (PR 2436).
+# The main job checks that the Nx workspace files exist, installs with pnpm (store and local Nx
+# cache are cached between runs), and runs lint, typecheck, test, and build with nx affected
+# (base is the PR base SHA, head is the PR head).
+# The database job starts a PostgreSQL 18 service, runs db:migrate, db:migrate:check, and
+# db:rls:check, and runs integration-test with nx affected on the same base and head, so a pull
+# request that does not touch the database skips the integration tests.
+# A third job audits the production dependencies, so an advisory never hides the results above.
 #
 # Only pull requests into main start a run: task pull requests merge into develop on the local
 # checks, and the develop to main pull request runs everything that changed since main.
@@ -39,7 +39,7 @@ permissions:
 
 jobs:
   ci:
-    name: Lint, typecheck, test, build and database
+    name: Lint, typecheck, test and build
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -50,20 +50,6 @@ jobs:
       # Nx 24 defaults to ~/.nx/<id>; keep the cache in the checkout so the
       # Restore Nx cache step below can save and restore it.
       NX_CACHE_DIRECTORY: .nx/cache
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_USER: loomtiq
-          POSTGRES_PASSWORD: loomtiq
-          POSTGRES_DB: loomtiq
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U loomtiq -d loomtiq"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -189,6 +175,48 @@ jobs:
           LMTQ_PERF_BUDGET_SCALE: '3'
         run: pnpm exec vitest run --config platform/schema/grid/vitest.config.ts grid-core -t performance --coverage.enabled=false
 
+  database:
+    name: Database
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CI: 'true'
+      NX_NO_CLOUD: 'true'
+      NX_DAEMON: 'false'
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: loomtiq
+          POSTGRES_PASSWORD: loomtiq
+          POSTGRES_DB: loomtiq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U loomtiq -d loomtiq"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       # Local defaults from compose.yaml / .env.example, not production secrets.
       - name: Apply database migrations
         env:
@@ -207,15 +235,26 @@ jobs:
           MIGRATION_DATABASE_URL: postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq
         run: pnpm db:rls:check
 
-      # Same base and head as lint/typecheck/test/build. A project without
-      # this target is skipped, so an unrelated pull request runs nothing here.
+      # Same base and head as the job above. A project without this target is skipped, so an
+      # unrelated pull request runs nothing here.
+      # loomtiq-api is the longest suite by far, and Nx would start it last because no project
+      # depends on it. It gets its own command, so it runs beside the others: three suites at a
+      # time in all. Both commands finish before a failure of either one fails the step.
       - name: Database integration tests
         env:
           MIGRATION_DATABASE_URL: postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq
           DATABASE_URL: postgresql://loomtiq_app:loomtiq_app@127.0.0.1:5432/loomtiq
           NX_BASE: ${{ github.event.pull_request.base.sha }}
           NX_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: pnpm exec nx affected -t integration-test --base="${NX_BASE}" --head="${NX_HEAD}"
+        run: |
+          set -euo pipefail
+          affected=(pnpm exec nx affected -t integration-test --base="${NX_BASE}" --head="${NX_HEAD}")
+          "${affected[@]}" --exclude='*,!loomtiq-api' &
+          api=$!
+          failed=0
+          "${affected[@]}" --exclude=loomtiq-api --parallel=2 || failed=1
+          wait "${api}" || failed=1
+          exit "${failed}"
 
   # Fails on a high or critical advisory in a production dependency. Any exception, with its reason,
   # goes in pnpm-workspace.yaml. It reads only the lockfile, so it installs nothing.
