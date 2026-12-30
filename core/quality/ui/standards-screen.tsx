@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import type { InspectionStandard } from '@loomtiq/contracts';
+import type { InspectionSetup, InspectionStandard } from '@loomtiq/contracts';
 import {
   DisabledReason,
   EmptyState,
@@ -14,9 +14,11 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { QualityInspectionApi } from './quality-inspection-api';
+import type { SamplingNumbersApi } from './sampling-numbers-api';
 import { StandardLimitsCard } from './standard-limits-card';
 import type { StandardLimitsReads } from './standard-limits-reads';
 import { methodText, testTexts } from './standard-words';
+import { StandardSamplingCard } from './standards-sampling';
 import { StandardsTable } from './standards-table';
 
 export interface StandardsScreenProps {
@@ -25,17 +27,29 @@ export interface StandardsScreenProps {
   limitsReads?: StandardLimitsReads;
   /** Opens the page that changes the limits. Left out when the person may not change them. */
   onChangeLimits?: () => void;
+  /** Left out when the person may not see the numbers of the sampling plans. */
+  samplingNumbers?: SamplingNumbersApi;
+  /** The person may change those numbers for the whole company. */
+  canEditSamplingNumbers?: boolean;
 }
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.quality' }, { labelKey: 'quality.standards.title' }];
 const PANEL_HEADING_ID = 'quality-standard-heading';
 
-interface StandardDetailProps extends Pick<StandardsScreenProps, 'limitsReads' | 'onChangeLimits'> {
+interface StandardDetailProps extends Omit<StandardsScreenProps, 'api'> {
   standard: InspectionStandard;
+  severityClasses: InspectionSetup['severityClasses'];
 }
 
-/** The chosen standard: its tests, its scoring method and the limits in force. */
-function StandardDetail({ standard, limitsReads, onChangeLimits }: StandardDetailProps) {
+/** The chosen standard: its tests, its scoring method, the limits in force and how it samples. */
+function StandardDetail({
+  standard,
+  severityClasses,
+  limitsReads,
+  onChangeLimits,
+  samplingNumbers,
+  canEditSamplingNumbers = false,
+}: StandardDetailProps) {
   const t = useMessages();
   return (
     <>
@@ -66,6 +80,14 @@ function StandardDetail({ standard, limitsReads, onChangeLimits }: StandardDetai
           limitsReads={limitsReads}
           standard={standard}
           onChangeLimits={onChangeLimits}
+        />
+      )}
+      {samplingNumbers === undefined ? null : (
+        <StandardSamplingCard
+          samplingNumbers={samplingNumbers}
+          canEditNumbers={canEditSamplingNumbers}
+          standard={standard}
+          severityClasses={severityClasses}
         />
       )}
       <DisabledReason reason={t('quality.standards.saveDraft.reason')}>
@@ -122,16 +144,21 @@ function StandardsBody({
   if (state.kind === 'failed') {
     return <ErrorState titleKey="quality.standards.error" onRetry={onRetry} />;
   }
-  const { standards } = state.value;
+  const { standards, severityClasses } = state.value;
   const [firstStandard] = standards;
   return firstStandard === undefined ? (
     <EmptyState kind="nothing-yet" titleKey="quality.standards.empty" />
   ) : (
-    <StandardsMasterDetail standards={standards} firstStandard={firstStandard} {...detail} />
+    <StandardsMasterDetail
+      standards={standards}
+      firstStandard={firstStandard}
+      severityClasses={severityClasses}
+      {...detail}
+    />
   );
 }
 
-/** Every standard of the pack, with its tests and the limits in force. Reads only. */
+/** Every standard of the pack, with its tests, the limits in force and how it samples a lot. */
 export function StandardsScreen(props: StandardsScreenProps) {
   const t = useMessages();
   const [attempt, setAttempt] = useState(0);

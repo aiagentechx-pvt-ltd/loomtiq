@@ -1,4 +1,4 @@
-import type { LotFigures, SupplierQuality } from '@loomtiq/contracts';
+import type { SupplierQuality } from '@loomtiq/contracts';
 import {
   compareDecimal,
   ExactDecimal,
@@ -8,6 +8,7 @@ import {
   type ExactDecimalValue,
 } from '@loomtiq/decimal';
 import type { ScorecardPack } from '../pack/scorecard-pack';
+import type { SupplierPeriodFigures } from '../supplier-period';
 
 type ScorePart = ScorecardPack['parts'][number];
 type HeadlinePart = Extract<ScorePart, { figure: 'headline' }>;
@@ -27,39 +28,51 @@ interface Fraction {
   readonly denominator: ExactDecimalValue;
 }
 
-/** Null without a lot to count: a supplier is not scored on what never happened. */
-function shareOf(count: number, total: number): Fraction | null {
-  return total === 0
-    ? null
-    : { numerator: new ExactDecimal(count), denominator: new ExactDecimal(total) };
+const NOTHING: Fraction = { numerator: new ExactDecimal(0), denominator: new ExactDecimal(1) };
+
+function addFractions(left: Fraction, right: Fraction): Fraction {
+  return {
+    numerator: left.numerator
+      .times(right.denominator)
+      .plus(right.numerator.times(left.denominator)),
+    denominator: left.denominator.times(right.denominator),
+  };
 }
 
-/** Where the average stands between the worst figure (0) and the best (1). */
-function headlineShare(average: string | null, { best, worst }: HeadlinePart): Fraction | null {
-  if (average === null) {
-    return null;
-  }
+function shareOf(count: number, total: number): Fraction {
+  return { numerator: new ExactDecimal(count), denominator: new ExactDecimal(total) };
+}
+
+/**
+ * Where the average stands between the worst figure (0) and the best (1). It takes the total and
+ * the number of lots, because the average that is shown is already rounded.
+ */
+function headlineShare(
+  { scoreTotal, lotsScored }: SupplierPeriodFigures,
+  { best, worst }: HeadlinePart,
+): Fraction {
   const range = parseDecimal(best).minus(worst);
-  const reached = parseDecimal(average)
-    .minus(worst)
-    .times(range.isNegative() ? -1 : 1);
-  const denominator = range.abs();
+  const fromWorst = parseDecimal(scoreTotal).minus(parseDecimal(worst).times(lotsScored));
+  const reached = range.isNegative() ? fromWorst.negated() : fromWorst;
+  const denominator = range.abs().times(lotsScored);
   return { numerator: ExactDecimal.min(ExactDecimal.max(reached, 0), denominator), denominator };
 }
 
-function shareOfPart(part: ScorePart, { lots, firstPass, headline }: LotFigures): Fraction | null {
+/** Null without a lot to count: a supplier is not scored on what never happened. */
+function shareOfPart(part: ScorePart, figures: SupplierPeriodFigures): Fraction | null {
+  const { lotsInspected, lotsRejected, lotsDecided, lotsPassedFirstTime, lotsScored } = figures;
   switch (part.figure) {
     case 'first_pass':
-      return shareOf(firstPass.passed, firstPass.decided);
+      return lotsDecided === 0 ? null : shareOf(lotsPassedFirstTime, lotsDecided);
     case 'accepted_lots':
-      return shareOf(lots.inspected - lots.rejected, lots.inspected);
+      return lotsInspected === 0 ? null : shareOf(lotsInspected - lotsRejected, lotsInspected);
     case 'headline':
-      return headlineShare(headline.average, part);
+      return lotsScored === 0 ? null : headlineShare(figures, part);
   }
 }
 
 /** Points out of 100. Whole, so that the score a person reads is the one the grade is worked out from. */
-function pointsOf({ parts }: SupplierScorecard, figures: LotFigures): string | null {
+function pointsOf({ parts }: SupplierScorecard, figures: SupplierPeriodFigures): string | null {
   const weighed = parts.flatMap((part) => {
     const share = shareOfPart(part, figures);
     return share ? [{ weight: parseDecimal(part.weight), share }] : [];
@@ -68,29 +81,24 @@ function pointsOf({ parts }: SupplierScorecard, figures: LotFigures): string | n
     return null;
   }
   const weights = weighed.reduce((sum, { weight }) => sum.plus(weight), new ExactDecimal(0));
-  const earned = weighed.reduce<Fraction>(
-    (sum, { weight, share }) => ({
-      numerator: sum.numerator
-        .times(share.denominator)
-        .plus(share.numerator.times(weight).times(sum.denominator)),
-      denominator: sum.denominator.times(share.denominator),
-    }),
-    { numerator: new ExactDecimal(0), denominator: new ExactDecimal(1) },
-  );
-  const points = earned.numerator.times(100).dividedBy(earned.denominator.times(weights));
-  return roundExact(points, 0, 'half-up');
+  const { numerator, denominator } = weighed
+    .map(({ weight, share }) => ({ ...share, numerator: share.numerator.times(weight) }))
+    .reduce(addFractions, NOTHING);
+  return roundExact(numerator.times(100).dividedBy(denominator.times(weights)), 0, 'half-up');
 }
 
 /** The score of one supplier in one period. A part without data is left out and the other weights are scaled. */
 export function supplierScoreOf(
   scorecard: SupplierScorecard,
-  figures: LotFigures,
+  figures: SupplierPeriodFigures,
 ): SupplierScore | null {
   const points = pointsOf(scorecard, figures);
-  const band = scorecard.bands.find(
-    ({ from }) => points !== null && compareDecimal(points, from) >= 0,
-  );
-  return points === null || !band ? null : { value: points, grade: band.label };
+  if (points === null) {
+    return null;
+  }
+  // The pack check makes the lowest band start at 0, so every score has a band.
+  const band = scorecard.bands.find(({ from }) => compareDecimal(points, from) >= 0);
+  return band ? { value: points, grade: band.label } : null;
 }
 
 /** How the score moved since the period before. Null when one of the two is missing. */
@@ -113,8 +121,11 @@ export function scoreTrendOf(
 /** The best score first, then the suppliers without one, each by supplier code. */
 export function byScore(left: SupplierRow, right: SupplierRow): number {
   const byCode = left.supplier.code < right.supplier.code ? -1 : 1;
-  if (!left.score || !right.score) {
-    return Number(!left.score) - Number(!right.score) || byCode;
+  if (left.score && right.score) {
+    return compareDecimal(right.score.value, left.score.value) || byCode;
   }
-  return compareDecimal(right.score.value, left.score.value) || byCode;
+  if (!left.score && !right.score) {
+    return byCode;
+  }
+  return left.score ? -1 : 1;
 }
