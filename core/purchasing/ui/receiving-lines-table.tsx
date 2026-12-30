@@ -41,7 +41,7 @@ export interface ReceivingLinesTableProps {
   onAddDiscrepancy: (rowKey: string) => void;
   onRemoveDiscrepancy: (rowKey: string, discrepancyIndex: number) => void;
   /** True while the draft is being saved, and once the goods receipt is confirmed. */
-  removalDisabled: boolean;
+  discrepanciesLocked: boolean;
 }
 
 /** What belongs to a line and needs the width of the table, under the line's own row. */
@@ -115,6 +115,7 @@ function ReceivingLineRow(props: ReceivingLineRowProps) {
           line={line}
           expanded={props.expanded}
           onExpand={() => props.onExpand(rowKeyOf(line))}
+          discrepanciesLocked={props.discrepanciesLocked}
           onAddDiscrepancy={() => props.onAddDiscrepancy(rowKeyOf(line))}
         />
       </WholeRow>
@@ -133,7 +134,7 @@ function ReceivingLineRow(props: ReceivingLineRowProps) {
           {props.expanded ? <DeclaredUnits line={line} /> : null}
           <RecordedDiscrepancies
             line={line}
-            removalDisabled={props.removalDisabled}
+            removalDisabled={props.discrepanciesLocked}
             onRemove={removal.ask}
           />
         </WholeRow>

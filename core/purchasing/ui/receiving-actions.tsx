@@ -65,7 +65,7 @@ export function ReceivingHeaderActions(props: {
 }) {
   const t = useMessages();
   const { session } = props;
-  const confirmed = session.confirmedNumber !== null;
+  const { confirmed } = session;
   return (
     <div className="lq-page-actions">
       <SavedStamp savedAt={session.savedAt} startedAt={props.startedAt} />

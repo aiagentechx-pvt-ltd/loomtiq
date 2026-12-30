@@ -15,7 +15,7 @@ export function ReceivingProgress(props: {
   const states = receivingStepStates({
     page: props.page,
     hasGateVisit: props.hasGateVisit,
-    confirmedNumber: props.session.confirmedNumber,
+    confirmed: props.session.confirmed,
     lines: props.session.lines,
     unloadingState: props.timer.unloading.state,
   });

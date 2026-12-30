@@ -13,6 +13,7 @@ import type { PurchasingReceivingApi } from './purchasing-read-api';
 import {
   confirmReceipt as runConfirm,
   discardDraft as runDiscard,
+  readConfirmedNumberAgain as runReadAgain,
   saveDraft as runSave,
   saveDraftForReview as runSaveForReview,
   type DraftHandles,
@@ -73,6 +74,9 @@ export interface ReceivingSession {
   actionError: string | null;
   /** The lines the last confirm was refused for because of short life; null for none. */
   shortLifeRefusal: ShortLifeRefusal | null;
+  /** True once the goods receipt is confirmed, also while its number is not known. */
+  confirmed: boolean;
+  /** Null before the confirm, and after it when the receipt could not be read again. */
   confirmedNumber: string | null;
   discardOpen: boolean;
   discardReason: string;
@@ -104,6 +108,7 @@ export interface ReceivingSession {
   setConfirmMode: (mode: ConfirmMode) => void;
   saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
+  readConfirmedNumberAgain: () => Promise<void>;
   /** Confirms again, accepting the lines `shortLifeRefusal` names and those accepted before them. */
   confirmShortLife: () => Promise<void>;
   discardDraft: () => Promise<void>;
@@ -176,6 +181,7 @@ function draftWords(t: ReturnType<typeof useMessages>) {
   return {
     invalidQuantity: t('purchasing.receiving.invalidQuantity'),
     expiryBeforeManufacture: t('purchasing.receiving.expiryBeforeManufacture'),
+    confirmUnanswered: t('purchasing.receiving.confirmUnanswered'),
     reasonsMissingText: (packages: string) => t('purchasing.packages.confirmRefused', { packages }),
   };
 }
@@ -192,6 +198,7 @@ function draftHandlesFor(args: {
   invalidQuantity: string;
   expiryBeforeManufacture: string;
   reasonsMissingText: (packageCodes: string) => string;
+  confirmUnanswered: string;
   photos: PhotoList;
   note: ReceiptNote;
   closeReview: () => void;
@@ -206,6 +213,7 @@ function draftHandlesFor(args: {
     invalidQuantity: args.invalidQuantity,
     expiryBeforeManufacture: args.expiryBeforeManufacture,
     reasonsMissingText: args.reasonsMissingText,
+    confirmUnanswered: args.confirmUnanswered,
     photoFileIds: args.photos.fileIds,
     note: args.note,
     markPhotosSaved: args.photos.markSaved,
@@ -248,6 +256,10 @@ function confirmCommands({ loadState, draftHandles, ui, onConfirmed }: ConfirmCo
   }
   return {
     confirmReceipt: () => confirmAccepting([], ui.confirmCommandId),
+    readConfirmedNumberAgain: async () => {
+      if (loadState.kind !== 'ready' || ui.busy) return;
+      await runReadAgain(draftHandles(loadState.value.expected));
+    },
     confirmShortLife: async () => {
       const { shortLifeRefusal, shortLifeIntent } = ui;
       if (shortLifeRefusal === null || ui.busy) return;
@@ -401,6 +413,7 @@ export function useReceivingSession(args: ReceivingSessionArgs): ReceivingSessio
     busy: ui.busy,
     actionError: ui.actionError,
     shortLifeRefusal: ui.shortLifeRefusal,
+    confirmed: savedDraft?.status === 'confirmed',
     confirmedNumber: ui.confirmedNumber,
     ...discardDialogOf(ui),
     draftAlreadyOpen: ui.actionError === purchasingCommandErrors.draftAlreadyOpen.message,

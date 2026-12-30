@@ -186,7 +186,7 @@ function ConfirmModeTiles({
 }) {
   const t = useMessages();
   const mode = confirmModeOf(session.lines);
-  const locked = session.busy || session.confirmedNumber !== null;
+  const locked = session.busy || session.confirmed;
   const canBePartial = draft.expectedReceiptId !== null && hasShortage(session.lines);
   const modes: ChoiceTileItem<ConfirmMode>[] = [
     {
@@ -230,7 +230,7 @@ function HowToConfirmCard(props: { session: ReceivingSession; draft: GoodsReceip
       <ReceiptNoteField
         note={session.note}
         // The answer of a save fills the field, so what is typed meanwhile would be lost.
-        readOnly={session.busy || session.confirmedNumber !== null}
+        readOnly={session.busy || session.confirmed}
       />
       <ApprovalInset session={session} draft={props.draft} />
       <ReviewActionButtons session={session} />
