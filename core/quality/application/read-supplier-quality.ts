@@ -74,6 +74,9 @@ function supplierRowOf(
 const earliestOf = (months: readonly (string | null)[]) =>
   months.filter((month) => month !== null).sort()[0] ?? null;
 
+/** Months before the first figure are not months without lots, so no score is compared with them. */
+const withoutTrend = (row: SupplierRow): SupplierRow => ({ ...row, trend: null });
+
 /** How the lots of each supplier did in the months asked for, beside as many months before. */
 export async function readSupplierQuality(
   reader: QualityReader,
@@ -102,14 +105,17 @@ export async function readSupplierQuality(
       }),
       noLots,
     );
+    const rows = withLots
+      .map((figures) => supplierRowOf(figures, suppliers.get(figures.supplierId), scorecard))
+      .sort(byScore);
+    const figuresStartOn = earliestOf(stored.map(({ firstMonth }) => firstMonth));
+    const isComparable = figuresStartOn !== null && figuresStartOn <= period.previousStartsOn;
     return supplierQualitySchema.parse({
       period,
-      figuresStartOn: earliestOf(stored.map(({ firstMonth }) => firstMonth)),
+      figuresStartOn,
       headlineMeasure,
       total: comparedFiguresOf(total),
-      suppliers: withLots
-        .map((figures) => supplierRowOf(figures, suppliers.get(figures.supplierId), scorecard))
-        .sort(byScore),
+      suppliers: isComparable ? rows : rows.map(withoutTrend),
     });
   });
 }
