@@ -95,7 +95,7 @@ const supplierQualityRowSchema = z.object({
   figures: comparedSchema(lotFiguresSchema),
   /** Null when the pack sets no weights, or the supplier has nothing to weigh. */
   score: z.object({ value: quantitySchema.shape.value, grade: z.string().min(1) }).nullable(),
-  /** The score beside that of the period before. Null when one of the two is missing. */
+  /** The score beside that of the period before. Null when one of the two is missing, or figures start later than that period does. */
   trend: z.enum(qualityScoreTrends).nullable(),
 });
 

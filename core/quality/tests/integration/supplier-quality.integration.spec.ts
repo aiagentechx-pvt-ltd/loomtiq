@@ -160,15 +160,16 @@ describe('the quality figures of each supplier', () => {
     expect(await read()).toMatchObject({ suppliers: [], figuresStartOn: '2026-03-01' });
   });
 
+  const byFirstPass: SupplierScorecard = {
+    parts: [{ figure: 'first_pass', weight: '100' }],
+    bands: [
+      { from: '80', label: 'A' },
+      { from: '0', label: 'B' },
+    ],
+    trendMargin: '5',
+  };
+
   it('#1799 lists the best score first, then the suppliers without one', async () => {
-    const byFirstPass: SupplierScorecard = {
-      parts: [{ figure: 'first_pass', weight: '100' }],
-      bands: [
-        { from: '80', label: 'A' },
-        { from: '0', label: 'B' },
-      ],
-      trendMargin: '5',
-    };
     await storeMonth(GAMMA, '2026-12-01', { lotsInspected: 1 });
     await storeMonth(ALPHA, '2026-12-01', { lotsInspected: 2, lotsDecided: 2 });
     await storeMonth(BETA, '2026-12-01', {
@@ -177,6 +178,8 @@ describe('the quality figures of each supplier', () => {
       lotsPassedFirstTime: 2,
     });
     await storeMonth(BETA, '2026-09-01', { lotsInspected: 1, lotsDecided: 1 });
+    // The branch has figures from before the earlier period, so a trend can be named.
+    await storeMonth(GAMMA, '2026-06-01', { lotsInspected: 1 });
 
     const { suppliers } = await read({}, byFirstPass);
 
@@ -185,6 +188,25 @@ describe('the quality figures of each supplier', () => {
       ['S-ALPHA', { value: '0', grade: 'B' }, null],
       [GAMMA, null, null],
     ]);
+  });
+
+  it.each([
+    ['TC1 names no trend against months that are only partly kept', '2026-08-01', null],
+    ['TC2 keeps the trend when every month before is kept', '2026-07-01', 'improving'],
+  ])('#2468 %s', async (_, firstMonth, trend) => {
+    await storeMonth(BETA, firstMonth, { lotsInspected: 1, lotsDecided: 1 });
+    await storeMonth(ALPHA, '2026-09-01', { lotsInspected: 1, lotsDecided: 1 });
+    await storeMonth(ALPHA, '2026-12-01', {
+      lotsInspected: 1,
+      lotsDecided: 1,
+      lotsPassedFirstTime: 1,
+    });
+
+    expect((await read({}, byFirstPass)).suppliers[0]).toMatchObject({
+      supplier: { code: 'S-ALPHA' },
+      score: { value: '100', grade: 'A' },
+      trend,
+    });
   });
 
   it('#1802 TC2 works without weights: the figures are read, and nobody has a score', async () => {

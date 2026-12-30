@@ -22,3 +22,9 @@ export function supplierQualityPeriodOf(
     previousStartsOn: monthStartBefore(businessDate, 2 * months - 1),
   };
 }
+
+/** Months before the first figure of a branch are not months without lots, so nothing is compared with them. */
+export const hasFiguresOfPeriodBefore = (
+  { previousStartsOn }: SupplierQualityPeriod,
+  figuresStartOn: string | null,
+) => figuresStartOn !== null && figuresStartOn <= previousStartsOn;

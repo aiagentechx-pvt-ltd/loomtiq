@@ -345,7 +345,7 @@ The pack topic `scorecard` turns the figures of a supplier into a score out of 1
 - **Parts:** `first_pass` (lots passed at their first decision), `accepted_lots` (lots not rejected; one still waiting for its decision counts as not rejected) and `headline` (the average of the headline measure, on a line from `worst`, which earns nothing, to `best`, which earns all). Their weights add up to 100.
 - **A part without data** is left out and the other weights are scaled. With no part there is no score.
 - **The score** is rounded half up to whole points, once, at the end. The headline is taken from its total and count, not from the rounded average that is shown. The grade comes from that rounded score, and an edge belongs to the better band.
-- **The trend** is `improving` or `worsening` when the score moved by `trendMargin` points or more since the period before.
+- **The trend** is `improving` or `worsening` when the score moved by `trendMargin` points or more since the period before. It is null when the figures of the branch start later than the start of that period, because months before the first figure are not months without lots.
 - **Left out:** concessions and shade, because neither is recorded yet, and weights of a tenant's own. `best` and `worst` are in the unit of the default standard's headline measure: change them together.
 
 ## Measures for the dashboard
