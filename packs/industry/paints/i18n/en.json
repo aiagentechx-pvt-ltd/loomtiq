@@ -84,5 +84,9 @@
   "pack.paints.gate.stopReason.other": "Other",
   "pack.paints.restReason.supplier_will_not_deliver": "The supplier will not deliver the rest",
   "pack.paints.restReason.buyer_cancelled": "The buyer cancelled the rest",
-  "pack.paints.restReason.delivered_elsewhere": "Delivered another way"
+  "pack.paints.restReason.delivered_elsewhere": "Delivered another way",
+  "pack.paints.supplierGrade.a": "A",
+  "pack.paints.supplierGrade.b": "B",
+  "pack.paints.supplierGrade.c": "C",
+  "pack.paints.supplierGrade.d": "D"
 }

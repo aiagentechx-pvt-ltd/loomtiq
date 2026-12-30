@@ -89,7 +89,10 @@ const holdReasonPacks = [
   { issue: '#1762', pack: 'paints', key: 'pack.paints.holdReason.leaking' },
 ];
 /** The packs of this repository that score suppliers. */
-const scorecardPacks = [{ issue: '#1800', pack: 'apparel' }];
+const scorecardPacks = [
+  { issue: '#1800', pack: 'apparel' },
+  { issue: '#1801', pack: 'paints' },
+];
 
 let declarations;
 let repoRoot;
