@@ -10,6 +10,7 @@ import {
   receivingSamplePeople,
   receivingSampleReasons,
   type PostingState,
+  type ReceivingScreenProps,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
@@ -411,6 +412,7 @@ describe('review confirm cards', () => {
   });
 
   it('#2471 TC1 TC2 says that a claim is recorded on confirm, and afterwards that it was', async () => {
+    // Within tolerance, so the confirm needs no second person.
     await openReviewWithShortages(['1'], newApi(), '99.000');
     const claim = 'What is claimed from the supplier is recorded as a claim';
     expect(effectRow(claim)).toHaveTextContent('On confirm');
@@ -420,6 +422,32 @@ describe('review confirm cards', () => {
     await screen.findByText(/^Confirmed as GRN-/);
     const claimed = 'What is claimed from the supplier was recorded as a claim';
     expect(effectRow(claimed)).toHaveTextContent('Done');
+  });
+
+  it('#2471 TC2 does not call a claim recorded that was added after the confirm', async () => {
+    const api = newApi();
+    const receiving = (view: ReceivingScreenProps['view']) => (
+      <UiKitProvider colorScheme="light" timeZone="UTC">
+        <ReceivingScreen api={api} onConfirmed={vi.fn()} view={view} {...screenProps} />
+      </UiKitProvider>
+    );
+    const page = render(receiving('work'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review & confirm GRN' }));
+    await screen.findByText(/^Saved /);
+    page.rerender(receiving('review'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+    await screen.findByText(/^Confirmed as GRN-/);
+    page.rerender(receiving('work'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add discrepancy' }));
+    fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    page.rerender(receiving('review'));
+
+    expect(effectRow('Nothing is claimed from the supplier')).toHaveTextContent('No claim');
   });
 
   it('#2471 TC3 says that nothing is claimed once the shortage is kept open', async () => {

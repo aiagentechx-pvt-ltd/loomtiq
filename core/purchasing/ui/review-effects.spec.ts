@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { keepOpenDisposition, type GoodsReceiptLine } from '@loomtiq/contracts';
+import { keepOpenDisposition } from '@loomtiq/contracts';
 import type { WaitingFigures } from './waiting-panel';
+import type { DiscrepancyDisposition } from './review-decision-rows';
 import { confirmEffects, type EffectDraft } from './review-effects';
 
 const MOVEMENT_ID = '0199b2a0-7c31-7abc-8def-120000000009';
-type Disposition = GoodsReceiptLine['discrepancies'][number]['disposition'];
-
 const NO_VISIT: WaitingFigures = { kind: 'none' };
 
 function draftOf(
@@ -21,7 +20,7 @@ function draftOf(
   };
 }
 
-const decided = (disposition: Disposition, value: string) => ({
+const decided = (disposition: DiscrepancyDisposition, value: string) => ({
   disposition,
   quantity: { value, unit: 'ROLL' },
 });

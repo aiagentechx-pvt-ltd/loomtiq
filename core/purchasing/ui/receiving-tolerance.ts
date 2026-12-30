@@ -76,15 +76,18 @@ export function closedBeforeOf(
   return { declared, closed, damagedOrWrong: damagedOrWrong ?? { ...closed, value: '0' } };
 }
 
-type KeptOpenRow = Pick<GoodsReceiptLine['discrepancies'][number], 'disposition' | 'quantity'>;
+export type DecidedDiscrepancy = Pick<
+  GoodsReceiptLine['discrepancies'][number],
+  'disposition' | 'quantity'
+>;
 
-export function keptOpenQuantities(discrepancies: readonly KeptOpenRow[]): Quantity[] {
+export function keptOpenQuantities(discrepancies: readonly DecidedDiscrepancy[]): Quantity[] {
   return discrepancies
     .filter(({ disposition }) => disposition === keepOpenDisposition)
     .map(({ quantity }) => quantity);
 }
 
-export function keptOpenValue(discrepancies: readonly KeptOpenRow[]): string {
+export function keptOpenValue(discrepancies: readonly DecidedDiscrepancy[]): string {
   return keptOpenQuantities(discrepancies).reduce(
     (total, { value }) => addDecimal(total, value),
     '0',
@@ -102,7 +105,7 @@ export function partToleranceResult(part: {
   stillExpected: Quantity | null;
   closedBefore: ClosedBefore | null;
   countedValue: string;
-  discrepancies: readonly KeptOpenRow[];
+  discrepancies: readonly DecidedDiscrepancy[];
 }): 'within' | 'over' | 'under' {
   const { orderLineOpen, stillExpected, closedBefore, countedValue, discrepancies } = part;
   const againstOrderLine = toleranceResult(orderLineOpen, countedValue);

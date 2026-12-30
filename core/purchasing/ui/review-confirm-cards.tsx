@@ -245,7 +245,9 @@ function WhatHappensCard(props: {
   postings: PostingState;
 }) {
   const t = useMessages();
-  const decisions = props.session.lines.flatMap((line) => line.discrepancies);
+  // The page's lines can still change after the confirm; what was recorded cannot.
+  const { lines } = props.draft.status === 'confirmed' ? props.draft : props.session;
+  const decisions = lines.flatMap((line) => line.discrepancies);
   const effects = confirmEffects(props.draft, props.waiting, decisions);
   return (
     <SectionCard title={t('purchasing.review.effects.title')}>

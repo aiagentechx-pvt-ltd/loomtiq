@@ -1,7 +1,7 @@
 import type { GoodsReceiptDetail, GoodsReceiptLine, Quantity } from '@loomtiq/contracts';
 import { compareDecimal } from '@loomtiq/decimal';
 import { sumByUnit } from './receiving-review-figures';
-import { keptOpenQuantities } from './receiving-tolerance';
+import { keptOpenQuantities, type DecidedDiscrepancy } from './receiving-tolerance';
 import type { WaitingFigures } from './waiting-panel';
 
 /** The parts of confirming a goods receipt, in the order the page lists them. */
@@ -37,9 +37,6 @@ export type EffectDraft = Pick<GoodsReceiptDetail, 'status' | 'number' | 'moveme
   lines: readonly Pick<GoodsReceiptLine, 'acceptedQuantity'>[];
 };
 
-/** What the page has decided about the discrepancies of the receipt. */
-type Decision = Pick<GoodsReceiptLine['discrepancies'][number], 'disposition' | 'quantity'>;
-
 const ZERO = '0';
 const CLAIM = 'claim';
 
@@ -69,7 +66,7 @@ function waitingEffect(waiting: WaitingFigures): Effect | null {
 }
 
 /** The confirm records a claim for each discrepancy decided as one. */
-function claimEffect(draft: EffectDraft, decisions: readonly Decision[]): Effect {
+function claimEffect(draft: EffectDraft, decisions: readonly DecidedDiscrepancy[]): Effect {
   if (!decisions.some(({ disposition }) => disposition === CLAIM)) {
     return effect('claim', 'noClaim');
   }
@@ -79,13 +76,13 @@ function claimEffect(draft: EffectDraft, decisions: readonly Decision[]): Effect
 /**
  * What confirming does, read from the draft the server saved. The posting is Done only when the
  * saved receipt carries the stock movement it made; the waiting charge row shows only when the
- * delivery has a gate visit with terms. What stays expected and what is claimed follow from the
- * decisions on the page.
+ * delivery has a gate visit with terms. What stays expected and what is claimed follow from
+ * the decisions.
  */
 export function confirmEffects(
   draft: EffectDraft,
   waiting: WaitingFigures,
-  decisions: readonly Decision[],
+  decisions: readonly DecidedDiscrepancy[],
 ): Effect[] {
   const keptOpen = keptOpenQuantities(decisions);
   const issued = draft.status === 'confirmed' && draft.number !== null;
