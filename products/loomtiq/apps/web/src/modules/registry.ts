@@ -9,7 +9,7 @@ import { labellingRoutes } from './labelling-routes';
 import { itemRoutes, orgStructureRoutes } from './master-data-routes';
 import { overviewRoutes } from './overview-routes';
 import { productionRoutes } from './production-routes';
-import { newExpectedReceiptRoute } from './purchasing-routes';
+import { newExpectedReceiptRoute, supplierClaimsRoute } from './purchasing-routes';
 import { isMethodPageInUse } from './quality/capture-screens';
 import { qualityRoutes } from './quality-routes';
 import { gateOutRoutes, shippingRoutes } from './shipping-routes';
@@ -163,6 +163,7 @@ export const webRoutes: readonly WebRoute[] = [
     lazy: () => import('./purchasing/inbound-page'),
   },
   newExpectedReceiptRoute,
+  supplierClaimsRoute,
   {
     path: 'purchasing/receiving/*',
     href: 'purchasing/receiving',
