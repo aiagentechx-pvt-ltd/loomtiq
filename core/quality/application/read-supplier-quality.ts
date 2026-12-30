@@ -43,7 +43,7 @@ const hasLots = ({ current, previous }: BothPeriods) =>
 
 function scoreAndTrendOf(
   scorecard: SupplierScorecard | undefined,
-  { current, previous }: ReturnType<typeof comparedFiguresOf>,
+  { current, previous }: BothPeriods,
 ): Pick<SupplierRow, 'score' | 'trend'> {
   if (!scorecard) {
     return { score: null, trend: null };
@@ -58,15 +58,15 @@ function supplierRowOf(
   scorecard: SupplierScorecard | undefined,
 ): SupplierRow {
   const { supplierId } = stored;
-  const figures = comparedFiguresOf(stored);
+
   return {
     supplier: {
       id: supplierId,
       code: supplier?.code ?? supplierId,
       name: supplier?.name ?? supplierId,
     },
-    figures,
-    ...scoreAndTrendOf(scorecard, figures),
+    figures: comparedFiguresOf(stored),
+    ...scoreAndTrendOf(scorecard, stored),
   };
 }
 

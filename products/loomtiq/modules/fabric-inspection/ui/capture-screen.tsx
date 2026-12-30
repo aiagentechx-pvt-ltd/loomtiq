@@ -10,6 +10,7 @@ import {
 import { Button, EmptyState, ErrorState, InlineAlert, LoadingState, Stack } from '@loomtiq/ui/form';
 import { PageFrame, UiKitProvider, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { AddDefectCard } from './add-defect-card';
+import { DefectsAlongRoll, lengthUnitOf } from './defects-along-roll';
 import { DefectsSoFarCard } from './defects-so-far-card';
 import { DefectsTable } from './defects-table';
 import { LotSoFarCard } from './lot-so-far-card';
@@ -35,17 +36,6 @@ const captureCrumbs: Crumb[] = [
   { labelKey: 'nav.quality' },
   { labelKey: 'nav.quality.inspections' },
 ];
-
-/** The characteristic whose unit a position along the unit is given in. */
-const LENGTH_CHARACTERISTIC = 'actual_length';
-
-function lengthUnitOf(standard: InspectionStandard | null): string | null {
-  return (
-    standard?.characteristics.find(
-      (characteristic) => characteristic.code === LENGTH_CHARACTERISTIC,
-    )?.unit ?? null
-  );
-}
 
 /** The unit on screen: the one the inspector picked, or the next open one after the one they finished. */
 interface UnitChoice {
@@ -117,34 +107,40 @@ interface DefectsPanelProps {
   unit: InspectionUnitView;
   catalogue: DefectCatalogue;
   alongUnit: string | null;
+  unitLabel: string;
   canEdit: boolean;
   commands: ReturnType<typeof useCaptureCommands>;
   touch: boolean;
 }
 
-/** The form that adds a defect and the table of the unit's defects; on a tablet, the tile pad. */
+/** The form that adds a defect, where the unit's defects lie and their table; on a tablet, the tile pad without the table. */
 function DefectsPanel({
   api,
   unit,
   catalogue,
   alongUnit,
+  unitLabel,
   canEdit,
   commands,
   touch,
 }: DefectsPanelProps) {
   const unitId = unit.inspectionUnitId;
+  const alongRoll = <DefectsAlongRoll unit={unit} catalogue={catalogue} unitLabel={unitLabel} />;
   if (touch) {
     return (
-      <TabletDefectPad
-        key={`pad-${unitId}`}
-        api={api}
-        unit={unit}
-        catalogue={catalogue}
-        alongUnit={alongUnit}
-        canAdd={canEdit}
-        onAdd={commands.addDefect}
-        onUndoLast={(lineId) => void commands.voidDefect(unitId, lineId)}
-      />
+      <>
+        <TabletDefectPad
+          key={`pad-${unitId}`}
+          api={api}
+          unit={unit}
+          catalogue={catalogue}
+          alongUnit={alongUnit}
+          canAdd={canEdit}
+          onAdd={commands.addDefect}
+          onUndoLast={(lineId) => void commands.voidDefect(unitId, lineId)}
+        />
+        {alongRoll}
+      </>
     );
   }
   return (
@@ -158,6 +154,7 @@ function DefectsPanel({
         canAdd={canEdit}
         onAdd={commands.addDefect}
       />
+      {alongRoll}
       <DefectsTable
         unit={unit}
         catalogue={catalogue}
@@ -224,17 +221,6 @@ function UnitWork({
       lot={{ api, refresh, onFinished }}
     />
   );
-  const defects = (
-    <DefectsPanel
-      api={api}
-      unit={unit}
-      catalogue={catalogue}
-      alongUnit={lengthUnitOf(standard)}
-      canEdit={canEdit}
-      commands={commands}
-      touch={touch}
-    />
-  );
   return (
     <WorkLayout
       run={run}
@@ -244,7 +230,18 @@ function UnitWork({
       readings={{ canRecord: canEdit, onRecord: reading.record, onSelect, takeOut }}
       touch={touch}
       alert={problem === null ? null : <InlineAlert tone="error" title={problem} />}
-      defects={defects}
+      defects={
+        <DefectsPanel
+          api={api}
+          unit={unit}
+          catalogue={catalogue}
+          alongUnit={lengthUnitOf(standard)}
+          unitLabel={run.standard.unitLabel}
+          canEdit={canEdit}
+          commands={commands}
+          touch={touch}
+        />
+      }
       aside={aside}
     />
   );

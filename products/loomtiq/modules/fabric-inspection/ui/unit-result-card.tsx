@@ -3,6 +3,7 @@ import { parseDecimal } from '@loomtiq/decimal';
 import type { InspectionStandard, InspectionUnitView, Score } from '@loomtiq/contracts';
 import { FactList, quantityText, SectionCard, StackedMeter, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { LENGTH_CHARACTERISTIC } from './defects-along-roll';
 import {
   limitText,
   measureCodes,
@@ -14,7 +15,6 @@ import { gradeText, verdictLook } from './verdict-look';
 
 const FULL_BAR = 100;
 const FIGURE_SIZE = 44;
-const LENGTH_CODE = 'actual_length';
 const WIDTH_CODE = 'cuttable_width';
 
 /** The caption size of the type scale: the line under the figure holds the unit, length and width on one row. */
@@ -74,7 +74,7 @@ interface DeskFiguresProps {
 /** The unit's total points and area, then the figure large with the line that says where it comes from. */
 function DeskFigures({ unit, total, figure, standard }: DeskFiguresProps) {
   const t = useMessages();
-  const length = readingOf(unit, LENGTH_CODE);
+  const length = readingOf(unit, LENGTH_CHARACTERISTIC);
   const width = readingOf(unit, WIDTH_CODE);
   return (
     <>
@@ -125,7 +125,7 @@ function ScoredFigures({ unit, layout, score, total, figure, standard }: ScoredF
             {t('inspection.capture.tablet.figureLine', {
               figure: measureWords(standard, measureCodes.figure).toLowerCase(),
               total: measureText(total),
-              length: readingOf(unit, LENGTH_CODE),
+              length: readingOf(unit, LENGTH_CHARACTERISTIC),
               width: readingOf(unit, WIDTH_CODE),
             })}
           </p>

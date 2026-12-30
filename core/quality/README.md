@@ -12,6 +12,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **State `ready`:** the state a request is created in. It can be decided from `ready` or `awaiting_decision`; `needs_standard` returns when standards arrive.
 - **Standard:** the named, versioned set of checks an item is inspected against. It comes from the pack, with one standard marked as the default.
 - **Tenant limit:** a limit a tenant set for a standard in place of the pack's (ADR-0026, amendment of 24 Dec 2026). One left out keeps the pack's value.
+- **Sampling numbers:** the numbers of a standard's sampling plan, such as its percentage. A tenant may set its own in place of the pack's; one left out keeps the pack's value.
 - **Worklist `standard` and `inspectionStandard`:** `standard` is the tenant-standard reference (id, name, version) that ADR-0026 D7 leaves out of Phase 1, so it stays null; a started request's pack standard (code and label) is `inspectionStandard`.
 - **Characteristic:** one thing a standard checks, such as a length or a count of defects. A standard lists each with its unit and whether it is required.
 - **Reading:** the measurement of one characteristic of one unit, as the inspector typed it. It is stored as a `characteristic_result` line.
@@ -26,6 +27,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Tolerance:** how far outside a limit a figure may be and still be accepted, flagged as within tolerance.
 - **Measure:** a named figure a scoring method returns, with the decimals to show it.
 - **Headline measure:** the one measure of a standard that suppliers are compared by (`headlineMeasureCode` in the pack). A standard may name none.
+- **Supplier score:** points out of 100 for a supplier over a period, worked out by the pack's scorecard. Not the score a scoring method gives a unit or a lot.
+- **Supplier grade:** the words of the scorecard band that the supplier score falls in. Not the grade of a unit or a lot.
+- **Supplier trend:** whether the supplier score moved by the scorecard's `trendMargin` or more since the period before.
 - **Minimum units:** how many units must be finished before the lot result can be made (at least 1).
 - **Sampling plan:** how many units of a lot are inspected, and which. The plan an inspection started with is kept in `inspection.sampling_snapshot`; it is null in a first round with no plan.
 - **Target size:** how many units or pieces of a lot the plan asks for, raised after a failed unit when the plan raises.
@@ -201,7 +205,9 @@ Card actions come from `worklistCardActions` (state, `canInspect`, `canMove`, `c
 
 ## Standards screen
 
-`StandardsScreen({ api, limitsReads, onChangeLimits })` in `ui/` lists every standard of the pack in a table with a search: its tests with units, its pass rule (the scoring method in words, by its key, in `standard-words.ts`) and its version. The chosen standard opens beside the table, the first at load. The host says which standards have limits (`StandardLimitsReads.standards`, `GET quality/standard-limits`); for those the panel shows the limits in force, the tenant's own beside the pack's, and `onChangeLimits` opens the page that changes them. Without `limitsReads` no limits show, and without `onChangeLimits` there is no way to change them. New standard, Save draft and Publish stay turned off with their reasons. Sampling is added by a later task.
+`StandardsScreen({ api, limitsReads, onChangeLimits })` in `ui/` lists every standard of the pack in a table with a search: its tests with units, its pass rule (the scoring method in words, by its key, in `standard-words.ts`) and its version. The chosen standard opens beside the table, the first at load. The host says which standards have limits (`StandardLimitsReads.standards`, `GET quality/standard-limits`); for those the panel shows the limits in force, the tenant's own beside the pack's, and `onChangeLimits` opens the page that changes them. Without `limitsReads` no limits show, and without `onChangeLimits` there is no way to change them. New standard, Save draft and Publish stay turned off with their reasons.
+
+The Sampling column says the standard's own rule in words (`sampling-words.ts`); a standard without a plan says that the inspector picks at least `minimumUnits`. With `samplingNumbers` (`SamplingNumbersApi`: `httpSamplingNumbersApi`, or `MemorySamplingNumbersApi` for tests and stories) the panel shows the plan with the numbers in force, each with its source, the rows of a table plan, and what a lot of 40 would give. `sampling-preview.ts` counts as a start does: it mirrors `domain/sampling`, which a screen may not import, and its spec compares the two. When the tenant's numbers cannot be read, the plan still shows and the page says so. With `canEditSamplingNumbers` a form saves all numbers together from a chosen day: an empty field, and a switch that stands as the pack has it, are left out, so the pack's value stands. A planned change is cancelled before another is made. A change made on old numbers reads them again.
 
 ## Standards, defects and scoring
 
@@ -336,9 +342,9 @@ Both name the request, the first request of the lot's rounds, the supplier, the 
 
 The pack topic `scorecard` turns the figures of a supplier into a score out of 100, a grade and a trend (`domain/scorecard/supplier-score.ts`). Nothing is stored: `readSupplierQuality` works it out from the figures it has read. Without the topic every score and trend is null.
 
-- **Parts:** `first_pass` (lots passed at their first decision), `accepted_lots` (lots not rejected) and `headline` (the average of the headline measure, on a line from `worst`, which earns nothing, to `best`, which earns all). Their weights add up to 100.
+- **Parts:** `first_pass` (lots passed at their first decision), `accepted_lots` (lots not rejected; one still waiting for its decision counts as not rejected) and `headline` (the average of the headline measure, on a line from `worst`, which earns nothing, to `best`, which earns all). Their weights add up to 100.
 - **A part without data** is left out and the other weights are scaled. With no part there is no score.
-- **The score** is rounded half up to whole points, once, at the end. The grade comes from that rounded score, and an edge belongs to the better band.
+- **The score** is rounded half up to whole points, once, at the end. The headline is taken from its total and count, not from the rounded average that is shown. The grade comes from that rounded score, and an edge belongs to the better band.
 - **The trend** is `improving` or `worsening` when the score moved by `trendMargin` points or more since the period before.
 - **Left out:** concessions and shade, because neither is recorded yet, and weights of a tenant's own. `best` and `worst` are in the unit of the default standard's headline measure: change them together.
 
