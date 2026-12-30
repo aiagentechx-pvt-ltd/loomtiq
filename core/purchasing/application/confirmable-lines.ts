@@ -12,6 +12,7 @@ import {
   differenceNeedsDiscrepancy,
   dueQuantity,
   recordableExcess,
+  unclaimedDue,
   unexplainedExcess,
   type ExplainedCount,
 } from '../domain/line-difference';
@@ -23,6 +24,7 @@ import {
   sumLotsOfOrderLine,
   type AcceptedLine,
 } from './accepted-lines';
+import { claimsTooMuch, type OpenClaims } from './claimed-shortage';
 import type { ClosedShortages } from './closed-shortages';
 import { invalid, refuseWith } from './errors';
 import { assertKeptOpenFits } from './kept-open-check';
@@ -34,8 +36,6 @@ const NOTHING = '0';
 const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
 const needsExcess = (unrecorded: string) =>
   `More would be accepted than is expected or open on the order line. Record an excess discrepancy for all that is too much: ${unrecorded} more.`;
-const claimsTooMuch = (claimed: string, claimable: string) =>
-  `More is claimed as short than is missing now: ${claimed} claimed, at most ${claimable} possible. Accept that shortage instead of claiming it, then claim only what is still missing.`;
 const excessTooLarge = (recorded: string, recordable: string) =>
   `More is on record as excess than there is above what is due, without the damaged and wrong goods: ${recorded} recorded, at most ${recordable} possible. Correct the count, or remove the entry: goods sent back for another reason are damaged or wrong.`;
 const takesOffTooMuch =
@@ -51,7 +51,8 @@ interface Approval {
 
 /**
  * Everything that can stop a confirm, checked before a number is taken or stock is posted.
- * `stillExpected` and `closedShortages` hold the order lines that the expected receipt names.
+ * `stillExpected` and `closedShortages` hold the order lines that the expected receipt names,
+ * `openClaims` those with an earlier claim that is still open.
  */
 export function assertConfirmable(
   lines: readonly AcceptedLine[],
@@ -59,6 +60,7 @@ export function assertConfirmable(
     orderLines: readonly OrderLineRecord[];
     stillExpected: StillExpectedByOrderLine;
     closedShortages: ClosedShortages;
+    openClaims: OpenClaims;
   },
   approval: Approval,
 ): void {
@@ -66,7 +68,7 @@ export function assertConfirmable(
     lines.map(({ line, discrepancies }) => ({ ...line, discrepancies })),
     basis.stillExpected,
   );
-  const { closedShortages } = basis;
+  const { closedShortages, openClaims } = basis;
   lines.forEach((entry, index) => {
     const { line } = entry;
     const field = `lines.${index}`;
@@ -87,7 +89,8 @@ export function assertConfirmable(
     if (differenceNeedsDiscrepancy(line.expectedValue, count)) {
       throw invalid(`${field}.discrepancies`, needsDiscrepancy);
     }
-    assertExcessAndClaimFit(line, count, `${field}.discrepancies`);
+    const openClaimed = openClaims.get(line.purchaseOrderLineId) ?? NOTHING;
+    assertExcessAndClaimFit({ line, openClaimed }, count, `${field}.discrepancies`);
     const { approvalCause } = checkLineTolerance(line, { entries: lines, closedShortages });
     if (approvalCause !== null) {
       assertApproved(field, approval, approvalCause);
@@ -110,23 +113,26 @@ function assertClaimsWereCounted({ line, discrepancies }: AcceptedLine, field: s
 }
 
 /**
- * Refuses to accept more than is due without an excess on record, to claim more than is missing, and
- * to record more as excess than there are good pieces above what is due.
+ * Refuses to accept more than is due without an excess on record, to claim more than is missing and
+ * not claimed earlier (ADR-0025, C5), and to record more as excess than there are good pieces above
+ * what is due.
  */
 function assertExcessAndClaimFit(
-  { expectedValue, openValue, unit }: AcceptedLine['line'],
+  { line, openClaimed }: { line: AcceptedLine['line']; openClaimed: string },
   count: ExplainedCount,
   field: string,
 ): void {
+  const { expectedValue, openValue, unit } = line;
   const due = dueQuantity(expectedValue, openValue);
   const excess = unexplainedExcess(due, count);
   if (compareDecimal(excess, NOTHING) > 0) {
     throw invalid(field, needsExcess(`${excess} ${unit}`));
   }
   const claimed = claimedShortage(count.discrepancies);
-  const claimable = claimableShortage(due, count);
+  const unclaimed = unclaimedDue(due, { open: openValue, openClaims: openClaimed });
+  const claimable = claimableShortage(unclaimed, count);
   if (compareDecimal(claimed, claimable) > 0) {
-    throw invalid(field, claimsTooMuch(`${claimed} ${unit}`, `${claimable} ${unit}`));
+    throw invalid(field, claimsTooMuch({ claimed, claimable, openClaimed, unit }));
   }
   const recorded = recordedExcess(count.discrepancies);
   const recordable = recordableExcess(due, count);

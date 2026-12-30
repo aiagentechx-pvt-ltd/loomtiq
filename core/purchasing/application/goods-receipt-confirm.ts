@@ -23,6 +23,7 @@ import {
 } from '@loomtiq/write';
 import { goodsReceiptSave } from '../domain/permissions';
 import { deriveUnloading } from '../domain/unloading-state';
+import { sumOpenClaims } from '../infra/claim-repository';
 import {
   findDiscrepancies,
   findGoodsReceiptLines,
@@ -53,9 +54,8 @@ import {
   type ReceiveLinesToPost,
   type ReceivedUnitToPost,
 } from './received-unit-posting';
-import { recordPart } from './part-record';
+import { recordConfirmed } from './part-record';
 import { stillExpectedOf } from './still-expected';
-import { recordWaitingCharge } from './waiting-charge-record';
 
 const GOODS_RECEIPT_NUMBER = 'goods_receipt';
 
@@ -164,7 +164,7 @@ async function confirmableDraft(
     tx,
     storedLines.map((line) => line.id),
   );
-  // Lock order: goods receipt, expected receipt, order lines. Another order can deadlock.
+  // Lock order: goods receipt, expected receipt, order lines, claims. Another order can deadlock.
   const stillExpected = await stillExpectedOf(tx, receipt);
   const locked = await lockQuantitiesOfNow(tx, {
     branchId: at.branchId,
@@ -174,9 +174,13 @@ async function confirmableDraft(
   const { orderLines } = locked;
   const lines = acceptedLines(locked.lines, discrepancies);
   const closedShortages = await findClosedShortages(tx, receipt, lines);
+  const openClaims = await sumOpenClaims(
+    tx,
+    orderLines.map(({ id }) => id),
+  );
   assertConfirmable(
     lines,
-    { orderLines, stillExpected, closedShortages },
+    { orderLines, stillExpected, closedShortages, openClaims },
     { ...at.confirmer, lastSavedBy: receipt.lastSavedBy },
   );
   const units = await receivedUnitsToPost(tx, receipt);
@@ -365,9 +369,7 @@ export function confirmGoodsReceiptCommand(
       const judgedAudit = await recordJudgedQuantities(tx, receipt, { ...judged, stamp });
       const confirmation = { number, movementId, confirmedOn: options.businessDate };
       await storeConfirmation(tx, { receipt, confirmation, stamp });
-      const chargeAudit = await recordWaitingCharge(options, tx, { receipt, stamp });
-      const progressAudit = await recordPart(tx, receipt, stamp);
-      const detailAudit = [...judgedAudit, ...chargeAudit, ...progressAudit];
+      const confirmedAuditRows = await recordConfirmed(options, tx, { receipt, lines, stamp });
       return {
         result: {
           commandId: input.commandId,
@@ -377,7 +379,7 @@ export function confirmGoodsReceiptCommand(
           movementId,
           shortLifeWarnings,
         },
-        auditedRows: [confirmedAudit(receipt, confirmation), ...detailAudit],
+        auditedRows: [confirmedAudit(receipt, confirmation), ...judgedAudit, ...confirmedAuditRows],
       };
     },
   };

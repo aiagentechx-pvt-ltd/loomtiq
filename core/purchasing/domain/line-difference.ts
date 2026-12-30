@@ -29,6 +29,14 @@ export function dueQuantity(expected: string, open: string): string {
 }
 
 /**
+ * How much of `due` no earlier claim asks for already: at most what is open on the order line, less
+ * what is still open of its claims (ADR-0025, C5).
+ */
+export function unclaimedDue(due: string, order: { open: string; openClaims: string }): string {
+  return smallerOf(due, neverNegative(subtractDecimal(order.open, order.openClaims)));
+}
+
+/**
  * What is accepted above `due` and is not on record as excess; zero within the over-tolerance.
  * Damaged, wrong and returned goods are taken off first: they are explained and are not posted.
  */
