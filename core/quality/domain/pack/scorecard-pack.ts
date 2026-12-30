@@ -1,16 +1,20 @@
+import { inventoryReadLimits } from '@loomtiq/contracts';
 import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { packMessageKeySchema } from './defects-pack';
 
 const WHOLE_SCORE = '100';
 
-const decimalMessage =
-  'Write a decimal of zero or more as a string such as "20" or "2.5", with up to 4 decimals.';
+const { integerDigits, decimalDigits } = inventoryReadLimits;
+const decimalMessage = `Write a decimal of zero or more as a string such as "20" or "2.5", with up to ${integerDigits} digits before the decimal point and ${decimalDigits} decimals.`;
+const decimalPattern = new RegExp(
+  `^(0|[1-9][0-9]{0,${integerDigits - 1}})(\\.[0-9]{1,${decimalDigits}})?$`,
+);
 
 /** `abort` stops the later checks, which would throw on text that is not a decimal. */
 const scorecardDecimalSchema = z
   .string(decimalMessage)
-  .regex(/^(0|[1-9][0-9]{0,13})(\.[0-9]{1,4})?$/, { message: decimalMessage, abort: true });
+  .regex(decimalPattern, { message: decimalMessage, abort: true });
 
 const aboveZeroSchema = scorecardDecimalSchema.refine((figure) => compareDecimal(figure, '0') > 0, {
   message: 'Write a figure above zero.',

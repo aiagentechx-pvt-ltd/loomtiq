@@ -1,5 +1,5 @@
-import type { LotFigures } from '@loomtiq/contracts';
 import { scoreTrendOf, supplierScoreOf, type SupplierScorecard } from '../domain';
+import { NO_FIGURES, type SupplierPeriodFigures } from '../domain/supplier-period';
 
 const scorecard: SupplierScorecard = {
   parts: [
@@ -16,43 +16,38 @@ const scorecard: SupplierScorecard = {
 };
 
 /** Ten lots, all accepted at once with the best headline figure, but for what the case names. */
-const figuresWith = (change: Partial<LotFigures> = {}): LotFigures => ({
-  lots: { inspected: 10, rejected: 0 },
-  firstPass: { passed: 10, decided: 10 },
-  headline: { average: '0', scoredLots: 10 },
+const figuresWith = (change: Partial<SupplierPeriodFigures> = {}): SupplierPeriodFigures => ({
+  lotsInspected: 10,
+  lotsRejected: 0,
+  lotsDecided: 10,
+  lotsPassedFirstTime: 10,
+  lotsScored: 10,
+  scoreTotal: '0',
   ...change,
 });
 
-const noAverage = { average: null, scoredLots: 0 };
-const passedOf = (passed: number, decided: number) => ({ firstPass: { passed, decided } });
-const averageOf = (average: string) => ({ headline: { average, scoredLots: 10 } });
+const headlineFrom = (best: string, worst: string): SupplierScorecard => ({
+  ...scorecard,
+  parts: [{ figure: 'headline', weight: '100', best, worst }],
+});
 
 describe('#1799 the score of a supplier', () => {
   it('#1799 weighs the three figures into points out of 100', () => {
-    const figures = figuresWith({
-      lots: { inspected: 10, rejected: 1 },
-      ...passedOf(8, 10),
-      ...averageOf('5'),
-    });
+    const figures = figuresWith({ lotsRejected: 1, lotsPassedFirstTime: 8, scoreTotal: '50' });
     // 80% of 50, 90% of 20, and 15 of the 20 points between worst and best of 30.
     expect(supplierScoreOf(scorecard, figures)).toEqual({ value: '81', grade: 'B' });
   });
 
   it('#1799 TC2 scales the other weights when a part has no data, and gives no score without any', () => {
-    const withoutHeadline = figuresWith({ ...passedOf(5, 10), headline: noAverage });
     // Half of 50 and all of 20, out of 70.
+    const withoutHeadline = figuresWith({ lotsPassedFirstTime: 5, lotsScored: 0 });
     expect(supplierScoreOf(scorecard, withoutHeadline)?.value).toBe('64');
 
-    const nothing = {
-      lots: { inspected: 0, rejected: 0 },
-      ...passedOf(0, 0),
-      headline: noAverage,
-    };
-    expect(supplierScoreOf(scorecard, nothing)).toBeNull();
+    expect(supplierScoreOf(scorecard, NO_FIGURES)).toBeNull();
   });
 
   it('#1799 TC3 takes the better grade on an edge', () => {
-    expect(supplierScoreOf(scorecard, figuresWith(passedOf(7, 10)))).toEqual({
+    expect(supplierScoreOf(scorecard, figuresWith({ lotsPassedFirstTime: 7 }))).toEqual({
       value: '85',
       grade: 'A',
     });
@@ -60,56 +55,49 @@ describe('#1799 the score of a supplier', () => {
 
   it('#1799 grades the score that is shown, not the figure before rounding', () => {
     // 20 + 30 + 50 × 0.691 = 84.55.
-    expect(supplierScoreOf(scorecard, figuresWith(passedOf(691, 1000)))).toEqual({
-      value: '85',
-      grade: 'A',
-    });
+    const figures = figuresWith({ lotsDecided: 1000, lotsPassedFirstTime: 691 });
+    expect(supplierScoreOf(scorecard, figures)).toEqual({ value: '85', grade: 'A' });
   });
 
   it('#1799 TC4 gives the same exact score for any order of the parts', () => {
-    const thirds = figuresWith({
-      lots: { inspected: 3, rejected: 2 },
-      ...passedOf(1, 3),
-      ...averageOf('2'),
-    });
-    const [first, second, third] = [
-      { figure: 'first_pass', weight: '14.75' },
-      { figure: 'accepted_lots', weight: '14.75' },
-      { figure: 'headline', weight: '70.5', best: '0', worst: '20' },
-    ] as const;
-    const orders = [
-      [first, second, third],
-      [third, first, second],
-      [second, third, first],
-    ];
-    // 29.5 ÷ 3 + 63.45 = 73.28333….
-    expect(orders.map((parts) => supplierScoreOf({ ...scorecard, parts }, thirds)?.value)).toEqual([
-      '73',
-      '73',
-      '73',
-    ]);
+    // A seventh of 3.5 is exactly half a point. Dividing before weighing would fall just short of it.
+    const figures = figuresWith({ lotsDecided: 7, lotsPassedFirstTime: 1, scoreTotal: '200' });
+    const firstPass = { figure: 'first_pass', weight: '3.5' } as const;
+    const headline = { figure: 'headline', weight: '96.5', best: '0', worst: '20' } as const;
+    const scoreWith = (parts: SupplierScorecard['parts']) =>
+      supplierScoreOf({ ...scorecard, parts }, figures)?.value;
 
-    // A third of 1.5 is half a point: rounding each part first would lose it.
-    const halfPoint = [
-      { figure: 'first_pass', weight: '1.5' },
-      { figure: 'headline', weight: '98.5', best: '0', worst: '20' },
-    ] as const;
-    const onlyThirds = { ...thirds, ...averageOf('20') };
-    expect(supplierScoreOf({ ...scorecard, parts: halfPoint }, onlyThirds)?.value).toBe('1');
+    expect(scoreWith([firstPass, headline])).toBe('1');
+    expect(scoreWith([headline, firstPass])).toBe('1');
+  });
+
+  it('#1799 scores the exact average of the headline, not the rounded one that is shown', () => {
+    // 50 × 3 ÷ 9 + 20 + 30 × (20 - 43 ÷ 9) ÷ 20 = 59.5. With 4.777778 for 43 ÷ 9 it is less.
+    const figures = figuresWith({
+      lotsInspected: 9,
+      lotsDecided: 9,
+      lotsPassedFirstTime: 3,
+      lotsScored: 9,
+      scoreTotal: '43',
+    });
+    expect(supplierScoreOf(scorecard, figures)?.value).toBe('60');
   });
 
   it('#1799 gives a headline figure beyond the worst nothing, and one beyond the best no extra', () => {
-    const parts = [{ figure: 'headline', weight: '100', best: '10', worst: '20' }] as const;
-    const scoreOf = (average: string) =>
-      supplierScoreOf({ ...scorecard, parts }, figuresWith(averageOf(average)))?.value;
-    expect(['35', '20', '12', '10', '-4'].map(scoreOf)).toEqual(['0', '0', '80', '100', '100']);
+    const scoreOf = (scoreTotal: string) =>
+      supplierScoreOf(headlineFrom('10', '20'), figuresWith({ scoreTotal }))?.value;
+    expect(['350', '200', '120', '100', '-40'].map(scoreOf)).toEqual([
+      '0',
+      '0',
+      '80',
+      '100',
+      '100',
+    ]);
   });
 
   it('#1799 scores a headline where higher is better', () => {
-    const parts = [{ figure: 'headline', weight: '100', best: '90', worst: '50' }] as const;
-    expect(
-      supplierScoreOf({ ...scorecard, parts }, figuresWith(averageOf('80.000000')))?.value,
-    ).toBe('75');
+    const figures = figuresWith({ scoreTotal: '800' });
+    expect(supplierScoreOf(headlineFrom('90', '50'), figures)?.value).toBe('75');
   });
 });
 
