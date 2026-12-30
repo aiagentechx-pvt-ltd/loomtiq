@@ -141,6 +141,20 @@
       "when": 1798559718798,
       "tag": "0019_handling_unit_code_index",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798611903073,
+      "tag": "0020_outbox_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798611903685,
+      "tag": "0021_outbox_event_rls",
+      "breakpoints": true
     }
   ]
 }
