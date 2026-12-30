@@ -117,7 +117,27 @@ describe('sampling part of the standards screen', () => {
     await openSampling();
 
     expect(screen.getByRole('button', { name: 'New standard' })).toBeDisabled();
+    expect(screen.getByText('A new standard is not built yet.')).toBeInTheDocument();
     expect(screen.queryByText(/Hold lot/)).not.toBeInTheDocument();
+  });
+
+  it("#2079 TC4 previews nothing when the company's numbers no longer fit the plan", async () => {
+    const current = {
+      numbers: { maximum: 3 },
+      validFrom: '2026-11-01',
+      validTo: null,
+      version: 1,
+    };
+    const panel = await openSampling(
+      'Standard A',
+      new MemorySamplingNumbersApi({ ...samplingNumbersSample, current }),
+    );
+
+    expect(panel).toHaveTextContent(
+      'The numbers your company set no longer fit this standard. An inspection cannot start until they are changed.',
+    );
+    expect(within(panel).queryByText(/^Preview/)).not.toBeInTheDocument();
+    expect(factOf(panel, 'Maximum')).toHaveTextContent('3 · Set for your company');
   });
 
   it("#2079 TC8 keeps the plan and says so when the company's numbers cannot be read", async () => {

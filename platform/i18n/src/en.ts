@@ -4242,6 +4242,8 @@ export const en = {
     '{number} · Set for your company (standard value {packNumber})',
   'quality.standards.sampling.numbers.error':
     'The numbers your company set could not be loaded. These are the standard values.',
+  'quality.standards.sampling.numbers.doNotFit':
+    'The numbers your company set no longer fit this standard. An inspection cannot start until they are changed.',
   'quality.standards.sampling.band.lotSize': 'Lot size',
   'quality.standards.sampling.band.sampleSize': 'Sample size',
   'quality.standards.sampling.band.class': '{class}: accept / reject',

@@ -18,7 +18,7 @@ import {
 import { useMessages } from '@loomtiq/ui/shell';
 import type { SamplingNumbersApi } from './sampling-numbers-api';
 import { SamplingNumbersForm, SamplingNumbersFormOff } from './sampling-numbers-form';
-import { planInForce, previewSample } from './sampling-preview';
+import { numbersFitPlan, planInForce, previewSample, settableNumberKeys } from './sampling-preview';
 import {
   lotSizeText,
   numbersOfPlan,
@@ -27,7 +27,6 @@ import {
   samplingNumberText,
   samplingRuleText,
   selectionText,
-  settableNumberKeys,
 } from './sampling-words';
 
 /** The lot the preview counts for. */
@@ -179,7 +178,11 @@ function PlanAsRead({
           {state.kind === 'failed' ? (
             <InlineAlert tone="warning" title={t('quality.standards.sampling.numbers.error')} />
           ) : null}
-          <RuleFacts plan={plan} own={own} standard={standard} />
+          {numbersFitPlan(plan, own) ? (
+            <RuleFacts plan={plan} own={own} standard={standard} />
+          ) : (
+            <InlineAlert tone="error" title={t('quality.standards.sampling.numbers.doNotFit')} />
+          )}
           <NumberFacts plan={plan} own={own} />
           {samplingTable === null ? null : (
             <BandsTable table={samplingTable} classes={severityClasses} />
@@ -218,6 +221,7 @@ function PlanCard(props: PlanCardProps) {
         {...props}
       />
       <StatusToast
+        key={`saved-${settledCount}`}
         open={notice === 'saved'}
         onClose={() => setRound({ settledCount, notice: null })}
       >

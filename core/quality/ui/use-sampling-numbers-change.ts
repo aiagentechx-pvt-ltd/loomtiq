@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type {
   ClearSamplingNumbersInput,
   SamplingNumbers,
+  SamplingPlan,
   SetSamplingNumbersInput,
   StandardSamplingNumbers,
   TenantSamplingNumbers,
@@ -9,6 +10,7 @@ import type {
 import { useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { refusalSentence, WriteErrorCode, type WriteFailureBody } from '@loomtiq/write/envelope';
+import { settableNumberKeys } from './sampling-preview';
 import type { SamplingNumbersApi, SamplingNumbersOutcome } from './sampling-numbers-api';
 
 /** Kept whole, so that a retry sends the same change. */
@@ -24,12 +26,21 @@ interface ChangeRefusal {
 
 const NUMBER_FIELD = /^numbers\./;
 
-function refusalOf(failure: WriteFailureBody): ChangeRefusal {
+/** A reason shows at its field, or for the change as a whole when the form has no such field. */
+function refusalOf(
+  failure: WriteFailureBody,
+  { plan, numbers }: SamplingNumbersChangeOptions,
+): ChangeRefusal {
+  const formFields: readonly string[] =
+    numbers.planned === null ? [...settableNumberKeys(plan), 'validFrom'] : [];
   const named = (failure.fields ?? []).map(
     ({ field, message }) => [field.replace(NUMBER_FIELD, ''), message] as const,
   );
   return {
-    words: named.length > 0 ? null : refusalSentence(failure),
+    words:
+      named.length > 0 && named.every(([field]) => formFields.includes(field))
+        ? null
+        : refusalSentence(failure),
     fields: Object.fromEntries(named),
   };
 }
@@ -52,6 +63,7 @@ function isFromOldNumbers(
 
 interface SamplingNumbersChangeOptions {
   api: SamplingNumbersApi;
+  plan: SamplingPlan;
   numbers: StandardSamplingNumbers;
   onSaved: () => void;
   /** Runs when somebody else changed the numbers since they were read. */
@@ -59,7 +71,8 @@ interface SamplingNumbersChangeOptions {
 }
 
 /** Sends a change and tells what became of it. A change whose answer is missing is kept. */
-function useNumbersSender({ api, numbers, onSaved, onStale }: SamplingNumbersChangeOptions) {
+function useNumbersSender(options: SamplingNumbersChangeOptions) {
+  const { api, numbers, onSaved, onStale } = options;
   const { standardCode } = numbers;
   const ids = useIntentCommandId();
   const { held, send, notJudgedWords } = useHeldCommand<NumbersChange>();
@@ -78,7 +91,7 @@ function useNumbersSender({ api, numbers, onSaved, onStale }: SamplingNumbersCha
     } else if (isFromOldNumbers(outcome.failure, change, numbers)) {
       onStale();
     } else {
-      setRefusal(refusalOf(outcome.failure));
+      setRefusal(refusalOf(outcome.failure, options));
     }
   }
 

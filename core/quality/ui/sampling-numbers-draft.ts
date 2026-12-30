@@ -5,8 +5,7 @@ import {
   type TenantSamplingNumbers,
 } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/ui/shell';
-import { planInForce } from './sampling-preview';
-import { samplingNumberKeys, type SamplingNumberKey } from './sampling-words';
+import { planInForce, settableNumberKeys, type SamplingNumberKey } from './sampling-preview';
 
 export type TypedNumberKey = Exclude<SamplingNumberKey, 'flaggedUnitsJoin'>;
 
@@ -38,7 +37,10 @@ export function draftOf(
   };
 }
 
-/** The numbers to send. An empty field, and a switch that stands as the pack has it, are left out. */
+/**
+ * The numbers to send. An empty field, and a switch that stands as the pack has it, are left out.
+ * So is a number set earlier that the plan no longer has: the form does not show it.
+ */
 export function numbersToSend(draft: SamplingNumbersDraft, plan: SamplingPlan): SamplingNumbers {
   const numbers: SamplingNumbers = {
     percentage: asPercentage(draft.percentage.trim()),
@@ -49,7 +51,11 @@ export function numbersToSend(draft: SamplingNumbersDraft, plan: SamplingPlan): 
     flaggedUnitsJoin:
       draft.flaggedUnitsJoin === plan.flaggedUnitsJoin ? undefined : draft.flaggedUnitsJoin,
   };
-  return Object.fromEntries(Object.entries(numbers).filter(([, entry]) => entry !== undefined));
+  return Object.fromEntries(
+    settableNumberKeys(plan)
+      .filter((key) => numbers[key] !== undefined)
+      .map((key) => [key, numbers[key]]),
+  );
 }
 
 const wrongEntry: Record<TypedNumberKey, MessageKey> = {
@@ -66,7 +72,7 @@ export const isTypedNumber = (key: SamplingNumberKey): key is TypedNumberKey =>
 /** What to correct before sending. The server checks the same. */
 export function problemsOf(draft: SamplingNumbersDraft, plan: SamplingPlan): NumberProblems {
   const numbers = numbersToSend(draft, plan);
-  const unreadable = samplingNumberKeys
+  const unreadable = settableNumberKeys(plan)
     .filter(isTypedNumber)
     .filter((key) => draft[key].trim() !== '' && numbers[key] === undefined);
   if (unreadable.length > 0) {

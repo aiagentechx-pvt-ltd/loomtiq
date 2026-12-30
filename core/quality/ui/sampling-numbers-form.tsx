@@ -26,13 +26,8 @@ import {
   type NumberProblems,
   type SamplingNumbersDraft,
 } from './sampling-numbers-draft';
-import {
-  numbersOfPlan,
-  numbersText,
-  samplingNumberText,
-  settableNumberKeys,
-  type SamplingNumberKey,
-} from './sampling-words';
+import { settableNumberKeys, type SamplingNumberKey } from './sampling-preview';
+import { numbersOfPlan, numbersText, samplingNumberText } from './sampling-words';
 import { useSamplingNumbersChange } from './use-sampling-numbers-change';
 
 type Change = ReturnType<typeof useSamplingNumbersChange>;
@@ -185,10 +180,10 @@ export interface SamplingNumbersFormProps {
 }
 
 /** Changes the tenant's numbers of a sampling plan, now or from a later day. */
-export function SamplingNumbersForm({ plan, ...options }: SamplingNumbersFormProps) {
+export function SamplingNumbersForm(props: SamplingNumbersFormProps) {
   const t = useMessages();
-  const change = useSamplingNumbersChange(options);
-  const { numbers } = options;
+  const change = useSamplingNumbersChange(props);
+  const { plan, numbers } = props;
   const { refusal, sendAgain } = change;
   return (
     <SectionCard title={t('quality.standards.sampling.edit')} variant="inset">
