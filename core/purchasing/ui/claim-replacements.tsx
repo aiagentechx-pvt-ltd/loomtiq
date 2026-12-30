@@ -1,4 +1,4 @@
-import type { SupplierClaim } from '@loomtiq/contracts';
+import type { Quantity, SupplierClaim } from '@loomtiq/contracts';
 import { formatPlainDate, quantityText, Stack, TextField, unitSymbol } from '@loomtiq/ui/form';
 import { useMessages, type translate } from '@loomtiq/ui/shell';
 import { withReplacement } from './claim-replacement-logic';
@@ -15,6 +15,11 @@ function claimText(claim: SupplierClaim | undefined, t: typeof translate): strin
     kind: t(kindWords[claim.kind]),
     open: quantityText(claim.openQuantity),
   });
+}
+
+/** How much can still be claimed as short, next to the earlier claims. */
+export function claimableText(claimable: Quantity, t: typeof translate): string {
+  return t('purchasing.receiving.claims.claimable', { claimable: quantityText(claimable) });
 }
 
 /** "These goods replace claim …": a quantity for each earlier claim of the order line. */
@@ -50,11 +55,7 @@ export function ClaimReplacements({
           ))}
         </div>
         {claimable === null ? null : (
-          <p className="lq-field-hint">
-            {t('purchasing.receiving.claims.claimable', {
-              claimable: quantityText({ value: claimable, unit }),
-            })}
-          </p>
+          <p className="lq-field-hint">{claimableText({ value: claimable, unit }, t)}</p>
         )}
       </Stack>
     </section>

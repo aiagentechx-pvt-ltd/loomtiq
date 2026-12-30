@@ -3,7 +3,7 @@ import type { DiscrepancyDraft } from './discrepancy-form';
 import type { ClosedBefore } from './receiving-tolerance';
 
 /** How much of a claim these goods replace, as typed so far. */
-export interface TypedReplacement {
+interface TypedReplacement {
   claimId: string;
   quantityValue: string;
 }

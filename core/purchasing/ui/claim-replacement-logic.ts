@@ -3,7 +3,14 @@ import {
   inventoryReadLimits,
   type SupplierClaim,
 } from '@loomtiq/contracts';
-import { addDecimal, compareDecimal, subtractDecimal } from '@loomtiq/decimal';
+import {
+  addDecimal,
+  compareDecimal,
+  parseDecimal,
+  plainString,
+  subtractDecimal,
+} from '@loomtiq/decimal';
+import type { DiscrepancyDraft } from './discrepancy-form';
 import type { ReceivingLineState } from './receiving-line';
 import { isNumber, sumOfCounts } from './receiving-lots';
 import {
@@ -69,25 +76,51 @@ function openAfterConfirm(lots: readonly ReceivingLineState[]): string {
   return subtractDecimal(open.reduce(addDecimal, NOTHING), replaced.reduce(addDecimal, NOTHING));
 }
 
-/** What can be claimed as short of an order line, over all its lots; null while a count is no number. */
-export function claimableShort(lots: readonly ReceivingLineState[]): string | null {
+/**
+ * What can still be claimed as short of an order line, over all its lots: what is missing, less what
+ * its earlier claims still ask for and what the lots claim already. Below zero when they claim too
+ * much; null while a count is no number.
+ */
+function claimableLeft(lots: readonly ReceivingLineState[]): string | null {
   const [line] = lots;
   const countedValue = sumOfCounts(lots.map((lot) => lot.countedValue));
   if (!line || !isNumber(countedValue)) return null;
   const { expectedQuantity, openQuantity } = line;
+  const discrepancies = lots.flatMap((lot) => lot.discrepancies);
   const unclaimed = unclaimedDueValue(dueValue(expectedQuantity, openQuantity), {
     open: openQuantity.value,
     openClaims: openAfterConfirm(lots),
   });
-  return claimableShortageValue(unclaimed, {
-    countedValue,
-    discrepancies: lots.flatMap((lot) => lot.discrepancies),
-  });
+  return subtractDecimal(
+    claimableShortageValue(unclaimed, { countedValue, discrepancies }),
+    claimedShortageValue(discrepancies),
+  );
 }
 
-/** True when the lots of an order line claim more as short than is missing and not claimed earlier. */
+/** The same as the page shows it, never below zero. */
+export function claimableShort(lots: readonly ReceivingLineState[]): string | null {
+  const left = claimableLeft(lots);
+  if (left === null) return null;
+  return compareDecimal(left, NOTHING) < 0 ? NOTHING : plainString(parseDecimal(left));
+}
+
+/** True when the lots claim more as short than is missing and not asked for by an earlier claim. */
 export function claimsMoreThanMissing(lots: readonly ReceivingLineState[]): boolean {
-  const claimable = claimableShort(lots);
-  const claimed = claimedShortageValue(lots.flatMap((lot) => lot.discrepancies));
-  return claimable !== null && compareDecimal(claimed, claimable) > 0;
+  const left = claimableLeft(lots);
+  return left !== null && compareDecimal(left, NOTHING) < 0;
+}
+
+/** What can still be claimed, when this new entry asks for more because of earlier claims; else null. */
+export function claimLimitPassedBy(
+  entry: DiscrepancyDraft,
+  line: ReceivingLineState,
+  lots: readonly ReceivingLineState[],
+): string | null {
+  if (line.openClaims.length === 0 || entry.kind !== 'short' || entry.disposition !== 'claim') {
+    return null;
+  }
+  const withEntry = lots.map((lot) =>
+    lot === line ? { ...lot, discrepancies: [...lot.discrepancies, entry] } : lot,
+  );
+  return claimsMoreThanMissing(withEntry) ? claimableShort(lots) : null;
 }
