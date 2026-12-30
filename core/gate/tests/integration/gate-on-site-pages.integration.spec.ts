@@ -67,7 +67,10 @@ describe('on-site visits in pages', () => {
     const tokens: (string | null)[] = [];
     let pageToken: string | undefined;
     do {
-      const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 50, pageToken });
+      const page = await readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, {
+        pageSize: 50,
+        pageToken,
+      });
       pages.push(page.rows.map((row) => row.id));
       tokens.push(page.nextPageToken);
       pageToken = page.nextPageToken ?? undefined;
@@ -86,8 +89,10 @@ describe('on-site visits in pages', () => {
     }
     await storeGateOut(home().user, left.id, new Date('2026-12-07T20:00:00.000Z'));
 
-    const firstPage = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 1 });
-    const secondPage = await readOnSiteVisits(readerWith(receipts.lookup), {
+    const firstPage = await readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, {
+      pageSize: 1,
+    });
+    const secondPage = await readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, {
       pageSize: 1,
       pageToken: firstPage.nextPageToken ?? undefined,
     });
@@ -105,7 +110,9 @@ describe('on-site visits in pages', () => {
     const countedRead = async (pageSize: number) => {
       lookup.mockClear();
       counting.reset();
-      const page = await readOnSiteVisits(readerWith(lookup, counting.db), { pageSize });
+      const page = await readOnSiteVisits(readerWith(lookup, counting.db), home().branch.id, {
+        pageSize,
+      });
       return {
         rows: page.rows.length,
         statements: counting.statements(),
@@ -129,7 +136,9 @@ describe('on-site visits in pages', () => {
   it('#745 TC1 a page of 2 with 3 on site gives 2 rows and a total of 3', async () => {
     await storeVisits(3, 3);
 
-    const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 2 });
+    const page = await readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, {
+      pageSize: 2,
+    });
 
     expect(page.rows).toHaveLength(2);
     expect(page.total).toBe(3);
@@ -142,7 +151,9 @@ describe('on-site visits in pages', () => {
     }
     await storeGateOut(home().user, left.id, new Date('2026-12-07T20:00:00.000Z'));
 
-    const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 2 });
+    const page = await readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, {
+      pageSize: 2,
+    });
 
     expect(page.total).toBe(2);
   });
@@ -167,8 +178,8 @@ describe('on-site visits in pages', () => {
       ports: { lookupExpectedReceipts: receipts.lookup },
     };
 
-    const seenByOther = await readOnSiteVisits(otherReader, {});
-    const seenAtHome = await readOnSiteVisits(readerWith(receipts.lookup), {});
+    const seenByOther = await readOnSiteVisits(otherReader, otherBranch.id, {});
+    const seenAtHome = await readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, {});
 
     expect(seenByOther.total).toBe(1);
     expect(seenAtHome.total).toBe(2);
@@ -183,7 +194,9 @@ describe('on-site visits in pages', () => {
       details,
     });
 
-    const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 5 });
+    const page = await readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, {
+      pageSize: 5,
+    });
 
     expect(page.rows.find((row) => row.id === id)?.details).toEqual(details);
   });
@@ -203,7 +216,7 @@ describe('on-site visits in pages', () => {
 
     for (const pageToken of tokens) {
       await expect(
-        readOnSiteVisits(readerWith(receipts.lookup), { pageToken }),
+        readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, { pageToken }),
       ).rejects.toMatchObject({
         code: WriteErrorCode.invalid,
         fields: [expect.objectContaining({ field: 'pageToken' })],
@@ -217,11 +230,13 @@ describe('on-site visits in pages', () => {
       gateVisitId: uuidv7(),
     });
 
-    const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageToken: token });
+    const page = await readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, {
+      pageToken: token,
+    });
 
     expect(page).toEqual({ rows: [], nextPageToken: null, total: 0 });
     await expect(
-      readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 501 }),
+      readOnSiteVisits(readerWith(receipts.lookup), home().branch.id, { pageSize: 501 }),
     ).rejects.toMatchObject({
       code: WriteErrorCode.invalid,
       fields: [expect.objectContaining({ field: 'pageSize' })],

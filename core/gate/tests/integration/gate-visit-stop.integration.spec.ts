@@ -54,7 +54,7 @@ describe('the stop of a visit', () => {
     const counting = countingDatabase(database.appUrl, 1);
     const statementsOfPage = async () => {
       counting.reset();
-      const { rows } = await readOnSiteVisits(reader(counting.db), {});
+      const { rows } = await readOnSiteVisits(reader(counting.db), home().branch.id, {});
       return { rows, statements: counting.statements() };
     };
     const stopIds = [await stopAt(HELD_AT), await stopAt(HELD_AT), await stopAt(HELD_AT)];

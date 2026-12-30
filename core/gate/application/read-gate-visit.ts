@@ -143,16 +143,17 @@ async function withReceiptNumbers(
   );
 }
 
-/** One page of the visits on site, newest gate-in first. */
+/** One page of the visits on site at a branch, newest gate-in first. */
 export async function readOnSiteVisits(
   caller: GateReadCaller,
+  branchId: string,
   query: unknown,
 ): Promise<OnSiteVisits> {
   const { pageSize, pageToken } = parseReadQuery(onSiteVisitsQuerySchema, query);
   const after = decodeOnSiteCursor(pageToken);
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
-    const found = await findOnSiteVisits(tx, { after, limit: pageSize + 1 });
-    const total = await countOnSiteVisits(tx);
+    const found = await findOnSiteVisits(tx, { branchId, after, limit: pageSize + 1 });
+    const total = await countOnSiteVisits(tx, branchId);
     const page = found.slice(0, pageSize);
     const last = page[page.length - 1];
     return onSiteVisitsSchema.parse({

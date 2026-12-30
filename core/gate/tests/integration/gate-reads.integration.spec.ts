@@ -34,12 +34,26 @@ function visitAt(gateInAt: Date, expectedReceiptIds: string[], branchId = home()
   return storeVisit(home().user, { branchId, expectedReceiptIds, gateInAt });
 }
 
+function requestAt(activeBranchId: string): GateRequest {
+  const { user } = home();
+  return {
+    accessPrincipal: {
+      loginId: user.email,
+      permissions: new Set(ALL_KEYS),
+      auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+      activeBranchId,
+    },
+  };
+}
+
+const controllerOf = () => new GateController({ ...readerFor(home().user), catalogue });
+
 describe('gate reads', () => {
   beforeEach(async () => {
     await database.reset();
   });
 
-  it('#117 TC6 lists only visits that have not left, newest gate-in first, in the caller branches', async () => {
+  it('#117 TC6 lists only visits that have not left, newest gate-in first, of a branch the caller sees', async () => {
     const [a, b, c, d] = [uuidv7(), uuidv7(), uuidv7(), uuidv7()];
     const oldest = await visitAt(morning, [a]);
     const newest = await visitAt(evening, [b]);
@@ -51,12 +65,15 @@ describe('gate reads', () => {
       throw new Error('the fixture needs a user of the first branch');
     }
 
-    const all = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
-    const own = await readOnSiteVisits(readerFor(branchUser, anyReceipt), {});
+    const { branch, otherBranch, user } = home();
+    const own = await readOnSiteVisits(readerFor(branchUser, anyReceipt), branch.id, {});
+    const unseen = await readOnSiteVisits(readerFor(branchUser, anyReceipt), otherBranch.id, {});
+    const seen = await readOnSiteVisits(readerFor(user, anyReceipt), otherBranch.id, {});
 
-    expect(all.rows.map((row) => row.id)).toEqual([newest, elsewhere, oldest]);
     expect(own.rows.map((row) => row.id)).toEqual([newest, oldest]);
-    expect(all.rows.every((row) => row.gateOutAt === null)).toBe(true);
+    expect(own.rows.every((row) => row.gateOutAt === null)).toBe(true);
+    expect(unseen).toMatchObject({ rows: [], total: 0 });
+    expect(seen.rows.map((row) => row.id)).toEqual([elsewhere]);
   });
 
   it('#117 TC7 names the receipts of each row with one lookup for the page', async () => {
@@ -65,7 +82,7 @@ describe('gate reads', () => {
     await visitAt(evening, [third]);
     const lookup = vi.fn(receipts.lookup);
 
-    const { rows } = await readOnSiteVisits(readerFor(home().user, lookup), {});
+    const { rows } = await readOnSiteVisits(readerFor(home().user, lookup), home().branch.id, {});
 
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(
@@ -77,7 +94,7 @@ describe('gate reads', () => {
   it('#117 TC8 reads one visit by id in the same shape, also after it has left', async () => {
     const id = receipts.add('submitted');
     const visit = await visitAt(morning, [id]);
-    const onSite = await readOnSiteVisits(readerFor(home().user), {});
+    const onSite = await readOnSiteVisits(readerFor(home().user), home().branch.id, {});
 
     await storeGateOut(home().user, visit, noon);
     const left = await readGateVisit(readerFor(home().user), visit);
@@ -107,7 +124,7 @@ describe('gate reads', () => {
       details,
     });
 
-    const list = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
+    const list = await readOnSiteVisits(readerFor(home().user, anyReceipt), home().branch.id, {});
     const one = await readGateVisit(readerFor(home().user, anyReceipt), visit);
 
     expect(one.details).toEqual(details);
@@ -117,7 +134,7 @@ describe('gate reads', () => {
   it('#723 TC2 reads a visit stored without details as null details', async () => {
     const visit = await visitAt(morning, [uuidv7()]);
 
-    const list = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
+    const list = await readOnSiteVisits(readerFor(home().user, anyReceipt), home().branch.id, {});
     const one = await readGateVisit(readerFor(home().user, anyReceipt), visit);
 
     expect(one.details).toEqual(gateVisitDetailsSchema.parse({}));
@@ -131,7 +148,7 @@ describe('gate reads', () => {
       throw new Error('the fixture needs a second tenant');
     }
 
-    const list = await readOnSiteVisits(readerFor(other, anyReceipt), {});
+    const list = await readOnSiteVisits(readerFor(other, anyReceipt), home().branch.id, {});
     const outcome = await readGateVisit(readerFor(other, anyReceipt), visit).catch(
       (error: unknown) => error,
     );
@@ -143,27 +160,26 @@ describe('gate reads', () => {
 
   it('#117 TC9 serves both reads through the controller to a caller with the view key', async () => {
     const visit = await visitAt(morning, [receipts.add('submitted')]);
-    const { user } = home();
-    const request: GateRequest = {
-      accessPrincipal: {
-        loginId: user.email,
-        permissions: new Set(ALL_KEYS),
-        auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
-        activeBranchId: null,
-      },
-    };
-    const controller = new GateController({
-      db: database.app,
-      catalogue,
-      resolver: database.resolver,
-      ports: { lookupExpectedReceipts: receipts.lookup },
-    });
+    const request = requestAt(home().branch.id);
+    const controller = controllerOf();
 
     const list = await controller.onSite(request, {});
     const one = await controller.visit(request, visit);
 
     expect(list.data.rows.map((row) => row.id)).toEqual([visit]);
     expect(one.data.id).toBe(visit);
+  });
+
+  it('#2472 TC1 lists and counts only the vehicles of the active branch', async () => {
+    const here = await visitAt(morning, [receipts.add('submitted')]);
+    const { branch, otherBranch } = home();
+    const elsewhere = await visitAt(noon, [receipts.add('submitted')], otherBranch.id);
+
+    const atHome = await controllerOf().onSite(requestAt(branch.id), {});
+    const atOther = await controllerOf().onSite(requestAt(otherBranch.id), {});
+
+    expect(atHome.data).toMatchObject({ rows: [{ id: here }], total: 1 });
+    expect(atOther.data).toMatchObject({ rows: [{ id: elsewhere }], total: 1 });
   });
 });
 
