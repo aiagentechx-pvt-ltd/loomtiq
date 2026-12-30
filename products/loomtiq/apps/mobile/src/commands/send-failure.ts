@@ -33,6 +33,8 @@ export interface SendWords {
   unknown: MessageKey;
   /** The server's sentence at the field names what was refused, such as the unit: show that one. */
   showsRefusedValue?: boolean;
+  /** This screen's words for refusals it knows, by the server's code. */
+  refusals?: Readonly<Partial<Record<string, MessageKey>>>;
 }
 
 const HTTP_BAD_REQUEST = 400;
@@ -45,6 +47,16 @@ const fieldSentence = (error: FieldApiError): string => error.fieldMessage ?? er
 const refusalSentence = (error: FieldApiError): string =>
   error.status === HTTP_BAD_REQUEST ? fieldSentence(error) : error.message;
 
+const knownRefusal = (error: FieldApiError, words: SendWords): MessageKey | undefined =>
+  error.code === undefined ? undefined : words.refusals?.[error.code];
+
+function refusalNotice(error: FieldApiError, words: SendWords): Notice {
+  const known = knownRefusal(error, words);
+  if (known !== undefined) return wordsNotice(known);
+  const message = words.showsRefusedValue ? fieldSentence(error) : refusalSentence(error);
+  return { kind: 'refusal', message };
+}
+
 /**
  * A command that was already saved has the same words on every screen. A refusal shows the server's
  * own text. No right, and a sign-in that ended, have the screen's words.
@@ -55,14 +67,11 @@ export function sendFailureWith(error: unknown, words: SendWords): SendFailure {
     if (error.code === ALREADY_SAVED_CODE) {
       return { notice: wordsNotice('floor.send.alreadySaved'), outcome: 'alreadySaved' };
     }
-    if (error.kind === FieldApiErrorKind.refused) {
-      return {
-        notice: {
-          kind: 'refusal',
-          message: words.showsRefusedValue ? fieldSentence(error) : refusalSentence(error),
-        },
-        outcome: 'refused',
-      };
+    // A 404 is a judgement only with a code this screen knows: a wrong address answers 404 too.
+    const isKnownMissing =
+      error.kind === FieldApiErrorKind.notFound && knownRefusal(error, words) !== undefined;
+    if (error.kind === FieldApiErrorKind.refused || isKnownMissing) {
+      return { notice: refusalNotice(error, words), outcome: 'refused' };
     }
     if (error.kind === FieldApiErrorKind.forbidden) {
       return { notice: wordsNotice(words.forbidden), outcome: 'notJudged' };

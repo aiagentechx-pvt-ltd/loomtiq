@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GatePassRegisterRow } from '@loomtiq/contracts';
+import type { GatePassRegisterRow, GateStops } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
 import {
   FieldButton,
@@ -12,10 +12,13 @@ import {
 } from '@loomtiq/mobile-ui';
 import { useMinuteClock } from '../clock/use-minute-clock';
 import { NoticeCard } from '../commands/notice-card';
+import type { ReadResult } from '../lookup/use-read';
 import type { ScreenProps } from '../navigation/routes';
 import { FieldScanDock } from '../scan/scan-handling';
 import { REGISTER_FAILURE, gateFailureKey } from './gate-failure';
+import { HeldList } from './held-list';
 import { passTag } from './pass-words';
+import { useHeldStops } from './use-held-stops';
 import { passTabs, passesByTab, usePassList, type PassTab } from './use-pass-list';
 import { passRoute, usePassScan, type PassScanOutcome } from './use-pass-scan';
 
@@ -70,44 +73,82 @@ function ScanOutcomeCard({
   );
 }
 
-function PassTabs({ connection, push }: Pick<ScreenProps, 'connection' | 'push'>) {
-  const [tab, setTab] = useState<PassTab>('inbound');
-  const { passes, timeZone, readAgain } = usePassList(connection);
-  const listed = passes.kind === 'ready' ? passes.value : undefined;
-  const hasOlder = listed !== undefined && listed.nextPageToken !== null;
-  const byTab = listed && passesByTab(listed.rows, new Date(), timeZone);
-  const countText = (key: PassTab) =>
-    byTab === undefined ? NO_COUNT : `${byTab[key].length}${hasOlder ? '+' : ''}`;
+interface PassRowsProps extends Pick<PassRowProps, 'timeZone' | 'open'> {
+  passes: ReadResult<unknown>;
+  /** The passes of the open tab, once they were read. */
+  rows: readonly GatePassRegisterRow[] | undefined;
+  hasOlder: boolean;
+}
+
+/** The passes of one tab, or why there are none. */
+function PassRows({ passes, rows, hasOlder, timeZone, open }: PassRowsProps) {
   return (
     <>
-      <TabRow
-        tabs={passTabs.map((key) => ({
-          key,
-          labelKey: tabLabels[key],
-          labelValues: { count: countText(key) },
-        }))}
-        selectedKey={tab}
-        onSelect={setTab}
-      />
       {passes.kind === 'loading' && <MessageText messageKey="floor.gate.list.loading" />}
       {passes.kind === 'failed' && (
         <FieldCard tone="error">
           <MessageText messageKey={gateFailureKey(passes.error, REGISTER_FAILURE)} />
         </FieldCard>
       )}
-      {byTab?.[tab].length === 0 && <MessageText messageKey="floor.gate.list.empty" />}
-      {byTab?.[tab].map((row) => (
-        <PassRow key={row.gatePassId} row={row} timeZone={timeZone} open={push} />
+      {rows?.length === 0 && <MessageText messageKey="floor.gate.list.empty" />}
+      {rows?.map((row) => (
+        <PassRow key={row.gatePassId} row={row} timeZone={timeZone} open={open} />
       ))}
       {hasOlder && <MessageText messageKey="floor.gate.list.older" variant="support" />}
+    </>
+  );
+}
+
+type ListTab = PassTab | 'held';
+
+/** The Held tab with its count, for a person who may see held vehicles. */
+function heldTab(stops: ReadResult<GateStops> | undefined) {
+  if (stops === undefined) return [];
+  const count = stops.kind === 'ready' ? String(stops.value.total) : NO_COUNT;
+  return [{ key: 'held', labelKey: 'floor.gate.held.tab', labelValues: { count } } as const];
+}
+
+function PassTabs({ connection, push }: Pick<ScreenProps, 'connection' | 'push'>) {
+  const [tab, setTab] = useState<ListTab>('inbound');
+  const { passes, timeZone, round, readAgain } = usePassList(connection);
+  const heldStops = useHeldStops(round);
+  const listed = passes.kind === 'ready' ? passes.value : undefined;
+  const hasOlder = listed !== undefined && listed.nextPageToken !== null;
+  const byTab = listed && passesByTab(listed.rows, new Date(), timeZone);
+  const countText = (key: PassTab) =>
+    byTab === undefined ? NO_COUNT : `${byTab[key].length}${hasOlder ? '+' : ''}`;
+  const tabs = passTabs.map((key) => ({
+    key,
+    labelKey: tabLabels[key],
+    labelValues: { count: countText(key) },
+  }));
+  return (
+    <>
+      <TabRow<ListTab>
+        tabs={[...tabs, ...heldTab(heldStops)]}
+        selectedKey={tab}
+        onSelect={setTab}
+      />
+      {tab === 'held' ? (
+        heldStops && <HeldList stops={heldStops} round={round} open={push} />
+      ) : (
+        <PassRows
+          passes={passes}
+          rows={byTab?.[tab]}
+          hasOlder={hasOlder}
+          timeZone={timeZone}
+          open={push}
+        />
+      )}
       <FieldButton labelKey="floor.receive.refresh" onPress={readAgain} />
     </>
   );
 }
 
 /** The gate passes of the branch, laid out as MOB-GatePassList: by tab, and opened by a tap or a scan. */
-export function PassListScreen({ device, connection, push, back }: ScreenProps) {
+export function PassListScreen({ route, device, connection, push, back }: ScreenProps) {
   const { t } = useMobileUi();
+  const saved = route.name === 'gatePasses' ? route.saved : undefined;
   // The strip's clock draws the screen again each minute, so the waiting times keep up.
   const time = useMinuteClock();
   const { lastCode, outcome, handleScan, noticeCameraRefused } = usePassScan(connection, push);
@@ -128,6 +169,11 @@ export function PassListScreen({ device, connection, push, back }: ScreenProps) 
         />
       }
     >
+      {saved !== undefined && outcome === undefined && (
+        <FieldCard tone="ok">
+          <MessageText messageKey={saved.messageKey} values={{ vehicle: saved.vehicle }} />
+        </FieldCard>
+      )}
       {outcome !== undefined && <ScanOutcomeCard outcome={outcome} open={push} />}
       <PassTabs connection={connection} push={push} />
     </FloorFrame>

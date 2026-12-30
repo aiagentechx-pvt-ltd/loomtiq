@@ -15,6 +15,15 @@ export function useRouteStack() {
     () => setStack((opened) => (opened.length > 1 ? opened.slice(0, -1) : opened)),
     [],
   );
+  /** Leaves the newest route for `route`: back to it where it is open already, else in the newest one's place. */
+  const backTo = useCallback(
+    (route: AppRoute) =>
+      setStack((opened) => {
+        const openAt = opened.findIndex(({ name }) => name === route.name);
+        return [...opened.slice(0, openAt === -1 ? -1 : openAt), route];
+      }),
+    [],
+  );
   const reset = useCallback(() => setStack([homeRoute]), []);
 
   // Back is taken over only above home: on home the Android default runs and the app can close.
@@ -36,5 +45,5 @@ export function useRouteStack() {
     return () => subscription.remove();
   }, [canGoBack, back]);
 
-  return { route: stack.at(-1) ?? homeRoute, push, back, reset };
+  return { route: stack.at(-1) ?? homeRoute, push, back, backTo, reset };
 }

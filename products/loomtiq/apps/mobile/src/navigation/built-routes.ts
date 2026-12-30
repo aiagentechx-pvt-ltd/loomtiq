@@ -9,6 +9,7 @@ const builtRouteNames = [
   'dispense',
   'gatePass',
   'gatePasses',
+  'heldStop',
   'home',
   'lookup',
   'packOutput',
