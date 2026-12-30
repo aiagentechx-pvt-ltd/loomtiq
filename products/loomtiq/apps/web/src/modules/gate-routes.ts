@@ -7,6 +7,7 @@ export const gatePassRoutes: readonly WebRoute[] = [
   {
     path: 'purchasing/gate-passes',
     permission: 'gate.visit.view',
+    alsoNeeds: ['gate.visit.view'],
     nav: { group: 'purchasing', link: 'gate-passes' },
     title: {
       moduleKey: 'nav.purchasing',
