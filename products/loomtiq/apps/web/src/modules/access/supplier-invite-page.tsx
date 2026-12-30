@@ -29,6 +29,11 @@ export async function loadSupplierChoices(
   }
 }
 
+/** The reset asks for the right to edit users in a corporate assignment; an invitation needs neither. */
+function mayResetPassword(menu: ReturnType<typeof useSession>['menu']): boolean {
+  return menu?.assignment?.level === 'corporate' && accessScreenActions(menu.menus, 'users').update;
+}
+
 type SupplierState =
   { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; rows: SupplierChoice[] };
 
@@ -75,7 +80,7 @@ export default function SupplierInvitePage() {
         open={open}
         api={api}
         suppliers={rows}
-        canResetPassword={accessScreenActions(menu?.menus ?? [], 'users').update}
+        canResetPassword={mayResetPassword(menu)}
         onClose={() => {
           setOpen(false);
         }}

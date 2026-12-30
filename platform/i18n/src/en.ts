@@ -1059,7 +1059,7 @@ export const en = {
   'access.supplierInvite.repeat':
     'This person was invited before. The password was shown then and is not stored.',
   'access.supplierInvite.resetNotAllowed':
-    'You may not reset a password. Ask someone who may edit users.',
+    'You may not reset a password. Ask a corporate user who may edit users.',
   'access.supplierInvite.loadFailed': 'The roles and branches could not be loaded.',
   'access.supplierInvite.failed': 'The invitation was not sent. Try again.',
   'access.supplierInvite.suppliersFailed': 'The suppliers could not be loaded.',

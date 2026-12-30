@@ -246,7 +246,7 @@ describe('SUP-W04 supplier invite dialog', () => {
       ),
     ).toBeTruthy();
     const reason = screen.getByText(
-      'You may not reset a password. Ask someone who may edit users.',
+      'You may not reset a password. Ask a corporate user who may edit users.',
     );
     const reset = screen.getByRole('button', { name: 'Reset password' });
     expect(reset).toHaveProperty('disabled', true);
@@ -273,7 +273,7 @@ describe('SUP-W04 supplier invite dialog', () => {
     await submit();
     const reset = await screen.findByRole('button', { name: 'Reset password' });
     const reason = screen.getByText(
-      'You may not reset a password. Ask someone who may edit users.',
+      'You may not reset a password. Ask a corporate user who may edit users.',
     );
     expect(reset).toHaveProperty('disabled', true);
     expect(reset.getAttribute('aria-describedby')).toBe(reason.id);
@@ -588,7 +588,7 @@ describe('#1818 reset password for a person who was invited before', () => {
     await openRepeat(reset, false);
     const button = screen.getByRole('button', { name: 'Reset password' });
     const reason = screen.getByText(
-      'You may not reset a password. Ask someone who may edit users.',
+      'You may not reset a password. Ask a corporate user who may edit users.',
     );
 
     expect(button).toHaveProperty('disabled', true);
