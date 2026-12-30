@@ -2,7 +2,11 @@ import { Logger, type Provider } from '@nestjs/common';
 import { permissionKey, type PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool } from '@loomtiq/db';
 import { orgScopeResolver } from '@loomtiq/org';
-import { projectSupplierPeriods, supplierPeriodSave } from '@loomtiq/quality';
+import {
+  projectSupplierPeriods,
+  rebuildSupplierPeriods,
+  supplierPeriodSave,
+} from '@loomtiq/quality';
 import type { AppEnv } from '../env';
 import { PassWorker, type PassJob } from './pass-worker';
 import { systemPurpose, systemWriteCaller, type SystemEnv } from './system-caller';
@@ -24,15 +28,26 @@ export interface SupplierPeriodPassDeps {
   readonly projectTenant: (tenantId: string, stop: AbortSignal) => Promise<unknown>;
 }
 
-/** Brings one tenant's supplier figures up to date, as a system caller that sees all its branches. */
-export function supplierPeriodProjector(env: SystemEnv): SupplierPeriodPassDeps['projectTenant'] {
-  const purpose = systemPurpose(env.catalogue, {
+const purposeFor = (catalogue: PermissionCatalogue) =>
+  systemPurpose(catalogue, {
     id: SUPPLIER_PERIOD_ACTOR_ID,
     name: 'supplier figures',
     keys: [permissionKey(supplierPeriodSave)],
   });
+
+/** Brings one tenant's supplier figures up to date, as a system caller that sees all its branches. */
+export function supplierPeriodProjector(env: SystemEnv): SupplierPeriodPassDeps['projectTenant'] {
+  const purpose = purposeFor(env.catalogue);
   return async (tenantId, stop) =>
     projectSupplierPeriods(await systemWriteCaller(env, purpose, tenantId), { from: 'new', stop });
+}
+
+/** Makes one tenant's supplier figures again from its first event, as the same system caller. */
+export function supplierPeriodRebuilder(env: SystemEnv): (tenantId: string) => Promise<number> {
+  const purpose = purposeFor(env.catalogue);
+  const neverStopped = new AbortController().signal;
+  return async (tenantId) =>
+    rebuildSupplierPeriods(await systemWriteCaller(env, purpose, tenantId), neverStopped);
 }
 
 /** One pass over every tenant. A tenant that fails is logged with its id, and the pass goes on. */

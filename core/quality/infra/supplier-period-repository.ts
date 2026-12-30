@@ -43,9 +43,25 @@ export async function findUnprojectedEventIds(
 const addedTo = (column: (typeof supplierPeriodStat)[keyof SupplierPeriodFigures]) =>
   sql`${column} + excluded.${sql.identifier(column.name)}`;
 
-/** A key as text, to compare keys and to order them. */
+/** A key as text, to tell keys apart. */
 export const periodKeyText = (key: SupplierPeriodKey): string =>
   JSON.stringify([key.branchId, key.supplierId, key.itemClass, key.month, key.headlineMeasureCode]);
+
+/** The order of the bytes, as Postgres sorts with the collation "C". Null comes last. */
+function compareBytes(left: string | null, right: string | null): number {
+  if (left === null || right === null) {
+    return Number(left === null) - Number(right === null);
+  }
+  return Buffer.compare(Buffer.from(left), Buffer.from(right));
+}
+
+/** The one order in which rows are locked. `deleteSupplierPeriods` sorts by the same columns. */
+const compareKeys = (left: SupplierPeriodKey, right: SupplierPeriodKey): number =>
+  compareBytes(left.branchId, right.branchId) ||
+  compareBytes(left.supplierId, right.supplierId) ||
+  compareBytes(left.itemClass, right.itemClass) ||
+  compareBytes(left.month, right.month) ||
+  compareBytes(left.headlineMeasureCode, right.headlineMeasureCode);
 
 /**
  * Adds these figures to their rows, making the rows that are missing, and returns the row id of
@@ -60,9 +76,7 @@ export async function addSupplierPeriodFigures(
   if (changes.length === 0) {
     return new Map();
   }
-  const inOrder = [...changes].sort((left, right) =>
-    periodKeyText(left.key) < periodKeyText(right.key) ? -1 : 1,
-  );
+  const inOrder = [...changes].sort((left, right) => compareKeys(left.key, right.key));
   const rows = await tx
     .insert(supplierPeriodStat)
     .values(
@@ -153,17 +167,17 @@ export async function markEventsProjected(
  * for the end of this transaction and then makes its row again.
  */
 export async function deleteSupplierPeriods(tx: AppDatabase): Promise<number> {
-  const inCodePointOrder = (code: AnyPgColumn) => sql`${code} collate "C"`;
+  const inByteOrder = (code: AnyPgColumn) => sql`${code} collate "C"`;
   const rows = await tx
     .select({ id: supplierPeriodStat.id })
     .from(supplierPeriodStat)
-    // The order in which a projection locks them, so that the two cannot deadlock.
+    // The order of `compareKeys`, in which a projection locks them, so the two cannot deadlock.
     .orderBy(
       asc(supplierPeriodStat.branchId),
       asc(supplierPeriodStat.supplierId),
-      asc(inCodePointOrder(supplierPeriodStat.itemClass)),
+      asc(inByteOrder(supplierPeriodStat.itemClass)),
       asc(supplierPeriodStat.month),
-      asc(inCodePointOrder(supplierPeriodStat.headlineMeasureCode)),
+      asc(inByteOrder(supplierPeriodStat.headlineMeasureCode)),
     )
     .for('update');
   await tx.delete(supplierPeriodEvent).where(isNull(supplierPeriodEvent.supplierPeriodStatId));

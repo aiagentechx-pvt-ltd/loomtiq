@@ -72,6 +72,12 @@ A pass that reads while `database.reset()` empties the tables can deadlock with 
 
 `src/system/backfill-plan-allocations.ts` is a second webpack entry (`dist/backfill-plan-allocations.js`) behind `nx run loomtiq-api:backfill-plan-allocations -- (--tenant <uuid> | --all) [--yes]`. It uses the purpose `plan backfill` (internal key `access.allocation-backfill.edit`) and `executeWrite`, and reads the active users and branches through `listActiveUserIds` (access) and `listActiveBranchIds` (org). Tenants for `--all` are the IAM organisations (`IAM_DATABASE_URL`).
 
+Its arguments, target line, confirmation and tenants come from `src/system/tenant-command.ts`. A new command for tenants is a `TenantCommand` in a file named after it, with an entry in `webpack.config.js` and a target in `project.json`.
+
+## Supplier figures rebuild command
+
+`nx run loomtiq-api:rebuild-supplier-figures -- (--tenant <uuid> | --all) [--yes]` (`src/system/rebuild-supplier-figures.ts`) deletes the supplier figures of a tenant and makes them again from every event, as the system actor `supplier figures`. Run it after a change of a figure's rule is deployed. The API may keep running: its regular pass takes the same locks in the same order. The figures are partly filled until the command ends. If it fails, run it again for the tenant it names.
+
 ## Scoped settings
 
 `src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `buildModulePorts` makes the one registry, because quality's `tenantLimits` and `tenantSampling` ports read it too (`declared-settings.ts`). `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.

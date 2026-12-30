@@ -36,6 +36,14 @@
         "cwd": "products/loomtiq/apps/api"
       }
     },
+    "rebuild-supplier-figures": {
+      "command": "node dist/rebuild-supplier-figures.js",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "products/loomtiq/apps/api"
+      }
+    },
     "demo-seed": {
       "command": "node dist/demo-seed.js",
       "dependsOn": ["build"],
