@@ -1,7 +1,15 @@
 export { InspectorWorklist, type InspectorWorklistProps } from './inspector-worklist';
 export { StandardsScreen, type StandardsScreenProps } from './standards-screen';
 export { httpStandardLimitsReads, memoryStandardLimitsReads } from './standard-limits-reads';
-export { standardLimitsSample, standardsSample } from './standards-sample';
+export type { SamplingNumbersApi, SamplingNumbersOutcome } from './sampling-numbers-api';
+export { httpSamplingNumbersApi } from './http-sampling-numbers-api';
+export { MemorySamplingNumbersApi } from './memory-sampling-numbers-api';
+export {
+  samplingNumbersSample,
+  sampledStandardsSample,
+  standardLimitsSample,
+  standardsSample,
+} from './standards-sample';
 export type { QualityReadApi } from './quality-read-api';
 export { MemoryQualityReadApi, memoryLead, memoryViewer } from './memory-quality-read-api';
 export type { InspectionReads } from './inspection-view';
