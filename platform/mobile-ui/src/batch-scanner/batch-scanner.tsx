@@ -24,7 +24,7 @@ const TAG_RADIUS = 6;
 const TAG_SIZE = 12;
 
 export interface BatchScannerProps {
-  batch: Pick<BatchScan, 'reads' | 'taken'>;
+  batch: Omit<BatchScan, 'read'>;
   /** Hands over the names taken, in the order they were read. */
   onDone: (taken: readonly string[]) => void;
   /** The camera, which fills the view behind the frame; it gives each code to `batch.read`. */
@@ -124,7 +124,7 @@ export function BatchScanner({ batch, onDone, children }: BatchScannerProps) {
         labelValues={{ count: taken.length }}
         tone="primary"
         offReasonKey={taken.length === 0 ? 'floor.batch.nothingTaken' : undefined}
-        onPress={() => onDone(taken)}
+        onPress={() => onDone(batch.takenNow())}
       />
     </View>
   );
