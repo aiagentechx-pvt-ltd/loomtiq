@@ -11,31 +11,34 @@ import {
   receivingSampleReasons,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 
 afterEach(cleanup);
 
 const COUNTED = 'Counted, line 1, ITEM-001';
 const CONFIRMED_UNREAD = 'The goods receipt is confirmed. Its number could not be read.';
+const networkDropped = new Error('The network dropped.');
 const NOT_KNOWN = /^The server did not answer, so it is not known/;
 
 /** Can lose the answer to the next confirm, and fail each read of a confirmed goods receipt. */
 class UnsteadyApi extends MemoryPurchasingApi {
   readonly confirms: ConfirmGoodsReceiptInput[] = [];
-  losesNextAnswer = false;
+  lostWith: Error | null = null;
   failsConfirmedReads = false;
 
   override async confirmGoodsReceipt(command: ConfirmGoodsReceiptInput) {
     this.confirms.push(command);
     const answer = await super.confirmGoodsReceipt(command);
-    if (!this.losesNextAnswer) return answer;
-    this.losesNextAnswer = false;
-    throw new Error('The network dropped.');
+    if (this.lostWith === null) return answer;
+    const error = this.lostWith;
+    this.lostWith = null;
+    throw error;
   }
 
   override async goodsReceipt(goodsReceiptId: string) {
     const receipt = await super.goodsReceipt(goodsReceiptId);
     if (this.failsConfirmedReads && receipt?.status === 'confirmed') {
-      throw new Error('The network dropped.');
+      throw networkDropped;
     }
     return receipt;
   }
@@ -85,6 +88,22 @@ async function confirmWithFailedRead(api: UnsteadyApi) {
   return page;
 }
 
+/** Confirms with an unsaved note; the answer is lost to `error`, and the receipt cannot be read. */
+async function confirmWithNothingKnown(error: Error) {
+  const api = newApi();
+  const page = openPage(api);
+  fireEvent.click(await screen.findByRole('button', { name: 'Review & confirm GRN' }));
+  await screen.findByText(/^Saved /);
+  page.show('review');
+  fireEvent.change(await screen.findByRole('textbox', { name: /^Note/ }), {
+    target: { value: '  Two boxes were wet.  ' },
+  });
+  api.lostWith = error;
+  api.failsConfirmedReads = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+  return { api, ...page };
+}
+
 describe('the receiving page after a confirm', () => {
   it('#2478 TC1 lets no discrepancy be added once the goods receipt is confirmed', async () => {
     const { show } = openPage(newApi());
@@ -114,6 +133,9 @@ describe('the receiving page after a confirm', () => {
 
     expect(onConfirmed).toHaveBeenCalledOnce();
     expect(screen.queryByRole('button', { name: 'Confirm GRN' })).toBeNull();
+    expect(screen.getByText('The goods receipt number is issued').closest('li')).toHaveTextContent(
+      'Done',
+    );
     expect(screen.getByRole('button', { name: 'Back to receiving' })).toBeEnabled();
 
     show('work');
@@ -143,43 +165,58 @@ describe('the receiving page after a confirm', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
-  it('#2478 TC4 sends the same confirm again when its answer was lost', async () => {
+  it('#2478 TC4 shows a confirm that went through although its answer was lost', async () => {
     const api = newApi();
-    api.losesNextAnswer = true;
+    api.lostWith = networkDropped;
     const { onConfirmed, show } = openPage(api);
-    await pressConfirm(show);
-    expect(await screen.findByText(NOT_KNOWN)).toBeInTheDocument();
-    expect(onConfirmed).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+    await pressConfirm(show);
 
     await screen.findByText(/^Confirmed as GRN-/);
-    const [lost, repeated] = api.confirms;
-    expect(repeated).toEqual(lost);
     expect(onConfirmed).toHaveBeenCalledOnce();
     expect(screen.queryByText(NOT_KNOWN)).toBeNull();
   });
 
-  it('#2478 TC4 sends the same confirm again when a change was saved with the lost one', async () => {
-    const api = newApi();
-    api.losesNextAnswer = true;
-    const { show } = openPage(api);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review & confirm GRN' }));
-    await screen.findByText(/^Saved /);
-    show('review');
-    fireEvent.change(await screen.findByRole('textbox', { name: /^Note/ }), {
-      target: { value: '  Two boxes were wet.  ' },
-    });
+  it('#2478 TC4 sends the same confirm again when nothing says whether it went through', async () => {
+    const { api, onConfirmed } = await confirmWithNothingKnown(networkDropped);
+    expect(await screen.findByText(NOT_KNOWN)).toBeInTheDocument();
+    expect(onConfirmed).not.toHaveBeenCalled();
+    api.failsConfirmedReads = false;
     const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
-    await screen.findByText(NOT_KNOWN);
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
 
     await screen.findByText(/^Confirmed as GRN-/);
     const [lost, repeated] = api.confirms;
     expect(repeated).toEqual(lost);
-    expect(save).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+    expect(onConfirmed).toHaveBeenCalledOnce();
+    expect(screen.queryByText(NOT_KNOWN)).toBeNull();
+  });
+
+  it('#2478 TC4 refuses an edit made after a lost confirm, and shows the receipt as confirmed', async () => {
+    const { api, onConfirmed } = await confirmWithNothingKnown(networkDropped);
+    await screen.findByText(NOT_KNOWN);
+    api.failsConfirmedReads = false;
+    fireEvent.change(screen.getByRole('textbox', { name: /^Note/ }), {
+      target: { value: 'Three boxes were wet.' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    await screen.findByText(/^Confirmed as GRN-/);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(onConfirmed).toHaveBeenCalledOnce();
+    expect(api.confirms).toHaveLength(1);
+  });
+
+  it('#2478 TC4 gives the reason when the server turned the confirm away', async () => {
+    const reason = 'You may not confirm goods receipts.';
+    await confirmWithNothingKnown(new CommandNotJudgedError(403, reason, 'notJudged'));
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.queryByText(NOT_KNOWN)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Confirm GRN' })).toBeEnabled();
   });
 
   it('#2478 TC5 has no axe violations when the confirmed receipt could not be read', async () => {

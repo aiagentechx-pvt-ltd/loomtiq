@@ -85,9 +85,8 @@ export function confirmEffects(
   decisions: readonly DecidedDiscrepancy[],
 ): Effect[] {
   const keptOpen = keptOpenQuantities(decisions);
-  const issued = draft.status === 'confirmed' && draft.number !== null;
   const rows = [
-    effect('number', issued ? 'done' : 'onConfirm', { number: draft.number }),
+    effect('number', draft.status === 'confirmed' ? 'done' : 'onConfirm', { number: draft.number }),
     postingEffect(draft),
     effect('inspection', draft.status === 'confirmed' ? 'done' : 'onConfirm'),
     waitingEffect(waiting),

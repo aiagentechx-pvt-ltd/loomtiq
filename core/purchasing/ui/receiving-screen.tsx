@@ -267,7 +267,8 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
   const waiting = useWaitingFigures({
     api: props.api,
     expectedReceiptId: expected.id,
-    confirmedReceiptId: session.confirmed ? session.goodsReceiptId : null,
+    // The charge is on the confirmed receipt, so it is read once that receipt could be.
+    confirmedReceiptId: session.confirmedNumber === null ? null : session.goodsReceiptId,
   });
   const packages = useReceivedPackages({
     api: props.api,

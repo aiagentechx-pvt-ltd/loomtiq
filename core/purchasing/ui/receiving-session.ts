@@ -62,8 +62,9 @@ export interface ReceivingSession {
    */
   reviewShown: boolean;
   /**
-   * The draft as the server last stored it: the read after the last save or refused confirm, or the
-   * draft this page opened with. Null before a save and after a discard.
+   * The draft as the server last stored it: the read after the last save or confirm, or the
+   * draft this page opened with. After a confirm whose read failed, the draft with what the confirm's
+   * answer says. Null before a save and after a discard.
    */
   savedDraft: GoodsReceiptDetail | null;
   /** The instant of the last save that went through this session; null before one. */

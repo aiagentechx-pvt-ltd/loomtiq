@@ -100,6 +100,19 @@ function goodsReceiptPath(path: string, goodsReceiptId: string): string {
   return withPathId(path, '{goodsReceiptId}', goodsReceiptId);
 }
 
+/** A confirm keeps its command id, so an answer that does not judge it throws and it can be sent again. */
+async function postConfirm(
+  send: Send,
+  command: ConfirmGoodsReceiptInput,
+): Promise<PurchasingWriteResult> {
+  const posted = await postHeldCommand(
+    send,
+    goodsReceiptPath(purchasingCommandPaths.confirmGoodsReceipt, command.goodsReceiptId),
+    { command, resultSchema: goodsReceiptResultSchema },
+  );
+  return posted.ok ? { ok: true, receipt: posted.result } : posted;
+}
+
 async function postGoodsReceipt(
   send: Send,
   path: string,
@@ -381,12 +394,7 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
     ...httpRestMethods(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
       postGoodsReceipt(send, purchasingCommandPaths.goodsReceiptDraft, command),
-    confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>
-      postGoodsReceipt(
-        send,
-        goodsReceiptPath(purchasingCommandPaths.confirmGoodsReceipt, command.goodsReceiptId),
-        command,
-      ),
+    confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) => postConfirm(send, command),
     discardGoodsReceiptDraft: (command: DiscardGoodsReceiptDraftInput) =>
       postGoodsReceipt(
         send,
