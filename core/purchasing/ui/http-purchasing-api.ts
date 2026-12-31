@@ -39,7 +39,6 @@ import {
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import type { z } from 'zod';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { httpEntryMethods } from './http-entry-methods';
 import { httpRestMethods } from './http-rest-methods';
@@ -87,38 +86,20 @@ async function post(send: Send, path: string, command: unknown) {
   return { ok: true, payload: await readWriteSuccessData(response) } as const;
 }
 
-async function postCommand<Result>(
-  send: Send,
-  path: string,
-  { command, resultSchema }: { command: unknown; resultSchema: z.ZodType<Result> },
-) {
-  const posted = await post(send, path, command);
-  return posted.ok ? ({ ok: true, result: resultSchema.parse(posted.payload) } as const) : posted;
-}
-
 function goodsReceiptPath(path: string, goodsReceiptId: string): string {
   return withPathId(path, '{goodsReceiptId}', goodsReceiptId);
 }
 
-/** A confirm keeps its command id, so an answer that does not judge it throws and it can be sent again. */
-async function postConfirm(
-  send: Send,
-  command: ConfirmGoodsReceiptInput,
-): Promise<PurchasingWriteResult> {
-  const posted = await postHeldCommand(
-    send,
-    goodsReceiptPath(purchasingCommandPaths.confirmGoodsReceipt, command.goodsReceiptId),
-    { command, resultSchema: goodsReceiptResultSchema },
-  );
-  return posted.ok ? { ok: true, receipt: posted.result } : posted;
-}
-
-async function postGoodsReceipt(
+/** Posts a save, a confirm or a discard, whose command id the screen keeps: throws when the answer does not judge it. */
+async function postHeldReceipt(
   send: Send,
   path: string,
-  command: unknown,
+  command: ConfirmGoodsReceiptInput | SaveGoodsReceiptDraftInput | DiscardGoodsReceiptDraftInput,
 ): Promise<PurchasingWriteResult> {
-  const posted = await postCommand(send, path, { command, resultSchema: goodsReceiptResultSchema });
+  const posted = await postHeldCommand(send, path, {
+    command,
+    resultSchema: goodsReceiptResultSchema,
+  });
   return posted.ok ? { ok: true, receipt: posted.result } : posted;
 }
 
@@ -393,10 +374,15 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
     ...httpEntryMethods(send),
     ...httpRestMethods(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
-      postGoodsReceipt(send, purchasingCommandPaths.goodsReceiptDraft, command),
-    confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) => postConfirm(send, command),
+      postHeldReceipt(send, purchasingCommandPaths.goodsReceiptDraft, command),
+    confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>
+      postHeldReceipt(
+        send,
+        goodsReceiptPath(purchasingCommandPaths.confirmGoodsReceipt, command.goodsReceiptId),
+        command,
+      ),
     discardGoodsReceiptDraft: (command: DiscardGoodsReceiptDraftInput) =>
-      postGoodsReceipt(
+      postHeldReceipt(
         send,
         goodsReceiptPath(purchasingCommandPaths.discardGoodsReceiptDraft, command.goodsReceiptId),
         command,

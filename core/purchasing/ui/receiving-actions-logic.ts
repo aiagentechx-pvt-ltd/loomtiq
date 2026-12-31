@@ -2,10 +2,15 @@ import {
   packageWeightErrors,
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
+  type GoodsReceiptResult,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import { newCommandId } from '@loomtiq/ui/form';
-import { CommandNotJudgedError, type WriteFailureBody } from '@loomtiq/write/envelope';
+import { newCommandId, type useIntentCommandId } from '@loomtiq/ui/form';
+import {
+  CommandNotJudgedError,
+  isAlreadySaved,
+  type WriteFailureBody,
+} from '@loomtiq/write/envelope';
 import { isBeyondTolerance } from './package-weight-row';
 import type { PurchasingReceivingApi, PurchasingWriteResult } from './purchasing-read-api';
 import type { ReceiptNote } from './receipt-note';
@@ -27,6 +32,14 @@ export interface DraftHandles {
   reasonsMissingText: (packageCodes: string) => string;
   /** Says that the answer to a confirm was lost, and that it can be sent again. */
   confirmUnanswered: string;
+  /** Says that the answer to a save was lost, and that it can be sent again. */
+  saveUnanswered: string;
+  /** Says that the answer to a discard was lost, and that it can be sent again. */
+  discardUnanswered: string;
+  /** Says that a save went through and that the draft could not be read after it. */
+  savedUnread: string;
+  /** Keeps the command id of a save until the server judges it. */
+  saveIntent: ReturnType<typeof useIntentCommandId>;
   photoFileIds: string[];
   note: ReceiptNote;
   markPhotosSaved: (fileIds: readonly string[]) => void;
@@ -67,8 +80,9 @@ async function reloadDraft(handles: DraftHandles, id: string): Promise<GoodsRece
   return draft;
 }
 
+/** The save of what the screen holds. The same content keeps its command id until it is judged. */
 function draftCommandOf(handles: DraftHandles) {
-  return buildDraftCommand({
+  const command = buildDraftCommand({
     lines: handles.lines,
     expected: handles.expected,
     goodsReceiptId: handles.goodsReceiptId,
@@ -79,6 +93,10 @@ function draftCommandOf(handles: DraftHandles) {
     photoFileIds: handles.photoFileIds,
     note: handles.note,
   });
+  if ('error' in command) return command;
+  // Without the id made above: it is new each time, so no repeated save would match.
+  const content = JSON.stringify({ ...command, commandId: null });
+  return { ...command, commandId: handles.saveIntent.commandIdFor(content) };
 }
 
 /** Why the server refused: it puts the reason in the first field row and keeps one generic message for the request. */
@@ -86,7 +104,57 @@ function refusalReason(failure: WriteFailureBody): string {
   return failure.fields?.[0]?.message ?? failure.message;
 }
 
-/** The saved draft's id, or null when the save did not happen. */
+/** The server's own words when it turned the command away or had saved it already, else `unknownText`. */
+function unansweredText(error: unknown, unknownText: string): string {
+  return error instanceof CommandNotJudgedError && error.outcome !== 'unknown'
+    ? error.message
+    : unknownText;
+}
+
+/** The answer to the save; null, with the reason shown, when it was refused or not judged. */
+async function sendSave(
+  handles: DraftHandles,
+  command: SaveGoodsReceiptDraftInput,
+): Promise<GoodsReceiptResult | null> {
+  let answer: PurchasingWriteResult;
+  try {
+    answer = await handles.api.saveGoodsReceiptDraft(command);
+  } catch (error) {
+    // That id is used up: sending it again would only give the same answer.
+    if (isAlreadySaved(error)) handles.saveIntent.finish();
+    handles.setActionError(unansweredText(error, handles.saveUnanswered));
+    return null;
+  }
+  handles.saveIntent.finish();
+  if (answer.ok) return answer.receipt;
+  handles.setActionError(refusalReason(answer.failure));
+  return null;
+}
+
+/**
+ * Saves what the screen holds and reads the stored draft; null, with the reason shown, when either
+ * fails. `version` is the one this save made: somebody may have saved the draft again since.
+ */
+async function saveAndRead(
+  handles: DraftHandles,
+  command: SaveGoodsReceiptDraftInput,
+): Promise<{ stored: GoodsReceiptDetail; version: number } | null> {
+  const receipt = await sendSave(handles, command);
+  if (receipt === null) return null;
+  const { goodsReceiptId, version } = receipt;
+  handles.setSavedAt(new Date().toISOString());
+  // Known without the read, so that the next save changes this draft.
+  handles.setGoodsReceiptId(goodsReceiptId);
+  handles.setVersion(version);
+  const stored = await handles.api.goodsReceipt(goodsReceiptId).catch(() => null);
+  if (stored === null) {
+    handles.setActionError(handles.savedUnread);
+    return null;
+  }
+  return { stored, version };
+}
+
+/** The saved draft's id; null, with the reason shown, when it was not saved or not read after the save. */
 export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   const command = draftCommandOf(handles);
   if ('error' in command) {
@@ -96,14 +164,10 @@ export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   handles.setBusy(true);
   handles.setActionError(null);
   try {
-    const result = await handles.api.saveGoodsReceiptDraft(command);
-    if (!result.ok) {
-      handles.setActionError(refusalReason(result.failure));
-      return null;
-    }
-    handles.setSavedAt(new Date().toISOString());
-    await reloadDraft(handles, result.receipt.goodsReceiptId);
-    return result.receipt.goodsReceiptId;
+    const saved = await saveAndRead(handles, command);
+    if (saved === null) return null;
+    showStoredDraft(handles, saved.stored);
+    return saved.stored.id;
   } finally {
     // Only now: what is typed before the stored draft is read would be overwritten by it.
     handles.setBusy(false);
@@ -127,11 +191,14 @@ async function confirmRefusalText(
 }
 
 function unsavedOn(handles: DraftHandles): boolean {
+  const { savedDraft, version } = handles;
+  // A later save that could not be read again: what the server holds is not on the page.
+  if (savedDraft !== null && savedDraft.version !== version) return true;
   return hasUnsavedChanges({
     lines: handles.lines,
     photoFileIds: handles.photoFileIds,
     noteText: handles.note.text,
-    saved: handles.savedDraft,
+    saved: savedDraft,
   });
 }
 
@@ -156,27 +223,14 @@ export async function saveDraftForReview(handles: DraftHandles): Promise<string 
   return saveDraftIfChanged(handles);
 }
 
-/** The stored draft to confirm after saving what the screen holds; null, with the reason shown, when it was not saved. */
+/** The stored draft to confirm after saving what the screen holds; null, with the reason shown, when it cannot be. */
 async function saveForConfirm(
   handles: DraftHandles,
   command: SaveGoodsReceiptDraftInput,
 ): Promise<GoodsReceiptDetail | null> {
-  const saved = await handles.api.saveGoodsReceiptDraft(command);
-  if (!saved.ok) {
-    handles.setActionError(refusalReason(saved.failure));
-    return null;
-  }
-  handles.setSavedAt(new Date().toISOString());
-  handles.setGoodsReceiptId(saved.receipt.goodsReceiptId);
-  handles.setVersion(saved.receipt.version);
-  const stored = await handles.api.goodsReceipt(saved.receipt.goodsReceiptId);
-  if (!stored) {
-    throw new Error(
-      `Goods receipt ${saved.receipt.goodsReceiptId} was not found after it was saved.`,
-    );
-  }
+  const saved = await saveAndRead(handles, command);
   // The version of this save, so that a change somebody made since is refused and not confirmed.
-  return { ...stored, version: saved.receipt.version };
+  return saved === null ? null : { ...saved.stored, version: saved.version };
 }
 
 /** The saved draft as it is, or the draft after a save when the screen holds unsaved changes. */
@@ -251,13 +305,6 @@ async function settleIfStoredAsConfirmed(
   return true;
 }
 
-/** The server's own words when it turned the confirm away, such as for a missing right. */
-function unansweredText(handles: DraftHandles, error: unknown): string {
-  return error instanceof CommandNotJudgedError && error.outcome === 'notJudged'
-    ? error.message
-    : handles.confirmUnanswered;
-}
-
 /** Confirms the stored draft and shows the outcome. True when the receipt is confirmed. */
 async function confirmDraft(args: ConfirmArgs, draft: GoodsReceiptDetail): Promise<boolean> {
   const { handles, acceptedLineIds } = args;
@@ -274,7 +321,7 @@ async function confirmDraft(args: ConfirmArgs, draft: GoodsReceiptDetail): Promi
     if (await settleIfStoredAsConfirmed(args, draft.id)) return true;
     // The same button then finds nothing to save, and sends this same command again.
     showStoredDraft(handles, draft);
-    handles.setActionError(unansweredText(handles, error));
+    handles.setActionError(unansweredText(error, handles.confirmUnanswered));
     return false;
   }
   if (!answer.ok) {
@@ -316,33 +363,69 @@ export async function confirmReceipt(args: ConfirmArgs): Promise<void> {
   }
 }
 
-export async function discardDraft(args: {
+interface DiscardArgs {
   handles: DraftHandles;
   discardReason: string;
+  /** Keeps the command id of a discard until the server judges it. */
+  discardIntent: ReturnType<typeof useIntentCommandId>;
   setDiscardOpen: (open: boolean) => void;
-}): Promise<void> {
+}
+
+function settleDiscarded(handles: DraftHandles, version: number): void {
+  handles.setVersion(version);
+  handles.setSavedAt(null);
+  handles.setSavedDraft(null);
+  handles.setShortLifeRefusal(null);
+  handles.setDraftDiscarded(true);
+}
+
+/** The answer to the discard; null, with the reason shown, when it was refused or not judged. */
+async function sendDiscard(
+  args: DiscardArgs,
+  draft: { goodsReceiptId: string; expectedVersion: number },
+): Promise<GoodsReceiptResult | null> {
+  const { handles, discardIntent } = args;
+  const content = { ...draft, reason: args.discardReason };
+  let answer: PurchasingWriteResult;
+  try {
+    answer = await handles.api.discardGoodsReceiptDraft({
+      ...content,
+      commandId: discardIntent.commandIdFor(JSON.stringify(content)),
+    });
+  } catch (error) {
+    // That id is used up: sending it again would only give the same answer.
+    if (isAlreadySaved(error)) discardIntent.finish();
+    handles.setActionError(unansweredText(error, handles.discardUnanswered));
+    return null;
+  }
+  discardIntent.finish();
+  if (answer.ok) return answer.receipt;
+  handles.setActionError(refusalReason(answer.failure));
+  return null;
+}
+
+export async function discardDraft(args: DiscardArgs): Promise<void> {
   const { handles } = args;
-  if (!handles.goodsReceiptId || handles.version === null) {
+  const { goodsReceiptId, version } = handles;
+  if (!goodsReceiptId || version === null) {
     args.setDiscardOpen(false);
     return;
   }
   handles.setBusy(true);
   handles.setActionError(null);
-  const result = await handles.api.discardGoodsReceiptDraft({
-    commandId: newCommandId(),
-    goodsReceiptId: handles.goodsReceiptId,
-    expectedVersion: handles.version,
-    reason: args.discardReason,
-  });
-  handles.setBusy(false);
-  args.setDiscardOpen(false);
-  if (!result.ok) {
-    handles.setActionError(result.failure.message);
-    return;
+  try {
+    const receipt = await sendDiscard(args, { goodsReceiptId, expectedVersion: version });
+    if (receipt !== null) {
+      settleDiscarded(handles, receipt.version);
+      return;
+    }
+    // This discard, or an earlier one whose answer was lost, may have gone through all the same.
+    const stored = await handles.api.goodsReceipt(goodsReceiptId).catch(() => null);
+    if (stored?.status !== 'discarded') return;
+    handles.setActionError(null);
+    settleDiscarded(handles, stored.version);
+  } finally {
+    handles.setBusy(false);
+    args.setDiscardOpen(false);
   }
-  handles.setVersion(result.receipt.version);
-  handles.setSavedAt(null);
-  handles.setSavedDraft(null);
-  handles.setShortLifeRefusal(null);
-  handles.setDraftDiscarded(true);
 }
