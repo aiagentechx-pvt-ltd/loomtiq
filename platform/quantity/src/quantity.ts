@@ -103,6 +103,22 @@ export function convertQuantity(value: Quantity, toUnit: string, mode: RoundMode
   return quantityFromExact(exact, toUnit, mode);
 }
 
+/** A factor between two units, refused where the unit table already relates them or when it is not positive. */
+function itemFactor(fromUnit: string, toUnit: string, factor: string): ExactDecimalValue {
+  const from = unitInfo(fromUnit);
+  const to = unitInfo(toUnit);
+  if (from.dimension === to.dimension && from.factor !== null && to.factor !== null) {
+    throw new RangeError(
+      `${from.code} and ${to.code} have a fixed relation. Use convertQuantity instead of a factor.`,
+    );
+  }
+  const parsedFactor = parseDecimal(factor);
+  if (!parsedFactor.gt(0)) {
+    throw new RangeError('Unit conversion factor must be positive.');
+  }
+  return parsedFactor;
+}
+
 /**
  * Convert with an item's own factor: `factor` units of `toUnit` per one unit of
  * the source, such as 50 KGM per XBG for a bag of yarn or 30 H87 per XPU for a carton.
@@ -116,19 +132,40 @@ export function convertByFactor(
   factor: string,
   mode: RoundMode,
 ): Quantity {
-  const from = unitInfo(value.unit);
-  const to = unitInfo(toUnit);
-  if (from.dimension === to.dimension && from.factor !== null && to.factor !== null) {
-    throw new RangeError(
-      `${from.code} and ${to.code} have a fixed relation. Use convertQuantity instead of a factor.`,
-    );
-  }
-  const parsedFactor = parseDecimal(factor);
-  if (!parsedFactor.gt(0)) {
-    throw new RangeError('Unit conversion factor must be positive.');
-  }
+  const parsedFactor = itemFactor(value.unit, toUnit, factor);
   const exact = parseDecimal(quantity(value.value, value.unit).value).times(parsedFactor);
   return quantityFromExact(exact, toUnit, mode);
+}
+
+export interface DirectedFactorConversion {
+  toUnit: string;
+  factor: string;
+  direction: 'multiply' | 'divide';
+  /** At most the decimals of `toUnit`. */
+  decimals: number;
+  mode: RoundMode;
+}
+
+/**
+ * Convert with a factor in either direction, such as a lot's density: multiply
+ * or divide by the exact factor, then round once, to the caller's decimals. A
+ * result that rounds to zero is returned as zero for the caller to refuse.
+ * Units with a fixed relation are refused, as by {@link convertByFactor}.
+ */
+export function convertByDirectedFactor(
+  value: Quantity,
+  { toUnit, factor, direction, decimals, mode }: DirectedFactorConversion,
+): Quantity {
+  const parsedFactor = itemFactor(value.unit, toUnit, factor);
+  if (decimals > unitDecimals(toUnit)) {
+    throw new RangeError(
+      `${toUnit} allows ${unitDecimals(toUnit)} decimal places, not ${decimals}.`,
+    );
+  }
+  const source = parseDecimal(quantity(value.value, value.unit).value);
+  const exact =
+    direction === 'multiply' ? source.times(parsedFactor) : source.dividedBy(parsedFactor);
+  return quantity(roundExact(exact, decimals, mode), toUnit);
 }
 
 /**

@@ -10,7 +10,7 @@ Quantities that carry their unit, the standard unit table, conversion, catch wei
 ## Quantities
 
 ```ts
-import { quantity, addQuantity, convertQuantity, convertByFactor, catchWeight, measurement } from '@loomtiq/quantity';
+import { quantity, addQuantity, convertQuantity, convertByFactor, convertByDirectedFactor, catchWeight, measurement } from '@loomtiq/quantity';
 
 quantity('12.5', 'KGM');                                   // { value: '12.500000', unit: 'KGM' }
 quantity('120', 'NAR');                                    // { value: '120', unit: 'NAR' }: pieces, 0 decimals
@@ -19,6 +19,7 @@ addQuantity(quantity('10', 'KGM'), quantity('2', 'NAR'));  // throws: cannot com
 
 convertQuantity(quantity('1500', 'GRM'), 'KGM', 'half-up');          // 1.500000 KGM, fixed factor
 convertByFactor(quantity('3', 'XBG'), 'KGM', '50', 'half-up');       // 150 KGM: this item's bag is 50 kg
+convertByDirectedFactor(quantity('13.2', 'KGM'), { toUnit: 'LTR', factor: '1.32', direction: 'divide', decimals: 3, mode: 'half-up' }); // 10 LTR
 convertQuantity(quantity('10', 'NAR'), 'KGM', 'half-up');            // throws: needs the item's factor
 
 catchWeight(quantity('120', 'NAR'), quantity('287.45', 'KGM'));      // count and weight, side by side
@@ -31,10 +32,11 @@ measurement('12.5', 'P1');                                           // a 12.500
   - `dimensionless` (`C62`, one) is for a reading on a scale with no unit of its own. It is not a share, so the table has no conversion from it to `P1` (percent, dimension `ratio`).
   - An unknown code throws. Add a row to `src/units.ts` to support another unit.
   - Pack sizes (a cone, a bag, a roll, a carton, a drum) are handling-unit types in packs, not units. The weight of one metre of one fabric belongs to the item and arrives later through the ERP connectors.
-- **Two kinds of conversion:**
+- **Kinds of conversion:**
   - `convertQuantity` stays within one dimension and uses the table's factors.
   - `convertByFactor` takes an item's own factor from the tenant's unit master in the reference module. It is refused where the table already fixes the relation.
   - Both round once, to the target unit's decimals, and run on write, never on read.
+  - `convertByDirectedFactor` multiplies or divides by a factor such as a lot's density and rounds once, to the caller's decimals (at most the target unit's). It refuses the same units and factors as `convertByFactor`. A result that rounds to zero is returned; the caller refuses it.
 - **Catch weight** pairs a count unit with a mass unit. Neither is derived from the other, and they cannot have opposite signs.
 - **Prices per unit** live in `@loomtiq/money` (`unitPrice`, `extendLine`), which checks that the price's unit matches the quantity's.
 
