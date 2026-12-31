@@ -41,7 +41,6 @@ describe('purchasing module boundary', () => {
     expect(clockReads).toEqual([
       'ui/gate-pass-issue-form.tsx: businessDate: branchPlainDate(new Date(), timeZone),',
       'ui/receiving-actions-logic.ts: handles.setSavedAt(new Date().toISOString());',
-      'ui/receiving-actions-logic.ts: handles.setSavedAt(new Date().toISOString());',
       'ui/use-unloading-timer.ts: const [nowMs, setNowMs] = useState(() => Date.now());',
       'ui/use-unloading-timer.ts: setNowMs(Date.now());',
       'ui/use-unloading-timer.ts: const tick = setInterval(() => setNowMs(Date.now()), MILLISECONDS_PER_SECOND);',

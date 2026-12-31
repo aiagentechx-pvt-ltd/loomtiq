@@ -100,25 +100,28 @@ function goodsReceiptPath(path: string, goodsReceiptId: string): string {
   return withPathId(path, '{goodsReceiptId}', goodsReceiptId);
 }
 
-/** A confirm keeps its command id, so an answer that does not judge it throws and it can be sent again. */
-async function postConfirm(
+/** Posts a save or a confirm, whose command id the screen keeps: throws when the answer does not judge it. */
+async function postHeldReceipt(
   send: Send,
-  command: ConfirmGoodsReceiptInput,
+  path: string,
+  command: ConfirmGoodsReceiptInput | SaveGoodsReceiptDraftInput,
 ): Promise<PurchasingWriteResult> {
-  const posted = await postHeldCommand(
-    send,
-    goodsReceiptPath(purchasingCommandPaths.confirmGoodsReceipt, command.goodsReceiptId),
-    { command, resultSchema: goodsReceiptResultSchema },
-  );
+  const posted = await postHeldCommand(send, path, {
+    command,
+    resultSchema: goodsReceiptResultSchema,
+  });
   return posted.ok ? { ok: true, receipt: posted.result } : posted;
 }
 
-async function postGoodsReceipt(
+async function postDiscard(
   send: Send,
-  path: string,
-  command: unknown,
+  command: DiscardGoodsReceiptDraftInput,
 ): Promise<PurchasingWriteResult> {
-  const posted = await postCommand(send, path, { command, resultSchema: goodsReceiptResultSchema });
+  const posted = await postCommand(
+    send,
+    goodsReceiptPath(purchasingCommandPaths.discardGoodsReceiptDraft, command.goodsReceiptId),
+    { command, resultSchema: goodsReceiptResultSchema },
+  );
   return posted.ok ? { ok: true, receipt: posted.result } : posted;
 }
 
@@ -393,14 +396,15 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
     ...httpEntryMethods(send),
     ...httpRestMethods(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
-      postGoodsReceipt(send, purchasingCommandPaths.goodsReceiptDraft, command),
-    confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) => postConfirm(send, command),
-    discardGoodsReceiptDraft: (command: DiscardGoodsReceiptDraftInput) =>
-      postGoodsReceipt(
+      postHeldReceipt(send, purchasingCommandPaths.goodsReceiptDraft, command),
+    confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>
+      postHeldReceipt(
         send,
-        goodsReceiptPath(purchasingCommandPaths.discardGoodsReceiptDraft, command.goodsReceiptId),
+        goodsReceiptPath(purchasingCommandPaths.confirmGoodsReceipt, command.goodsReceiptId),
         command,
       ),
+    discardGoodsReceiptDraft: (command: DiscardGoodsReceiptDraftInput) =>
+      postDiscard(send, command),
     recordUnloading: (command: RecordUnloadingInput) => postUnloading(send, command),
     uploadPhoto: (file: File) => uploadPhoto(file, fetchImpl),
     packingListTemplate: (query) => packingListTemplate(send, query),

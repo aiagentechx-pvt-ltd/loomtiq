@@ -18,7 +18,8 @@ afterEach(cleanup);
 const COUNTED = 'Counted, line 1, ITEM-001';
 const CONFIRMED_UNREAD = 'The goods receipt is confirmed. Its number could not be read.';
 const networkDropped = new Error('The network dropped.');
-const NOT_KNOWN = /^The server did not answer, so it is not known/;
+const NOT_KNOWN =
+  /^The server did not answer, so it is not known whether the goods receipt is confirmed/;
 
 /** Can lose the answer to the next confirm, and fail each read of a confirmed goods receipt. */
 class UnsteadyApi extends MemoryPurchasingApi {
@@ -157,10 +158,13 @@ describe('the receiving page after a confirm', () => {
     });
     expect(screen.getByText(CONFIRMED_UNREAD)).toBeInTheDocument();
     api.failsConfirmedReads = false;
+    const tryAgain = screen.getByRole('button', { name: 'Try again' });
+    tryAgain.focus();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(tryAgain);
 
     const confirmed = await screen.findByText(/^Confirmed as GRN-/);
+    expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement).toContainElement(confirmed);
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     show('work');
@@ -237,6 +241,14 @@ describe('the receiving page after a confirm', () => {
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.queryByText(NOT_KNOWN)).toBeNull();
     expect(screen.getByRole('button', { name: 'Confirm GRN' })).toBeEnabled();
+  });
+
+  it('#2481 gives the reason when sending the confirm again cannot help', async () => {
+    const reason = 'This command was already used with different data.';
+    await confirmWithNothingKnown(new CommandNotJudgedError(409, reason, 'alreadySaved'));
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.queryByText(NOT_KNOWN)).toBeNull();
   });
 
   it('#2478 TC5 has no axe violations when the confirmed receipt could not be read', async () => {

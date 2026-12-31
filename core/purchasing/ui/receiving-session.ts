@@ -183,6 +183,8 @@ function draftWords(t: ReturnType<typeof useMessages>) {
     invalidQuantity: t('purchasing.receiving.invalidQuantity'),
     expiryBeforeManufacture: t('purchasing.receiving.expiryBeforeManufacture'),
     confirmUnanswered: t('purchasing.receiving.confirmUnanswered'),
+    saveUnanswered: t('purchasing.receiving.saveUnanswered'),
+    savedUnread: t('purchasing.receiving.savedUnread'),
     reasonsMissingText: (packages: string) => t('purchasing.packages.confirmRefused', { packages }),
   };
 }
@@ -200,6 +202,8 @@ function draftHandlesFor(args: {
   expiryBeforeManufacture: string;
   reasonsMissingText: (packageCodes: string) => string;
   confirmUnanswered: string;
+  saveUnanswered: string;
+  savedUnread: string;
   photos: PhotoList;
   note: ReceiptNote;
   closeReview: () => void;
@@ -215,6 +219,9 @@ function draftHandlesFor(args: {
     expiryBeforeManufacture: args.expiryBeforeManufacture,
     reasonsMissingText: args.reasonsMissingText,
     confirmUnanswered: args.confirmUnanswered,
+    saveUnanswered: args.saveUnanswered,
+    savedUnread: args.savedUnread,
+    saveIntent: args.ui.saveIntent,
     photoFileIds: args.photos.fileIds,
     note: args.note,
     markPhotosSaved: args.photos.markSaved,
