@@ -277,7 +277,10 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
     confirmed: session.confirmed,
     issues: session.packageIssues,
   });
-  const headingRef = useHeadingFocusOnViewChange(session.reviewShown, props.afterDiscard);
+  const headingRef = useHeadingFocusOnViewChange({
+    reviewShown: session.reviewShown,
+    focusAtFirst: props.afterDiscard,
+  });
   const hasGateVisit = useGateVisitSeen(expected.id, waiting);
   const startedAt = props.openDraft?.startedAt ?? null;
   const progressOn = (page: 'work' | 'review') => (
@@ -334,22 +337,22 @@ function ReceivedDelivery(props: {
 
 type NotReadyKind = 'loading' | 'failed' | 'missing';
 
-function NotReadyState({ kind }: { kind: NotReadyKind }) {
+function NotReadyState({ kind, onRetry }: { kind: NotReadyKind; onRetry: () => void }) {
   switch (kind) {
     case 'loading':
       return <LoadingState />;
     case 'failed':
-      return <ErrorState titleKey="purchasing.receiving.error" />;
+      return <ErrorState titleKey="purchasing.receiving.error" onRetry={onRetry} />;
     case 'missing':
       return <ErrorState titleKey="purchasing.receiving.notFound" />;
   }
 }
 
 /** The page before there is a delivery to show: it loads, it failed, or there is none. */
-function ReceivingNotReady({ kind }: { kind: NotReadyKind }) {
+function ReceivingNotReady({ kind, onRetry }: { kind: NotReadyKind; onRetry: () => void }) {
   return (
     <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
-      <NotReadyState kind={kind} />
+      <NotReadyState kind={kind} onRetry={onRetry} />
     </PageFrame>
   );
 }
@@ -361,17 +364,18 @@ function ReceivingNotReady({ kind }: { kind: NotReadyKind }) {
 export function ReceivingScreen(props: ReceivingScreenProps) {
   const [discardCount, setDiscardCount] = useState(0);
   return (
-    <ReceivingAttempt
+    <ReceivingOfOneDraft
       key={discardCount}
       {...props}
       afterDiscard={discardCount > 0}
-      onDiscarded={() => setDiscardCount((count) => count + 1)}
+      // From this count, so that a second answer to the same discard does not start the page again.
+      onDiscarded={() => setDiscardCount(discardCount + 1)}
     />
   );
 }
 
 /** The page from the load of the delivery to the confirm or the discard. */
-function ReceivingAttempt({
+function ReceivingOfOneDraft({
   api,
   expectedReceiptId,
   defaultLocationId,
@@ -399,7 +403,7 @@ function ReceivingAttempt({
     onDiscarded,
   });
   if (session.loadState.kind !== 'ready') {
-    return <ReceivingNotReady kind={session.loadState.kind} />;
+    return <ReceivingNotReady kind={session.loadState.kind} onRetry={session.reload} />;
   }
   const { expected, draft } = session.loadState.value;
   if (expected.status === 'received') {

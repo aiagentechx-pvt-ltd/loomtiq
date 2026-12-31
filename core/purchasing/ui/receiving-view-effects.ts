@@ -3,10 +3,14 @@ import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import type { ReceivingView, useReceivingUiState } from './receiving-ui-state';
 
 /** Focus follows the page that opens, so a keyboard user is not left on a button that went. */
-export function useHeadingFocusOnViewChange(reviewShown: boolean, afterDiscard: boolean) {
+export function useHeadingFocusOnViewChange(args: {
+  reviewShown: boolean;
+  /** Also when the page first shows, such as after a discard: the pressed button is gone then. */
+  focusAtFirst: boolean;
+}) {
+  const { reviewShown, focusAtFirst } = args;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  // After a discard nothing was shown yet: the button that was pressed went with the draft.
-  const shownBefore = useRef(afterDiscard ? null : reviewShown);
+  const shownBefore = useRef(focusAtFirst ? null : reviewShown);
   useEffect(() => {
     if (shownBefore.current === reviewShown) return;
     shownBefore.current = reviewShown;
