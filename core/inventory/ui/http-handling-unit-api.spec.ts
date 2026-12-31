@@ -56,6 +56,7 @@ const calls = [
       shelfLife: null,
       receiptMinimumLife: null,
       dispatchMinimumLife: null,
+      lotConversion: null,
     },
     call: (api: ReturnType<typeof httpHandlingUnitApi>) =>
       api.setTrackingDimensions({

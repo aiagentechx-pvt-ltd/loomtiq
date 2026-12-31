@@ -6,6 +6,7 @@ import {
   pageToken,
   quantitySchema,
 } from './inventory-read';
+import { lotConversionDirections } from './inventory-tracking-commands';
 import { queryText } from './query-text';
 
 export const movementReadPaths = {
@@ -39,6 +40,11 @@ export const movementLineSchema = z.object({
   quantity: quantitySchema,
   /** In the item's base unit. */
   baseQuantity: quantitySchema,
+  /** The lot's value the line was converted with (ADR-0037 D2). */
+  lotConversion: z
+    .object({ value: quantitySchema.shape.value, direction: z.enum(lotConversionDirections) })
+    .nullable()
+    .optional(),
 });
 
 /** The lines of one movement, in pages (a movement has at most 500). */

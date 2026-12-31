@@ -1,4 +1,5 @@
 import {
+  movementLineSchema,
   movementListQuerySchema,
   movementPageSchema,
   movementQuerySchema,
@@ -87,6 +88,14 @@ describe('movement read shapes', () => {
       pageSize: 20,
       pageToken: 'next',
     });
+  });
+
+  it('#1563 TC3 reads a line with the lot conversion it used, with null, and without one', () => {
+    const used = { value: '1.320000', direction: 'divide' };
+
+    expect(movementLineSchema.parse({ ...line, lotConversion: used }).lotConversion).toEqual(used);
+    expect(movementLineSchema.parse({ ...line, lotConversion: null }).lotConversion).toBeNull();
+    expect(movementLineSchema.parse(line)).toEqual(line);
   });
 
   it('INV-MV01 TC3 a page requires the next page token and accepts null', () => {

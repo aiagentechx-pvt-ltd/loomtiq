@@ -113,6 +113,7 @@ export const setTrackingDimensionsCommand: CommandDefinition<
         expiryRequired: input.expiryRequired,
         handlingUnitTracked: input.handlingUnitTracked,
         ...lifeRules,
+        lotConversion: null,
       },
       auditedRows: [
         {
