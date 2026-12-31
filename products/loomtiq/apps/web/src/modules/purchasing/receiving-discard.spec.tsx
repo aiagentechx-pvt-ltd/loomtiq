@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DiscardGoodsReceiptDraftInput } from '@loomtiq/contracts';
+import type { DiscardGoodsReceiptDraftInput, SaveGoodsReceiptDraftInput } from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   ReceivingScreen,
@@ -30,9 +31,16 @@ const screenProps = {
 /** Can lose the next discard before or after it is stored, and fail the reads. */
 class UnsteadyDiscardApi extends MemoryPurchasingApi {
   readonly discards: DiscardGoodsReceiptDraftInput[] = [];
+  readonly saves: SaveGoodsReceiptDraftInput[] = [];
   lostWith: Error | null = null;
   storesLost = false;
   failsReads = false;
+  failsLoads = false;
+
+  override async saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput) {
+    this.saves.push(command);
+    return super.saveGoodsReceiptDraft(command);
+  }
 
   override async discardGoodsReceiptDraft(command: DiscardGoodsReceiptDraftInput) {
     this.discards.push(command);
@@ -41,6 +49,11 @@ class UnsteadyDiscardApi extends MemoryPurchasingApi {
     this.lostWith = null;
     if (this.storesLost) await super.discardGoodsReceiptDraft(command);
     throw error;
+  }
+
+  override async expectedReceipt(id: string) {
+    if (this.failsLoads) throw networkDropped;
+    return super.expectedReceipt(id);
   }
 
   override async goodsReceipt(goodsReceiptId: string) {
@@ -186,5 +199,152 @@ describe('a discard on the receiving page without an answer', () => {
     const { violations } = await axe.run(container, { resultTypes: ['violations'] });
 
     expect(violations).toEqual([]);
+  });
+});
+
+const countField = () => screen.getByRole('textbox', { name: 'Counted, line 1, ITEM-001' });
+
+/** Saves a draft with a count of 98, 2 short and a photo, types a note on the review, and discards it. */
+async function discardFilledDraft(api: UnsteadyDiscardApi) {
+  fireEvent.change(countField(), { target: { value: '98.000' } });
+  fireEvent.click(pageButton('Add discrepancy'));
+  const form = within(await screen.findByRole('dialog', { name: /discrepancy/i }));
+  fireEvent.change(form.getByLabelText(/^Quantity/), { target: { value: '2' } });
+  fireEvent.click(form.getByRole('button', { name: 'Add' }));
+  fireEvent.change(screen.getByLabelText('Receipt photos'), {
+    target: { files: [new File(['x'], 'box.jpg', { type: 'image/jpeg' })] },
+  });
+  await screen.findByText('box.jpg');
+  fireEvent.click(pageButton('Review & confirm GRN'));
+  fireEvent.change(await screen.findByRole('textbox', { name: /^Note/ }), {
+    target: { value: 'Two boxes were wet.' },
+  });
+  await discard('Wrong delivery');
+  await screen.findByText('Not saved yet');
+  expect(api.saves.at(-1)).toMatchObject({
+    photoFileIds: [expect.any(String)],
+    lines: [{ countedQuantity: { value: '98.000' }, discrepancies: [expect.anything()] }],
+  });
+}
+
+/** The screen in a host that keeps the view, as the web page does in its address. */
+function PageWithAddress({ api }: { api: UnsteadyDiscardApi }) {
+  const [view, setView] = useState<'work' | 'review'>('work');
+  return (
+    <UiKitProvider timeZone="UTC" colorScheme="light">
+      <p>Address: {view}</p>
+      <ReceivingScreen api={api} {...screenProps} view={view} onViewChange={setView} />
+    </UiKitProvider>
+  );
+}
+
+describe('the receiving page after a discard', () => {
+  it('#2491 TC1 TC2 starts from the expected receipt and saves a new goods receipt', async () => {
+    const { api } = await openSaved();
+    await discardFilledDraft(api);
+    expect(countField()).toHaveValue('100.000');
+    expect(screen.queryByRole('region', { name: 'Discrepancies' })).toBeNull();
+    expect(screen.queryByText('box.jpg')).toBeNull();
+
+    fireEvent.click(pageButton('Save draft'));
+
+    await screen.findByText(/^Saved /);
+    expect(api.saves.at(-1)).toMatchObject({
+      goodsReceiptId: null,
+      expectedVersion: null,
+      photoFileIds: [],
+      note: null,
+      lines: [{ lineId: null, countedQuantity: { value: '100.000' }, discrepancies: [] }],
+    });
+  });
+
+  it('#2491 TC1 opens the review of the new goods receipt and confirms it', async () => {
+    const { api } = await openSaved();
+    await discard('Wrong delivery');
+    await screen.findByText('Not saved yet');
+
+    fireEvent.click(pageButton('Review & confirm GRN'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+
+    expect(await screen.findByText(/^Confirmed as GRN-/)).toBeInTheDocument();
+    expect(api.saves).toHaveLength(2);
+  });
+
+  it('#2491 TC3 saves a new goods receipt after a discard whose answer was lost', async () => {
+    const { api } = await openSaved();
+    api.lostWith = networkDropped;
+    api.storesLost = true;
+    await discard('Wrong delivery');
+    await screen.findByText('Not saved yet');
+
+    fireEvent.click(pageButton('Save draft'));
+
+    expect(await screen.findByText(/^Saved /)).toBeInTheDocument();
+    expect(api.saves.at(-1)).toMatchObject({ goodsReceiptId: null });
+  });
+
+  it('#2491 moves the focus to the heading, because the pressed button is gone', async () => {
+    await openSaved();
+
+    await discard('Wrong delivery');
+    await screen.findByText('Not saved yet');
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('#2491 keeps what is typed when a second answer to the same discard comes late', async () => {
+    const { api } = await openSaved();
+    let loseAnswer: (error: Error) => void = () => undefined;
+    const lateAnswer = new Promise<never>((_resolve, reject) => {
+      loseAnswer = reject;
+    });
+    const store = api.discardGoodsReceiptDraft.bind(api);
+    const send = vi.spyOn(api, 'discardGoodsReceiptDraft').mockImplementationOnce(store);
+    send.mockReturnValueOnce(lateAnswer);
+    fireEvent.click(pageButton('Discard'));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Discard this draft?' }));
+    fireEvent.change(dialog.getByLabelText(/^Reason/), { target: { value: 'Wrong delivery' } });
+    const confirm = dialog.getByRole('button', { name: 'Discard' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await screen.findByText('Not saved yet');
+    fireEvent.change(countField(), { target: { value: '97.000' } });
+    const reads = vi.spyOn(api, 'goodsReceipt');
+
+    loseAnswer(networkDropped);
+
+    await waitFor(() => {
+      expect(reads).toHaveBeenCalledOnce();
+    });
+    await act(async () => {
+      await reads.mock.results[0]?.value;
+    });
+    expect(countField()).toHaveValue('97.000');
+  });
+
+  it('#2491 can load the delivery again when that fails after the discard', async () => {
+    const { api } = await openSaved();
+    api.failsLoads = true;
+    await discard('Wrong delivery');
+    await screen.findByText('The expected receipt could not be loaded.');
+    api.failsLoads = false;
+
+    fireEvent.click(pageButton('Try again'));
+
+    expect(await screen.findByText('Not saved yet')).toBeInTheDocument();
+  });
+
+  it('#2491 leaves the review when the address of the page holds it', async () => {
+    const api = new UnsteadyDiscardApi({ currentUserId: receivingSamplePeople.counter.id });
+    render(<PageWithAddress api={api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review & confirm GRN' }));
+    await screen.findByRole('button', { name: 'Confirm GRN' });
+    expect(screen.getByText('Address: review')).toBeInTheDocument();
+
+    await discard('Wrong delivery');
+
+    expect(await screen.findByText('Not saved yet')).toBeInTheDocument();
+    expect(screen.getByText('Address: work')).toBeInTheDocument();
+    expect(pageButton('Review & confirm GRN')).toBeEnabled();
   });
 });

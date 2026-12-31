@@ -24,7 +24,6 @@ export function useReceivingUiState() {
   const [reviewOpened, setReviewOpened] = useState(false);
   const [savedDraft, setSavedDraft] = useState<GoodsReceiptDetail | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [draftDiscarded, setDraftDiscarded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [shortLifeRefusal, setShortLifeRefusal] = useState<ShortLifeRefusal | null>(null);
@@ -52,8 +51,6 @@ export function useReceivingUiState() {
     setSavedDraft,
     savedAt,
     setSavedAt,
-    draftDiscarded,
-    setDraftDiscarded,
     busy,
     setBusy,
     actionError,

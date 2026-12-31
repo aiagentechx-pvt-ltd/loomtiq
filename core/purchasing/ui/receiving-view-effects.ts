@@ -3,9 +3,14 @@ import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import type { ReceivingView, useReceivingUiState } from './receiving-ui-state';
 
 /** Focus follows the page that opens, so a keyboard user is not left on a button that went. */
-export function useHeadingFocusOnViewChange(reviewShown: boolean) {
+export function useHeadingFocusOnViewChange(args: {
+  reviewShown: boolean;
+  /** Also when the page first shows, such as after a discard: the pressed button is gone then. */
+  focusAtFirst: boolean;
+}) {
+  const { reviewShown, focusAtFirst } = args;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const shownBefore = useRef(reviewShown);
+  const shownBefore = useRef(focusAtFirst ? null : reviewShown);
   useEffect(() => {
     if (shownBefore.current === reviewShown) return;
     shownBefore.current = reviewShown;
@@ -28,8 +33,7 @@ export function useReviewState(args: {
   leaveReview: () => void;
 }) {
   const { ui, openedWith, ready, view } = args;
-  // A discard clears it, so the draft the page opened with is no longer the saved one.
-  const savedDraft = ui.savedDraft ?? (ui.draftDiscarded ? null : openedWith);
+  const savedDraft = ui.savedDraft ?? openedWith;
   const asked = view === 'review';
   const reviewShown = asked && savedDraft !== null && (ui.reviewOpened || openedWith !== null);
   const leave = useEffectEvent(args.leaveReview);

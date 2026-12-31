@@ -64,13 +64,11 @@ export interface ReceivingSession {
   /**
    * The draft as the server last stored it: the read after the last save or confirm, or the
    * draft this page opened with. After a confirm whose read failed, the draft with what the confirm's
-   * answer says. Null before a save and after a discard.
+   * answer says. Null before a save.
    */
   savedDraft: GoodsReceiptDetail | null;
   /** The instant of the last save that went through this session; null before one. */
   savedAt: string | null;
-  /** True once the draft this page loaded was discarded here. */
-  draftDiscarded: boolean;
   busy: boolean;
   actionError: string | null;
   /** The lines the last confirm was refused for because of short life; null for none. */
@@ -208,7 +206,6 @@ function draftHandlesFor(args: {
   savedUnread: string;
   photos: PhotoList;
   note: ReceiptNote;
-  closeReview: () => void;
 }): DraftHandles {
   return {
     api: args.api,
@@ -230,10 +227,6 @@ function draftHandlesFor(args: {
     markPhotosSaved: args.photos.markSaved,
     setSavedAt: args.ui.setSavedAt,
     setSavedDraft: args.ui.setSavedDraft,
-    setDraftDiscarded: (discarded) => {
-      args.ui.setDraftDiscarded(discarded);
-      if (discarded) args.closeReview();
-    },
     setBusy: args.ui.setBusy,
     setActionError: args.ui.setActionError,
     setShortLifeRefusal: args.ui.setShortLifeRefusal,
@@ -290,6 +283,7 @@ function sessionCommands(
     readIssues: (goodsReceiptId: string) => Promise<boolean>;
     reload: () => void;
     setView: (view: ReceivingView) => void;
+    onDiscarded: () => void;
   },
 ) {
   async function saveWith(run: (handles: DraftHandles) => Promise<string | null>) {
@@ -305,7 +299,6 @@ function sessionCommands(
       args.ui.setShortLifeRefusal(null);
       args.ui.setSavedAt(null);
       args.ui.setSavedDraft(null);
-      args.ui.setDraftDiscarded(false);
       args.reload();
     },
     saveDraft: () => saveWith(runSave),
@@ -331,6 +324,10 @@ function sessionCommands(
         discardReason: args.ui.discardReason,
         discardIntent: args.ui.discardIntent,
         setDiscardOpen: args.ui.setDiscardOpen,
+        onDiscarded: () => {
+          args.setView('work');
+          args.onDiscarded();
+        },
       });
     },
   };
@@ -378,6 +375,8 @@ interface ReceivingSessionArgs {
   expectedReceiptId: string;
   defaultLocationId: string;
   onConfirmed: (goodsReceiptId: string) => void;
+  /** Called once the draft is discarded, for a new session: this one still holds the draft. */
+  onDiscarded: () => void;
   /** Controls the view from outside, such as the page's address; without it the screen keeps its own. */
   view?: ReceivingView;
   onViewChange?: (view: ReceivingView) => void;
@@ -402,10 +401,10 @@ export function useReceivingSession(args: ReceivingSessionArgs): ReceivingSessio
         ...draftWords(t),
         photos: photos.receiptPhotos,
         note,
-        closeReview: () => setView('work'),
       }),
     ui,
     onConfirmed: args.onConfirmed,
+    onDiscarded: args.onDiscarded,
     ...commandWords(t),
     readIssues: issueReader({ api: args.api, openedWith: loaded.draft, ui }),
     reload: loaded.reload,
@@ -421,7 +420,6 @@ export function useReceivingSession(args: ReceivingSessionArgs): ReceivingSessio
     reviewShown,
     savedDraft,
     savedAt: ui.savedAt,
-    draftDiscarded: ui.draftDiscarded,
     busy: ui.busy,
     actionError: ui.actionError,
     shortLifeRefusal: ui.shortLifeRefusal,

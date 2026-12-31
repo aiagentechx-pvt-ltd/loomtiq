@@ -210,6 +210,7 @@ interface ReceivingWorkspaceProps {
   historyGoodsReceiptId?: string;
   onPrintLabels?: () => void;
   postings?: PostingState;
+  afterDiscard: boolean;
 }
 
 function ReceivingWorkPage(
@@ -276,9 +277,12 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
     confirmed: session.confirmed,
     issues: session.packageIssues,
   });
-  const headingRef = useHeadingFocusOnViewChange(session.reviewShown);
+  const headingRef = useHeadingFocusOnViewChange({
+    reviewShown: session.reviewShown,
+    focusAtFirst: props.afterDiscard,
+  });
   const hasGateVisit = useGateVisitSeen(expected.id, waiting);
-  const startedAt = session.draftDiscarded ? null : (props.openDraft?.startedAt ?? null);
+  const startedAt = props.openDraft?.startedAt ?? null;
   const progressOn = (page: 'work' | 'review') => (
     <ReceivingProgress session={session} timer={timer} hasGateVisit={hasGateVisit} page={page} />
   );
@@ -333,28 +337,45 @@ function ReceivedDelivery(props: {
 
 type NotReadyKind = 'loading' | 'failed' | 'missing';
 
-function NotReadyState({ kind }: { kind: NotReadyKind }) {
+function NotReadyState({ kind, onRetry }: { kind: NotReadyKind; onRetry: () => void }) {
   switch (kind) {
     case 'loading':
       return <LoadingState />;
     case 'failed':
-      return <ErrorState titleKey="purchasing.receiving.error" />;
+      return <ErrorState titleKey="purchasing.receiving.error" onRetry={onRetry} />;
     case 'missing':
       return <ErrorState titleKey="purchasing.receiving.notFound" />;
   }
 }
 
 /** The page before there is a delivery to show: it loads, it failed, or there is none. */
-function ReceivingNotReady({ kind }: { kind: NotReadyKind }) {
+function ReceivingNotReady({ kind, onRetry }: { kind: NotReadyKind; onRetry: () => void }) {
   return (
     <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
-      <NotReadyState kind={kind} />
+      <NotReadyState kind={kind} onRetry={onRetry} />
     </PageFrame>
   );
 }
 
-/** Count goods against an expected receipt, record discrepancies, save and confirm. */
-export function ReceivingScreen({
+/**
+ * Count goods against an expected receipt, record discrepancies, save and confirm. A discard starts
+ * all of it again under a new key, so that nothing of the discarded draft can be sent.
+ */
+export function ReceivingScreen(props: ReceivingScreenProps) {
+  const [discardCount, setDiscardCount] = useState(0);
+  return (
+    <ReceivingOfOneDraft
+      key={discardCount}
+      {...props}
+      afterDiscard={discardCount > 0}
+      // From this count, so that a second answer to the same discard does not start the page again.
+      onDiscarded={() => setDiscardCount(discardCount + 1)}
+    />
+  );
+}
+
+/** The page from the load of the delivery to the confirm or the discard. */
+function ReceivingOfOneDraft({
   api,
   expectedReceiptId,
   defaultLocationId,
@@ -367,8 +388,10 @@ export function ReceivingScreen({
   postings,
   view,
   onViewChange,
+  afterDiscard,
+  onDiscarded,
   ...history
-}: ReceivingScreenProps) {
+}: ReceivingScreenProps & { afterDiscard: boolean; onDiscarded: () => void }) {
   const session = useReceivingSession({
     api,
     expectedReceiptId,
@@ -377,9 +400,10 @@ export function ReceivingScreen({
     claimsApi,
     view,
     onViewChange,
+    onDiscarded,
   });
   if (session.loadState.kind !== 'ready') {
-    return <ReceivingNotReady kind={session.loadState.kind} />;
+    return <ReceivingNotReady kind={session.loadState.kind} onRetry={session.reload} />;
   }
   const { expected, draft } = session.loadState.value;
   if (expected.status === 'received') {
@@ -396,6 +420,7 @@ export function ReceivingScreen({
       openDraft={draft}
       onPrintLabels={onPrintLabels}
       postings={postings}
+      afterDiscard={afterDiscard}
       {...history}
     />
   );
