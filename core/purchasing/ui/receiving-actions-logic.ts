@@ -43,14 +43,13 @@ export interface DraftHandles {
   photoFileIds: string[];
   note: ReceiptNote;
   markPhotosSaved: (fileIds: readonly string[]) => void;
-  /** Called with the instant of each save that went through, and with null when the draft is discarded. */
-  setSavedAt: (instant: string | null) => void;
+  /** Called with the instant of each save that went through. */
+  setSavedAt: (instant: string) => void;
   /**
-   * Called with each draft read after a save or a confirm, and with null when the draft is discarded.
+   * Called with each draft read after a save or a confirm.
    * After a confirm whose read failed: the draft with what the confirm's answer says.
    */
-  setSavedDraft: (draft: GoodsReceiptDetail | null) => void;
-  setDraftDiscarded: (discarded: boolean) => void;
+  setSavedDraft: (draft: GoodsReceiptDetail) => void;
   setBusy: (busy: boolean) => void;
   setActionError: (message: string | null) => void;
   /** Called with the lines a confirm was refused for because of short life, and with null once that is settled. */
@@ -369,14 +368,8 @@ interface DiscardArgs {
   /** Keeps the command id of a discard until the server judges it. */
   discardIntent: ReturnType<typeof useIntentCommandId>;
   setDiscardOpen: (open: boolean) => void;
-}
-
-function settleDiscarded(handles: DraftHandles, version: number): void {
-  handles.setVersion(version);
-  handles.setSavedAt(null);
-  handles.setSavedDraft(null);
-  handles.setShortLifeRefusal(null);
-  handles.setDraftDiscarded(true);
+  /** Starts the page again without the draft. */
+  onDiscarded: () => void;
 }
 
 /** The answer to the discard; null, with the reason shown, when it was refused or not judged. */
@@ -416,14 +409,12 @@ export async function discardDraft(args: DiscardArgs): Promise<void> {
   try {
     const receipt = await sendDiscard(args, { goodsReceiptId, expectedVersion: version });
     if (receipt !== null) {
-      settleDiscarded(handles, receipt.version);
+      args.onDiscarded();
       return;
     }
     // This discard, or an earlier one whose answer was lost, may have gone through all the same.
     const stored = await handles.api.goodsReceipt(goodsReceiptId).catch(() => null);
-    if (stored?.status !== 'discarded') return;
-    handles.setActionError(null);
-    settleDiscarded(handles, stored.version);
+    if (stored?.status === 'discarded') args.onDiscarded();
   } finally {
     handles.setBusy(false);
     args.setDiscardOpen(false);

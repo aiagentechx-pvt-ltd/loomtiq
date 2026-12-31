@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DiscardGoodsReceiptDraftInput } from '@loomtiq/contracts';
+import type { DiscardGoodsReceiptDraftInput, SaveGoodsReceiptDraftInput } from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   ReceivingScreen,
@@ -30,9 +30,15 @@ const screenProps = {
 /** Can lose the next discard before or after it is stored, and fail the reads. */
 class UnsteadyDiscardApi extends MemoryPurchasingApi {
   readonly discards: DiscardGoodsReceiptDraftInput[] = [];
+  readonly saves: SaveGoodsReceiptDraftInput[] = [];
   lostWith: Error | null = null;
   storesLost = false;
   failsReads = false;
+
+  override async saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput) {
+    this.saves.push(command);
+    return super.saveGoodsReceiptDraft(command);
+  }
 
   override async discardGoodsReceiptDraft(command: DiscardGoodsReceiptDraftInput) {
     this.discards.push(command);
@@ -186,5 +192,82 @@ describe('a discard on the receiving page without an answer', () => {
     const { violations } = await axe.run(container, { resultTypes: ['violations'] });
 
     expect(violations).toEqual([]);
+  });
+});
+
+const countField = () => screen.getByRole('textbox', { name: 'Counted, line 1, ITEM-001' });
+
+/** Saves a draft with a count of 98, 2 short, a photo and a note, and discards it. */
+async function discardFilledDraft(api: UnsteadyDiscardApi) {
+  fireEvent.change(countField(), { target: { value: '98.000' } });
+  fireEvent.click(pageButton('Add discrepancy'));
+  const form = within(await screen.findByRole('dialog', { name: /discrepancy/i }));
+  fireEvent.change(form.getByLabelText(/^Quantity/), { target: { value: '2' } });
+  fireEvent.click(form.getByRole('button', { name: 'Add' }));
+  fireEvent.change(screen.getByLabelText('Receipt photos'), {
+    target: { files: [new File(['x'], 'box.jpg', { type: 'image/jpeg' })] },
+  });
+  await screen.findByText('box.jpg');
+  fireEvent.click(pageButton('Review & confirm GRN'));
+  fireEvent.change(await screen.findByRole('textbox', { name: /^Note/ }), {
+    target: { value: 'Two boxes were wet.' },
+  });
+  await discard('Wrong delivery');
+  await screen.findByText('Not saved yet');
+  expect(api.saves.at(-1)).toMatchObject({ lines: [{ countedQuantity: { value: '98.000' } }] });
+}
+
+describe('the receiving page after a discard', () => {
+  it('#2491 TC1 TC2 starts from the expected receipt and saves a new goods receipt', async () => {
+    const { api } = await openSaved();
+    await discardFilledDraft(api);
+    expect(countField()).toHaveValue('100.000');
+    expect(screen.queryByRole('region', { name: 'Discrepancies' })).toBeNull();
+    expect(screen.queryByText('box.jpg')).toBeNull();
+
+    fireEvent.click(pageButton('Save draft'));
+
+    await screen.findByText(/^Saved /);
+    expect(api.saves.at(-1)).toMatchObject({
+      goodsReceiptId: null,
+      expectedVersion: null,
+      photoFileIds: [],
+      note: null,
+      lines: [{ lineId: null, countedQuantity: { value: '100.000' }, discrepancies: [] }],
+    });
+  });
+
+  it('#2491 TC1 opens the review of the new goods receipt and confirms it', async () => {
+    const { api } = await openSaved();
+    await discard('Wrong delivery');
+    await screen.findByText('Not saved yet');
+
+    fireEvent.click(pageButton('Review & confirm GRN'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+
+    expect(await screen.findByText(/^Confirmed as GRN-/)).toBeInTheDocument();
+    expect(api.saves).toHaveLength(2);
+  });
+
+  it('#2491 TC3 saves a new goods receipt after a discard whose answer was lost', async () => {
+    const { api } = await openSaved();
+    api.lostWith = networkDropped;
+    api.storesLost = true;
+    await discard('Wrong delivery');
+    await screen.findByText('Not saved yet');
+
+    fireEvent.click(pageButton('Save draft'));
+
+    expect(await screen.findByText(/^Saved /)).toBeInTheDocument();
+    expect(api.saves.at(-1)).toMatchObject({ goodsReceiptId: null });
+  });
+
+  it('#2491 moves the focus to the heading, because the pressed button is gone', async () => {
+    await openSaved();
+
+    await discard('Wrong delivery');
+    await screen.findByText('Not saved yet');
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });

@@ -210,6 +210,7 @@ interface ReceivingWorkspaceProps {
   historyGoodsReceiptId?: string;
   onPrintLabels?: () => void;
   postings?: PostingState;
+  afterDiscard: boolean;
 }
 
 function ReceivingWorkPage(
@@ -276,9 +277,9 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
     confirmed: session.confirmed,
     issues: session.packageIssues,
   });
-  const headingRef = useHeadingFocusOnViewChange(session.reviewShown);
+  const headingRef = useHeadingFocusOnViewChange(session.reviewShown, props.afterDiscard);
   const hasGateVisit = useGateVisitSeen(expected.id, waiting);
-  const startedAt = session.draftDiscarded ? null : (props.openDraft?.startedAt ?? null);
+  const startedAt = props.openDraft?.startedAt ?? null;
   const progressOn = (page: 'work' | 'review') => (
     <ReceivingProgress session={session} timer={timer} hasGateVisit={hasGateVisit} page={page} />
   );
@@ -353,8 +354,24 @@ function ReceivingNotReady({ kind }: { kind: NotReadyKind }) {
   );
 }
 
-/** Count goods against an expected receipt, record discrepancies, save and confirm. */
-export function ReceivingScreen({
+/**
+ * Count goods against an expected receipt, record discrepancies, save and confirm. A discard starts
+ * all of it again under a new key, so that nothing of the discarded draft can be sent.
+ */
+export function ReceivingScreen(props: ReceivingScreenProps) {
+  const [discardCount, setDiscardCount] = useState(0);
+  return (
+    <ReceivingAttempt
+      key={discardCount}
+      {...props}
+      afterDiscard={discardCount > 0}
+      onDiscarded={() => setDiscardCount((count) => count + 1)}
+    />
+  );
+}
+
+/** The page from the load of the delivery to the confirm or the discard. */
+function ReceivingAttempt({
   api,
   expectedReceiptId,
   defaultLocationId,
@@ -367,8 +384,10 @@ export function ReceivingScreen({
   postings,
   view,
   onViewChange,
+  afterDiscard,
+  onDiscarded,
   ...history
-}: ReceivingScreenProps) {
+}: ReceivingScreenProps & { afterDiscard: boolean; onDiscarded: () => void }) {
   const session = useReceivingSession({
     api,
     expectedReceiptId,
@@ -377,6 +396,7 @@ export function ReceivingScreen({
     claimsApi,
     view,
     onViewChange,
+    onDiscarded,
   });
   if (session.loadState.kind !== 'ready') {
     return <ReceivingNotReady kind={session.loadState.kind} />;
@@ -396,6 +416,7 @@ export function ReceivingScreen({
       openDraft={draft}
       onPrintLabels={onPrintLabels}
       postings={postings}
+      afterDiscard={afterDiscard}
       {...history}
     />
   );
