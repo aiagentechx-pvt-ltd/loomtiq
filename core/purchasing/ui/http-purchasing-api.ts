@@ -39,7 +39,6 @@ import {
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import type { z } from 'zod';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { httpEntryMethods } from './http-entry-methods';
 import { httpRestMethods } from './http-rest-methods';
@@ -87,41 +86,20 @@ async function post(send: Send, path: string, command: unknown) {
   return { ok: true, payload: await readWriteSuccessData(response) } as const;
 }
 
-async function postCommand<Result>(
-  send: Send,
-  path: string,
-  { command, resultSchema }: { command: unknown; resultSchema: z.ZodType<Result> },
-) {
-  const posted = await post(send, path, command);
-  return posted.ok ? ({ ok: true, result: resultSchema.parse(posted.payload) } as const) : posted;
-}
-
 function goodsReceiptPath(path: string, goodsReceiptId: string): string {
   return withPathId(path, '{goodsReceiptId}', goodsReceiptId);
 }
 
-/** Posts a save or a confirm, whose command id the screen keeps: throws when the answer does not judge it. */
+/** Posts a save, a confirm or a discard, whose command id the screen keeps: throws when the answer does not judge it. */
 async function postHeldReceipt(
   send: Send,
   path: string,
-  command: ConfirmGoodsReceiptInput | SaveGoodsReceiptDraftInput,
+  command: ConfirmGoodsReceiptInput | SaveGoodsReceiptDraftInput | DiscardGoodsReceiptDraftInput,
 ): Promise<PurchasingWriteResult> {
   const posted = await postHeldCommand(send, path, {
     command,
     resultSchema: goodsReceiptResultSchema,
   });
-  return posted.ok ? { ok: true, receipt: posted.result } : posted;
-}
-
-async function postDiscard(
-  send: Send,
-  command: DiscardGoodsReceiptDraftInput,
-): Promise<PurchasingWriteResult> {
-  const posted = await postCommand(
-    send,
-    goodsReceiptPath(purchasingCommandPaths.discardGoodsReceiptDraft, command.goodsReceiptId),
-    { command, resultSchema: goodsReceiptResultSchema },
-  );
   return posted.ok ? { ok: true, receipt: posted.result } : posted;
 }
 
@@ -404,7 +382,11 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
         command,
       ),
     discardGoodsReceiptDraft: (command: DiscardGoodsReceiptDraftInput) =>
-      postDiscard(send, command),
+      postHeldReceipt(
+        send,
+        goodsReceiptPath(purchasingCommandPaths.discardGoodsReceiptDraft, command.goodsReceiptId),
+        command,
+      ),
     recordUnloading: (command: RecordUnloadingInput) => postUnloading(send, command),
     uploadPhoto: (file: File) => uploadPhoto(file, fetchImpl),
     packingListTemplate: (query) => packingListTemplate(send, query),

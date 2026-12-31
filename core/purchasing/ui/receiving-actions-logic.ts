@@ -34,6 +34,8 @@ export interface DraftHandles {
   confirmUnanswered: string;
   /** Says that the answer to a save was lost, and that it can be sent again. */
   saveUnanswered: string;
+  /** Says that the answer to a discard was lost, and that it can be sent again. */
+  discardUnanswered: string;
   /** Says that a save went through and that the draft could not be read after it. */
   savedUnread: string;
   /** Keeps the command id of a save until the server judges it. */
@@ -161,11 +163,15 @@ export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   }
   handles.setBusy(true);
   handles.setActionError(null);
-  const saved = await saveAndRead(handles, command);
-  if (saved !== null) showStoredDraft(handles, saved.stored);
-  // Only now: what is typed before the stored draft is read would be overwritten by it.
-  handles.setBusy(false);
-  return saved === null ? null : saved.stored.id;
+  try {
+    const saved = await saveAndRead(handles, command);
+    if (saved === null) return null;
+    showStoredDraft(handles, saved.stored);
+    return saved.stored.id;
+  } finally {
+    // Only now: what is typed before the stored draft is read would be overwritten by it.
+    handles.setBusy(false);
+  }
 }
 
 /** The refusal in plain words. A missing weight reason names the packages that still need one. */
@@ -357,33 +363,69 @@ export async function confirmReceipt(args: ConfirmArgs): Promise<void> {
   }
 }
 
-export async function discardDraft(args: {
+interface DiscardArgs {
   handles: DraftHandles;
   discardReason: string;
+  /** Keeps the command id of a discard until the server judges it. */
+  discardIntent: ReturnType<typeof useIntentCommandId>;
   setDiscardOpen: (open: boolean) => void;
-}): Promise<void> {
+}
+
+function settleDiscarded(handles: DraftHandles, version: number): void {
+  handles.setVersion(version);
+  handles.setSavedAt(null);
+  handles.setSavedDraft(null);
+  handles.setShortLifeRefusal(null);
+  handles.setDraftDiscarded(true);
+}
+
+/** The answer to the discard; null, with the reason shown, when it was refused or not judged. */
+async function sendDiscard(
+  args: DiscardArgs,
+  draft: { goodsReceiptId: string; expectedVersion: number },
+): Promise<GoodsReceiptResult | null> {
+  const { handles, discardIntent } = args;
+  const content = { ...draft, reason: args.discardReason };
+  let answer: PurchasingWriteResult;
+  try {
+    answer = await handles.api.discardGoodsReceiptDraft({
+      ...content,
+      commandId: discardIntent.commandIdFor(JSON.stringify(content)),
+    });
+  } catch (error) {
+    // That id is used up: sending it again would only give the same answer.
+    if (isAlreadySaved(error)) discardIntent.finish();
+    handles.setActionError(unansweredText(error, handles.discardUnanswered));
+    return null;
+  }
+  discardIntent.finish();
+  if (answer.ok) return answer.receipt;
+  handles.setActionError(answer.failure.message);
+  return null;
+}
+
+export async function discardDraft(args: DiscardArgs): Promise<void> {
   const { handles } = args;
-  if (!handles.goodsReceiptId || handles.version === null) {
+  const { goodsReceiptId, version } = handles;
+  if (!goodsReceiptId || version === null) {
     args.setDiscardOpen(false);
     return;
   }
   handles.setBusy(true);
   handles.setActionError(null);
-  const result = await handles.api.discardGoodsReceiptDraft({
-    commandId: newCommandId(),
-    goodsReceiptId: handles.goodsReceiptId,
-    expectedVersion: handles.version,
-    reason: args.discardReason,
-  });
-  handles.setBusy(false);
-  args.setDiscardOpen(false);
-  if (!result.ok) {
-    handles.setActionError(result.failure.message);
-    return;
+  try {
+    const receipt = await sendDiscard(args, { goodsReceiptId, expectedVersion: version });
+    if (receipt !== null) {
+      settleDiscarded(handles, receipt.version);
+      return;
+    }
+    // This discard, or an earlier one whose answer was lost, may have gone through all the same.
+    const stored = await handles.api.goodsReceipt(goodsReceiptId).catch(() => null);
+    if (stored?.status !== 'discarded') return;
+    handles.setActionError(null);
+    settleDiscarded(handles, stored.version);
+  } finally {
+    handles.setBusy(false);
+    args.setDiscardOpen(false);
   }
-  handles.setVersion(result.receipt.version);
-  handles.setSavedAt(null);
-  handles.setSavedDraft(null);
-  handles.setShortLifeRefusal(null);
-  handles.setDraftDiscarded(true);
 }

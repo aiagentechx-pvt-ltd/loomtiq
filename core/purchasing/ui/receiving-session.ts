@@ -184,6 +184,7 @@ function draftWords(t: ReturnType<typeof useMessages>) {
     expiryBeforeManufacture: t('purchasing.receiving.expiryBeforeManufacture'),
     confirmUnanswered: t('purchasing.receiving.confirmUnanswered'),
     saveUnanswered: t('purchasing.receiving.saveUnanswered'),
+    discardUnanswered: t('purchasing.receiving.discardUnanswered'),
     savedUnread: t('purchasing.receiving.savedUnread'),
     reasonsMissingText: (packages: string) => t('purchasing.packages.confirmRefused', { packages }),
   };
@@ -203,6 +204,7 @@ function draftHandlesFor(args: {
   reasonsMissingText: (packageCodes: string) => string;
   confirmUnanswered: string;
   saveUnanswered: string;
+  discardUnanswered: string;
   savedUnread: string;
   photos: PhotoList;
   note: ReceiptNote;
@@ -220,6 +222,7 @@ function draftHandlesFor(args: {
     reasonsMissingText: args.reasonsMissingText,
     confirmUnanswered: args.confirmUnanswered,
     saveUnanswered: args.saveUnanswered,
+    discardUnanswered: args.discardUnanswered,
     savedUnread: args.savedUnread,
     saveIntent: args.ui.saveIntent,
     photoFileIds: args.photos.fileIds,
@@ -326,6 +329,7 @@ function sessionCommands(
       await runDiscard({
         handles: args.draftHandles(args.loadState.value.expected),
         discardReason: args.ui.discardReason,
+        discardIntent: args.ui.discardIntent,
         setDiscardOpen: args.ui.setDiscardOpen,
       });
     },

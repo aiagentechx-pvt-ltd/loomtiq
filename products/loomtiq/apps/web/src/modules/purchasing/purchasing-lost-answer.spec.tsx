@@ -279,3 +279,27 @@ describe('a draft save whose answer is lost', () => {
     await expectSentTwiceAlike(fetchImpl);
   });
 });
+
+describe('a discard whose answer is lost', () => {
+  it('#2486 TC1 TC2 a press after a gateway timeout sends the same body', async () => {
+    const fetchImpl = lostAnswers();
+    const { discardGoodsReceiptDraft } = httpPurchasingApi(fetchImpl);
+    const api = Object.assign(
+      new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
+      { discardGoodsReceiptDraft },
+    );
+    await openReceiving(api);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await screen.findByText(/^Saved /);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Discard this draft?' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Discard' }));
+    const notKnown =
+      /^The server did not answer, so it is not known whether the draft is discarded/;
+    expect(await screen.findByText(notKnown)).toBeInTheDocument();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Discard' }));
+
+    await expectSentTwiceAlike(fetchImpl);
+  });
+});

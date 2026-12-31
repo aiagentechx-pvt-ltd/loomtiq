@@ -3456,6 +3456,8 @@ export const en = {
     'The goods receipt is confirmed. Its number could not be read.',
   'purchasing.receiving.saveUnanswered':
     'The server did not answer, so it is not known whether the draft is saved. Press the button again before you change anything.',
+  'purchasing.receiving.discardUnanswered':
+    'The server did not answer, so it is not known whether the draft is discarded. Press Discard again with the same reason.',
   'purchasing.receiving.savedUnread':
     'The draft is saved, but it could not be read again. Press the button again.',
   'purchasing.receiving.confirmUnanswered':
