@@ -400,7 +400,7 @@ async function sendDiscard(
   }
   discardIntent.finish();
   if (answer.ok) return answer.receipt;
-  handles.setActionError(answer.failure.message);
+  handles.setActionError(refusalReason(answer.failure));
   return null;
 }
 

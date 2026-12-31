@@ -293,11 +293,16 @@ describe('a discard whose answer is lost', () => {
     await screen.findByText(/^Saved /);
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Discard this draft?' }));
+    fireEvent.change(dialog.getByLabelText(/^Reason/), { target: { value: 'Wrong delivery' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Discard' }));
     const notKnown =
       /^The server did not answer, so it is not known whether the draft is discarded/;
     expect(await screen.findByText(notKnown)).toBeInTheDocument();
 
+    // The page's own button opens the dialog again; the closed one stays in the test's document.
+    const [openDialog] = screen.getAllByRole('button', { name: 'Discard' });
+    if (!openDialog) throw new Error('The page has no button Discard.');
+    fireEvent.click(openDialog);
     fireEvent.click(dialog.getByRole('button', { name: 'Discard' }));
 
     await expectSentTwiceAlike(fetchImpl);

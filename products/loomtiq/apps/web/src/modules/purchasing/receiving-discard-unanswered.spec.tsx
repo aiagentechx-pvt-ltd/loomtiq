@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DiscardGoodsReceiptDraftInput } from '@loomtiq/contracts';
@@ -135,6 +135,33 @@ describe('a discard on the receiving page without an answer', () => {
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.queryByText(NOT_KNOWN)).toBeNull();
     expect(pageButton('Discard')).toBeEnabled();
+
+    await discard();
+
+    expect(await screen.findByText('Not saved yet')).toBeInTheDocument();
+    expect(api.discards[1]).toEqual(api.discards[0]);
+  });
+
+  it('#2486 gives the reason of a refusal, and a new command id next', async () => {
+    const { api } = await openSaved();
+    const reason = 'A discard needs a reason.';
+    vi.spyOn(MemoryPurchasingApi.prototype, 'discardGoodsReceiptDraft').mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        code: 'WRITE-001',
+        message: 'The request is not valid.',
+        fields: [{ field: 'reason', message: reason }],
+      },
+    });
+    await discard();
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+
+    await discard();
+
+    await waitFor(() => {
+      expect(api.discards).toHaveLength(2);
+    });
+    expect(api.discards[1]?.commandId).not.toBe(api.discards[0]?.commandId);
   });
 
   it('#2486 gives a new command id after one that was used already', async () => {
