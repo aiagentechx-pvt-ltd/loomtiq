@@ -1,5 +1,5 @@
 import { stockAttributeSources } from '@loomtiq/contracts';
-import { isKnownUnit } from '@loomtiq/quantity';
+import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
 import { z } from 'zod';
 import { messageKeySchema } from './message-key';
 import { stockStateKeySchema } from './stock-state';
@@ -18,6 +18,59 @@ const allowedValueSchema = z.object({
   messageKey: messageKeySchema,
 });
 
+/** ADR-0037 D1: the value is so many of the numerator unit per one of the denominator unit. */
+const conversionPairSchema = z.object({
+  numeratorUnit: z.string(),
+  denominatorUnit: z.string(),
+});
+
+export type ConversionPair = z.infer<typeof conversionPairSchema>;
+
+function conversionPairProblem(code: string, pair: ConversionPair): string | undefined {
+  const units = [pair.numeratorUnit, pair.denominatorUnit];
+  const unknown = units.find((unit) => !isKnownUnit(unit));
+  if (unknown !== undefined) {
+    return `Attribute "${code}" names "${unknown}", which is not a known unit.`;
+  }
+  if (unitInfo(pair.numeratorUnit).dimension === unitInfo(pair.denominatorUnit).dimension) {
+    return `Attribute "${code}" links two units of one dimension, which have a fixed relation.`;
+  }
+  return undefined;
+}
+
+interface ConversionFields {
+  readonly code: string;
+  readonly valueType: string;
+  readonly isConversionFactor: boolean;
+  readonly conversionPair?: ConversionPair;
+}
+
+/** A conversion factor is a decimal that names its unit pair; nothing else carries a pair. */
+function conversionFactorIssues({
+  code,
+  valueType,
+  isConversionFactor,
+  conversionPair,
+}: ConversionFields): { path: string; message: string }[] {
+  if (!isConversionFactor) {
+    const message = `Attribute "${code}" has a unit pair but is not a conversion factor.`;
+    return conversionPair === undefined ? [] : [{ path: 'conversionPair', message }];
+  }
+  const issues: { path: string; message: string }[] = [];
+  if (valueType !== 'decimal') {
+    const message = `Attribute "${code}" is a conversion factor, so it must be decimal.`;
+    issues.push({ path: 'valueType', message });
+  }
+  const pairProblem =
+    conversionPair === undefined
+      ? `Attribute "${code}" is a conversion factor and needs its unit pair.`
+      : conversionPairProblem(code, conversionPair);
+  if (pairProblem !== undefined) {
+    issues.push({ path: 'conversionPair', message: pairProblem });
+  }
+  return issues;
+}
+
 const attributeDefinitionSchema = z
   .object({
     code: attributeCodeSchema,
@@ -32,6 +85,7 @@ const attributeDefinitionSchema = z
     requiredAtReceipt: z.boolean().default(false),
     isAllocationKey: z.boolean().default(false),
     isConversionFactor: z.boolean().default(false),
+    conversionPair: conversionPairSchema.optional(),
   })
   .superRefine((attribute, ctx) => {
     const fail = (path: string, message: string) =>
@@ -71,6 +125,7 @@ const attributeDefinitionSchema = z
         'Only an attribute that applies to lots can be required at receipt.',
       );
     }
+    conversionFactorIssues(attribute).forEach(({ path, message }) => fail(path, message));
   });
 
 /** The pack topic `attribute-definitions`: the attributes a lot or a handling unit carries. */

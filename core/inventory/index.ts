@@ -58,6 +58,7 @@ export {
   type AttributeTarget,
   type AttributeValueProblem,
   type AttributeValuesInput,
+  type ConversionPair,
   type HandlingUnitType,
   type PlaceRuleSetting,
   type PlaceSuggestion,

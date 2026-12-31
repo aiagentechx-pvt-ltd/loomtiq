@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { inventoryPackTopics } from '../domain';
 import {
   attributeDefinitionsPackSchema,
@@ -248,5 +250,87 @@ describe('tracking pack topics', () => {
       'stock-health',
       'stock-states',
     ]);
+  });
+});
+
+const perLitre = { numeratorUnit: 'KGM', denominatorUnit: 'LTR' };
+
+function factorWith(changes: Record<string, unknown>) {
+  return attributesWith({
+    valueType: 'decimal',
+    unitCode: 'B35',
+    isConversionFactor: true,
+    conversionPair: perLitre,
+    ...changes,
+  });
+}
+
+const packsFolder = resolve(__dirname, '../../../packs');
+
+function shippedAttributeFiles(): string[] {
+  return readdirSync(packsFolder, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => file.endsWith('inventory/attribute-definitions.json'));
+}
+
+describe('a conversion-factor attribute', () => {
+  it('#1565 TC1 accepts a flagged decimal attribute with a pair of two dimensions', () => {
+    const [parsed] = attributeDefinitionsPackSchema.parse(factorWith({})).attributes;
+
+    expect(parsed?.conversionPair).toEqual(perLitre);
+  });
+
+  it('#1565 TC2 refuses a flagged attribute with no pair and names it', () => {
+    const result = attributeDefinitionsPackSchema.safeParse(
+      factorWith({ conversionPair: undefined }),
+    );
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['attributes', 0, 'conversionPair'],
+        message: expect.stringContaining('attr_a'),
+      }),
+    ]);
+  });
+
+  it('#1565 TC3 refuses a pair on an unflagged attribute', () => {
+    const input = factorWith({ isConversionFactor: false });
+
+    expect(issuesOf(attributeDefinitionsPackSchema, input)).toEqual([
+      'attributes.0.conversionPair',
+    ]);
+  });
+
+  it.each([
+    ['two units of one dimension', { numeratorUnit: 'KGM', denominatorUnit: 'GRM' }],
+    ['one unit twice', { numeratorUnit: 'KGM', denominatorUnit: 'KGM' }],
+    ['an unknown numerator', { numeratorUnit: 'zz_unit', denominatorUnit: 'LTR' }],
+    ['an unknown denominator', { numeratorUnit: 'KGM', denominatorUnit: 'zz_unit' }],
+  ])('#1565 TC4 refuses %s', (_name, conversionPair) => {
+    const input = factorWith({ conversionPair });
+
+    expect(issuesOf(attributeDefinitionsPackSchema, input)).toEqual([
+      'attributes.0.conversionPair',
+    ]);
+  });
+
+  it('#1565 TC5 refuses a flagged attribute that is not decimal', () => {
+    const input = factorWith({ valueType: 'text', unitCode: undefined });
+
+    expect(issuesOf(attributeDefinitionsPackSchema, input)).toEqual(['attributes.0.valueType']);
+  });
+
+  it('#1565 TC6 still parses the attribute file of every shipped pack', () => {
+    const files = shippedAttributeFiles();
+
+    expect(files.length).toBeGreaterThan(0);
+    files.forEach((file) => {
+      const content: unknown = JSON.parse(readFileSync(resolve(packsFolder, file), 'utf8'));
+
+      expect({ file, issues: issuesOf(attributeDefinitionsPackSchema, content) }).toEqual({
+        file,
+        issues: [],
+      });
+    });
   });
 });

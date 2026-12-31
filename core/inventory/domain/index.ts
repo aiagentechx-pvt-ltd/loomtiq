@@ -77,6 +77,7 @@ export {
   checkTrackingPack,
   handlingUnitTypesPackSchema,
   type AttributeDefinition,
+  type ConversionPair,
   type HandlingUnitType,
   type TrackingDefinitions,
   type TrackingPackProblem,
