@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { Tabs } from './controls';
 
@@ -54,4 +55,142 @@ describe('kit tabs', () => {
       expect(results.incomplete.map((rule) => rule.id)).not.toContain('aria-prohibited-attr');
     },
   );
+});
+
+const REASON = 'Approvals are not open yet.';
+
+const mixedItems = [
+  { key: 'open', label: 'All open', disabledReason: REASON },
+  { key: 'mine', label: 'Needs my approval' },
+  { key: 'done', label: 'Done' },
+];
+
+const drawMixed = (onChange: (key: string) => void = () => undefined) =>
+  render(
+    <UiKitProvider colorScheme="light">
+      <Tabs aria-label="View" active="done" items={mixedItems} onChange={onChange} />
+    </UiKitProvider>,
+  );
+
+const pressKey = (element: Element, code: string) => fireEvent.keyDown(element, { code });
+
+describe('kit tabs turned off', () => {
+  it('#2500 TC1 turns off the tab with a reason and describes it by the reason', () => {
+    drawMixed();
+    const off = screen.getByRole('tab', { name: 'All open' });
+    expect(off).toHaveAttribute('aria-disabled', 'true');
+    expect(off).toHaveAccessibleDescription(REASON);
+    expect(screen.getByRole('tab', { name: 'Done' })).not.toHaveAttribute('aria-describedby');
+  });
+
+  it.each([
+    { way: 'hover', reach: (tab: Element) => userEvent.hover(tab) },
+    { way: 'focus', reach: (tab: Element) => fireEvent.focus(tab) },
+  ])('#2500 TC1 shows the reason on $way', async ({ reach }) => {
+    drawMixed();
+    const off = screen.getByRole('tab', { name: 'All open' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(off).toHaveAttribute('tabindex', '0');
+    await reach(off);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON);
+  });
+
+  it('#2500 TC1 takes the reason away when the tab is turned on again', () => {
+    const { rerender } = drawMixed();
+    rerender(
+      <UiKitProvider colorScheme="light">
+        <Tabs
+          aria-label="View"
+          active="done"
+          items={mixedItems.map(({ key, label }) => ({ key, label }))}
+          onChange={() => undefined}
+        />
+      </UiKitProvider>,
+    );
+    const on = screen.getByRole('tab', { name: 'All open' });
+    expect(on).not.toHaveAttribute('aria-describedby');
+    expect(on).toHaveAttribute('tabindex', '-1');
+    expect(screen.queryByText(REASON)).toBeNull();
+  });
+
+  it('#2500 TC2 keeps the chosen tab when a turned-off tab is clicked or pressed', () => {
+    const onChange = vi.fn();
+    drawMixed(onChange);
+    const off = screen.getByRole('tab', { name: 'All open' });
+    fireEvent.click(off);
+    fireEvent.focus(off);
+    pressKey(off, 'Enter');
+    pressKey(off, 'Space');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('tab', { name: 'Done' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('#2500 TC2 passes over a turned-off tab with the arrow keys', () => {
+    const onChange = vi.fn();
+    drawMixed(onChange);
+    const done = screen.getByRole('tab', { name: 'Done' });
+    fireEvent.focus(done);
+    // From the last tab the arrow wraps to the first, which is turned off, so it reaches the second.
+    pressKey(done, 'ArrowRight');
+    const mine = screen.getByRole('tab', { name: /Needs my approval/ });
+    expect(mine).toHaveFocus();
+    pressKey(mine, 'Enter');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('mine');
+  });
+
+  it('#2500 TC2 moves to the next enabled tab with the arrow keys from a turned-off tab', () => {
+    render(
+      <UiKitProvider colorScheme="light">
+        <Tabs
+          aria-label="View"
+          active="a"
+          items={[
+            { key: 'a', label: 'Alpha' },
+            { key: 'b', label: 'Beta', disabledReason: REASON },
+            { key: 'c', label: 'Gamma' },
+          ]}
+          onChange={() => undefined}
+        />
+      </UiKitProvider>,
+    );
+    const off = screen.getByRole('tab', { name: 'Beta' });
+
+    fireEvent.focus(off);
+    pressKey(off, 'ArrowRight');
+    expect(screen.getByRole('tab', { name: /Gamma/ })).toHaveFocus();
+
+    fireEvent.focus(off);
+    pressKey(off, 'ArrowLeft');
+    expect(screen.getByRole('tab', { name: /Alpha/ })).toHaveFocus();
+  });
+
+  it('#2500 TC3 leaves a strip with no reasons as before', async () => {
+    const onChange = vi.fn();
+    render(
+      <UiKitProvider colorScheme="light">
+        <Tabs aria-label="View" active="a" items={items} onChange={onChange} />
+      </UiKitProvider>,
+    );
+    const selected = screen.getByRole('tab', { name: 'Alpha' });
+    const idle = screen.getByRole('tab', { name: 'Beta' });
+    for (const tab of [selected, idle]) {
+      expect(tab).not.toHaveAttribute('aria-disabled', 'true');
+      expect(tab).not.toHaveAttribute('aria-describedby');
+    }
+    expect(selected).toHaveAttribute('tabindex', '0');
+    expect(idle).toHaveAttribute('tabindex', '-1');
+
+    await userEvent.hover(idle);
+    // Longer than antd waits before it opens a tooltip.
+    await expect(screen.findByRole('tooltip', {}, { timeout: 300 })).rejects.toThrow();
+
+    await userEvent.click(idle);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('b');
+  });
+
+  it('#2500 TC4 has no axe violations with one tab turned off', async () => {
+    const { container } = drawMixed();
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+    expect(results.violations).toEqual([]);
+  });
 });
