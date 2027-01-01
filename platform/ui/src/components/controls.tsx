@@ -17,6 +17,7 @@ import { busyButton } from './busy';
 import { pillChip, StatusShapeMark, type StatusShape } from './chips';
 import { antButtonType, buttonLookStyle } from './button-look';
 import { useTablistName } from './use-tablist-name';
+import { useTurnedOffTabs } from './use-turned-off-tabs';
 
 // Bare controls for places a labelled field does not fit. The props stay narrow so screens never
 // depend on Ant Design's API.
@@ -172,6 +173,8 @@ export { Select, type SelectOption, type SelectProps } from './select';
 export interface TabItem {
   key: string;
   label: string;
+  /** Turns the tab off and says why: its description, shown on hover and focus. */
+  disabledReason?: string;
 }
 
 export interface TabsProps {
@@ -184,13 +187,27 @@ export interface TabsProps {
 /** Tab strip only. The caller renders the panel for the active key. */
 export function Tabs({ 'aria-label': ariaLabel, items, active, onChange }: TabsProps) {
   const tabsRef = useTablistName(ariaLabel);
+  const { isTurnedOff, renderTabBar, descriptions } = useTurnedOffTabs(tabsRef, items);
   return (
-    <AntTabs
-      ref={tabsRef}
-      activeKey={active}
-      items={items.map((item) => ({ key: item.key, label: item.label }))}
-      onChange={onChange}
-    />
+    <>
+      <AntTabs
+        ref={tabsRef}
+        activeKey={active}
+        items={items.map((item) => ({
+          key: item.key,
+          label: item.label,
+          disabled: isTurnedOff(item.key),
+        }))}
+        renderTabBar={renderTabBar}
+        // antd still reports Enter or Space on a focused tab that is turned off.
+        onChange={(key) => {
+          if (!isTurnedOff(key)) {
+            onChange(key);
+          }
+        }}
+      />
+      {descriptions}
+    </>
   );
 }
 
