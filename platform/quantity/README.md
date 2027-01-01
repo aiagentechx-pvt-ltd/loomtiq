@@ -19,7 +19,7 @@ addQuantity(quantity('10', 'KGM'), quantity('2', 'NAR'));  // throws: cannot com
 
 convertQuantity(quantity('1500', 'GRM'), 'KGM', 'half-up');          // 1.500000 KGM, fixed factor
 convertByFactor(quantity('3', 'XBG'), 'KGM', '50', 'half-up');       // 150 KGM: this item's bag is 50 kg
-convertByDirectedFactor(quantity('13.2', 'KGM'), { toUnit: 'LTR', factor: '1.32', direction: 'divide', decimals: 3, mode: 'half-up' }); // 10 LTR
+convertByDirectedFactor(quantity('13.2', 'KGM'), { toUnit: 'LTR', factor: '1.32', direction: 'divide', decimals: 3, mode: 'half-up' }); // 10 LTR: this lot weighs 1.32 kg per litre
 convertQuantity(quantity('10', 'NAR'), 'KGM', 'half-up');            // throws: needs the item's factor
 
 catchWeight(quantity('120', 'NAR'), quantity('287.45', 'KGM'));      // count and weight, side by side
@@ -35,7 +35,7 @@ measurement('12.5', 'P1');                                           // a 12.500
 - **Kinds of conversion:**
   - `convertQuantity` stays within one dimension and uses the table's factors.
   - `convertByFactor` takes an item's own factor from the tenant's unit master in the reference module. It is refused where the table already fixes the relation.
-  - Both round once, to the target unit's decimals, and run on write, never on read.
+  - `convertQuantity` and `convertByFactor` round once, to the target unit's decimals, and run on write, never on read.
   - `convertByDirectedFactor` multiplies or divides by a factor such as a lot's density and rounds once, to the caller's decimals (at most the target unit's). It refuses the same units and factors as `convertByFactor`. A result that rounds to zero is returned; the caller refuses it.
 - **Catch weight** pairs a count unit with a mass unit. Neither is derived from the other, and they cannot have opposite signs.
 - **Prices per unit** live in `@loomtiq/money` (`unitPrice`, `extendLine`), which checks that the price's unit matches the quantity's.

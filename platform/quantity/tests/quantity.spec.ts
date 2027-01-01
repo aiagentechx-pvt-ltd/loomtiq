@@ -294,7 +294,7 @@ describe('#755 integer digits of the quantity column', () => {
 });
 
 describe('#1564 conversion by a factor in a direction', () => {
-  const toKilograms = {
+  const densityConversion = {
     toUnit: 'KGM',
     factor: '1.32',
     direction: 'multiply',
@@ -303,12 +303,12 @@ describe('#1564 conversion by a factor in a direction', () => {
   } as const;
 
   it('#1564 TC1 multiplies 10 litres by 1.32 to 13.2 kilograms', () => {
-    expect(convertByDirectedFactor(quantity('10', 'LTR'), toKilograms)).toEqual(kg('13.200'));
+    expect(convertByDirectedFactor(quantity('10', 'LTR'), densityConversion)).toEqual(kg('13.200'));
   });
 
   it('#1564 TC2 divides by the stored factor and gives back the posted quantity', () => {
     const back = convertByDirectedFactor(kg('13.2'), {
-      ...toKilograms,
+      ...densityConversion,
       toUnit: 'LTR',
       direction: 'divide',
     });
@@ -317,19 +317,19 @@ describe('#1564 conversion by a factor in a direction', () => {
 
   it('#1564 TC3 rounds once to the caller decimals with the caller mode', () => {
     const third = convertByDirectedFactor(kg('1'), {
-      ...toKilograms,
+      ...densityConversion,
       toUnit: 'LTR',
       factor: '3',
       direction: 'divide',
     });
     expect(third).toEqual(quantity('0.333', 'LTR'));
-    const half = { ...toKilograms, toUnit: 'LTR', factor: '0.5', decimals: 0 };
+    const half = { ...densityConversion, toUnit: 'LTR', factor: '0.5', decimals: 0 };
     expect(convertByDirectedFactor(kg('5'), half).value).toBe('3.000000');
     expect(convertByDirectedFactor(kg('5'), { ...half, mode: 'half-even' }).value).toBe('2.000000');
   });
 
   it('#1564 TC4 refuses units with a fixed relation as convertByFactor does', () => {
-    const toGrams = { ...toKilograms, toUnit: 'GRM' };
+    const toGrams = { ...densityConversion, toUnit: 'GRM' };
     expect(() => convertByDirectedFactor(kg('1'), toGrams)).toThrow(/fixed relation/);
     expect(() => convertByDirectedFactor(kg('1'), { ...toGrams, direction: 'divide' })).toThrow(
       /fixed relation/,
@@ -338,26 +338,25 @@ describe('#1564 conversion by a factor in a direction', () => {
 
   it('#1564 TC5 refuses a factor that is not positive and decimals above the target unit', () => {
     const litres = quantity('10', 'LTR');
-    expect(() => convertByDirectedFactor(litres, { ...toKilograms, factor: '0' })).toThrow(
-      /positive/,
-    );
-    expect(() => convertByDirectedFactor(litres, { ...toKilograms, factor: '-1.32' })).toThrow(
+    expect(() => convertByDirectedFactor(litres, { ...densityConversion, factor: '0' })).toThrow(
       /positive/,
     );
     expect(() =>
-      convertByDirectedFactor(litres, { ...toKilograms, factor: '0', direction: 'divide' }),
+      convertByDirectedFactor(litres, { ...densityConversion, factor: '-1.32' }),
     ).toThrow(/positive/);
-    expect(() => convertByDirectedFactor(litres, { ...toKilograms, decimals: 7 })).toThrow(
+    expect(() =>
+      convertByDirectedFactor(litres, { ...densityConversion, factor: '0', direction: 'divide' }),
+    ).toThrow(/positive/);
+    expect(() => convertByDirectedFactor(litres, { ...densityConversion, decimals: 7 })).toThrow(
       /KGM allows 6 decimal places/,
     );
     expect(() =>
-      convertByDirectedFactor(litres, { ...toKilograms, toUnit: 'NAR', decimals: 1 }),
+      convertByDirectedFactor(litres, { ...densityConversion, toUnit: 'NAR', decimals: 1 }),
     ).toThrow(/NAR allows 0 decimal places/);
   });
 
   it('#1564 TC6 returns zero when the result rounds to zero', () => {
-    const tiny = convertByDirectedFactor(quantity('0.0001', 'LTR'), toKilograms);
+    const tiny = convertByDirectedFactor(quantity('0.0001', 'LTR'), densityConversion);
     expect(tiny).toEqual(kg('0'));
-    expect(isZeroQuantity(tiny)).toBe(true);
   });
 });

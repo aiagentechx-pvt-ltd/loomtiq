@@ -104,7 +104,7 @@ export function convertQuantity(value: Quantity, toUnit: string, mode: RoundMode
 }
 
 /** A factor between two units, refused where the unit table already relates them or when it is not positive. */
-function itemFactor(fromUnit: string, toUnit: string, factor: string): ExactDecimalValue {
+function checkedFactor(fromUnit: string, toUnit: string, factor: string): ExactDecimalValue {
   const from = unitInfo(fromUnit);
   const to = unitInfo(toUnit);
   if (from.dimension === to.dimension && from.factor !== null && to.factor !== null) {
@@ -132,7 +132,7 @@ export function convertByFactor(
   factor: string,
   mode: RoundMode,
 ): Quantity {
-  const parsedFactor = itemFactor(value.unit, toUnit, factor);
+  const parsedFactor = checkedFactor(value.unit, toUnit, factor);
   const exact = parseDecimal(quantity(value.value, value.unit).value).times(parsedFactor);
   return quantityFromExact(exact, toUnit, mode);
 }
@@ -156,10 +156,11 @@ export function convertByDirectedFactor(
   value: Quantity,
   { toUnit, factor, direction, decimals, mode }: DirectedFactorConversion,
 ): Quantity {
-  const parsedFactor = itemFactor(value.unit, toUnit, factor);
-  if (decimals > unitDecimals(toUnit)) {
+  const parsedFactor = checkedFactor(value.unit, toUnit, factor);
+  const allowedDecimals = unitDecimals(toUnit);
+  if (decimals > allowedDecimals) {
     throw new RangeError(
-      `${toUnit} allows ${unitDecimals(toUnit)} decimal places, not ${decimals}.`,
+      `${toUnit} allows ${allowedDecimals} decimal places, not ${decimals}.`,
     );
   }
   const source = parseDecimal(quantity(value.value, value.unit).value);
