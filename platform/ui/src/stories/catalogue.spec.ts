@@ -83,6 +83,7 @@ const controls = [
   'ChipTabs',
   'MultiLookupSelect',
   'PageFrame',
+  'Tabs',
 ] as const;
 
 /** Shell screens outside the P0 list. */
