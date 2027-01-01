@@ -79,6 +79,7 @@ describe('the ports a command gets from its route', () => {
     const shelfLifeRules = () =>
       Promise.resolve({ receiptShortLife: 'refuse' as const, dispatchMinimumLife: null });
     const ports: InventoryDeps['ports'] = {
+      personNames: () => Promise.resolve(new Map()),
       unitCodes: () => Promise.resolve(new Map()),
       entryDecimals,
       companyOfBranch: () => Promise.resolve('company-1'),

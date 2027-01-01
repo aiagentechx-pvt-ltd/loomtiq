@@ -306,7 +306,8 @@ export class InventoryController {
 
 function reader(request: InventoryRequest, deps: InventoryDeps): InventoryReader {
   const principal = signedInWithBranch(request);
-  return { db: deps.db, auth: principal.auth, resolver: deps.resolver };
+  const { db, resolver, ports } = deps;
+  return { db, auth: principal.auth, resolver, personNames: ports.personNames };
 }
 
 function readPorts(deps: InventoryDeps): InventoryReadPorts {

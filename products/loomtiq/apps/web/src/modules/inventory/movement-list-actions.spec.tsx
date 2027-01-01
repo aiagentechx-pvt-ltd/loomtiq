@@ -216,13 +216,16 @@ describe('starting a movement from the list', () => {
     renderActions(looseLine);
     await screen.findByRole('table', { name: 'Stock movements' });
 
-    for (const name of ['Disposal', 'Adjustment', 'Customer-order transfer', 'Needs my approval']) {
+    for (const name of ['Disposal', 'Adjustment', 'Customer-order transfer']) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
     expect(screen.getByText('Disposal is not built yet')).toBeInTheDocument();
     expect(screen.getByText('Adjustment is not built yet')).toBeInTheDocument();
     expect(screen.getByText('Customer-order transfer is not built yet')).toBeInTheDocument();
-    expect(screen.getByText('Approvals are not built yet')).toBeInTheDocument();
+    // #1830 moved Needs my approval into the tab strip, as INV-Movements draws it.
+    const needsApproval = screen.getByRole('tab', { name: 'Needs my approval' });
+    expect(needsApproval).toHaveAttribute('aria-disabled', 'true');
+    expect(needsApproval).toHaveAccessibleDescription('Approvals are not built yet');
   });
 
   it('#1829 TC4 filters the list', async () => {

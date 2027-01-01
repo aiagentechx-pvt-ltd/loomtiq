@@ -13,11 +13,19 @@ import type { StockHealthRules } from '../domain/stock-age';
 import type { StockStateRule } from '../domain/stock-state';
 import type { ReadShelfLifeRules } from './ports';
 
+/** User id to display name, for the ids asked. An unknown id is absent. */
+type ReadPersonNames = (
+  tx: AppDatabase,
+  userIds: readonly string[],
+) => Promise<ReadonlyMap<string, string>>;
+
 /** Who is reading: reads see the branches of the caller's scope. */
 export interface InventoryReader {
   readonly db: AppDatabase;
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
+  /** The host's user directory. The movement reads name the poster through it. */
+  readonly personNames: ReadPersonNames;
 }
 
 /** What inventory reads need from the host and from unit codes. */

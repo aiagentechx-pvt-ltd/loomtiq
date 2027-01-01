@@ -61,11 +61,6 @@ export function NewMovementMenu({
           {t('inventory.movementList.adjustment')}
         </DisabledReason>
       </MenuItem>
-      <MenuItem>
-        <DisabledReason reason={t('inventory.movementList.needsApproval.reason')}>
-          {t('inventory.movementList.needsApproval')}
-        </DisabledReason>
-      </MenuItem>
     </div>
   );
 }

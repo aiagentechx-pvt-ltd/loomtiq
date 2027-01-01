@@ -72,6 +72,8 @@ export const ports = {
   /** Fixed, so that no test depends on the day it runs. */
   branchToday: async () => FIXTURE_TODAY,
   trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+  /** Knows nobody, so a movement keeps the name stored on it. */
+  personNames: async () => new Map<string, string>(),
 };
 
 /** The home company's number series for material requests, as `MR-00001`. */

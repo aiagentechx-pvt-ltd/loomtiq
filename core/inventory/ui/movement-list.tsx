@@ -5,6 +5,7 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  MainAside,
   PlanTableCard,
   StatusChip,
   textOrDash,
@@ -18,6 +19,8 @@ import {
   type MovementListActions,
   type MovementListFilter,
 } from './movement-list-actions';
+import { MovementPanel } from './movement-panel';
+import { MovementTabs } from './movement-tabs';
 import { useMovementTypeWords } from './use-movement-type-words';
 
 export interface MovementListProps {
@@ -34,13 +37,15 @@ export type { MovementListActions, MovementListFilter };
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }];
 
-function MovementTable({
-  rows,
-  movementHref,
-}: {
+interface MovementTableProps {
   rows: readonly MovementSummary[];
   movementHref: (movementId: string) => string;
-}) {
+  /** The movement shown in the panel beside the table, if any. */
+  chosenId: string | null;
+  onChoose: (movementId: string) => void;
+}
+
+function MovementTable({ rows, movementHref, chosenId, onChoose }: MovementTableProps) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   const movementTypeWords = useMovementTypeWords();
@@ -60,14 +65,24 @@ function MovementTable({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.movementId}>
+          <tr key={row.movementId} aria-selected={row.movementId === chosenId ? true : undefined}>
             <td>
               <a className="lq-code-link" href={movementHref(row.movementId)}>
                 {formatDateTime(row.postedAt)}
               </a>
             </td>
             <td>
-              <StatusChip tone="neutral">{movementTypeWords(row.movementType)}</StatusChip>
+              <button
+                type="button"
+                className="lq-code-link"
+                aria-label={t('inventory.movementList.choose', {
+                  type: movementTypeWords(row.movementType),
+                  when: formatDateTime(row.postedAt),
+                })}
+                onClick={() => onChoose(row.movementId)}
+              >
+                <StatusChip tone="neutral">{movementTypeWords(row.movementType)}</StatusChip>
+              </button>
             </td>
             <td className="lq-qty">{row.lineCount}</td>
             <td>{textOrDash(row.sourceDocument?.code)}</td>
@@ -86,11 +101,10 @@ function MovementTable({
 
 function MovementResults({
   state,
-  movementHref,
   onRetry,
-}: {
+  ...table
+}: Omit<MovementTableProps, 'rows'> & {
   state: PagedState<MovementSummary>;
-  movementHref: (movementId: string) => string;
   onRetry: () => void;
 }) {
   if (state.kind === 'loading') {
@@ -102,14 +116,18 @@ function MovementResults({
   if (state.rows.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey="inventory.movementList.empty" />;
   }
-  return <MovementTable rows={state.rows} movementHref={movementHref} />;
+  return <MovementTable rows={state.rows} {...table} />;
 }
 
-/** Posted movements, newest first as the API returns them; each Posted time opens its movement. */
+/**
+ * Posted movements, newest first as the API returns them. A row's type shows it in the panel beside
+ * the list; its Posted time opens its own page.
+ */
 export function MovementList({ api, movementHref, actions, initialFilter }: MovementListProps) {
   const t = useMessages();
   const [filter, setFilter] = useState<MovementListFilter>(initialFilter ?? {});
   const [reload, setReload] = useState(0);
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const fetchPage = useCallback(
     (pageToken: string | undefined) => {
       void reload;
@@ -134,21 +152,33 @@ export function MovementList({ api, movementHref, actions, initialFilter }: Move
           onPosted={() => setReload((count) => count + 1)}
         />
       )}
-      <PlanTableCard
-        label={t('inventory.movementList.title')}
-        footer={
-          hasMore ? (
-            <LoadMore
-              nextPageToken={state.nextPageToken}
-              isLoadingMore={state.isLoadingMore}
-              hasFailed={state.hasLoadMoreFailed}
-              onLoadMore={loadMore}
+      <MovementTabs />
+      <MainAside
+        main={
+          <PlanTableCard
+            label={t('inventory.movementList.title')}
+            footer={
+              hasMore ? (
+                <LoadMore
+                  nextPageToken={state.nextPageToken}
+                  isLoadingMore={state.isLoadingMore}
+                  hasFailed={state.hasLoadMoreFailed}
+                  onLoadMore={loadMore}
+                />
+              ) : undefined
+            }
+          >
+            <MovementResults
+              state={state}
+              movementHref={movementHref}
+              chosenId={chosenId}
+              onChoose={setChosenId}
+              onRetry={retry}
             />
-          ) : undefined
+          </PlanTableCard>
         }
-      >
-        <MovementResults state={state} movementHref={movementHref} onRetry={retry} />
-      </PlanTableCard>
+        aside={<MovementPanel api={api} movementId={chosenId} />}
+      />
     </PageFrame>
   );
 }

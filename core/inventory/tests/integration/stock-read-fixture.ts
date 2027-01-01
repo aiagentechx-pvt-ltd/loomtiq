@@ -30,6 +30,7 @@ export function stockReaderOf(database: TestDatabase, user: SeededUser): Invento
     db: database.app,
     auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
     resolver: database.resolver,
+    personNames: ports.personNames,
   };
 }
 

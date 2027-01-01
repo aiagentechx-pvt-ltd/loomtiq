@@ -96,7 +96,8 @@ export async function describeDocumentMovements(
     headers.map((header) => {
       const linesOfMovement = byMovement.get(header.movementId) ?? [];
       return {
-        ...movementSummaryOf(header, linesOfMovement.length),
+        // No directory here: the document's page keeps the name stored on the movement.
+        ...movementSummaryOf(header, linesOfMovement.length, new Map()),
         lines: linesOfMovement.map(describeLine),
       };
     }),
