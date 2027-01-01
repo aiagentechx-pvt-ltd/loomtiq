@@ -247,12 +247,10 @@ describe('lot conversion on the tracking policy', () => {
   };
   const conversion = { otherUnit: 'LTR', attributeCode: 'density', direction: 'multiply' };
 
-  it('#1563 TC1 parses a command without a lot conversion as sent, and its result reads null', () => {
+  it('#1563 TC1 parses a command without a lot conversion, and keeps a named one or null on the command and the result', () => {
     expect(setTrackingDimensionsSchema.parse(policy)).toEqual(policy);
     expect(trackingDimensionsResultSchema.parse(policy).lotConversion).toBeNull();
-  });
 
-  it('#1563 TC1 keeps a named lot conversion, or null, on the command and the result', () => {
     for (const lotConversion of [conversion, { ...conversion, direction: 'divide' }, null]) {
       const named = { ...policy, lotConversion };
       expect(setTrackingDimensionsSchema.parse(named).lotConversion).toEqual(lotConversion);
@@ -274,5 +272,19 @@ describe('lot conversion on the tracking policy', () => {
       'lot_conversion_factor_missing',
       'lot_conversion_rounds_to_zero',
     ]);
+  });
+
+  it('#1563 TC5 refuses a lot conversion on an item not tracked by lot', () => {
+    const untracked = { ...policy, lotTracked: false };
+    const refused = setTrackingDimensionsSchema.safeParse({
+      ...untracked,
+      lotConversion: conversion,
+    });
+
+    expect(issuePaths(refused)).toEqual(['lotConversion']);
+    expect(issueMessages(refused)).toEqual([trackingMessages.conversionNeedsLot]);
+    expect(
+      setTrackingDimensionsSchema.safeParse({ ...untracked, lotConversion: null }).success,
+    ).toBe(true);
   });
 });

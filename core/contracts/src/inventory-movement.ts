@@ -44,6 +44,7 @@ export const movementLineSchema = z.object({
   lotConversion: z
     .object({ value: quantitySchema.shape.value, direction: z.enum(lotConversionDirections) })
     .nullable()
+    // Absent on lines read before the ledger stored it, and on lines of other tiers.
     .optional(),
 });
 

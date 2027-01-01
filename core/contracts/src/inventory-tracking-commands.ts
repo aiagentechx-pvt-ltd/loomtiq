@@ -14,7 +14,7 @@ export const lifeSpanLimits = { amountMax: 9999 } as const;
 
 export const lifeSpanUnits = ['day', 'month'] as const;
 
-/** `multiply`: the lot's value is base units in one other unit. `divide`: other units in one base unit. */
+/** `multiply`: the lot's value is base units per one other unit. `divide`: other units per one base unit. */
 export const lotConversionDirections = ['multiply', 'divide'] as const;
 
 export const trackingMessages = {
@@ -24,6 +24,7 @@ export const trackingMessages = {
   attributesRequired: 'Add at least one attribute value.',
   measuredOnly: 'Only a measured value can be recorded here.',
   conversionNeedsLot: 'A lot conversion can be set only for an item tracked by lot.',
+  // The policy save raises these (#1567), because they need the attribute definitions.
   conversionUnitPair: 'The attribute does not link these two units in this direction.',
   conversionAttribute: 'A lot conversion needs a decimal attribute marked as a conversion factor.',
   conversionFixedRelation:
@@ -156,6 +157,13 @@ export const setTrackingDimensionsSchema = z
     }
     for (const field of lifeFields.filter((name) => policy[name])) {
       context.addIssue({ code: 'custom', message: trackingMessages.lifeNeedsLot, path: [field] });
+    }
+    if (policy.lotConversion) {
+      context.addIssue({
+        code: 'custom',
+        message: trackingMessages.conversionNeedsLot,
+        path: ['lotConversion'],
+      });
     }
   });
 

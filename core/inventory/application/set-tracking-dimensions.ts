@@ -113,6 +113,7 @@ export const setTrackingDimensionsCommand: CommandDefinition<
         expiryRequired: input.expiryRequired,
         handlingUnitTracked: input.handlingUnitTracked,
         ...lifeRules,
+        // The policy saves its lot conversion with #1567 (ADR-0037 D1); until then it names none.
         lotConversion: null,
       },
       auditedRows: [
