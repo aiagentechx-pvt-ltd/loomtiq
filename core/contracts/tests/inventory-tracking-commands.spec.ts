@@ -7,6 +7,7 @@ import {
 } from '../src/inventory-commands';
 import {
   lifeSpanLimits,
+  lotConversionErrors,
   recordAttributesCommandSchema,
   setTrackingDimensionsSchema,
   shelfLifeErrors,
@@ -194,6 +195,7 @@ describe('shelf life on the tracking policy', () => {
       shelfLife: null,
       receiptMinimumLife: null,
       dispatchMinimumLife: null,
+      lotConversion: null,
     });
   });
 
@@ -232,5 +234,57 @@ describe('shelf life on the tracking policy', () => {
       'receipt_life_too_short',
       'dispatch_life_too_short',
     ]);
+  });
+});
+
+describe('lot conversion on the tracking policy', () => {
+  const policy = {
+    commandId: id,
+    itemId: id,
+    lotTracked: true,
+    expiryRequired: false,
+    handlingUnitTracked: false,
+  };
+  const conversion = { otherUnit: 'LTR', attributeCode: 'density', direction: 'multiply' };
+
+  it('#1563 TC1 parses a command without a lot conversion, and keeps a named one or null on the command and the result', () => {
+    expect(setTrackingDimensionsSchema.parse(policy)).toEqual(policy);
+    expect(trackingDimensionsResultSchema.parse(policy).lotConversion).toBeNull();
+
+    for (const lotConversion of [conversion, { ...conversion, direction: 'divide' }, null]) {
+      const named = { ...policy, lotConversion };
+      expect(setTrackingDimensionsSchema.parse(named).lotConversion).toEqual(lotConversion);
+      expect(trackingDimensionsResultSchema.parse(named).lotConversion).toEqual(lotConversion);
+    }
+  });
+
+  it('#1563 TC2 refuses a lot conversion without a direction or with an unknown one', () => {
+    const { direction: _omitted, ...withoutDirection } = conversion;
+
+    for (const lotConversion of [withoutDirection, { ...conversion, direction: 'multiplied' }]) {
+      const refused = setTrackingDimensionsSchema.safeParse({ ...policy, lotConversion });
+      expect(issuePaths(refused)).toEqual(['lotConversion.direction']);
+    }
+  });
+
+  it('#1563 TC4 names each lot conversion refusal with its own code', () => {
+    expect(Object.values(lotConversionErrors).map((refusal) => refusal.code)).toEqual([
+      'lot_conversion_factor_missing',
+      'lot_conversion_rounds_to_zero',
+    ]);
+  });
+
+  it('#1563 TC5 refuses a lot conversion on an item not tracked by lot', () => {
+    const untracked = { ...policy, lotTracked: false };
+    const refused = setTrackingDimensionsSchema.safeParse({
+      ...untracked,
+      lotConversion: conversion,
+    });
+
+    expect(issuePaths(refused)).toEqual(['lotConversion']);
+    expect(issueMessages(refused)).toEqual([trackingMessages.conversionNeedsLot]);
+    expect(
+      setTrackingDimensionsSchema.safeParse({ ...untracked, lotConversion: null }).success,
+    ).toBe(true);
   });
 });

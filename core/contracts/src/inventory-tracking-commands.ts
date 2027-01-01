@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { code, commandId, stockAttributeValuesSchema } from './inventory-commands';
+import { quantitySchema } from './inventory-read';
 
 const id = z.uuid();
 
@@ -13,12 +14,21 @@ export const lifeSpanLimits = { amountMax: 9999 } as const;
 
 export const lifeSpanUnits = ['day', 'month'] as const;
 
+/** `multiply`: the lot's value is base units per one other unit. `divide`: other units per one base unit. */
+export const lotConversionDirections = ['multiply', 'divide'] as const;
+
 export const trackingMessages = {
   expiryNeedsLot: 'An expiry date can be required only for an item tracked by lot.',
   lifeNeedsLot: 'A shelf life or a minimum life can be set only for an item tracked by lot.',
   lifeAmount: `Enter a whole number from 1 to ${lifeSpanLimits.amountMax}.`,
   attributesRequired: 'Add at least one attribute value.',
   measuredOnly: 'Only a measured value can be recorded here.',
+  conversionNeedsLot: 'A lot conversion can be set only for an item tracked by lot.',
+  // The policy save raises these (#1567), because they need the attribute definitions.
+  conversionUnitPair: 'The attribute does not link these two units in this direction.',
+  conversionAttribute: 'A lot conversion needs a decimal attribute marked as a conversion factor.',
+  conversionFixedRelation:
+    'These two units already have a fixed relation. Choose a unit without one.',
 } as const;
 
 export const trackingErrors = {
@@ -89,6 +99,25 @@ export const shelfLifeErrors = {
   },
 } as const;
 
+/** Refusals of a line converted by its lot's value (ADR-0037 D3 and D5). The server's detail names the lot and attribute, or the entered quantity. */
+export const lotConversionErrors = {
+  factorMissing: {
+    code: 'lot_conversion_factor_missing',
+    message: 'This lot has no value to convert this unit with.',
+  },
+  roundsToZero: {
+    code: 'lot_conversion_rounds_to_zero',
+    message: 'This quantity rounds to zero in the base unit.',
+  },
+} as const;
+
+/** The one conversion by lot an item may name (ADR-0037 D1). */
+export const lotConversionSchema = z.object({
+  otherUnit: quantitySchema.shape.unit,
+  attributeCode: code,
+  direction: z.enum(lotConversionDirections),
+});
+
 /** Months are calendar months (ADR-0038 D1). */
 export const lifeSpanSchema = z.object({
   amount: z
@@ -116,6 +145,7 @@ export const setTrackingDimensionsSchema = z
     shelfLife: lifeSpanSchema.nullable().optional(),
     receiptMinimumLife: lifeSpanSchema.nullable().optional(),
     dispatchMinimumLife: lifeSpanSchema.nullable().optional(),
+    lotConversion: lotConversionSchema.nullable().optional(),
   })
   .refine((policy) => policy.lotTracked || !policy.expiryRequired, {
     message: trackingMessages.expiryNeedsLot,
@@ -128,9 +158,16 @@ export const setTrackingDimensionsSchema = z
     for (const field of lifeFields.filter((name) => policy[name])) {
       context.addIssue({ code: 'custom', message: trackingMessages.lifeNeedsLot, path: [field] });
     }
+    if (policy.lotConversion) {
+      context.addIssue({
+        code: 'custom',
+        message: trackingMessages.conversionNeedsLot,
+        path: ['lotConversion'],
+      });
+    }
   });
 
-/** The life fields have a default, because a result stored before they existed is read again on a retry. */
+/** The life fields and the lot conversion have a default, because a result stored before they existed is read again on a retry. */
 export const trackingDimensionsResultSchema = z.object({
   commandId,
   itemId: id,
@@ -140,6 +177,7 @@ export const trackingDimensionsResultSchema = z.object({
   shelfLife: lifeSpanSchema.nullable().default(null),
   receiptMinimumLife: lifeSpanSchema.nullable().default(null),
   dispatchMinimumLife: lifeSpanSchema.nullable().default(null),
+  lotConversion: lotConversionSchema.nullable().default(null),
 });
 
 export const attributeTargetKinds = ['lot', 'handling_unit'] as const;
@@ -162,6 +200,7 @@ export const recordAttributesResultSchema = z.object({
 });
 
 export type LifeSpan = z.infer<typeof lifeSpanSchema>;
+export type LotConversion = z.infer<typeof lotConversionSchema>;
 export type SetTrackingDimensionsInput = z.infer<typeof setTrackingDimensionsSchema>;
 export type TrackingDimensionsResult = z.infer<typeof trackingDimensionsResultSchema>;
 export type RecordAttributesCommand = z.infer<typeof recordAttributesCommandSchema>;

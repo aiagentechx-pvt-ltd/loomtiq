@@ -132,7 +132,13 @@ describe('tracking dimensions', () => {
     const flags = { lotTracked: true, expiryRequired: true, handlingUnitTracked: false };
     const commandId = uuidv7();
     const first = await setDimensions(itemId, flags, commandId);
-    expect(first.data).toEqual({ commandId, itemId, ...flags, ...noLifeRules });
+    expect(first.data).toEqual({
+      commandId,
+      itemId,
+      ...flags,
+      ...noLifeRules,
+      lotConversion: null,
+    });
     expect(await policyOf(itemId)).toMatchObject({
       ...flags,
       inspectionRequired: false,
@@ -212,7 +218,13 @@ describe('tracking dimensions', () => {
       lines: [{ stockKeyId, quantity: qty('1', 'NAR') }],
     });
     const stored = await setDimensions(itemId, flags, commandId);
-    expect(stored.data).toEqual({ commandId, itemId, ...flags, ...noLifeRules });
+    expect(stored.data).toEqual({
+      commandId,
+      itemId,
+      ...flags,
+      ...noLifeRules,
+      lotConversion: null,
+    });
     expect(await policyOf(itemId)).toMatchObject(flags);
   });
 
