@@ -2549,7 +2549,7 @@ export const en = {
   'inventory.refusal.lotConversionFactorMissing':
     'Lot {lot} has no value for {attribute}. Measure it and record the value.',
   'inventory.refusal.lotConversionRoundsToZero':
-    '{quantity} is too small to convert to a whole step of the stock unit. Enter a larger quantity.',
+    '{quantity} rounds to zero in the base unit. Enter a larger quantity.',
   'inventory.issue.table': 'Stock held for this request',
   'inventory.issue.column.pick': 'Pick',
   'inventory.issue.column.held': 'Held',

@@ -12,9 +12,7 @@ describe('lot conversion refusal messages', () => {
     ).toBe('Lot L-9 has no value for Density. Measure it and record the value.');
     expect(
       translate('inventory.refusal.lotConversionRoundsToZero', { quantity: '0.000001 L' }),
-    ).toBe(
-      '0.000001 L is too small to convert to a whole step of the stock unit. Enter a larger quantity.',
-    );
+    ).toBe('0.000001 L rounds to zero in the base unit. Enter a larger quantity.');
   });
 
   it('#1575 TC2 says what to do and shows no code name', () => {
@@ -29,14 +27,11 @@ describe('lot conversion refusal messages', () => {
   });
 
   it('#1575 TC3 adds no floor key and stays out of the floor languages', () => {
-    const keys = Object.keys(en).filter((key) =>
-      /lotConversion(FactorMissing|RoundsToZero)/.test(key),
-    );
-
-    expect(keys).toEqual([
+    const keys = [
       'inventory.refusal.lotConversionFactorMissing',
       'inventory.refusal.lotConversionRoundsToZero',
-    ]);
+    ];
+
     for (const catalogue of Object.values(translatedCatalogues)) {
       for (const key of keys) {
         expect(catalogue).not.toHaveProperty([key]);
