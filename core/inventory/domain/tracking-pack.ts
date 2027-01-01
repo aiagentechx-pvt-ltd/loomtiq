@@ -33,7 +33,7 @@ function conversionPairProblem(code: string, pair: ConversionPair): string | und
     return `Attribute "${code}" names "${unknown}", which is not a known unit.`;
   }
   if (unitInfo(pair.numeratorUnit).dimension === unitInfo(pair.denominatorUnit).dimension) {
-    return `Attribute "${code}" links two units of one dimension, which have a fixed relation.`;
+    return `Attribute "${code}" links ${pair.numeratorUnit} and ${pair.denominatorUnit}, which are of one dimension.`;
   }
   return undefined;
 }
@@ -45,18 +45,21 @@ interface ConversionFields {
   readonly conversionPair?: ConversionPair;
 }
 
+type FieldIssue = { path: string; message: string };
+
 /** A conversion factor is a decimal that names its unit pair; nothing else carries a pair. */
 function conversionFactorIssues({
   code,
   valueType,
   isConversionFactor,
   conversionPair,
-}: ConversionFields): { path: string; message: string }[] {
+}: ConversionFields): FieldIssue[] {
   if (!isConversionFactor) {
+    if (conversionPair === undefined) return [];
     const message = `Attribute "${code}" has a unit pair but is not a conversion factor.`;
-    return conversionPair === undefined ? [] : [{ path: 'conversionPair', message }];
+    return [{ path: 'conversionPair', message }];
   }
-  const issues: { path: string; message: string }[] = [];
+  const issues: FieldIssue[] = [];
   if (valueType !== 'decimal') {
     const message = `Attribute "${code}" is a conversion factor, so it must be decimal.`;
     issues.push({ path: 'valueType', message });
