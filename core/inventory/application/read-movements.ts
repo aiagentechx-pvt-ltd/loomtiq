@@ -2,7 +2,7 @@ import { movementListQuerySchema, movementPageSchema, type MovementPage } from '
 import { decodeMovementCursor, encodeMovementCursor } from '../domain/page-cursor';
 import { lineCountsByMovement, pageMovements } from '../infra/movement-queries';
 import { parseQuery, readInScope, type InventoryReader } from './read-deps';
-import { movementSummaryOf } from './read-movement';
+import { movementSummaryOf, posterNames } from './read-movement';
 
 /** Posted movements in the caller's scope, newest first, each with its line count. */
 export async function readMovements(
@@ -24,9 +24,12 @@ export async function readMovements(
       tx,
       page.map((header) => header.movementId),
     );
+    const names = await posterNames(tx, reader, page);
     const last = page[page.length - 1];
     return movementPageSchema.parse({
-      rows: page.map((header) => movementSummaryOf(header, lineCounts.get(header.movementId) ?? 0)),
+      rows: page.map((header) =>
+        movementSummaryOf(header, lineCounts.get(header.movementId) ?? 0, names),
+      ),
       nextPageToken:
         found.length > parsed.pageSize && last !== undefined
           ? encodeMovementCursor({

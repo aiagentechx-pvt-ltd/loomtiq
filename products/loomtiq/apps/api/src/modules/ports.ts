@@ -1,3 +1,4 @@
+import { findUserNames } from '@loomtiq/access';
 import { permissionKey } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -232,6 +233,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     }),
     confirmRelease,
     requestIssued: noteRequestIssued,
+    personNames: findUserNames,
     unitCodes: readUnitCodes,
     entryDecimals: readEntryDecimalsOrUnitList,
     companyOfBranch: companyIdOfBranch,

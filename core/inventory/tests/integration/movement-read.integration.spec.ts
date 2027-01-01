@@ -164,6 +164,25 @@ describe('movement read', () => {
     expect(view.lines[0]?.from.code).not.toBe(view.lines[0]?.to.code);
   });
 
+  it('#1830 TC11 the movement read shows the directory name of who posted it', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const place = await seedLocation('storage');
+    const { movementId } = await receive([{ itemId, toLocationId: place, value: '1' }]);
+    const asked: string[] = [];
+    const personNames = (_tx: unknown, userIds: readonly string[]) => {
+      asked.push(...userIds);
+      return Promise.resolve(new Map([[clerk().id, 'Sample Clerk']]));
+    };
+
+    const view = await readMovement({ ...readerOf(), personNames }, readPorts, {
+      movementId,
+      query: { pageSize: 50 },
+    });
+
+    expect(asked).toEqual([clerk().id]);
+    expect(view?.postedBy.name).toBe('Sample Clerk');
+  });
+
   it('INV-MV02 TC2 pages of 50, 50 and 20 come by token with no overlap', async () => {
     const { movementId } = await receiveOneHundredTwenty();
     const first = await readMovement(readerOf(), readPorts, {

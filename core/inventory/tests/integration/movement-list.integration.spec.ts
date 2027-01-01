@@ -283,4 +283,19 @@ describe('movement list', () => {
         '(tenant_id, posted_at, id, branch_id)',
     );
   });
+
+  it('#1830 TC10 names who posted from the directory, asked once with the ids', async () => {
+    await receiveMovements(2);
+    const asked: (readonly string[])[] = [];
+    const personNames = (_tx: unknown, userIds: readonly string[]) => {
+      asked.push(userIds);
+      return Promise.resolve(new Map([[clerk().id, 'Sample Clerk']]));
+    };
+
+    const page = await readMovements({ ...readerOf(), personNames }, {});
+
+    expect(page.rows.map((row) => row.postedBy.name)).toEqual(['Sample Clerk', 'Sample Clerk']);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain(clerk().id);
+  });
 });

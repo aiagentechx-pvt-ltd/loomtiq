@@ -126,4 +126,48 @@ describe('movement list', () => {
     const { violations } = await axe.run(container);
     expect(violations).toEqual([]);
   });
+
+  it('#1830 TC5 draws the tabs, with only Done chosen and the open lists turned off', async () => {
+    renderList(new MemoryInventoryReadApi());
+    await listTable();
+
+    expect(screen.getByRole('tab', { name: 'Done' })).toHaveAttribute('aria-selected', 'true');
+    const allOpen = screen.getByRole('tab', { name: 'All open' });
+    expect(allOpen).toHaveAttribute('aria-disabled', 'true');
+    expect(allOpen).toHaveAccessibleDescription('Open movements are not built yet');
+    const needsApproval = screen.getByRole('tab', { name: 'Needs my approval' });
+    expect(needsApproval).toHaveAttribute('aria-disabled', 'true');
+    expect(needsApproval).toHaveAccessibleDescription('Approvals are not built yet');
+  });
+
+  it('#1830 TC6 choosing a row opens its panel beside the list', async () => {
+    renderList(new MemoryInventoryReadApi());
+    const table = await listTable();
+    expect(screen.getByText('Choose a movement to see it here.')).toBeInTheDocument();
+
+    fireEvent.click(within(table).getByRole('button', { name: /^Received/ }));
+
+    const panel = await screen.findByRole('region', { name: 'Received' });
+    expect(within(panel).getByText('Done')).toBeInTheDocument();
+    expect(within(panel).getByText('Store keeper')).toBeInTheDocument();
+    expect(within(panel).getByText('RN-901')).toBeInTheDocument();
+    const lines = within(panel).getByRole('table', { name: 'Movement lines' });
+    expect(bodyRows(lines)).toHaveLength(3);
+    expect(within(table).getAllByRole('row', { selected: true })).toHaveLength(1);
+  });
+
+  it('#1830 TC7 the panel turns off what the server does not give', async () => {
+    const { container } = renderList(new MemoryInventoryReadApi());
+    const table = await listTable();
+    fireEvent.click(within(table).getByRole('button', { name: /^Received/ }));
+    const panel = await screen.findByRole('region', { name: 'Received' });
+
+    expect(within(panel).getByText('Movement value is not built yet')).toBeInTheDocument();
+    expect(within(panel).getByText('Approval path')).toBeInTheDocument();
+    for (const name of ['Approve', 'Reject']) {
+      expect(within(panel).getByRole('button', { name })).toBeDisabled();
+    }
+    const { violations } = await axe.run(container);
+    expect(violations).toEqual([]);
+  });
 });

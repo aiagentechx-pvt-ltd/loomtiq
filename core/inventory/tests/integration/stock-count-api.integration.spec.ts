@@ -71,7 +71,11 @@ function countPorts(maxLines?: number): InventoryPorts {
   return { ...ports, stockCountRules: () => ({ maxLines }) };
 }
 
-const httpPorts = (maxLines?: number) => ({ ...countPorts(maxLines), ...stockReadPorts() });
+const httpPorts = (maxLines?: number) => ({
+  ...countPorts(maxLines),
+  ...stockReadPorts(),
+  personNames: ports.personNames,
+});
 
 const counts = () => stockCountController(database, { ports: httpPorts() });
 const request = () => inventoryHttpRequest(branchId());

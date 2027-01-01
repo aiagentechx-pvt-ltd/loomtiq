@@ -5,7 +5,8 @@ import type { SignedIn } from './request';
 
 /** Reads see the branches of the signed-in principal's scope. */
 export function readerOf(principal: SignedIn, deps: InventoryDeps): InventoryReader {
-  return { db: deps.db, auth: principal.auth, resolver: deps.resolver };
+  const { db, resolver, ports } = deps;
+  return { db, auth: principal.auth, resolver, personNames: ports.personNames };
 }
 
 /** An optional port missing here is off on every read that uses these ports, in silence. */

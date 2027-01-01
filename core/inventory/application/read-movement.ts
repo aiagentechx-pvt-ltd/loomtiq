@@ -4,6 +4,7 @@ import {
   type MovementSummary,
   type MovementView,
 } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { decodeLineNumberCursor, encodeLineNumberCursor } from '../domain/page-cursor';
@@ -34,14 +35,30 @@ export function sourceDocumentOf(
   };
 }
 
-/** What a movement is, without its lines. */
-export function movementSummaryOf(header: MovementHeaderRow, lineCount: number): MovementSummary {
+/** The directory's name of everyone who posted one of the movements, by user id. */
+export function posterNames(
+  tx: AppDatabase,
+  reader: InventoryReader,
+  headers: readonly MovementHeaderRow[],
+): Promise<ReadonlyMap<string, string>> {
+  return reader.personNames(tx, [...new Set(headers.map((header) => header.postedById))]);
+}
+
+/** What a movement is, without its lines. A poster the names do not hold keeps the stored name. */
+export function movementSummaryOf(
+  header: MovementHeaderRow,
+  lineCount: number,
+  names: ReadonlyMap<string, string>,
+): MovementSummary {
   return {
     movementId: header.movementId,
     movementType: header.movementType,
     postedAt: header.postedAt.toISOString(),
     businessDate: header.businessDate,
-    postedBy: { id: header.postedById, name: header.postedByName },
+    postedBy: {
+      id: header.postedById,
+      name: names.get(header.postedById) ?? header.postedByName,
+    },
     reasonCode: header.reasonCode,
     sourceDocument: sourceDocumentOf(header),
     reversalOf: header.reversalOf,
@@ -75,8 +92,9 @@ export async function readMovement(
     const page = found.slice(0, parsed.pageSize);
     const codes = await unitCodesOf(tx, ports, page);
     const last = page[page.length - 1];
+    const names = await posterNames(tx, reader, [header]);
     return movementViewSchema.parse({
-      ...movementSummaryOf(header, lineCount),
+      ...movementSummaryOf(header, lineCount, names),
       note: header.note,
       lines: page.map((line) => ({
         lineId: line.lineId,

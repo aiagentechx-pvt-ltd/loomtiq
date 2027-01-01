@@ -23,7 +23,7 @@ export interface MovementScreenProps {
   listHref: string;
 }
 
-function MovementFacts({ movement }: { movement: MovementView }) {
+export function MovementFacts({ movement }: { movement: MovementView }) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   return (
